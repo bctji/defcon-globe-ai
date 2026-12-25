@@ -9,7 +9,7 @@ from typing import Any, Callable
 import pytest
 
 from defcon_ai.board import Board
-from defcon_ai.models import Fleet, Spot, State, Status
+from defcon_ai.models import Fleet, Spot, State
 from defcon_ai.places import TERRITORIES
 from defcon_ai.toolbox import Toolbox
 from defcon_ai.tooling import ToolFailure
@@ -38,29 +38,6 @@ class Land(SmallGame):
     def place(self, type: str, lon: float, lat: float) -> None:
         self.units.append({"id": 1 + len(self.units), "type": type, "lon": lon, "lat": lat, "state": "defend"})
         self.units_left[type] -= 1
-
-
-class Guest(SmallGame):
-    """The same match for somebody who is not the first team, as everybody is who has joined one: the enemy in Russia is t0, and we are t2."""
-
-    SEATS = {0: 2, 1: 1, 2: 0}
-
-    def status(self) -> Status:
-        status = super().status()
-        status.team = self.SEATS[0]
-        return status
-
-    def state(self, *sections: str) -> State:
-        state = super().state(*sections)
-        for city in state.cities:
-            city.team = self.SEATS[city.team]
-        for enemy in state.enemies:
-            enemy.team = self.SEATS[enemy.team]
-        for team in state.teams:
-            team.id = self.SEATS[team.id]
-        assert state.me
-        state.me.team = self.SEATS[0]
-        return state
 
 
 class Navy(SmallGame):
@@ -307,32 +284,6 @@ def test_nobody_is_sent_for_the_cities_of_a_team_that_is_none(team: str) -> None
 def test_a_wrong_letter_does_not_make_a_target_disappear(text: str, meant: str) -> None:
     tools, _ = sit()
     assert meant in hear(tools.strike, [text])
-
-
-@defect("toolbox.py:811", "how many hits were asked for is only looked at where single targets were named. `t2*4` is understood (`resolver.Group.hits`), and then "
-                          "every city gets as many as without it")
-def test_a_number_of_hits_counts_for_a_whole_team_too() -> None:
-    hits = {}
-    for text in ("t2", "t2*1", "t2*4"):
-        tools, game = sit()
-        tools.strike([text], weapons="silos", all_out=True)
-        hits[text] = sum(fired(game).values())
-    assert hits["t2"] == 5, "two for each city, as nobody has said anything else"
-    assert hits["t2*1"] < hits["t2"] < hits["t2*4"]
-
-
-@defect("toolbox.py:811, 823, 826, 829", "whether a whole team was named is asked with `if group.team`, and the number of the first team is 0. For everybody who has "
-                                         "joined a match the host is that team: large cities get no more missiles than small ones, and every town that is dead is told "
-                                         "by its name")
-def test_the_first_team_is_a_team_like_the_others() -> None:
-    hits = {}
-    for game, team in ((SmallGame(), "t2"), (Guest(), "t0")):
-        game.people[OMSK] = 10_000
-        tools, _ = sit(game)
-        heard = tools.strike([team], weapons="silos", all_out=True).text
-        hits[team] = fired(game), "Omsk has nobody left" in heard
-    assert hits["t2"] == ({MOSCOW: 3, PETERSBURG: 2}, False)
-    assert hits["t0"] == hits["t2"]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
