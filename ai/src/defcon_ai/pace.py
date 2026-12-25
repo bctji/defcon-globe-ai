@@ -12,7 +12,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from .errors import DefconError
+from .errors import ConnectionLost, DefconError, RequestTimeout
 from .models import Status
 
 if TYPE_CHECKING:
@@ -83,7 +83,10 @@ class Pace:
         """Asks for a speed and waits until the match runs so. False if it does not: it is over, somebody else has fixed its speed, or the game takes too long."""
         client = self.cockpit.client
         try:
-            client.set_speed(speed)
+            try:
+                client.set_speed(speed)
+            except (ConnectionLost, RequestTimeout):        # It may not have arrived, and a match that never hears that it may go on stands still for good. To say it twice does no harm
+                client.set_speed(speed)
             began = time.monotonic()
             while (status := client.status()).phase == "playing" and (status.speed > 0) != (speed > 0):
                 if time.monotonic() - began >= PATIENCE:

@@ -476,9 +476,6 @@ def test_a_match_that_stands_still_for_the_model_goes_on_when_it_has_spoken(tabl
     assert [asked.game for asked in thinking] == sorted({asked.game for asked in thinking})
 
 
-@defect("pace.py:56-68, player/brain.py:635-636", "`go` forgets that the match stands still before it asks for the usual speed, and nobody cares whether that has "
-                                                  "arrived. If the connection breaks just then, the match stands still for good: we have stopped it, no time passes, "
-                                                  "so nothing can happen that ends the pause, and the player waits for ever")
 def test_a_match_goes_on_although_the_word_for_it_got_lost(table: Sit) -> None:
     here = table(think_speed=0, until=2300.0)
     set_speed, lost = here.game.set_speed, list[int]()
