@@ -9,7 +9,7 @@
 what they can do, and the tests that need no game run (`tests/unit`, `tests/recorded`). The Pythons come from uv, which comes from PyPI. Everything goes into
 the folder runs/pythons of this repository, which git does not see, and stays there: the second time is quicker, and `--new` makes the environments again.
 
-Nothing here is for the user of the package. It needs Linux, any Python from 3.10 on, and a quarter of an hour on four processors.
+Nothing here is for the user of the package. It needs Linux, any Python from 3.10 on, and half an hour on four processors.
 """
 
 from __future__ import annotations
@@ -46,6 +46,17 @@ if hasattr(_winapi, "CopyFile2"):                       # shutil.copy2, from Pyt
 for name in ("TCP_KEEPIDLE", "TCP_KEEPINTVL", "TCP_KEEPCNT"):       # The connections of Anthropic's SDK
     if hasattr(socket, name):
         delattr(socket, name)
+class Listing:                                          # Asked what is in a file, Windows says 267 (no folder), and Wine 123 (an invalid name)
+    def __init__(self, real):
+        self.real = real
+    def __call__(self, path=None):
+        try:
+            return self.real(path)
+        except OSError as error:
+            if error.winerror == 123 and os.path.isfile(path):
+                raise OSError(0, "The directory name is invalid", path, 267) from None
+            raise
+os.listdir, os.scandir = Listing(os.listdir), Listing(os.scandir)
 if sys.version_info >= (3, 15):                         # `calendar` asks for %OB. The strftime of Windows takes no notice of the O, the one of Wine refuses it
     import importlib.util
     spec = importlib.util.find_spec("calendar")
@@ -152,7 +163,7 @@ def prepare(environment: Environment, uv: Path, python: Path, wine: bool, new: b
         if not place.exists():
             shell(uv, "pip", "install", "-q", "--python-platform", "x86_64-pc-windows-msvc", "--python-version", environment.version, "--only-binary", ":all:", "--target", place / "lib",
                   environment.pytest, *re.findall(r'"([^"]+)"', wanted))
-            (place / "lib" / "sitecustomize.py").write_text(WINE_GAPS, encoding="utf-8")
+        (place / "lib" / "sitecustomize.py").write_text(WINE_GAPS, encoding="utf-8")
         environment.command = ["wine", str(python)]
         environment.variables = {"PATH": "/usr/bin:/bin", "HOME": str(place), "LC_ALL": "C.UTF-8", "WINEARCH": "win64", "WINEPREFIX": str(place / "prefix"), "WINEDEBUG": "-all",
                                  "WINEDLLOVERRIDES": "mscoree,mshtml=", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": f"Z:{place / 'lib'};Z:{AI / 'src'}"}
