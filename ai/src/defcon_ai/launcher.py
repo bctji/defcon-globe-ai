@@ -61,7 +61,7 @@ def home() -> Path:
     return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "defcon-ai"
 
 
-_MODULES = {"defcon": "defcon_ai", "defcon-mcp": "defcon_ai.mcp_server", "defcon-player": "defcon_ai.player.main"}
+_MODULES = {"defcon": "defcon_ai", "defcon-mcp": "defcon_ai.mcp_server", "defcon-player": "defcon_ai.player.main", "defcon-table": "defcon_ai.player.table"}
 
 
 def typed(command: str = "defcon") -> str:
