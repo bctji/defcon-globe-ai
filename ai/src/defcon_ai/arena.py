@@ -45,7 +45,7 @@ import time
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, NoReturn, Sequence, TextIO
+from typing import Any, Callable, Iterable, Iterator, NoReturn, Sequence, TextIO, TypedDict
 
 from . import __version__, geo, launcher, session
 from .client import GameClient
@@ -62,7 +62,7 @@ PREPARATION = (5.0, 3.0)            # Real seconds from starting the clients of 
 LOOK_EVERY = 0.5                    # Real seconds between two looks at a match
 MANNERS = 10.0                      # How long a pilot may take to end when its match is over
 SILO_REACH = 30.0                   # Degrees within which a silo defends
-SETTINGS: dict[str, tuple[str, ...]] = {"autopilot": ("fierceness", "seed", "doctrine"), "reflexes": (), "idle": (), "computer": ()}
+SETTINGS: dict[str, tuple[str, ...]] = {"autopilot": ("fierceness", "seed", "habits", "doctrine"), "reflexes": (), "idle": (), "computer": ()}
 MISSILES = ("silo", "sub", "airbase", "carrier", "bomber")
 EXTRA = {"sub": "mirv", "silo": "doomsday"}                 # States with a stock of their own, which the game leaves out when it counts missiles
 ENDINGS = ("finished", "game limit", "real limit")          # Matches that count. The others were broken off by an accident
@@ -125,7 +125,7 @@ class Pilot:
                 raise ToolFailure(f'The pilot {kind} has no setting "{key}".' + (f" Settings: {', '.join(known)}." if known else ""))
             elif key != "doctrine":
                 try:
-                    settings[key] = int(value) if key == "seed" else float(value)
+                    settings[key] = float(value) if key == "fierceness" else int(value)
                 except ValueError:
                     raise ToolFailure(f"{key}={value} is not a number.") from None
         if orders:
@@ -162,7 +162,12 @@ def _this_arena(store: Path) -> list[str]:
     return [sys.executable, "-c", _LOADER, str(store / "arena.py")]
 
 
-def _apart() -> dict[str, Any]:
+class _Apart(TypedDict, total=False):
+    creationflags: int
+    start_new_session: bool
+
+
+def _apart() -> _Apart:
     """Options for a program that Ctrl+C at our terminal must not reach, because we end it ourselves and in the right order."""
     return {"creationflags": 0x00000200 | 0x08000000} if _WINDOWS else {"start_new_session": True}      # New process group, no console window
 
@@ -487,8 +492,8 @@ class Seat:
         assert self.game is not None
         return self.game
 
-    def look(self) -> None:
-        """Looks at the match once."""
+    def look(self, last: bool = False) -> None:
+        """Looks at the match once. `last`: it is stopped now, although it is not over."""
         client, watcher, before = self.client, self.watcher, self.watcher.time
         status = client.request("status") or {}
         self.phase = str(status.get("phase"))
@@ -496,15 +501,15 @@ class Seat:
         events: list[dict[str, Any]] = []
         batch: list[dict[str, Any]] | None = None
         while batch is None or len(batch) == 500:
-            batch = (client.request("events", {"since": events[-1]["seq"] if events else watcher.last_seq, "limit": 500}) or {}).get("events") or []
+            batch = list((client.request("events", {"since": events[-1]["seq"] if events else watcher.last_seq, "limit": 500}) or {}).get("events") or [])
             events += batch
         new = watcher.defcon1 is None
         watcher.look(status, state, events)
-        if state and (new and watcher.defcon1 is not None or watcher.over):     # When the shooting begins, and at the end
+        if state and (new and watcher.defcon1 is not None or watcher.over or last):     # When the shooting begins, and at the end
             watcher.count_extra([self._details(unit["id"]) for unit in state["units"] if unit["type"] in EXTRA])
         if self.record:
             answers = {"status": status, "state": state, "events": {"events": events}}
-            if int(watcher.time / 30) == int(before / 30) and not watcher.over:
+            if int(watcher.time / 30) == int(before / 30) and not watcher.over and not last:
                 del answers["state"]                        # It is large, and little changes in half a minute
             for method, answer in answers.items():
                 self.record.write(json.dumps({"method": method, "result": answer}, separators=(",", ":")) + "\n")
@@ -550,6 +555,7 @@ class Arena:
         self._next_port = first_port
         self._lock = threading.Lock()
         self._janitor: subprocess.Popen[bytes] | None = None
+        self._slowness = 1.0                                # How much longer than usual the last match took to get ready
 
     # -----------------------------------------------------------------------------------------------------------------
     # The plan
@@ -587,7 +593,7 @@ class Arena:
                     while waiting or running:
                         while waiting and len(running) < self._places():
                             now = time.time()
-                            match = min(waiting, key=lambda match: (seconds_until(match.deal, now + _preparation(match)), match.match))     # noqa: B023 - used at once
+                            match = min(waiting, key=lambda match: (seconds_until(match.deal, now + self._preparation(match)), match.match))     # noqa: B023 - used at once
                             waiting.remove(match)
                             running.add(pool.submit(self._play, match))
                         done, _ = concurrent.futures.wait(running, 0.5, concurrent.futures.FIRST_COMPLETED)
@@ -605,6 +611,10 @@ class Arena:
                         self._write_down(future)
         finally:
             self._end_janitor()
+
+    def _preparation(self, match: Match) -> float:
+        """How long it will take until a match can begin. On a busy computer that is longer, and whoever misses his second waits four minutes for the next one."""
+        return _usual_preparation(match) * max(1.0, 1.3 * self._slowness)
 
     def _places(self) -> int:
         """How many matches may run now. Somebody who needs the computer meanwhile can write another number into the file `at_once` in the folder of the run."""
@@ -651,6 +661,7 @@ class Arena:
 
     def _open(self, match: Match, host: Seat, seats: Sequence[Seat], trouble: list[str]) -> float:
         """Starts the clients, brings everybody into the lobby, and begins in the second that the plan says. Returns how long it waited for that second."""
+        started = time.monotonic()
         for seat in dict.fromkeys([host, *seats]):
             self._pause(0.0)
             seat.info = self._start_client(seat.pilot.name, () if seat in seats else ("--spectate",))
@@ -667,6 +678,7 @@ class Arena:
             host.client.add_ai(self.setup.ai)
         for seat in seats:
             trouble += session.enter_lobby(seat.client, seat.pilot.name, [seat.territory])
+        self._slowness = (time.monotonic() - started) / _usual_preparation(match)
         waited = seconds_until(match.deal, time.time()) + 0.1
         self._pause(waited)
         for seat in seats:
@@ -710,10 +722,11 @@ class Arena:
                     seat.ended_early = True
                     words = seat.lines()[-1:]
                     trouble.append(f"The pilot {seat.pilot.name} ended at {clock(now)} with code {seat.process.returncode}." + (f" It said: {words[0].strip()}" if words else ""))
-            if now > self.setup.game_limit:
-                return "game limit"
-            if time.monotonic() - started > self.setup.real_limit:
-                return "real limit"
+            limit = "game limit" if now > self.setup.game_limit else "real limit" if time.monotonic() - started > self.setup.real_limit else None
+            if limit:
+                for seat in seats:
+                    seat.look(last=True)
+                return limit
 
     def _close(self, seats: Sequence[Seat], trouble: list[str], keep_log: bool) -> None:
         """Ends the pilots, then the clients, and the one that hosts last."""
@@ -842,7 +855,7 @@ def _here() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
-def _preparation(match: Match) -> float:
+def _usual_preparation(match: Match) -> float:
     return PREPARATION[0] + PREPARATION[1] * (len(match.seats) - 1)
 
 
@@ -854,7 +867,7 @@ def keep_tidy(orders: Iterable[str]) -> list[int]:
             (ports.add if order[0] == "+" else ports.discard)(int(order[1:]))
     left = [info for info in launcher.running() if info.port in ports] if ports else []
     for info in left:
-        launcher.stop(info)
+        launcher.stop(info, force=True)
     return [info.port for info in left]
 
 
@@ -879,7 +892,8 @@ def fly(kind: str, settings: dict[str, Any], client: GameClient, out: TextIO) ->
     if kind != "idle":
         crew.append(("reflexes", Reflexes(tools).run))
     if kind == "autopilot":
-        autopilot = Autopilot(tools, float(settings.get("fierceness", 0.5)), settings.get("seed"))
+        more: dict[str, Any] = {"use_habits": bool(settings["habits"])} if settings.get("habits") is not None else {}       # Older versions know nothing of it
+        autopilot = Autopilot(tools, float(settings.get("fierceness", 0.5)), settings.get("seed"), **more)
         if settings.get("doctrine"):
             from .doctrine import Doctrine
             autopilot.doctrine = Doctrine.of(settings["doctrine"])
@@ -1191,6 +1205,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("kind", choices=[kind for kind in SETTINGS if kind != "computer"])
     c.add_argument("--fierceness", type=float, default=0.5, help="0 waits to be attacked, 1 strikes at once")
     c.add_argument("--seed", type=int, help="for what the rules leave to chance")
+    c.add_argument("--habits", type=int, choices=(0, 1), help="whether it may use what is known about the game's own computer players")
     c.add_argument("--doctrine", type=json.loads, metavar="JSON", help='standing orders, such as {"release": "when_attacked"}')
     commands.add_parser("janitor")                          # Not for people
     return parser
@@ -1271,6 +1286,8 @@ def _run(arguments: argparse.Namespace) -> int:
 
 def main(words: Sequence[str] | None = None) -> int:
     arguments = build_parser().parse_args(words)
+    if arguments.command != "pilot":                        # A pilot has UTF-8 from the arena, and may run inside an older version of the package, which does not have this
+        launcher.take_every_letter()
     try:
         if arguments.command == "janitor":
             keep_tidy(sys.stdin)

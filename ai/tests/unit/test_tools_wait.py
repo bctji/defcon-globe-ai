@@ -312,3 +312,34 @@ def test_questions_cost_no_time(monkeypatch: pytest.MonkeyPatch) -> None:
     tool.function(orders=2)
     assert asked == [("can_place", 0)] * 3 + [("place", 1)] * 2 and game.speed == 0
     assert "request" not in vars(game), "and nothing is left behind"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The dead hand and whoever waits
+
+
+def test_whoever_waits_is_there() -> None:
+    """A commander with an armed dead hand asked whether wait(500) counts as silence. It did, and the hand would have struck while he waited for news."""
+    game = Game((1010.0, "city_hit", {"team": 0, "by": 1, "city": "Paris", "deaths": 100_000}))
+    tools = sit(game, mode="full")
+    by_name = {tool.name: tool for tool in all_tools(tools.cockpit, match_tools=tools)}
+    by_name["command"].call({"dead_hand": "armed", "release": "hold"})
+    for name in ("first_exchange_over", "nobody_fires"):
+        tools.cockpit.told(name)
+    heard: list[float] = []
+    tools.cockpit.heard = lambda: heard.append(game.time)               # type: ignore[method-assign]
+    text = by_name["wait"].call({"seconds": 1200}).text
+    assert text.startswith("1200 game seconds have passed.") and "dead hand" not in text.split("\n")[0]
+    gaps = [later - earlier for earlier, later in zip(heard, heard[1:])]
+    assert heard[-1] == game.time and max(gaps) < 300, "the clock of the hand never runs for five minutes while he waits, and begins anew with the answer"
+
+
+def test_the_orders_at_the_start_are_in_the_description() -> None:
+    tool = next(tool for tool in all_tools(Cockpit(may_start=False)) if tool.name == "command")
+    assert "At the start: release=at_once, aim=both, mirv=at_once, doomsday=reserve, silos=defend, " in tool.description
+
+
+def test_nothing_is_said_twice_in_an_order() -> None:
+    tools = sit(Game())
+    command = next(tool for tool in all_tools(tools.cockpit, match_tools=tools) if tool.name == "command")
+    assert "dead_hand=armed (new): If nuclear weapons have hit our land" in command.call({"dead_hand": "armed"}).text

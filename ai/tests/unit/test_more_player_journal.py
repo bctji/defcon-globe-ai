@@ -67,7 +67,7 @@ def test_a_match_that_was_cut_off_in_the_middle_of_a_letter_can_be_told(tmp_path
 
 @pytest.mark.skipif(not os.path.exists("/dev/full"), reason="only Linux has a disk that is always full")
 @defect("player/journal.py:92-126", "what cannot be written ends the match with a traceback. Then `close` fails as well, so that `main` does not get to leave the "
-                                    "match and to stop the game client", raises=OSError)
+                                    "match and to stop the game client", raises=OSError, at=("journal.write(", "journal.close("))
 def test_a_full_disk_does_not_end_the_match(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """After two hours, and for a host it is everybody's match. The story can still be told on the terminal."""
     monkeypatch.setattr(journals.time, "strftime", lambda pattern: "20261225-120000")
@@ -101,7 +101,7 @@ def test_a_key_that_begins_like_another_is_taken_out_whole() -> None:
     assert redact("401: tester:not-a-password is wrong", [Secret("tester"), Secret("tester:not-a-password")]) == "401: [key] is wrong"
 
 
-@defect("player/keys.py:95", "whoever ends the question for the key with Ctrl+D instead of a key gets a traceback", raises=EOFError)
+@defect("player/keys.py:95", "whoever ends the question for the key with Ctrl+D instead of a key gets a traceback", raises=EOFError, at="--ask-key")
 def test_whoever_types_no_key_hears_that_there_is_none(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     def ended(prompt: str) -> str:
         raise EOFError

@@ -47,6 +47,8 @@ in one state at a time. Distances are degrees of the globe (one is 111 km), time
 - They see: radar station 40 degrees, airbase and carrier 15, silo, battleship and bomber 10, fighter 6.
 - Each hit on a silo burns half of what is left of its 20 missiles, and the fifth destroys it. An airbase dies from the second hit, a
   radar station from the first. One missile hits all ships and buildings within 2 degrees.
+- What gunfire shoots down explodes, missiles too. Within 0.6 degrees that kills up to 15% of a city, hurts a silo as much as a hit, and
+  destroys ships and aircraft. So ships are lost "to your own fire", and people die before DEFCON 1.
 - Ships sail in fleets of up to six. A fleet moves as one, and only through water. When its submarines come up to fire, it stops. No ship can
   enter the Mediterranean, Black Sea, Baltic, North Sea, Gulf of Mexico, Hudson Bay, Red Sea, Persian Gulf, Yellow Sea or Sea of Japan.
 - A bomber cannot prepare its missile before DEFCON 1 by waiting somewhere. Sent at a city from its base, it may start earlier, as long as it

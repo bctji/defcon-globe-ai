@@ -66,7 +66,7 @@ def test_our_files_have_a_folder_of_their_own_on_every_system(computer: Path, mo
     assert launcher.home() == computer / "mine"
 
 
-@defect("launcher.py:55-56", "no shell spells out ~ in the configuration of an MCP client, and unlike DEFCON_HEADLESS, DEFCON_GAME and DEFCON_DATA this one is taken as "
+@defect("launcher.py:57-58", "no shell spells out ~ in the configuration of an MCP client, and unlike DEFCON_HEADLESS, DEFCON_GAME and DEFCON_DATA this one is taken as "
                              "it is. A folder with the name ~ is made wherever a program happens to run, and none finds the clients and seats of another")
 def test_the_place_of_our_files_can_be_named_with_a_tilde(computer: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("HOME", "USERPROFILE"):
@@ -124,7 +124,7 @@ def test_a_client_that_is_only_linked_into_the_path_belongs_to_the_folder_that_i
 
 
 @posix
-@defect("launcher.py:391-394", "the game is looked for next to the headless client as `defcon`, which is also the name of our own command. Where both lie in one folder, "
+@defect("launcher.py:412-415", "the game is looked for next to the headless client as `defcon`, which is also the name of our own command. Where both lie in one folder, "
                                "/usr/local/bin or that of a virtual environment, we start ourselves: `defcon client start --eyes` ends with the usage of our own command "
                                "line, the doctor finds a game that can draw, and `defcon doctor --mcp` writes ourselves down as DEFCON_GAME")
 def test_our_own_command_is_not_taken_for_the_game(computer: Path) -> None:
@@ -135,7 +135,7 @@ def test_our_own_command_is_not_taken_for_the_game(computer: Path) -> None:
 
 
 @pytest.mark.parametrize("port", [65536, 503000, -5030])
-@defect("launcher.py:424-431", "a number that is no port ends `defcon client start --port` in a traceback", raises=OverflowError)
+@defect("launcher.py:445-452", "a number that is no port ends `defcon client start --port` in a traceback", raises=OverflowError)
 def test_a_number_that_is_no_port_is_refused_in_words(port: int, computer: Path) -> None:
     with pytest.raises((LaunchFailure, ValueError), match=str(port)):
         launcher.start(program=str(install(computer / "client.py")), port=port, eyes=False)

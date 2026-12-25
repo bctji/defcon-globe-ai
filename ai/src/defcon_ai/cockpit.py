@@ -7,23 +7,29 @@ match when it is asked to, or when the model cannot.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import functools
+import os
 import threading
+import time
 from collections import deque
 from pathlib import Path
-from typing import Any, Literal, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Literal, Mapping, NoReturn, Sequence
 
 from . import launcher, session
 from .autopilot import Autopilot, Reflexes
 from .board import Board
 from .client import GameClient
 from .doctrine import Doctrine, Moment, moment
-from .errors import DefconError
+from .errors import ConnectionLost, DefconError, NotReachable
 from .logbook import Logbook, name_of
 from .models import Status
 from .toolbox import Toolbox
 from .tooling import Outcome, Tool, ToolFailure, description, parameters
+
+if TYPE_CHECKING:
+    from .pace import Pace
 
 GAME_TOOLS = ("situation", "look", "options", "place", "order", "strike", "diplomacy", "chat", "set_speed")
 LOOKING = ("situation", "look", "options")
@@ -38,6 +44,30 @@ MODES: dict[str, str] = {
 def _changed(before: Doctrine, after: Doctrine) -> dict[str, Any]:
     """The orders that differ, with what they are now."""
     return {key: value for key, value in after.to_dict().items() if value != getattr(before, key)}
+
+
+class ClientEnded(DefconError):
+    """The game client that this seat played in has ended, and with it the match."""
+
+    code = "client_ended"
+
+    def __init__(self, info: launcher.ClientInfo) -> None:
+        super().__init__(f"The game client that this match ran in has ended, and the match is gone with it (its last words are in {info.log}). "
+                         "To play on, host or join another match: a new client is started for it.")
+
+
+def _has_gone(client: GameClient, info: launcher.ClientInfo) -> bool:
+    """Whether the process of this client has ended. Its connections break a moment before that, so with a broken one it gets some time to end or to answer again. A busy
+    computer needs seconds to end a program."""
+    give_up = time.monotonic() + 5.0
+    while launcher._lives(info.pid, info.born):
+        if client.connected or time.monotonic() > give_up:
+            return False
+        try:
+            client.connect()
+        except DefconError:
+            time.sleep(0.02)
+    return True
 
 
 def _listed(names: Sequence[str]) -> str:
@@ -55,6 +85,7 @@ class Cockpit:
         self.allow_early_nukes, self.fierceness = allow_early_nukes, fierceness
         self.mode: Mode = mode
         self.doctrine: Doctrine | None = None       # The standing orders for the autopilot. None: what it plays by when nobody says anything
+        self._led = False                           # Whether somebody who thinks leads this seat, see `led`
         self.logbook: Logbook | None = None         # Orders, what was done by hand and what the rules did. None until `keep_logbook`
         self._asked: set[str] = set()               # The moments of this match that a commander was told of already (doctrine.moment)
         self._orders: Doctrine | None = None        # What the autopilot played by when we last looked, to notice orders that it gave itself (the dead hand)
@@ -63,7 +94,14 @@ class Cockpit:
         self.started: launcher.ClientInfo | None = None     # The headless client, if we started it
         self.notes: deque[tuple[float, str]] = deque(maxlen=200)     # What happened by itself: game time and a sentence
         self.trouble: str | None = None             # Why the watch could not look at the game the last time
+        self.pace: Pace | None = None               # Who lets the match stand still while a model thinks. It says so itself (pace.py)
         self._client: GameClient | None = None
+        self._process: launcher.ClientInfo | None = None        # The client, if it was started on this computer by a program of this package and nobody has named it
+        self._entered = False                       # Whether the client is in a match, as far as we know
+        self._ended: launcher.ClientInfo | None = None          # The client that ended in the middle of our match, until somebody has another one
+        self._told_so = False                       # Somebody has heard of that
+        self._closed = False                        # Whoever still waits for an answer must not start another client
+        self._own_logbook = False                   # The logbook is the one that belongs to the client, and nobody has named a file
         self._phase: str | None = None              # What the watch saw last, to notice a match that begins
         self._time = 0.0
         self._board: Board | None = None
@@ -77,13 +115,75 @@ class Cockpit:
     # The game client
 
     def connect(self) -> GameClient:
-        """Connects at the first use, and starts a headless client if there is none and we may."""
+        """Connects at the first use, and starts a headless client if there is none and we may.
+
+        A client can end: it crashes, or somebody stops it. If it was in a match, whoever comes next is told so (`ClientEnded`), and whoever comes after him gets another
+        client. Only a client that was named is waited for: who has named it wants that one and no other."""
         with self.lock:
+            if self._has_ended() and not self._told_so:
+                self._tell()
             if self._client is None:
-                self._client, started = launcher.connect_or_start(self.address, self.program, self.may_start, self.player)
-                self.started = started or self.started
+                self._client, self.started = launcher.connect_or_start(self.address, self.program, self.may_start, self.player)
+                if not self.address and not os.environ.get("DEFCON_API"):
+                    self._process = self.started or next((info for info in launcher.running() if info.port == self._client.port), None)
+                if self._process is not None:
+                    self._look_after(self._client, self._process)
+                self._ended, self._closed = None, False
                 self._renew()
+                if self.logbook is not None:                # There is one book for each client, and each has its own folder of recordings
+                    self.keep_logbook(None if self._own_logbook else self.logbook.path)
             return self._client
+
+    def _look_after(self, client: GameClient, info: launcher.ClientInfo) -> None:
+        """Has every request say at once when the process has ended. Otherwise it would knock at the door for a quarter of a minute, with everybody waiting behind it, and then
+        advise to start a client. If the client was in no match nothing is lost, and the next client does what was asked for. This is done to the object, because the
+        launcher has several kinds of them."""
+        def saying_so(name: str) -> Callable[..., Any]:
+            method = getattr(client, name)
+
+            @functools.wraps(method)
+            def call(*arguments: Any, **options: Any) -> Any:
+                try:
+                    return method(*arguments, **options)
+                except (ConnectionLost, NotReachable):
+                    if self._closed or arguments[:1] == ("quit",) or not _has_gone(client, info):
+                        raise
+                    if self._entered if self._process is info else self._ended is info:
+                        raise ClientEnded(info) from None
+                return getattr(self.connect(), name)(*arguments, **options)
+
+            return call
+
+        client.reconnect_for = 1.0
+        client.request = saying_so("request")               # type: ignore[method-assign]
+        client.wait = saying_so("wait")                     # type: ignore[method-assign]
+
+    def _has_ended(self) -> bool:
+        """Notices that our client is no more, and forgets it. True if a match has gone down with it, until somebody has another client."""
+        gone = self._process
+        if gone is not None and self._client is not None and _has_gone(self._client, gone):
+            self._client.close()
+            if self.started is not None:
+                with contextlib.suppress(DefconError):      # Tidies up. Whoever has its port by now is left alone
+                    launcher.stop(self.started)
+            self._client = self.started = self._process = None
+            if self._entered:
+                self._ended, self._told_so = gone, False
+                self.notes.append((self._time, ClientEnded(gone).message))
+            self._entered, self._phase, self._time = False, None, 0.0
+        return self._ended is not None
+
+    def _tell(self) -> NoReturn:
+        assert self._ended is not None
+        self._told_so = not isinstance(threading.current_thread(), threading.Timer)         # A timer has nobody to pass it on to
+        raise ClientEnded(self._ended)
+
+    def _need_the_match(self) -> None:
+        """For all that belongs to a match and not only to a client: when it is gone there is none of that to be had, however often somebody asks."""
+        with self.lock:
+            if self._has_ended():
+                self._tell()
+            self.connect()
 
     def _renew(self) -> None:
         """A new match begins, so everything that remembers the last one is made anew: the board with its tracks and events, the reports
@@ -96,6 +196,7 @@ class Cockpit:
         self._toolbox.pictures = pictures
         self._reflexes = Reflexes(self._toolbox)
         self._autopilot = Autopilot(self._toolbox, self.fierceness)
+        self._autopilot.commanded = self._led
         self._asked = set()
         if self.logbook is not None:
             self.logbook.new_match()
@@ -108,7 +209,25 @@ class Cockpit:
 
     @property
     def connected(self) -> bool:
-        return self._client is not None
+        """Whether there is a client. One that we had started and that has ended is none any more."""
+        with self.lock:
+            self._has_ended()
+            return self._client is not None
+
+    @property
+    def led(self) -> bool:
+        """Whether somebody who thinks leads this seat: a language model that commands, a person with a plan. The rules then build nothing at
+        the start of a match until he has said something (which `heard` tells them), for two minutes of the game at the longest, so that his
+        first orders, whom to hit first and where the fleets go, still decide where things are built (the moment `before_placing`). Without
+        it they build at once. It holds for every match of this seat until it is set back."""
+        return self._led
+
+    @led.setter
+    def led(self, yes: bool) -> None:
+        with self.lock:
+            self._led = bool(yes)
+            if self._autopilot is not None:
+                self._autopilot.commanded = self._led
 
     @property
     def client(self) -> GameClient:
@@ -116,29 +235,35 @@ class Cockpit:
 
     @property
     def board(self) -> Board:
-        self.connect()
+        self._need_the_match()
         assert self._board is not None
         return self._board
 
     @property
     def toolbox(self) -> Toolbox:
-        self.connect()
+        self._need_the_match()
         assert self._toolbox is not None
         return self._toolbox
 
     @property
     def autopilot(self) -> Autopilot:
-        self.connect()
+        self._need_the_match()
         assert self._autopilot is not None
         return self._autopilot
 
     def close(self) -> None:
-        """Lets go of the game. A headless client that was started here is stopped, with the match that it is in."""
+        """Lets go of the game. A headless client that was started here is stopped, with the match that it is in. In any other the match goes on without us, also if it stood
+        still for us: nobody else could know why it does, and it would for ever."""
         self.stop_watch()
+        self._closed = True
         with self.lock:
             if self._client is not None:
+                if self.pace is not None and self.started is None and self._client.connected:
+                    self._client.timeout = min(self._client.timeout, 3.0)           # Whoever wants to leave does not wait for a game that hangs
+                    with contextlib.suppress(DefconError):
+                        self.pace.leave()
                 self._client.close()
-                self._client = None
+                self._client = self._process = None
             if self.started is not None:
                 launcher.stop(self.started)
                 self.started = None
@@ -163,17 +288,26 @@ class Cockpit:
     def host(self, name: str | None = None, password: str | None = None, computer_players: int = 0, options: dict[str, Any] | None = None,
              max_teams: int | None = None) -> tuple[Status, int]:
         with self.lock:
+            self._forget_the_last_one()
             result = session.host(self.client, name, password, computer_players, options, max_teams)
+            self._entered = True
             self._renew()
         self.watch()
         return result
 
     def join(self, address: str, password: str | None = None, timeout: float = 30.0) -> Status:
         with self.lock:
+            self._forget_the_last_one()
             status = session.join(self.client, address, password, timeout)
+            self._entered = True
             self._renew()
         self.watch()
         return status
+
+    def _forget_the_last_one(self) -> None:
+        """Whoever wants another match, or none, has no use for the news that the client with the last one has ended."""
+        self._has_ended()
+        self._ended = None
 
     def take_seat(self, name: str | None = None, territories: Sequence[str] = (), alliance: int | None = None, ready: bool | None = None) -> list[str]:
         with self.lock:
@@ -184,6 +318,7 @@ class Cockpit:
         self.stop_watch()
         try:
             with self.lock:
+                self._forget_the_last_one()
                 if self._client is None:
                     return
                 if self.client.status().phase != "idle":
@@ -192,7 +327,7 @@ class Cockpit:
                 self.notes.clear()
                 # We know that this match is behind us, whatever the watch saw last. Otherwise the lobby of the next one, which somebody opens
                 # in the window of the game, would look like a part of this one, and the rules would wait for as long as this one took
-                self._phase, self._time = "idle", 0.0
+                self._phase, self._time, self._entered = "idle", 0.0, False
         except DefconError:
             if watched:                 # The match is not ours to leave, or the game did not answer: it goes on, and so do the reflexes
                 self.watch()
@@ -209,7 +344,8 @@ class Cockpit:
         """
         with self.lock:
             board, autopilot = self.board, self.autopilot
-            before = autopilot.doctrine                     # Not what was ordered last: the dead hand may have given orders of its own since
+            self.heard()                                    # First of all: if the dead hand has struck in his place, his own orders are in force again
+            before = autopilot.doctrine
             orders = before.changed(update)
             gone = []
             if board.status.phase in ("playing", "finished"):
@@ -222,7 +358,6 @@ class Cockpit:
                         raise ToolFailure(f"I know nothing called {name}. Use the short names of the report: teams such as t1, cities such as c31, buildings such as e210.")
                     gone.append(name)
             self.doctrine = autopilot.doctrine = self._orders = orders
-            self.heard()
             if self.logbook is not None:
                 self.logbook.order(board, _changed(before, orders), orders, by)
             text = orders.describe(self._name)
@@ -236,8 +371,25 @@ class Cockpit:
         strikes back when our land is hit and nothing is heard from the commander for five minutes of the game (doctrine.py). `command` and the tools
         of `tools` say it by themselves; whoever speaks with the commander in another way calls this."""
         with self.lock:
-            if self._autopilot is not None and self._board is not None:
-                self._autopilot.heard = self._board.time
+            autopilot, board = self._autopilot, self._board
+            if autopilot is None or board is None:
+                return
+            if autopilot.dead_hand_fired is not None:
+                # The dead hand acts only for a commander who is not there. Now he is: his own orders are in force again, what waits to be
+                # fired against them is taken back, and he is told what has left meanwhile. Asked again six times with the question of a real
+                # match, a small model stopped a strike that it did not want once when it was only told of it, and six times when its own
+                # orders were in force again
+                before = autopilot.doctrine
+                told = autopilot.back()
+                orders = autopilot.doctrine
+                if orders != before:
+                    self._orders = orders
+                    if self.logbook is not None:
+                        self.logbook.order(board, _changed(before, orders), orders, "commander, back")
+                self.notes.extend((board.time, text) for text in told)
+                if told and self.logbook is not None:
+                    self.logbook.acts(board, told, orders)
+            autopilot.heard = board.time
 
     def _name(self, short: str) -> str:
         """A short name with what it stands for: "c31 Moscow", "t2 Red Star", "e210 silo". The short name alone if the board does not know it."""
@@ -263,6 +415,7 @@ class Cockpit:
         """From now on, orders, what is done by hand and what the rules do are written down (logbook.py). Without a path: in the folder `seats` of
         this package's home, one file for each game client, to which every match of the seat is added."""
         with self.lock:
+            self._own_logbook = path is None
             if path is None:
                 path = launcher.home() / "seats" / f"logbook-{self.client.port}.jsonl"
             self.logbook = Logbook(path, self.started.replays if self.started else None)
@@ -278,7 +431,7 @@ class Cockpit:
         with self.lock:
             board = self.board
             phase, before, earlier = board.refresh().phase, self._phase, self._time
-            self._phase, self._time = phase, board.time
+            self._phase, self._time, self._entered = phase, board.time, phase != "idle"
             # A match that was not entered through `host` or `join`: the person at the game's own window opened it. Never between the lobby and
             # the first minute, when whoever plays in this seat has the board in hand already
             entered = phase in ("lobby", "playing") and before in ("idle", "connecting", "finished") or phase == "lobby" and before == "playing"
@@ -324,6 +477,11 @@ class Cockpit:
 
     def _keep_watch(self, stop: threading.Event) -> None:
         while not stop.wait(self.interval):
+            with self.lock:
+                had_one = self._client is not None
+                if self._has_ended() or had_one and self._client is None:           # Nobody hears the watch, so this does not count as told. And it starts no other client
+                    self.trouble = ClientEnded(self._ended).message if self._ended else "The game client has ended."
+                    return
             try:
                 self.tick()
                 self.trouble = None

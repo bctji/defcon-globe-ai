@@ -237,7 +237,7 @@ def test_a_port_that_was_just_given_back_can_be_asked_for_again(game: Game) -> N
 
 
 @pytest.mark.parametrize("wish, folder", [("my replays", "work/my replays"), ("~/my replays", "me/my replays")], ids=["from the current folder", "with a tilde"])
-@defect("launcher.py:532", "DEFCON_REPLAYS is passed on as it is, and the game goes to the folder of its data before it looks. With a path that begins in our current "
+@defect("launcher.py:555", "DEFCON_REPLAYS is passed on as it is, and the game goes to the folder of its data before it looks. With a path that begins in our current "
                            "folder, or with ~, we make one folder and the game looks for another: the recordings lie where nobody looks for them, or there are none")
 def test_the_game_records_in_the_folder_that_we_have_made_for_it(wish: str, folder: str, game: Game, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     place = tmp_path.resolve()
@@ -272,8 +272,8 @@ def test_the_end_of_the_log_says_why_a_client_did_not_start(tmp_path: Path) -> N
     assert failure.value.message.endswith("It said: loading part 6 / loading part 7 / loading part 8 / There is no data folder here")
 
 
-@defect("launcher.py:543-559", "only the end of its time ends a client that does not answer yet. When its start is broken off (Ctrl+C, a program that is told to end), it "
-                               "runs on in the background, at the usual port and in no list: `defcon client stop --all` says that there is none", raises=pytest.fail.Exception)
+@defect("launcher.py:568-584", "only the end of its time ends a client that does not answer yet. When its start is broken off (Ctrl+C, a program that is told to end), it "
+                               "runs on in the background, at the usual port and in no list: `defcon client stop --all` says that there is none", raises=pytest.fail.Exception, at="the client still runs")
 def test_a_start_that_is_broken_off_leaves_no_client_behind(silent: str, processes: Processes, monkeypatch: pytest.MonkeyPatch) -> None:
     clock = Clock()
 
@@ -290,7 +290,7 @@ def test_a_start_that_is_broken_off_leaves_no_client_behind(silent: str, process
         pytest.fail("the client still runs")
 
 
-@defect("launcher.py:524-536", "`sit` goes on where nothing can be written, because it is better to play than not. The start of a client ends in a traceback there, and a "
+@defect("launcher.py:547-559", "`sit` goes on where nothing can be written, because it is better to play than not. The start of a client ends in a traceback there, and a "
                                "model reads that it is a mistake in defcon-mcp", raises=OSError)
 def test_where_nothing_can_be_written_a_client_starts_or_the_reason_is_told(game: Game, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "in the way").write_text("", encoding="utf-8")
@@ -343,8 +343,8 @@ def test_a_client_that_still_writes_its_recording_is_left_to_it(server: Serve, t
     assert game.asked("quit") and recording.is_file() and recording.read_text("utf-8") == "complete"
 
 
-@defect("cli.py:590-605, launcher.py:612-619", "`running` leaves out a client of ours that does not answer, and `defcon client stop` knows no other list. So the one that "
-                                               "needs it most, a client that hangs, cannot be stopped: No client is running that was started here", raises=pytest.fail.Exception)
+@defect("cli.py:632-647, launcher.py:637-644", "`running` leaves out a client of ours that does not answer, and `defcon client stop` knows no other list. So the one that "
+                                               "needs it most, a client that hangs, cannot be stopped: No client is running that was started here", raises=pytest.fail.Exception, at="It still runs")
 def test_a_client_of_ours_that_hangs_can_be_stopped(silent: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     client = subprocess.Popen([sys.executable, silent])
     info = register(launcher.DEFAULT_PORT, client.pid)
@@ -356,7 +356,7 @@ def test_a_client_of_ours_that_hangs_can_be_stopped(silent: str, monkeypatch: py
         pytest.fail(f"It still runs, and the answer was: {capsys.readouterr().out.strip()}")
 
 
-@defect("launcher.py:653", "the file in the register is named by the port alone, and `stop` deletes it even if a new client has written it since. That one runs on, "
+@defect("launcher.py:678", "the file in the register is named by the port alone, and `stop` deletes it even if a new client has written it since. That one runs on, "
                            "and is in no list")
 def test_whoever_has_the_port_by_now_stays_in_the_register(server: Serve) -> None:
     game = server("lobby", "idle", port=launcher.DEFAULT_PORT)
@@ -365,7 +365,7 @@ def test_whoever_has_the_port_by_now_stays_in_the_register(server: Serve) -> Non
     assert not game.asked("quit") and launcher.running() == [new]
 
 
-@defect("launcher.py:609", "the file of an earlier version does not say when its process began, and then nobody looks whether that process is there at all: whoever "
+@defect("launcher.py:634", "the file of an earlier version does not say when its process began, and then nobody looks whether that process is there at all: whoever "
                            "answers at its port by now counts as started here. `defcon client stop` ends his game, and a program that may only visit may leave his match")
 def test_an_old_file_does_not_make_the_game_of_somebody_else_ours(server: Serve, home: Path) -> None:
     game = server("match", "defcon3_scouting", port=launcher.DEFAULT_PORT)
@@ -377,7 +377,7 @@ def test_an_old_file_does_not_make_the_game_of_somebody_else_ours(server: Serve,
 
 @posix
 @pytest.mark.skipif(not hasattr(os, "waitid"), reason="here nobody can wait for a process without taking notice of its end")
-@defect("launcher.py:640-652", "where there is no /proc (macOS), a client of ours that has ended counts as living until somebody takes notice of its end, and `stop` does "
+@defect("launcher.py:665-677", "where there is no /proc (macOS), a client of ours that has ended counts as living until somebody takes notice of its end, and `stop` does "
                                "that only after it has waited for it: 15 seconds for every program that closes its client, and at last SIGTERM for nobody")
 def test_a_client_that_has_ended_is_not_waited_for_where_there_is_no_proc(monkeypatch: pytest.MonkeyPatch) -> None:
     read, clock = Path.read_text, Clock()
@@ -442,7 +442,7 @@ def test_a_game_that_does_not_talk_to_us_keeps_nobody_from_playing(server: Serve
 
 
 @pytest.mark.parametrize("token, protocol, reason", [("somebody else's", 1, "token"), (None, 2, "version")], ids=["it wants a token", "it is of another version"])
-@defect("launcher.py:740-751", "what is wrong with the client at the usual port is thrown away. Whoever may not start one reads `All game clients that run here are "
+@defect("launcher.py:774-785", "what is wrong with the client at the usual port is thrown away. Whoever may not start one reads `All game clients that run here are "
                                "taken: .`, and nobody is in the list")
 def test_whoever_gets_no_client_hears_what_is_wrong_with_the_one_that_is_there(token: str | None, protocol: int, reason: str, server: Serve) -> None:
     game = server("lobby", "idle", port=launcher.DEFAULT_PORT, token=token)
@@ -452,7 +452,7 @@ def test_whoever_gets_no_client_hears_what_is_wrong_with_the_one_that_is_there(t
     assert reason in said and "are taken" not in said
 
 
-@defect("launcher.py:745-747", "a second program is kept from the game with its window open by the words for a headless client: it was not started here, and to play in "
+@defect("launcher.py:779-781", "a second program is kept from the game with its window open by the words for a headless client: it was not started here, and to play in "
                                "it, name it. Whoever does that plays in one seat with the first program, and each gives the other's units orders")
 def test_a_second_program_hears_that_somebody_plays_in_the_open_game_already(server: Serve) -> None:
     game = with_its_window_open(server)

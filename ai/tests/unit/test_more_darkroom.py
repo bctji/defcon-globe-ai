@@ -24,6 +24,7 @@ from defcon_ai.storybook import Album, Side
 from defcon_ai.tape import Recording, Tape
 
 NOTES = {"defcon": "marker,defcon", "launch": "marker,launch", "hit": "marker,hit", "impact": "Object_nuke,Detonate", "sunk": "Blast,KillSea"}
+SHOOTERS = {"silo": "Object_silo", "sub": "Object_sub"}        # They are noted beside what they launch
 PLACE = {place.name: place for place in PLACES}
 
 
@@ -60,7 +61,9 @@ class Theatre:
                 number, now = number + 1, begins + 10 * numbers["speed"] * step / fps
                 seen = {**numbers, "tick": now, "second": step + 1, "settings": self.settings[-1], "hit": hits[int(rank) - 1]._asdict() if rank else None}
                 (output / f"frame_{number:06}.png").write_bytes(picture(width, height, (250, 130, 20) if numbers.get("azimuth") == 180 else (0, 0, 60), seen))
-                rows += [f"{number},{NOTES[deed.what]},{deed.lon},{deed.lat},{deed.value}" for deed in self.deeds if last < deed.tick <= now + 1e-6]
+                for deed in (deed for deed in self.deeds if last < deed.tick <= now + 1e-6):
+                    rows += [f"{number},{SHOOTERS[deed.by]},LaunchNuke,{deed.lon},{deed.lat},0"] if deed.by else []
+                    rows.append(f"{number},{NOTES[deed.what]},{deed.lon},{deed.lat},{deed.value}")
                 last = now
         (output / "sounds.csv").write_text("\n".join(rows) + "\n")
         (output / "film.txt").write_text(f"match at tick {self.START}\n")
@@ -106,7 +109,7 @@ def printed(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SimpleNamespac
     """The album of a match that nobody has watched, under the sky of another night. Moscow and New York are hit in the same second."""
     folder = tmp_path_factory.mktemp("darkroom")
     hits = [(1000, "Moscow", 1.5e7), (1000, "New York", 8e6), (1010, "Moscow", 7e6), (1100, "Cairo", 7.5e6), (1300, "Tokyo", 5e6)]
-    more = [Deed(400, "sunk", -30.0, 45.0), Deed(410, "sunk", -31.0, 46.0), *(Deed(961, "launch", lon, 51.0) for lon in (8.5, 10.0, 11.5))]
+    more = [Deed(400, "sunk", -30.0, 45.0), Deed(410, "sunk", -31.0, 46.0), *(Deed(961, "launch", lon, 51.0, by="silo") for lon in (8.5, 10.0, 11.5))]
     with pytest.MonkeyPatch.context() as patch:
         theatre = Theatre(folder, patch, war(hits, more).deeds)
         before = {file: file.read_bytes() for file in theatre.game.rglob("*") if file.is_file()}
@@ -153,7 +156,7 @@ def test_printing_leaves_the_game_and_its_archive_alone(printed: SimpleNamespace
     assert list((printed.folder / "home" / "darkroom").iterdir()) == [], "the proofs are thrown away"
 
 
-@defect("darkroom.py:185", "the events of our own losses (`lost`) name no team, because they are always ours. They are passed over, so that only the others seem to lose ships")
+@defect("darkroom.py:207", "the events of our own losses (`lost`) name no team, because they are always ours. They are passed over, so that only the others seem to lose ships")
 def test_our_own_ships_are_mourned_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The events are those of the tape `match`, where two carriers of ours went down for one of theirs."""
     lost = [Event("lost", 124, 739.5, {"id": 75, "type": "carrier", "lon": -43.43, "lat": 39.08, "fleet": 5, "by": 1}),
@@ -205,9 +208,9 @@ def test_the_quiet_minute_is_before_the_first_missile_and_silos_are_no_submarine
 def test_the_full_sky_is_seen_from_where_the_missiles_are() -> None:
     """Twenty rise from the North Pacific. If there were none the camera would look at the Sahara."""
     pacific = War(Recording(Path("war.dcrec"), start_tick=16, ticks=3016, game_time=6000.0), [Deed(930 + n, "launch", -150.0 + n, 40.0) for n in range(20)])
-    for kind in ("sky", "arcs"):
+    for kind, words in (("sky", "About 20 missiles are in the air"), ("arcs", "The same moment from the side")):
         scene = scene_of(kind, Chronicle(pacific, PLACES))
-        assert geo.distance(scene.lon, scene.lat, -140.5, 40.0) < 5 and scene.caption.startswith("About 20 missiles are in the air")
+        assert geo.distance(scene.lon, scene.lat, -140.5, 40.0) < 5 and scene.caption.startswith(words)
 
 
 @pytest.mark.parametrize("finished, title, words", [(True, "The end of the match", "The match is over."), (False, "Here the recording ends", "The match was not over yet.")])
@@ -232,7 +235,7 @@ def test_the_last_picture_is_of_the_end_and_not_of_what_was_recorded_after_it() 
     assert {scene.kind: scene.tick for scene in plan(Chronicle(over, PLACES)) if scene.kind in ("end", "fallout")} == {"end": 3015, "fallout": 3015}
 
 
-@defect("darkroom.py:219, 256, 265", "nothing holds the moments of the scenes against the length of the recording. The film camera is sent to a moment that was never played, "
+@defect("darkroom.py:244, 281, 291", "nothing holds the moments of the scenes against the length of the recording. The film camera is sent to a moment that was never played, "
                                      "and the caption tells of one after the end")
 @pytest.mark.parametrize("ticks, seconds, launches", [(100, 200.0, []), (904, 1808.0, [900, 901, 902])])
 def test_no_picture_is_of_a_moment_after_the_end(ticks: int, seconds: float, launches: list[int]) -> None:
@@ -241,7 +244,7 @@ def test_no_picture_is_of_a_moment_after_the_end(ticks: int, seconds: float, lau
     assert [(scene.title, scene.tick, scene.time) for scene in plan(Chronicle(short, PLACES)) if scene.tick > 16 + ticks or scene.time > seconds] == []
 
 
-@defect("darkroom.py:251-256", "the survey of a long match goes in large steps (`War.step`), and a launch may have been half a step before or after the tick that it gives. Four "
+@defect("darkroom.py:276-281", "the survey of a long match goes in large steps (`War.step`), and a launch may have been half a step before or after the tick that it gives. Four "
                                "ticks before that the missile can be in the air already, and eight ticks after it the silo can still be closed")
 def test_the_first_launch_is_between_the_quiet_minute_and_its_picture_in_a_long_match_too() -> None:
     """A match of an hour at the table has 36,000 ticks, and a survey goes through it in steps of 23."""
@@ -250,7 +253,7 @@ def test_the_first_launch_is_between_the_quiet_minute_and_its_picture_in_a_long_
     assert ticks["quiet"] < 20000 - 11 and ticks["launch"] > 20000 + 11
 
 
-@defect("darkroom.py:288-290", "the minute begins when the film says so, but its hits are counted in the diary, which has them at its own times. Where the two do not agree about "
+@defect("darkroom.py:314-316", "the minute begins when the film says so, but its hits are counted in the diary, which has them at its own times. Where the two do not agree about "
                                "a hit (the film counts the dead of the next city, too), the first and worst one falls out")
 def test_the_worst_minute_has_its_first_hit_in_it() -> None:
     """By the diary 13.9 million die at 1966 s. The film says 15.0 million, two seconds later."""
@@ -259,14 +262,13 @@ def test_the_worst_minute_has_its_first_hit_in_it() -> None:
     assert scene_of("minute", Chronicle(war(HITS), PLACES, SIDES, diary)).caption == "Within one minute cities are hit 4 times, and 31.2 million people die."
 
 
-@defect("darkroom.py:291", "a match with a single hit has the caption: cities are hit 1 times")
+@defect("darkroom.py:317", "a match with a single hit has the caption: cities are hit 1 times")
 def test_a_single_hit_is_told_in_plain_words() -> None:
     assert "1 times" not in scene_of("minute", Chronicle(war(HITS[:1]), PLACES)).caption
 
 
-@defect("darkroom.py:233-240, 264-268", "the place is named after the middle between the ships, which can be on land although none of them is: ships fight in Florida")
 @pytest.mark.parametrize("what, kind", [("sunk", "fight"), ("launch", "salvo")])
 def test_ships_and_submarines_are_at_sea(what: str, kind: str) -> None:
-    around_florida = [Deed(950, what, -84.5, 27.0), Deed(951, what, -79.0, 28.0), Deed(952, what, -80.0, 24.0)]
+    around_florida = [Deed(950 + number, what, *place, by="sub") for number, place in enumerate([(-84.5, 27.0), (-79.0, 28.0), (-80.0, 24.0)])]
     scene = scene_of(kind, Chronicle(War(Recording(Path("war.dcrec"), start_tick=16, ticks=3016, game_time=6000.0), around_florida), PLACES))
-    assert "Florida" not in scene.title and "Florida" not in scene.caption
+    assert scene.title in ("The fight in the Caribbean Sea", "Submarines fire in the Caribbean Sea") and "Florida" not in scene.caption

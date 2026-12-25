@@ -17,6 +17,7 @@ import io
 import os
 import signal
 import sys
+import tempfile
 import time
 import urllib.parse
 from pathlib import Path
@@ -136,7 +137,10 @@ def make_model(arguments: argparse.Namespace) -> tuple[Model | None, list[Secret
     if provider == "replay":
         if not arguments.transcript:
             raise Misuse("--provider replay needs --transcript FILE.")
-        return journals.Replay(Path(arguments.transcript).expanduser()), known
+        try:
+            return journals.Replay(Path(arguments.transcript).expanduser()), known
+        except (OSError, UnicodeDecodeError) as error:
+            raise Misuse(f"I cannot read the transcript {arguments.transcript}: {why_not(error)}.") from None
 
     if provider == "anthropic":
         if arguments.base_url:
@@ -167,6 +171,25 @@ def make_model(arguments: argparse.Namespace) -> tuple[Model | None, list[Secret
     return model, [*known, key]
 
 
+def why_not(error: OSError | UnicodeDecodeError) -> str:
+    """Why a file cannot be read, in a few words."""
+    return "it is no text file. The transcripts of this program end in .jsonl" if isinstance(error, UnicodeDecodeError) else str(error.strerror or error)
+
+
+def folder_of(arguments: argparse.Namespace) -> Path | None:
+    """The folder for the log, made and tried before there is a match: a program that ends at its first line takes everybody's match with it."""
+    if arguments.no_log:
+        return None
+    folder = Path(arguments.log).expanduser() if arguments.log else launcher.home() / "matches"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=folder):
+            pass
+    except OSError as error:
+        raise Misuse(f"The log of the match cannot be written into {folder}: {why_not(error)}. Name another folder with --log, or write none with --no-log.") from None
+    return folder
+
+
 def get_ready(model: Model, say: Callable[[str], None]) -> None:
     """Asks whether key and model are fine, and has a server at home load the model, so that the match does not begin with waiting for it."""
     remark = model.check()
@@ -185,7 +208,7 @@ def profile_of(asked: str, model: Model | None) -> tuple[str, str]:
 
     A model at home commands, whatever its size: the rules do in milliseconds what it would need minutes for, and it does what they cannot, look and judge."""
     home = getattr(model, "at_home", False)
-    chosen = asked if asked != "auto" else "commander" if home else "full"
+    chosen = asked if asked != "auto" else getattr(model, "profile", None) or ("commander" if home else "full")        # Recorded answers are played as they were given
     if chosen != "full" or not home:
         return chosen, ""
     server, reads, writes = model.server, model.reads, model.writes             # type: ignore[union-attr]
@@ -332,8 +355,8 @@ def take_seat(cockpit: Cockpit, arguments: argparse.Namespace, name: str, say: C
         time.sleep(0.5)
 
 
-class Stopped(Exception):
-    """The system or the terminal asks this program to end."""
+class Stopped(BaseException):
+    """The system or the terminal asks this program to end. No `Exception`, so that nobody who keeps the match going after a mistake keeps it going after this."""
 
 
 def _heed_signals() -> None:
@@ -342,7 +365,7 @@ def _heed_signals() -> None:
         raise Stopped(signal.Signals(number).name)
 
     for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):      # The last one is what Windows makes of a closed console
-        if hasattr(signal, name):
+        if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) is not signal.SIG_IGN:      # Whoever starts us with `nohup` wants us to go on
             try:
                 signal.signal(getattr(signal, name), stop)
             except ValueError:                          # Not in the main thread: somebody else is in charge
@@ -350,20 +373,24 @@ def _heed_signals() -> None:
 
 
 def main(words: Sequence[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):             # A Windows code page has no place for every letter of a chat. A file gets all of them
-        if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(errors="replace") if stream.isatty() else stream.reconfigure(encoding="utf-8", errors="replace")
+    launcher.take_every_letter()
     arguments = build_parser().parse_args(words)
     if arguments.replay:
         try:
-            return 0 if journals.tell(Path(arguments.replay).expanduser(), sys.stdout) else 1
-        except OSError as error:
-            print(f"{arguments.replay}: {error.strerror}", file=sys.stderr)
-            return 1
+            if journals.tell(Path(arguments.replay).expanduser(), sys.stdout):
+                return 0
+            print(f"{arguments.replay}: there is no match in it.", file=sys.stderr)
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"{arguments.replay}: {why_not(error)}.", file=sys.stderr)
+        return 1
 
     def say(text: str) -> None:
         if not arguments.quiet:
-            print(text, file=sys.stderr, flush=True)
+            print(keys.redact(text, secrets), file=sys.stderr, flush=True)
+
+    def complain(text: str) -> None:
+        """What went wrong. A server may have repeated the key in its answer."""
+        print(keys.redact(f"defcon-player: {text}", secrets), file=sys.stderr)
 
     cockpit: Cockpit | None = None
     journal: journals.Journal | None = None
@@ -396,11 +423,11 @@ def main(words: Sequence[str] | None = None) -> int:
                             eyes_every=int(eyes) if eyes.isdigit() else 0 if eyes else 1 if profile == "commander" else 4,
                             turn_timeout=arguments.turn_timeout or (600.0 if getattr(model, "at_home", False) else 120.0),
                             context_limit=limit_of(arguments.context_limit, model), hands_over=hasattr(model, "ask"), orders=orders, picture=picture_of(arguments))
+        folder = folder_of(arguments)
         cockpit = Cockpit(arguments.api, may_start=not arguments.no_start, player=name, program="defcon-player", fierceness=arguments.fierceness)
         enter(cockpit, arguments, say, entered)
         take_seat(cockpit, arguments, name, say)
 
-        folder = None if arguments.no_log else Path(arguments.log).expanduser() if arguments.log else launcher.home() / "matches"
         journal = journals.Journal(folder, name, secrets, None if arguments.quiet else sys.stderr, arguments.keep_pictures)
         journal.write("start", name=name, provider=model.provider if model else "autopilot", model=model.name if model else "the built-in rules", profile=profile if model else "",
                       personality=arguments.personality, picture=arguments.picture or "", speed=arguments.speed, think_speed=think_speed_of(arguments), budget=budget.line().split("budget: ")[-1] if budget.max_cost or budget.max_tokens else "",
@@ -421,18 +448,18 @@ def main(words: Sequence[str] | None = None) -> int:
               + f". {budget.line()}", flush=True)
         return 0
     except Misuse as error:
-        print(f"defcon-player: {error}", file=sys.stderr)
+        complain(str(error))
         return 2
     except ValueError as error:
-        print(f"defcon-player: {error}", file=sys.stderr)
+        complain(str(error))
         return 2
     except ModelFailure as failure:
-        print(keys.redact(f"defcon-player: {failure.message}", secrets), file=sys.stderr)
+        complain(failure.message)
         return 1
     except DefconError as error:
         if journal:
             journal.write("end", text=f"The match is over for us: {error.message}")
-        print(f"defcon-player: {error.message}", file=sys.stderr)
+        complain(error.message)
         return 3 if isinstance(error, NotReachable) else 1
     except (KeyboardInterrupt, Stopped) as stop:
         if journal:

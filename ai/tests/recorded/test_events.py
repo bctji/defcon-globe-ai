@@ -8,16 +8,15 @@ from __future__ import annotations
 import random
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
 import pytest
 
 from defcon_ai import client as client_module
 from defcon_ai.client import GameClient
-from defcon_ai.errors import ConnectionLost, DefconError, NotReachable
+from defcon_ai.errors import DefconError, NotReachable
 from defcon_ai.models import Event
-from defcon_testkit import defect
 from defcon_testkit.server import TapeServer, Trouble
 from defcon_testkit.tape import tape
 
@@ -109,7 +108,6 @@ def test_what_is_pushed_while_the_past_is_fetched_comes_once(server: Serve, conn
     assert take(client, 1) == [16]
 
 
-@defect("client.py:334-338", "between the end of `_catching_up` and the delivery of what was missed, an event that is pushed goes first, and everything that was missed is dropped as old")
 def test_an_event_that_comes_at_the_worst_moment_costs_nothing(server: Serve, connect: Connect, story: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch) -> None:
     """The thread that reads the connection is faster than the one that has fetched the past and is about to hand it over."""
     game = server(events=story)
@@ -169,7 +167,6 @@ def test_a_game_that_has_forgotten_the_oldest_events_is_still_the_same(server: S
     assert take(client, 25) == numbers(story[25:50]), "what is left is told once, and nothing is told again"
 
 
-@defect("client.py:346", "the comparison leaves out what the event says. In the lobby all events have the time 0, so the first events of a new game client pass for the old ones")
 def test_a_new_lobby_is_not_taken_for_the_old_one(server: Serve, connect: Connect, story: list[dict[str, Any]]) -> None:
     game = server(events=story)
     game.happen(3)
@@ -260,7 +257,6 @@ def test_the_stream_fails_when_the_game_is_gone_for_good(server: Serve, connect:
         next(client.iter_events())
 
 
-@defect("client.py:364-370", "without a timeout nobody is told that the game is gone for good, and the caller waits for ever", raises=TimeoutError)
 def test_waiting_without_an_end_ends_when_the_game_is_gone_for_good(server: Serve, connect: Connect) -> None:
     game = server()
     client = connect(game, reconnect_for=0.2)
@@ -276,7 +272,6 @@ def test_waiting_without_an_end_ends_when_the_game_is_gone_for_good(server: Serv
             client.close()                              # Which is what ends it
 
 
-@defect("client.py:298-307", "what `subscribe` asks for is not repeated on a new connection, although it only looks", raises=ConnectionLost)
 @pytest.mark.parametrize("method", ["events", "subscribe"])
 def test_subscribing_survives_a_break(server: Serve, connect: Connect, method: str) -> None:
     game = server()

@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from defcon_testkit.album_stage import CITY, Stage, hit
 
-from defcon_ai import photographer as photographers
+from defcon_ai import photographer as photographers, storybook
 from defcon_ai.board import Board
 from defcon_ai.photographer import Brake, Photographer
 from defcon_ai.storybook import Album, AlbumError, Moment, Shot, listing, people
@@ -110,11 +110,37 @@ def test_a_fight_is_photographed_when_it_has_developed(tmp_path: Path) -> None:
     assert "North America loses a carrier and a sub." in fight.caption and "Europe loses a battleship." in fight.caption
 
 
+@pytest.mark.parametrize("type, words", [("sub", ": a submarine in the Barents Sea has fired for Russia."), ("bomber", ": a bomber over the Barents Sea has fired for Russia."),
+                                         ("carrier", " over the Barents Sea. Russia has fired it.")])
+def test_the_caption_names_what_stands_where_the_missile_rises(tmp_path: Path, type: str, words: str) -> None:
+    stage = Stage([(1800, "defcon", {"level": 1}), (1810, "launch", {"team": 1, "lon": 45.0, "lat": 75.0})], end=2000)
+    stage.seen += [{"id": 60, "type": type, "team": 1, "lon": 46.0, "lat": 75.5, "visible": True}, {"id": 61, "type": "silo", "team": 2, "lon": 45.0, "lat": 75.0, "visible": True}]
+    album, _ = shoot(stage, tmp_path)
+    assert next(moment for moment in album.moments if moment.kind == "launch").caption.startswith(f"The first missile of the war rises at 00:30:10{words}")
+
+
+def test_a_wreck_that_falls_on_a_city_is_no_missile(tmp_path: Path) -> None:
+    """A fighter was shot down over Nizhny Novgorod in DEFCON 2. The game called it a hit, and the dead hand of that match took it for a nuclear one."""
+    script = [(1210, "city_hit", {"id": CITY + 2, "city": "Moscow", "team": 1, "deaths": 1e5, "left": 1.99e7, "by": None}),
+              (1220, "destroyed", {"id": 9, "type": "fighter", "team": 2, "lon": 38.0, "lat": 56.2, "by": 1}), (1800, "defcon", {"level": 1}),
+              (1810, "launch", {"team": 1, "lon": 45.0, "lat": 75.0}), (1900, "city_hit", {"id": CITY + 1, "city": "Paris", "team": 0, "deaths": 6e6, "left": 5e6, "by": 1}),
+              (1960, "city_hit", {"id": CITY + 2, "city": "Moscow", "team": 1, "deaths": 1e7, "left": 9.9e6, "by": 0})]
+    script[1] = (1211, *script[1][1:])
+    album, _ = shoot(Stage(script, end=2100), tmp_path)
+    fallen = next(moment for moment in album.moments if moment.kind == "wreck")
+    assert fallen.title == "A wreck falls on Moscow"
+    assert fallen.caption == "The wreck of a fighter of North America falls on Moscow at 00:20:10. Russia has shot it down. 100,000 people die, 19.9 million are left."
+    assert [moment.subject for moment in album.moments if moment.kind == "first"] == ["Paris"], "the first city is the first that a missile hits"
+    assert next(moment.caption for moment in album.moments if moment.kind == "hit").startswith("Moscow is hit at 00:32:40. 10.0 million people die"), "and it is hit once"
+    told = " ".join(passage.words for passage in storybook.story(album))
+    assert "The wreck of an aircraft fell on Moscow, and 100,000 people died." in told and "2 cities were hit, and 16.0 million people died." in told
+
+
 def test_captions_say_who_and_how_many(tmp_path: Path) -> None:
     album, _ = shoot(Stage(WAR), tmp_path)
     captions = {moment.subject: moment.caption for moment in album.moments}
     assert captions["Paris"].startswith("Paris is hit at 00:33:40. 6.0 million people die, 1.0 million are left. The missile came from Russia.")
-    assert captions["first"].startswith("The first missile of the war rises at 00:30:10: a submarine in the ") and " has fired for Russia." in captions["first"]
+    assert captions["first"].startswith("The first missile of the war rises at 00:30:10 over the Barents Sea. Russia has fired it."), "nobody has seen what fired it"
     assert "Europe (red), Russia (green) and North America (blue)" in captions["opening"]
     end = album.moments[-1].caption
     assert end.startswith("The war is over after 00:50:00. North America wins. Points: North America 20, Russia 10 and Europe 0. 19.0 million people are dead.")

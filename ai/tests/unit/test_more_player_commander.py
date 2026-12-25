@@ -23,7 +23,6 @@ from defcon_ai.player.commander import Commander
 from defcon_ai.player.journal import Journal
 from defcon_ai.player.model import Message, Reply
 from defcon_ai.player.orders import Field, Question, read
-from defcon_testkit import defect
 from defcon_testkit.world import Clock
 
 from .small_game import SmallGame, seat
@@ -187,9 +186,6 @@ def test_a_game_that_is_gone_is_given_up(play: Play) -> None:
         play(game, NOTHING, until=2500.0, plan={2000.0: end})
 
 
-@defect("player/commander.py:143-144", "the first look that fails while the connection is gone ends the match. What is raised here is a plain DefconError and none of those that `play` has "
-                                     "patience with (brain.py:154), so that a game client which is away for a few seconds costs the match, although `game_patience` allows a minute",
-        raises=DefconError)
 def test_a_game_that_was_gone_for_a_moment_is_waited_for(play: Play) -> None:
     game = quiet()
 
@@ -207,8 +203,6 @@ def test_a_game_that_was_gone_for_a_moment_is_waited_for(play: Play) -> None:
     assert game.phase == "finished" and match.asked[-1].at > 2050.0, "it is asked as before"
 
 
-@defect("player/commander.py:137-157", "only a connection that is gone ends the pause. A game client that hangs keeps its connection and answers nothing, and the "
-                                      "commander waits for it for ever. The full player gives it up after `game_patience`, a minute", raises=pytest.fail.Exception)
 def test_a_game_that_hangs_is_given_up_too(play: Play) -> None:
     game = quiet()
 
@@ -219,8 +213,6 @@ def test_a_game_that_hangs_is_given_up_too(play: Play) -> None:
         play(game, NOTHING, until=2500.0, plan={2000.0: lambda: setattr(game, "status", silence)})
 
 
-@defect("player/commander.py:113-114", "the game tells of every vote twice, when it is opened and when it is decided. The second time the model reads that there is a "
-                                     "vote, too, and there is none")
 def test_a_vote_that_is_over_is_no_reason_to_ask(play: Play) -> None:
     game = quiet(humans=True)
     match = play(game, NOTHING, until=2100.0, plan={2000.0: lambda: game.happen("vote", vote=0, what="kick", by=1, team=2, result="no")})
@@ -285,8 +277,6 @@ def test_the_second_try_has_the_whole_question_in_it(play: Play) -> None:
     assert second.answers == first.answers
 
 
-@defect("player/commander.py:188, brief.py:238-244", "when two players have spoken in private since the last question, both are in the brief, and the answer goes to the "
-                                                     "last one. The question says `the other player`, so that what the model tells Red about Blue is read by Blue")
 def test_the_question_says_who_will_read_the_answer(play: Play) -> None:
     game = quiet(humans=True)
 
@@ -346,8 +336,6 @@ def test_the_dead_hand_does_not_strike_beside_a_commander_who_answers_every_ques
 
 
 @pytest.mark.parametrize("said", [["Moscow"], "Blue", 2])
-@defect("player/orders.py:95-99", "a list in which nothing can be understood is taken for an empty one, and that takes back the order in force. The log only says `Left "
-                                  "out of the answer: Moscow cannot be first`")
 def test_names_that_nobody_knows_take_no_order_back(play: Play, said: Any) -> None:
     """At DEFCON 3 only teams can be named."""
     game = quiet(defcon=3, time=1300.0, humans=True)
@@ -355,16 +343,12 @@ def test_names_that_nobody_knows_take_no_order_back(play: Play, said: Any) -> No
     assert len(match.asked) == 2 and match.orders.first == ["t2"]
 
 
-@defect("player/commander.py:305", "what is in force already is taken out of the answer before its two lists are compared, so that nobody sees the contradiction. A "
-                                   "model that gives the same answer again and again has t1 hit first, then spared, then hit first")
 def test_a_team_in_both_lists_of_an_answer_is_in_neither_whatever_was_in_force(play: Play) -> None:
     game = quiet(humans=True)
     match = play(game, {**NOTHING, "first": ["t1"]}, {**NOTHING, "first": ["t1"], "spare": ["t1"]}, until=2050.0, plan={2000.0: words(game, 1, "Hello?")}, chat=False)
     assert len(match.asked) == 2 and (match.orders.first, match.orders.spare) == ([], [])
 
 
-@defect("player/commander.py:322", "a line that was said once is never said again, not even to somebody else: the second player who asks gets no answer, and the log "
-                                   "does not tell")
 def test_the_same_answer_to_somebody_else_is_said_too(play: Play) -> None:
     game = quiet(humans=True)
     plan = {2000.0: words(game, 1, "Truce?", to="private"), 2100.0: words(game, 2, "Truce?", to="private")}
@@ -372,7 +356,6 @@ def test_the_same_answer_to_somebody_else_is_said_too(play: Play) -> None:
     assert game.given("chat") == [{0: "Agreed.", 1: 1}, {0: "Agreed.", 1: 2}]
 
 
-@defect("player/orders.py:22, 121", "`no` is one of the words that mean nothing to say, also where it answers a question")
 def test_a_no_is_an_answer(play: Play) -> None:
     game = quiet(humans=True)
     play(game, NOTHING, {**NOTHING, "say": "No."}, until=2050.0, plan={2000.0: words(game, 1, "Will you spare Cairo?", to="private")})
@@ -451,7 +434,5 @@ def test_a_line_break_in_a_sentence_does_no_harm() -> None:
 
 
 @pytest.mark.parametrize("order, said, meant", [("release", "at once", "at_once"), ("release", "When attacked", "when_attacked"), ("silos", "all-out", "all_out")])
-@defect("player/orders.py:124-132", "the words of an order are only known with their underscore, although `Doctrine.changed` takes them with a space or a hyphen. The "
-                                    "order is left out: `release cannot be at once`, says the log")
 def test_the_words_of_an_order_are_understood_without_their_underscore(order: str, said: str, meant: str) -> None:
     assert read(json.dumps({"why": "", order: said}), QUESTION) == ({"why": "", order: meant}, [])

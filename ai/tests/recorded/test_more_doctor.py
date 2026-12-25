@@ -120,7 +120,7 @@ def test_only_a_client_that_nobody_needs_is_to_be_stopped(server: Serve, monkeyp
 # What is wrong today
 
 
-@defect("doctor.py:176", "the command that stops a client is not spelled by `launcher.typed`, as those at the end of the report are. In the folder of the game the Command Prompt "
+@defect("doctor.py:174", "the command that stops a client is not spelled by `launcher.typed`, as those at the end of the report are. In the folder of the game the Command Prompt "
         "of Windows takes `defcon` for Defcon.exe and starts the game")
 def test_the_command_that_ends_a_client_can_be_typed_on_windows(server: Serve, monkeypatch: pytest.MonkeyPatch) -> None:
     register(server("lobby", "idle"))
@@ -128,7 +128,7 @@ def test_the_command_that_ends_a_client_can_be_typed_on_windows(server: Serve, m
     assert [finding.advice for finding in doctor.running_clients()] == ["Stop it with: ai\\defcon client stop --all"]
 
 
-@defect("launcher.py:545-559, doctor.py:151-152", "a client of another version is taken for one that does not answer yet. After 40 seconds the doctor says that it does not "
+@defect("launcher.py:570-584, doctor.py:149-150", "a client of another version is taken for one that does not answer yet. After 40 seconds the doctor says that it does not "
         "start, and advises to look at the firewall. What it has to say about versions is never reached")
 def test_a_game_of_another_version_is_called_that(server: Serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The very thing that goes wrong when somebody unpacks a new game and keeps the old folder `ai`."""

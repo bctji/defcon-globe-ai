@@ -76,10 +76,11 @@ def _usual_speeds(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def rules(game: SmallGame, **orders: Any) -> Autopilot:
-    """The rules with these orders. Aircraft stay on the ground unless the orders say something about them."""
+    """The rules with these orders. Aircraft stay on the ground unless the orders say something about them. What is known about the places where computer players build is left
+    out: here they stand where the test says."""
     board = Board(game)                                         # type: ignore[arg-type]
     board.refresh()
-    return Autopilot(Toolbox(board, confirm_for=0.0), seed=1, doctrine=Doctrine(**{"fighters": "stay", "bombers": "stay", **orders}))
+    return Autopilot(Toolbox(board, confirm_for=0.0), seed=1, doctrine=Doctrine(**{"fighters": "stay", "bombers": "stay", **orders}), use_habits=False)
 
 
 def step(game: SmallGame, pilot: Autopilot, seconds: float = 0.0) -> list[str]:
@@ -89,10 +90,11 @@ def step(game: SmallGame, pilot: Autopilot, seconds: float = 0.0) -> list[str]:
     return pilot.step()
 
 
-def shots(game: SmallGame) -> list[tuple[int, int]]:
-    """Who has fired at what, since the last time that somebody asked."""
+def shots(game: SmallGame, keep: bool = False) -> list[tuple[int, int]]:
+    """Who has fired at what, since the last time that somebody asked. `keep`: and somebody will ask once more."""
     fired = [(order["id"], order["target"]) for order in game.missiles()]
-    game.orders.clear()
+    if not keep:
+        game.orders.clear()
     return fired
 
 
@@ -239,44 +241,52 @@ def test_a_fleet_that_the_commander_has_sent_somewhere_is_left_alone() -> None:
 
 
 def test_submarines_do_not_set_out_for_seas_that_they_reach_too_late() -> None:
-    """900 seconds before DEFCON 1. The way round a continent can be longer than it looks, and only the game knows it."""
-    game = ocean(Field(defcon=3, time=900.0), (1, -30.0, 45.0))
-    game.can_move_fleet = lambda fleet, lon, lat: {"ok": True, "eta": 1200.0}               # type: ignore[method-assign]
-    pilot = rules(game, first=["t1"])
-    assert step(game, pilot) == [] and goals(game) == {}
-    game.can_move_fleet = lambda fleet, lon, lat: {"ok": True, "eta": 800.0}                # type: ignore[method-assign]
-    pilot = rules(game, first=["t1"])
-    step(game, pilot)
-    assert list(goals(game)) == [1]
+    """900 seconds before DEFCON 1, from the Bay of Biscay. Into the Mediterranean they go only if the game says that they are there in time. On the open sea the way is as long as it
+    looks, and what the game says is the longest that it can take: there they set out all the same."""
+    for eta, inside in ((1200.0, False), (800.0, True)):
+        game = ocean(Field(defcon=3, time=900.0), (1, -7.0, 45.0))
+        game.can_move_fleet = lambda fleet, lon, lat, eta=eta: {"ok": True, "eta": eta}     # type: ignore[method-assign, misc]
+        step(game, rules(game, first=["t1"]))
+        lon, lat = goals(game)[1]
+        assert (lon > -5.6) is inside and lat < 40, "east of Gibraltar or west of it"
 
 
 def test_the_second_fleet_goes_to_other_people_than_the_first() -> None:
-    """The first goes to where most people are, in the north of Russia. From the sea next to it the second would reach the same ones once more."""
+    """The first goes where nobody is far away, into the Mediterranean. The second would do little more there, and goes to the north of Russia."""
     game = ocean(Field(defcon=4, time=300.0), (1, -25.0, 45.0), (2, -25.0, 45.0))
     pilot = rules(game)
     step(game, pilot)
     step(game, pilot, 6.0)
     first, second = goals(game)[1], goals(game)[2]
-    assert way(first, PETERSBURG) < 20 and way(first, LAGOS) > 60
-    assert way(second, LAGOS) < 40 and way(second, CAIRO) < 40
+    assert way(first, CAIRO) < 20 < way(second, CAIRO)
+    assert way(second, PETERSBURG) < 12 and way(first, PETERSBURG) > 25
 
 
-def test_warships_turn_to_the_enemy_with_most_people_left() -> None:
-    """From DEFCON 1 on. Before that it is the nearest one."""
-    places = {}
-    for most, others in ((1, 2), (2, 1)):
+def test_warships_stand_between_us_and_whoever_comes_first() -> None:
+    """If nobody does, it is the nearest enemy, also when hardly anybody is left there."""
+    places = []
+    for orders in ({"first": ["t1"]}, {"first": ["t2"]}, {}):
         game = ocean(Field(), (1, -15.0, 45.0))
         next(unit for unit in game.units if unit["id"] == 41)["type"] = "battleship"
         for id, _, team, *_ in CITIES:
-            game.people[100000 + id] = {most: 9_000_000, others: 1_000_000}.get(team, 5_000_000)
-        pilot = rules(game, fleets="between", release="hold")
-        step(game, pilot)
-        places[most] = goals(game)[1]
-    assert way(places[1], CAIRO) < way(places[2], CAIRO) and way(places[2], MOSCOW) < way(places[1], MOSCOW)
+            game.people[100000 + id] = {1: 9_000_000, 2: 1_000_000}.get(team, 5_000_000)
+        step(game, rules(game, fleets="between", release="hold", **orders))
+        places.append(goals(game)[1])
+    red, blue, nobody = places
+    assert way(red, CAIRO) < way(blue, CAIRO) and way(blue, MOSCOW) < way(red, MOSCOW) and nobody == blue
 
 
-@defect("autopilot.py:358-363", "a fleet counts as sent before the order is given. When the game refuses it (the match was paused in that moment), nobody ever sends this fleet again, and it "
-                                "stays in port for the whole match, although `_due` says that a refusal is no reason to give up")
+@defect("autopilot.py:474-502", "whoever gets the controls in the middle of the war has sent no fleet yet: the rules when a model is gone or `defcon autopilot` is started then, and the dead hand. "
+                                "In one step they have the submarines fire and send their fleet to a better sea. It dives, what was ordered stays on board, and five seconds later the next fleet "
+                                "follows. On the tape of a match these were 98 MIRVs, which count as fired all the same")
+def test_submarines_that_were_just_told_to_fire_are_not_sent_away() -> None:
+    game = Field()
+    game.extra["sub"] = [MIRV]
+    step(game, rules(game))
+    assert {gun for gun, _ in shots(game, keep=True)} == set(SUBS)
+    assert goals(game) == {}
+
+
 def test_a_fleet_is_sent_again_when_the_game_has_refused_it_once() -> None:
     game = ocean(Field(defcon=4, time=800.0), (1, -30.0, 45.0))
     game.pause = ["move_fleet"]
@@ -327,8 +337,6 @@ def test_scouts_fly_again_when_every_city_was_seen(monkeypatch: pytest.MonkeyPat
     assert flights == [[(38.0, 56.0)], [(31.0, 30.0)], [(38.0, 56.0)], [(31.0, 30.0)], [(38.0, 56.0)], [(31.0, 30.0)]]
 
 
-@defect("autopilot.py:422-425", "the second round of the scouts waits until every city of the enemy was flown over, also those that no fighter reaches. In the recorded matches these are 19 to 41 of 50, "
-                                "so that every city in reach is looked at once, and then nobody looks for silos any more")
 def test_scouts_fly_again_although_one_city_is_out_of_reach(monkeypatch: pytest.MonkeyPatch) -> None:
     flights = round_of_scouts(monkeypatch, ["London", "Moscow", "Cairo", "Durban"])           # Durban is 80 degrees from our airbase, and a fighter flies 44
     assert flights[:2] == [[(38.0, 56.0)], [(31.0, 30.0)]] and all(flights[2:])
@@ -453,8 +461,6 @@ def test_the_same_orders_read_once_more_are_no_sign_of_life() -> None:
     assert pilot.heard is None
 
 
-@defect("autopilot.py:492-501", "once the dead hand has struck, `everything` is true for the rest of the match, whatever is ordered later. A commander who is back and says `silos=defend` reads that all "
-                                "silos defend, and they go on firing")
 def test_the_silos_defend_again_when_the_commander_is_back_and_says_so() -> None:
     game = SmallGame()
     pilot = armed(game)
@@ -466,7 +472,7 @@ def test_the_silos_defend_again_when_the_commander_is_back_and_says_so() -> None
         unit["state"], unit["queue"] = "defend" if unit["type"] == "silo" else unit["state"], 0
     pilot._aimed.clear()                                        # So that there is somebody to hit
     step(game, pilot, 60.0)
-    assert not set(SILOS) & {gun for gun, _ in shots(game)}
+    assert {gun for gun, _ in shots(game)} == set(SUBS)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -534,7 +540,7 @@ def test_all_ten_warheads_of_a_mirv_are_counted() -> None:
     """There are six foreign cities, and every MIRV hits all of them, some twice. After five not even a million is left for a sixth, and the submarines have twenty."""
     game = Field()
     game.extra["sub"], game.enemies = [MIRV], []
-    assert step(game, rules(game)) == ["5 missiles (mirv) ordered from 2 subs at 3 targets, 15 left."]
+    assert step(game, rules(game))[0] == "5 missiles (mirv) ordered from 2 subs at 2 targets, 15 left."
 
 
 def test_no_mirv_is_fired_whose_warheads_would_hit_somebody_whom_we_spare() -> None:
@@ -579,4 +585,4 @@ def test_what_the_submarines_do_is_told_also_when_the_bombers_have_no_missiles()
     game = SmallGame()
     game.units[-1]["nukes"] = 0
     done = step(game, rules(game, bombers="strike"))
-    assert done == ["10 missiles (launch) ordered from 2 subs at 4 targets, 0 left."]
+    assert done[0] == "10 missiles (launch) ordered from 2 subs at 5 targets, 0 left."

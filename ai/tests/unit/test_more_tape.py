@@ -86,7 +86,7 @@ def test_a_recording_may_break_off_anywhere(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("case", ["the time is a text", "the winner is a text", "a speed is a text"])
 @defect("tape.py:76-81, 180", "numbers are taken for numbers without a look. If a newer version writes a text there, or a single byte is wrong, that is a ValueError, and nobody expects "
-                              "one: such a head in the archive ends `defcon-album list`, and after every match the search for its recording", raises=ValueError)
+                              "one: such a head in the archive ends `defcon-album list`, and after every match the search for its recording", raises=ValueError, at="recordings([tmp_path])")
 def test_a_strange_recording_is_no_trouble_for_the_others(case: str, tmp_path: Path) -> None:
     facts = {"the time is a text": {"GameTime": "01:40:00"}, "the winner is a text": {"Winner": "nobody"}}.get(case, {})
     speed: Any = "full" if case == "a speed is a text" else 20

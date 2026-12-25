@@ -24,6 +24,7 @@ from defcon_ai.autopilot import Autopilot, Reflexes
 from defcon_ai.board import Board, city_ref, ref
 from defcon_ai.client import GameClient
 from defcon_ai.cockpit import GAME_TOOLS
+from defcon_ai.doctrine import DEAD_HAND_AFTER, DEFCON_1, Doctrine
 from defcon_ai.errors import DefconError
 from defcon_ai.models import Status
 from defcon_ai.places import CLOSED_SEAS, SEAS
@@ -323,6 +324,54 @@ def record_match(studio: Studio, territory: str = "europe", stages: Sequence[Sta
     builder = Autopilot(Toolbox(second), seed=6)
     pass_time(second, lambda board: board.state.me is not None and not any(board.state.me.units_left.values()), lambda: builder.step(), longest=60)
     studio.moment("second_match", "Another match in the same game client, at DEFCON 5")
+
+
+def record_wreck(studio: Studio) -> None:
+    """A false alarm: long before anybody may fire a nuclear weapon, an aircraft that was shot down falls on a city of ours. The game counts the dead and does not say whose fault it was. In the match of
+    the tape "perimeter" a dead hand took such a wreck for an attack, and began the war that everybody had held back. Left to chance it is rare, so a guest sends his fighters over Kyiv until our silos
+    have brought one down there."""
+    game, guest = studio.game, studio.others[0]
+    port = game.host_game("Recorded match", None, 3, {"SlowestSpeed": 0})
+    game.wait_for_phase("lobby")
+    session.join(guest, f"127.0.0.1:{port}")
+    game.add_ai()
+    session.enter_lobby(game, "Tester", ["europe"], None)
+    session.enter_lobby(guest, "Guest", ["russia"], None)
+    for client in (guest, game):
+        client.ready()
+    for client in (guest, game):
+        client.wait_for_phase("playing")
+        client.set_speed(20)
+    board, his = Board(game), Board(guest)
+    tools, orders = Toolbox(board), Doctrine(release="hold", fighters="guard")
+    ours = (Reflexes(tools), Autopilot(tools, seed=5, doctrine=orders))
+    visitor = Toolbox(his)
+    his.refresh()
+    visitor.place("airbase", 4, "towards Kyiv")
+    his_pilot = Autopilot(visitor, seed=6, doctrine=Doctrine(release="hold", fighters="stay", bombers="stay"))
+
+    def wreck() -> float | None:
+        return next((event.time for event in board.events if event.event == "city_hit" and event.data["team"] == board.me and event.data.get("by") is None), None)
+
+    def play() -> None:
+        his.refresh()
+        his_pilot.step()
+        if his.state.defcon == 3 and wreck() is None:
+            try:
+                visitor.order(["all airbases"], "attack", state="fighters", to="Kyiv")
+            except DefconError:                         # They have none left for the moment
+                pass
+        for text in [*ours[0].run(), *ours[1].step()]:
+            studio.say(f"{board.time:.0f} {text[:140]}")
+
+    latest = DEFCON_1 - DEAD_HAND_AFTER - 10.0          # So that five minutes are over when DEFCON 1 begins, as they were in that match
+    pass_time(board, lambda board: wreck() is not None or board.time > latest, play, longest=300)
+    fell = wreck()
+    if fell is None or fell > latest:
+        raise AnotherCourse(f"Until {board.time:.0f} s no wreck has fallen on a city of ours.")
+    studio.moment("wreck", "An aircraft that was shot down has fallen on a city of ours. Nobody may fire nuclear weapons yet")
+    pass_time(board, lambda board: board.state.defcon == 1, play, longest=120)
+    studio.moment("defcon1_begins", "More than five minutes later. Nuclear weapons are allowed since this moment, and nobody has fired one")
 
 
 def send_out(tools: Toolbox) -> list[str]:
@@ -860,9 +909,9 @@ class Session:
     names: tuple[str, ...] = ("Tester",)
     every: float = 60.0             # Of the answers between the moments, one per so many game seconds stays on the tape
     eyes: bool = False
+    attempts: int = 4               # A match that takes another course is played again
 
 
-ATTEMPTS = 4
 
 SESSIONS: dict[str, Session] = {
     "lobby": Session(record_lobby, ("Tester", "Friend")),
@@ -875,6 +924,7 @@ SESSIONS: dict[str, Session] = {
     "pictures": Session(record_pictures, eyes=True),
     "match": Session(record_match, every=60.0),
     "russia": Session(record_russia, every=120.0),
+    "wreck": Session(record_wreck, ("Tester", "Guest"), every=300.0),
 }
 
 
@@ -882,7 +932,7 @@ def record(name: str, ports: Sequence[int] = (), folder: Path = DATA) -> Path:
     """Makes one tape. The old one stays until the new one is complete. A match that took another course is played again: of 168 matches in the arena, 26 never came to
     an end, because too many missiles were left that nobody fired."""
     wanted = SESSIONS[name]
-    for left in reversed(range(ATTEMPTS)):
+    for left in reversed(range(wanted.attempts)):
         with Studio(name, wanted.names, ports, wanted.eyes) as studio:
             try:
                 wanted.record(studio)
@@ -894,7 +944,7 @@ def record(name: str, ports: Sequence[int] = (), folder: Path = DATA) -> Path:
         size = tape.save(path)
         studio.say(f"{path}: {size:,} bytes")
         return path
-    raise SystemExit(f"{name}: {ATTEMPTS} matches, and none of them took the course that the tests need. There is no new tape, the old one has not been touched.")
+    raise SystemExit(f"{name}: {wanted.attempts} matches, and none of them took the course that the tests need. There is no new tape, the old one has not been touched.")
 
 
 def _ports(text: str) -> Iterator[int]:

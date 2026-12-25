@@ -9,7 +9,7 @@ import pytest
 
 from defcon_ai import geo
 from defcon_ai.board import CITY_IDS, Board, Launch, Track
-from defcon_ai.models import City, Enemy, Event, Fleet, Me, Seat, State, Status, Target, Team, Unit, UnitDetails, UnitState
+from defcon_ai.models import City, Enemy, Event, Fleet, Me, Missile, Seat, State, Status, Target, Team, Unit, UnitDetails, UnitState
 from defcon_ai.report import Reporter, summarise_events
 from defcon_testkit import defect
 
@@ -118,7 +118,7 @@ def sink(state: State, id: int) -> None:
     (lambda state: sink(state, 4), "  f0 1 battleship, 1 carrier at Norwegian Sea 67N 1E; carriers u5 5 fighters 2 bombers 6 nukes, set to fighters"),
     (lambda state: setattr(state.units[4], "state", "antisub"), "  f0 2 battleship, 1 carrier at Norwegian Sea 67N 1E; carriers u5 5 fighters 2 bombers 6 nukes, set to antisub"),
     (lambda state: setattr(state.units[5], "nukes", 7), "  f1 1 sub at Greenland Sea 75N 6W; subs u6: 7 missiles and 10 MIRVs, launch"),
-    (lambda state: setattr(state.enemies[0], "state", "launch"), "  t2 silo: e101 Volga launch, e102 Urals defend"),
+    (lambda state: setattr(state.enemies[0], "state", "launch"), "  t2 silo: e101 Volga 54N 48E launch; e102 Urals 58N 59E defend"),
 ], ids=["a silo has fired", "an airbase was set to bombers", "a battleship was sunk", "a carrier hunts submarines", "a submarine has fired", "an enemy silo begins to fire"])
 def test_what_has_changed_is_told_once(change: Callable[[State], None], told: str) -> None:
     """In the report after it, and not again in the next."""
@@ -141,25 +141,26 @@ def test_what_has_changed_is_told_once(change: Callable[[State], None], told: st
 def test_how_old_a_sighting_is_stands_next_to_it() -> None:
     """In seconds of the game, like every time in the report. What our radar sees now has no such remark."""
     enemies = [Enemy(id=101, type="battleship", team=2, lon=42.0, lat=74.0, visible=True), Enemy(id=102, type="battleship", team=2, lon=76.0, lat=78.0, visible=False, seen_ago=125.4)]
-    assert "  t2 battleship: e101 Barents Sea 74N 42E, e102 Kara Sea 78N 76E, seen 125 s ago" in Reporter(board_with(enemies=enemies)).full().splitlines()
+    assert "  t2 battleship: e101 Barents Sea 74N 42E; e102 Kara Sea 78N 76E, seen 125 s ago" in Reporter(board_with(enemies=enemies)).full().splitlines()
 
 
 def test_the_best_targets_belong_to_enemies_and_the_nearest_shooter_sets_the_time(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The game of today leaves friends out of its list, and the report does not rely on that. A missile takes 7.85 s for a degree: 157 s for the 20 from the
-    submarine, and 471 s for the 60 from the silo."""
+    """Most people live in the cities of our ally and of somebody at whom we hold our fire. A missile takes 7.85 s for a degree: 157 s for the 20 from the submarine, and 471 s
+    for the 60 from the silo."""
     monkeypatch.setattr(geo, "NUKE_SPEED", 0.20)
-    targets = [Target(id=CITY_IDS + number, type="city", name=name, team=team, lon=38.0, lat=56.0, population=people, incoming=incoming)
-               for number, name, team, people, incoming in ((66, "Cairo", 1, 15_400_000, 0), (90, "Delhi", 3, 20_000_000, 0), (31, "Moscow", 2, 13_200_000, 2))]
-    board = board_with(Unit(id=1, type="silo", state="launch", nukes=20, lon=38.0, lat=-4.0), Unit(id=2, type="sub", state="passive", nukes=10, lon=38.0, lat=36.0), targets=targets)
+    cities = [City(id=CITY_IDS + number, name=name, team=team, lon=38.0, lat=56.0, population=people, population_start=people)
+              for number, name, team, people in ((66, "Cairo", 1, 15_400_000), (90, "Delhi", 3, 20_000_000), (31, "Moscow", 2, 13_200_000))]
+    ours = [Missile(id=900 + number, team=0, mine=True, lon=38.0, lat=40.0, target=CITY_IDS + 31) for number in range(2)]
+    board = board_with(Unit(id=1, type="silo", state="launch", nukes=20, lon=38.0, lat=-4.0), Unit(id=2, type="sub", state="passive", nukes=10, lon=38.0, lat=36.0), cities=cities, nukes=ours)
     listed = Reporter(board).full().split("BEST TARGETS")[1].splitlines()[1:]
-    assert listed == ["  c31 Moscow 13.2M of t2, 157 s, 2 on the way"]
+    assert [line for line in listed if line.startswith("  c")] == ["  c31 Moscow 13.2M of t2, 157 s, 2 on the way"]
 
 
 def test_what_was_destroyed_is_told_by_whose_it_was() -> None:
-    """The game also names whoever did it, and that is somebody else."""
+    """And by whom, which is somebody else."""
     gone = [event("destroyed", id=101, type="silo", team=2, by=0), event("destroyed", id=102, type="silo", team=2, by=0), event("destroyed", id=900, type="nuke", team=2, by=0),
             event("destroyed", id=103, type="fighter", team=3, by=2)]
-    assert summarise_events(gone, board_with()) == ["destroyed: 2 silo of t2, 1 missile of t2, 1 fighter of t3"]
+    assert summarise_events(gone, board_with()) == ["destroyed by you: silo e101 of t2, silo e102 of t2, 1 missile of t2; by t2: 1 fighter of t3"]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -177,7 +178,7 @@ def test_of_many_messages_the_latest_are_told() -> None:
     assert [line for line in chat_with(11) if line.startswith("  t2")] == [f'  t2 Player 2 to all: "line {number}"' for number in range(4, 12)]
 
 
-@defect("report.py:458", "of more than eight messages the older ones are left out, and nothing says so. The game splits a text after 120 letters, so that two long ones are ten messages, "
+@defect("report.py:528", "of more than eight messages the older ones are left out, and nothing says so. The game splits a text after 120 letters, so that two long ones are ten messages, "
                          "and the beginning of the first is missing")
 def test_the_report_says_when_it_leaves_out_messages() -> None:
     assert len(chat_with(8)) == 8
@@ -191,7 +192,7 @@ def test_an_open_vote_is_told_with_who_wants_what() -> None:
     assert "  open vote 4: t2 proposes to kick t3" in lines and "  open vote 5: t3 proposes to join alliance 2" in lines
 
 
-@defect("report.py:106, 169, 461, 530", "names of players go into the report as they are. A name can have 47 letters, quotation marks too, and that is enough for a sentence that the "
+@defect("report.py:113, 178, 533, 616", "names of players go into the report as they are. A name can have 47 letters, quotation marks too, and that is enough for a sentence that the "
                                         "report seems to say itself")
 def test_a_name_cannot_pass_for_a_part_of_the_report() -> None:
     """What somebody says in the chat has its quotation marks taken away for this reason."""

@@ -26,7 +26,7 @@ class Game:
         self.phase, self.time, self.nukes = "playing", 114.0, list[Missile]()
         self.units = list[Unit]()
         self.mirvs = 10                                 # Of each submarine
-        self.measured = 0
+        self.measured = self.fetched = 0
         self.happens(*log)
 
     def happens(self, *log: tuple[str, float, dict[str, Any]]) -> None:
@@ -42,6 +42,7 @@ class Game:
         return UnitDetails(id=id, states=[UnitState(name="mirv", left=self.mirvs)])
 
     def events(self, since: int, limit: int) -> tuple[list[Event], int]:
+        self.fetched += 1
         batch = [event for event in self.log if event.seq > since][:limit]
         return batch, (batch or self.log)[-1].seq
 
@@ -96,6 +97,17 @@ def test_a_long_match_that_has_lost_its_beginning_is_kept_whole() -> None:
     board.refresh()
     assert len(board.events) == 2000
     assert [launch.team for launch in board.launches] == [1]
+
+
+def test_the_log_is_read_in_one_request_unless_it_is_full() -> None:
+    game = Game(*FIRST)
+    board = Board(game)                                 # type: ignore[arg-type]
+    board.refresh()
+    assert len(board.events) == len(FIRST) and game.fetched == 1
+    game.happens(*(("arrived", 2000.0 + number, {"id": number, "type": "nuke"}) for number in range(2000)))
+    board.refresh()
+    assert game.fetched == 3, "there could be more behind so many"
+    assert board.events[-1].seq == len(FIRST) + 2000
 
 
 def test_magazines_are_full_again_in_the_next_match() -> None:

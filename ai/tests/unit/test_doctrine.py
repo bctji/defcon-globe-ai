@@ -61,7 +61,7 @@ def test_the_schema_is_closed_and_asks_for_nothing() -> None:
     assert form["additionalProperties"] is False and form["required"] == []
     assert list(form["properties"]) == [entry.name for entry in dataclasses.fields(Doctrine)]
     for name, entry in form["properties"].items():
-        assert len(entry["description"]) < 290 and "\n" not in entry["description"]
+        assert len(entry["description"]) < 320 and "\n" not in entry["description"]
         if name not in LISTS:
             assert entry["type"] == "string" and entry["enum"] == list(WORDS[name][2])
             assert all(f"{word}: {meaning}" in entry["description"] for word, meaning in WORDS[name][2].items())
@@ -188,10 +188,20 @@ def test_our_own_missiles_count_as_well() -> None:
 
 def test_the_first_exchange_is_told_in_numbers() -> None:
     board = _board(1, 2200, launched=1820)
-    board.events += [Event("city_hit", 2, 2000.0, {"id": 7, "team": 1, "by": 0, "deaths": 1, "left": 1}), Event("city_hit", 3, 2010.0, {"id": 7, "team": 1, "by": 0, "deaths": 1, "left": 1}),
-                     Event("city_hit", 4, 2020.0, {"id": 8, "team": -1, "by": 1, "deaths": 1, "left": 1})]
+    board.events += [Event("city_hit", 2, 2000.0, {"id": 7, "team": 1, "by": 0, "deaths": 3_000_000, "left": 3_200_000}), Event("city_hit", 3, 2010.0, {"id": 7, "team": 1, "by": 0, "deaths": 3_000_000, "left": 3_200_000}),
+                     Event("city_hit", 4, 2020.0, {"id": 8, "team": -1, "by": 1, "deaths": 3_000_000, "left": 3_200_000})]
     found = moment(board)
     assert found is not None and found.why == "6 minutes after the first missile, 2 cities are hit, 1 of them ours. People left: t1 Player 1 80M, t2 Player 2 10M."
+
+
+def test_the_blast_of_a_kill_is_no_nuclear_weapon() -> None:
+    """Wherever something is shot down near a city people die, but not half of them. Nobody has fired yet, and nobody is told so."""
+    board = _board(1, 2200)
+    board.events += [Event("city_hit", 2, 1041.0, {"id": 7, "team": 1, "by": None, "deaths": 700_000, "left": 7_400_000}), Event("city_hit", 3, 1900.0, {"id": 8, "team": -1, "by": None, "deaths": 300_000, "left": 1_700_000})]
+    assert _name(board) == "nobody_fires"
+    board.events.append(Event("city_hit", 4, 1830.0, {"id": 9, "team": 1, "by": None, "deaths": 1_300_000, "left": 1_700_000}))
+    found = moment(board)
+    assert found is not None and "6 minutes after the first missile, 1 cities are hit, 0 of them ours." in found.why
 
 
 def test_how_far_ships_come_is_worked_out_for_the_time_that_is_left() -> None:

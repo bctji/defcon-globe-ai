@@ -100,6 +100,11 @@ def keep_recording(album: Album, names: Sequence[str], since: float, patience: f
         time.sleep(0.5)
 
 
+def _speaker(side: Side) -> str:
+    """Whose words these are: the name that somebody has chosen for himself, or else the land."""
+    return side.title if not side.name or re.fullmatch(r"NewPlayer|Player \d+", side.name) else side.name
+
+
 def develop(album: Album, arguments: argparse.Namespace, say: Callable[[str], None]) -> None:
     """Prints from the recording of an album, instead of those of an earlier time. What the recording and the logbook of a seat tell besides becomes part of the story."""
     album.take_out(lambda shot: shot.camera == "film")
@@ -112,8 +117,11 @@ def develop(album: Album, arguments: argparse.Namespace, say: Callable[[str], No
     for word in chronicle.war.tape.chat:                # In the album once, however often it is printed
         side, when = album.side(word.team), chronicle.clock.time(word.tick)
         if side and not any(voice.text == word.text and abs(voice.time - when) < 5 for voice in said):
-            said.append(Voice(when, word.text, f"{side.name or side.title}, to everybody"))
+            said.append(Voice(when, word.text, f"{_speaker(side)}, to everybody"))
     orders = dispatches.voices(lines, dispatches.strike_of(lines, chronicle))
+    for voice in orders:
+        voice.text, *rest = (dispatches.named(text, lines, titles) for text in (voice.text, *voice.force, *voice.acts))
+        voice.force, voice.acts = rest[:len(voice.force)], rest[len(voice.force):]
     album.voices = sorted([*said, *dispatches.conversation(orders, dispatches.consultations(journal, orders))], key=lambda voice: voice.time)
     album.parts = dispatches.parts(chronicle, lines) or album.parts
     album.curve = album.curve or chronicle.curve()
@@ -448,6 +456,7 @@ def _list() -> int:
 
 
 def main(words: Sequence[str] | None = None) -> int:
+    launcher.take_every_letter()
     arguments = build_parser().parse_args(words)
 
     def say(text: str) -> None:

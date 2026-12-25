@@ -15,7 +15,6 @@ from defcon_ai.board import ANYWHERE, Board, missiles_left
 from defcon_ai.client import GameClient
 from defcon_ai.errors import DefconError
 from defcon_ai.models import SHIPS, City, State
-from defcon_testkit import defect
 from defcon_testkit.server import TapeServer
 from defcon_testkit.tape import tape
 from defcon_testkit.world import RecordedClient, World
@@ -289,7 +288,6 @@ def test_a_game_client_that_was_started_anew(server: Callable[..., TapeServer], 
     assert [event.time for event in board.events][-5:] == [event["time"] for event in story[60:65]]
 
 
-@defect("board.py:236-240", "a new game client is only noticed while it has had fewer events than the old one. When it has more, those with the old numbers are never read")
 def test_a_game_client_that_was_started_anew_and_is_ahead_already(server: Callable[..., TapeServer], connect: Callable[..., GameClient]) -> None:
     story = tape("match").events
     game = server("match", "defcon3_scouting", events=story)

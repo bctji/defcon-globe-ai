@@ -92,7 +92,7 @@ def test_an_answer_that_is_nearly_json_is_told_as_it_came() -> None:
     assert (voice.text, voice.note, voice.answered) == ("{why: We wait.}", "", 1984.0)
 
 
-@defect("dispatches.py:110", "the orders are cut into sentences at every full stop, and the capital of the United States has two in its name: it becomes Washington, D. C.")
+@defect("dispatches.py:109", "the orders are cut into sentences at every full stop, and the capital of the United States has two in its name: it becomes Washington, D. C.")
 def test_a_name_with_dots_in_an_order_stays_whole() -> None:
     line = {**order(1984.0, 1, "model", first=["c12"]), "words": {"first": "First: c12 Washington, D.C.."}}
     [voice] = dispatches.consultations(asked('{"why": "Their head first."}'), dispatches.voices([line]))
@@ -107,7 +107,7 @@ def test_a_long_deed_is_not_cut_in_a_name() -> None:
     assert "St. Louis" in told
 
 
-@defect("dispatches.py:105-106", "an answer without a reason is printed as it came. When the match is over a small model is asked for a last word to the others, which has "
+@defect("dispatches.py:104-105", "an answer without a reason is printed as it came. When the match is over a small model is asked for a last word to the others, which has "
                                  "none, and the album ends with raw JSON")
 def test_the_last_words_of_a_model_are_words() -> None:
     [voice] = dispatches.consultations([
@@ -179,7 +179,7 @@ def test_whether_we_have_fired_before_the_strike(fired: str, silent: bool) -> No
     assert ("We have not fired a single nuclear missile." in before.caption) is silent
 
 
-@defect("dispatches.py:255-256", "the silence is counted from the order that armed the dead hand, also if the commander has spoken since: the chapter tells of 35 minutes "
+@defect("dispatches.py:279-280", "the silence is counted from the order that armed the dead hand, also if the commander has spoken since: the chapter tells of 35 minutes "
                                  "without a word, and the line of the dead hand below it of 10")
 def test_the_silence_begins_with_the_last_word_of_the_commander() -> None:
     [silence] = [title for _, title in dispatches.parts(watched(*OURS), book(order(1500.0, 2, dead_hand="armed", fleets="home"))) if title.startswith("Silence")]
@@ -193,16 +193,14 @@ def test_others_have_not_fired_first_if_we_have() -> None:
     assert "Others fire" not in [scene.title for scene in dispatches.scenes(watched(*OURS), lines)]
 
 
-@defect("dispatches.py:73-79", "what the dead hand orders is left out, also from what is in force. Under the pictures of our missiles stands: Nuclear weapons: not until this "
-                               "order is changed (storybook.py:390 takes the orders in force from the voices)")
-def test_after_the_strike_the_orders_of_the_dead_hand_are_in_force() -> None:
+def test_after_the_strike_the_orders_of_the_commander_are_not_in_force_any_more() -> None:
     moments = [Moment("film-gone", title, "", when, 1, shots=[Shot("a.png")]) for title, when in (("The last moment before", 2086.0), ("A minute later", 2180.0))]
     before, after = [passage.force for passage in story(Album(Path("album"), voices=dispatches.voices(book()), moments=moments)) if passage.moment]
     hold = "Nuclear weapons: not until this order is changed."
-    assert hold in before and hold not in after
+    assert hold in before and after == []
 
 
-@defect("dispatches.py:242-246", "the pictures after the strike are not held against the end of the match. If that comes first, the film camera is sent to moments that were "
+@defect("dispatches.py:243-247", "the pictures after the strike are not held against the end of the match. If that comes first, the film camera is sent to moments that were "
                                  "never played")
 def test_no_picture_of_the_strike_is_one_after_the_end() -> None:
     assert [(scene.title, scene.time) for scene in dispatches.scenes(watched(*OURS, end=2140.0), book()) if scene.time > 2140.0] == []

@@ -23,8 +23,8 @@ def board_with(**state: Any) -> Board:
 
 
 def drawn(board: Board) -> list[str]:
-    """The map of the world without its title and without the line that explains it."""
-    return text_map(board).splitlines()[1:-1]
+    """The map of the world without its title, the ruler above it, the degrees at its left and the line that explains it."""
+    return [line[5:] for line in text_map(board).splitlines()[2:-1]]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -63,7 +63,7 @@ def test_a_city_is_as_large_as_the_number_of_people_who_are_left_in_it() -> None
 @pytest.mark.parametrize(("lon", "lat", "shown"), [(0.0, 52.0, "longitude -30 to 30, latitude 40 to 64"), (32.0, 0.0, "longitude 2 to 62, latitude -12 to 12")],
                          ids=["London", "Kampala"])
 def test_a_closer_look_at_a_place_whose_longitude_or_latitude_is_zero(lon: float, lat: float, shown: str) -> None:
-    assert text_map(board_with(), lon, lat, zoom=6.0).splitlines()[0] == f"Map at 00:40:00, DEFCON 1: {shown}, north is up"
+    assert text_map(board_with(), lon, lat, zoom=6.0).startswith(f"Map at 00:40:00, DEFCON 1: {shown}, north is up")
 
 
 # ---------------------------------------------------------------------------------------------------------------------

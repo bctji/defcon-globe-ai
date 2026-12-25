@@ -349,7 +349,7 @@ def test_the_games_own_player_in_our_seat_has_its_own_numbers(house: House) -> N
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows ends a process without asking, and only that one")
-@defect("arena.py:170-185, 721-728", "nobody is ended any more once the program that was started has ended itself: neither what it leaves behind when it goes, nor what "
+@defect("arena.py:175-190, 734-741", "nobody is ended any more once the program that was started has ended itself: neither what it leaves behind when it goes, nor what "
                                      "takes longer than it to obey. `_end` promises to end a program with everything that it has started")
 def test_nothing_that_a_player_has_started_outlives_its_match(house: House) -> None:
     """A script that starts the real player and goes, and one whose player does not obey at once. Both go on playing, and cost what they cost."""
@@ -386,7 +386,7 @@ def _hung_up(link: socket.socket) -> bool:
         return False
 
 
-@defect("arena.py:705-707", "only the first seat is asked whether it is still in the match. When a guest leaves, the game's own player takes its place, and what that "
+@defect("arena.py:717-719", "only the first seat is asked whether it is still in the match. When a guest leaves, the game's own player takes its place, and what that "
                             "one does counts as the guest's, without a word")
 def test_a_guest_that_leaves_the_match_is_told_of(house: House) -> None:
     """Its program runs on, so nothing else gives it away."""
@@ -401,8 +401,8 @@ def test_a_guest_that_leaves_the_match_is_told_of(house: House) -> None:
     assert any("guest" in told for told in result["trouble"])
 
 
-@defect("arena.py:766-771", "whatever a program prints is searched for the notes of our own players. A line of JSON with `end` in it breaks the result, outside of what "
-                            "`_play` catches: the arena ends with a traceback, and all matches that run are lost", raises=TypeError)
+@defect("arena.py:779-784", "whatever a program prints is searched for the notes of our own players. A line of JSON with `end` in it breaks the result, outside of what "
+                            "`_play` catches: the arena ends with a traceback, and all matches that run are lost", raises=TypeError, at="house.play(")
 def test_a_player_may_print_what_it_likes(house: House) -> None:
     """Here how long it took to answer."""
     house.meanwhile = house.players_leave
@@ -410,7 +410,7 @@ def test_a_player_may_print_what_it_likes(house: House) -> None:
     assert (result["ended"], result["winner"], result["pilots"][0]["name"]) == ("finished", 0, "guest")
 
 
-@defect("arena.py:629", "every letter of a name that is not a Latin one becomes the same underscore, so that two players of a match write into one file, one over the "
+@defect("arena.py:639", "every letter of a name that is not a Latin one becomes the same underscore, so that two players of a match write into one file, one over the "
                         "other, and both are judged by what is in it")
 def test_every_player_has_a_log_of_its_own(house: House) -> None:
     house.meanwhile = house.players_leave
@@ -479,7 +479,7 @@ def test_a_line_that_was_cut_off_costs_only_its_own_match(tmp_path: Path) -> Non
     assert [match.match for match in Arena.resume(out)[1]] == [2]
 
 
-@defect("arena.py:616-622", "the first result after a line that was cut off is written right behind it, and is lost with it. The table lacks a match that was played, and "
+@defect("arena.py:626-632", "the first result after a line that was cut off is written right behind it, and is lost with it. The table lacks a match that was played, and "
                             "whoever goes on once more plays it again")
 def test_nothing_is_lost_behind_a_line_that_was_cut_off(house: House, capsys: pytest.CaptureFixture[str]) -> None:
     out = write(planned(house.folder / "results.jsonl", 3), line(1, ("computer", 1)), json.dumps(line(2, ("computer", 2)))[:60])
@@ -487,7 +487,7 @@ def test_nothing_is_lost_behind_a_line_that_was_cut_off(house: House, capsys: py
     assert "3 matches: 3 finished." in capsys.readouterr().out
 
 
-@defect("arena.py:967", "the file is read as a whole, and a letter of two bytes that lost one of them makes all of it unreadable, for the tables and for going on",
+@defect("arena.py:981", "the file is read as a whole, and a letter of two bytes that lost one of them makes all of it unreadable, for the tables and for going on",
         raises=UnicodeDecodeError)
 def test_a_line_can_be_cut_off_in_the_middle_of_a_letter(tmp_path: Path) -> None:
     file, broken = tmp_path / "results.jsonl", json.dumps(line(2, ("Gäst", 2)), ensure_ascii=False).encode()
@@ -495,7 +495,7 @@ def test_a_line_can_be_cut_off_in_the_middle_of_a_letter(tmp_path: Path) -> None
     assert [result["match"] for result in read_results([file])] == [1]
 
 
-@defect("arena.py:545", "everything behind the last dot of the file's name is left out of the folder's, so that fierce0.5 and fierce0.7 share one: the second run writes "
+@defect("arena.py:550", "everything behind the last dot of the file's name is left out of the folder's, so that fierce0.5 and fierce0.7 share one: the second run writes "
                         "its plan over that of the first, and whoever goes on with the first plays the matches of the second")
 def test_every_results_file_has_a_plan_of_its_own(tmp_path: Path) -> None:
     for fierceness in ("0.5", "0.7"):
@@ -503,7 +503,7 @@ def test_every_results_file_has_a_plan_of_its_own(tmp_path: Path) -> None:
     assert Arena.resume(tmp_path / "fierce0.5")[0].pilots["a"].command == "bot --fierceness 0.5"
 
 
-@defect("arena.py:1223-1226", "the name has only seconds in it: two arenas that a script starts at once write into one file and into the same logs, and the plan of one "
+@defect("arena.py:1238-1241", "the name has only seconds in it: two arenas that a script starts at once write into one file and into the same logs, and the plan of one "
                               "over that of the other")
 def test_arenas_that_begin_in_the_same_second_have_files_of_their_own(house: House, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DEFCON_AI_HOME", str(house.folder / "home"))
@@ -512,7 +512,7 @@ def test_arenas_that_begin_in_the_same_second_have_files_of_their_own(house: Hou
     assert first.out != second.out and first.folder != second.folder
 
 
-@defect("arena.py:1227-1229", "the time limit is worked out for the speed on the command line, which is 20 if nobody names one, and the speed of the file comes later. A "
+@defect("arena.py:1242-1244", "the time limit is worked out for the speed on the command line, which is 20 if nobody names one, and the speed of the file comes later. A "
                               "match at speed 5 is ended after 1,080 of the 1,160 seconds that it takes, and counts")
 def test_matches_like_those_of_a_slower_file_get_the_time_that_they_need(house: House) -> None:
     before, after = write(house.folder / "before.jsonl", line(1, ("computer", 1), speed=5)), house.folder / "after.jsonl"
@@ -520,20 +520,20 @@ def test_matches_like_those_of_a_slower_file_get_the_time_that_they_need(house: 
     assert [(result["speed"], result["ended"]) for result in sound(read_results([after]))] == [(5, "finished")]
 
 
-@defect("arena.py:1248", "matches of one player on the same deal from the same territory are taken for one. There are 256 deals, so that 300 matches come back as 295")
+@defect("arena.py:1263", "matches of one player on the same deal from the same territory are taken for one. There are 256 deals, so that 300 matches come back as 295")
 def test_a_deal_that_was_played_twice_is_played_twice_again(house: House) -> None:
     before, after = write(house.folder / "before.jsonl", line(1, ("computer", 1), deal=7), line(257, ("computer", 1), deal=7)), house.folder / "after.jsonl"
     assert arena.main(["play", "--like", str(before), "--pilot", "computer", "--out", str(after)]) == 0
     assert [result["deal"] for result in sound(read_results([after]))] == [7, 7]
 
 
-@defect("arena.py:1229-1233", "`--like FILE --matches 0` ends in a traceback, because there is no longest of no matches", raises=ValueError)
+@defect("arena.py:1244-1248", "`--like FILE --matches 0` ends in a traceback, because there is no longest of no matches", raises=ValueError)
 def test_asking_for_no_matches_breaks_nothing(house: House) -> None:
     before = write(house.folder / "before.jsonl", line(1, ("computer", 1)))
     assert arena.main(["play", "--like", str(before), "--pilot", "computer", "--matches", "0", "--out", str(house.folder / "after.jsonl")]) in (0, 1)
 
 
-@defect("arena.py:587-593", "waiting for the first of no matches takes no time, so that an arena that somebody has told to pause keeps a processor busy with asking "
+@defect("arena.py:593-599", "waiting for the first of no matches takes no time, so that an arena that somebody has told to pause keeps a processor busy with asking "
                             "whether it may go on")
 def test_an_arena_that_was_told_to_pause_leaves_the_computer_alone(house: House, monkeypatch: pytest.MonkeyPatch) -> None:
     """Whoever needs the computer writes 0 into the file `at_once`. Here he needs it until the arena has asked five hundred times whether it may go on."""
@@ -625,19 +625,18 @@ def test_the_janitor_stops_what_an_arena_has_left_and_nobody_elses_client(monkey
     """The arena was killed when one of its two clients was still running. Somebody plays in a third."""
     stopped: list[int] = []
     monkeypatch.setattr(launcher, "running", lambda: [ClientInfo(NO_PROCESS, port, "", [], "", 0.0) for port in (5031, 5200, 5201)])
-    monkeypatch.setattr(launcher, "stop", lambda info: stopped.append(info.port))
+    monkeypatch.setattr(launcher, "stop", lambda info, **_: stopped.append(info.port))
     monkeypatch.setattr(sys, "stdin", io.StringIO("+5200\n+5201\n-5200\n"))
     assert arena.main(["janitor"]) == 0
     assert stopped == [5201]
 
 
-@defect("arena.py:855-856", "`launcher.stop` refuses to end a client under a program that still plays in it (`InUse`), and the janitor does not catch that. The players of an arena that was killed "
-                            "run on, so it gives up at the first client of theirs, and all others go on with their matches for ever")
 def test_the_janitor_does_not_give_up_at_a_client_in_which_somebody_still_plays(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The players of an arena that was killed run on. Their clients are the arena's all the same."""
     stopped: list[int] = []
 
-    def stop(info: ClientInfo) -> None:
-        if info.port == 5200:
+    def stop(info: ClientInfo, timeout: float = 5.0, force: bool = False) -> None:
+        if info.port == 5200 and not force:
             raise InUse("The game client on port 5200 is in use: defcon-player (process 77) plays in it.")
         stopped.append(info.port)
 
@@ -645,7 +644,7 @@ def test_the_janitor_does_not_give_up_at_a_client_in_which_somebody_still_plays(
     monkeypatch.setattr(launcher, "stop", stop)
     monkeypatch.setattr(sys, "stdin", io.StringIO("+5200\n+5201\n+5202\n"))
     arena.main(["janitor"])
-    assert stopped == [5201, 5202]
+    assert stopped == [5200, 5201, 5202]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -680,15 +679,13 @@ def test_the_sentence_about_two_players_begins_with_the_second() -> None:
             "Chance alone does as much in 25% of all cases.") in describe(summary(results)).splitlines()
 
 
-@defect("arena.py:1014-1016", "the speed is not among the conditions of a table, although `--like` counts it as one. Players act in real time, so that at a quarter of "
+@defect("arena.py:1028-1030", "the speed is not among the conditions of a table, although `--like` counts it as one. Players act in real time, so that at a quarter of "
                               "the speed they act four times as often, and this is told as progress")
 def test_another_speed_is_another_table() -> None:
     results = [line(1, ("a", 100)), line(2, ("a", 110)), line(1, ("a", 200), speed=5), line(2, ("a", 210), speed=5)]
     assert [[row["matches"] for row in group["rows"]] for group in summary(results)["groups"]] == [[2], [2]]
 
 
-@defect("arena.py:1272-1286", "a Windows code page has no place for every letter, and the first one that is missing ends the command: with `play > report.txt` all "
-                              "matches that run are lost. `defcon-player` takes care of this", raises=UnicodeEncodeError)
 def test_the_tables_fit_into_any_code_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     file = write(tmp_path / "results.jsonl", line(1, ("старый", 100)))
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="cp1252"))

@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 import pytest
 
-from defcon_ai.board import Board, parse_ref, switching
+from defcon_ai.board import Board, parse_ref
 from defcon_ai.models import Event
 from defcon_ai.report import ON_ORDER, Reporter, summarise_events
 from defcon_testkit.golden import check_golden
@@ -22,7 +22,7 @@ Seat = Callable[..., SimpleNamespace]
 
 MOMENTS = [(name, moment) for name in ("match", "russia", "seats", "worlds", "spectator") for moment in tape(name).moments if moment not in ("idle", "lobby", "watching_later", "second_match", "allies", "three_allies")]
 ALWAYS = ("SITUATION at ", "SCORE ")
-SECTIONS = ["INCOMING MISSILES", "LAUNCHES DETECTED", "NOT FIRED YET", "YOUR PEOPLE NOW", "YOUR FORCES", "ENEMIES YOU KNOW OF", "BEST TARGETS", "WHAT HAPPENED", "CHAT"]
+SECTIONS = ["FLEETS", "THE WORLD AFTER IT", "INCOMING MISSILES", "LAUNCHES DETECTED", "NOT FIRED YET", "YOUR PEOPLE NOW", "YOUR FORCES", "ENEMIES YOU KNOW OF", "BEST TARGETS", "WHAT HAPPENED", "CHAT"]
 
 
 @pytest.mark.parametrize("name, moment", MOMENTS)
@@ -76,7 +76,7 @@ def test_nothing_new_is_a_short_report(seat: Seat, name: str, moment: str) -> No
     reporter = seat(name, moment).reporter
     full = reporter.full()
     lines = reporter.changes().splitlines()
-    assert lines[0] == "Only what changed. Anything that is not mentioned is as before."
+    assert lines[0] == "Only what changed. Anything that is not mentioned is as before, but whatever sails or flies has moved on."
     assert lines[1].startswith(ALWAYS[0]) and lines[2].startswith(ALWAYS[1])
     for title in ("YOUR FORCES", "ENEMIES YOU KNOW OF", "BEST TARGETS", "WHAT HAPPENED", "LAUNCHES DETECTED"):
         assert not any(line.startswith(title) for line in lines), title
@@ -189,11 +189,11 @@ def test_the_full_report_of_a_finished_match_says_who_has_won(seat: Seat) -> Non
 
 
 def test_a_silo_that_is_firing_is_not_switching(seat: Seat) -> None:
-    here = seat("match", "defcon1_incoming")
-    fired = [silo for silo in here.board.units("silo") if silo.state == "launch" and silo.queue and 0 < (silo.nukes or 0) < 18]
-    assert fired, "silos that have launched several missiles, and have more to do"
-    assert all(silo.switching_in > 0 for silo in fired), "the game sends it for every reload, too"
-    assert not any(switching(silo) for silo in fired)
+    here = seat("match", "defcon1_begins")
+    here.board.client.world.suppose("silo", state="launch", queue=5, nukes=12, ready_in=20, switching_in=0)      # They have launched several missiles, and have more to do
+    here.board.refresh()
+    line = next(line for line in here.reporter.full().splitlines() if "silos in launch mode" in line and "NOT FIRED" not in line)
+    assert "switching" not in line
 
 
 def test_only_units_that_are_there_wait_for_orders(seat: Seat) -> None:

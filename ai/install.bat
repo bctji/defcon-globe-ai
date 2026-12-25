@@ -98,8 +98,11 @@ if errorlevel 1 set "NOMCP=1"
 echo   A look at whether everything works. If Windows asks whether defcon-headless or Defcon may use the network, allow it
 echo   for private networks.
 echo.
+rem From the folder of the game, so that the doctor names its commands the way they are typed there: ai\defcon
+pushd "%HERE%\.."
 call "%HERE%\defcon.bat" doctor
 if not errorlevel 1 set "RESULT=0"
+popd
 echo.
 if not defined NOCLAUDE if not defined NOMCP goto done
 echo   NOT INSTALLED:

@@ -3,7 +3,6 @@ of the earth, and what is lost when the connection breaks at the wrong moment.""
 
 from __future__ import annotations
 
-import contextlib
 from collections import defaultdict
 from typing import Any, Callable
 
@@ -137,18 +136,27 @@ def test_one_guess_is_no_certainty(on_their_way_down: list[list[dict[str, Any]]]
 # Events
 
 
-@defect("board.py:330-340", "the number of the last event is noted while events are still being fetched. If the question after that fails, those that had come already are "
-                            "thrown away and never asked for again: a launch, a lost silo or a hit city among them is missing from all reports", raises=AssertionError)
-def test_what_was_heard_before_the_connection_broke_is_told_afterwards(server: Callable[..., TapeServer], connect: Callable[..., GameClient]) -> None:
-    """The board asks for events until there are no more, so there is always a second question."""
-    story = tape("match").events
-    game = server("match", "defcon3_scouting", events=story)
+def test_what_happens_while_the_connection_is_broken_is_told_afterwards(server: Callable[..., TapeServer], connect: Callable[..., GameClient]) -> None:
+    game = server("match", "defcon3_scouting", events=tape("match").events)
     game.happen(60)
     board = Board(connect(game))
     board.refresh()
     game.happen(5)
-    game.trouble("events", Trouble.CRUMBS, Trouble.DROP, Trouble.DROP)         # The first answer comes. The next one does not, also when the client asks again
-    with contextlib.suppress(ConnectionLost):
+    game.trouble("events", Trouble.DROP, Trouble.DROP)                          # The client asks once more, and then it gives up
+    with pytest.raises(ConnectionLost):
         board.refresh()
     board.refresh()
     assert [event.seq for event in board.events] == list(range(1, 66))
+
+
+@defect("board.py:357-372", "the last event is noted while events are still being fetched. If there are so many that the board has to ask twice, and the second question fails, "
+                            "the first 2,000 are thrown away and never asked for again. Whoever comes into a long war at that moment hears of nothing that was before")
+def test_what_was_heard_before_the_connection_broke_is_told_afterwards(server: Callable[..., TapeServer], connect: Callable[..., GameClient]) -> None:
+    game = server("match", "defcon3_scouting", events=[{**event, "seq": number} for number, event in enumerate(tape("match").events * 2, 1)])
+    game.happen(2100)
+    board = Board(connect(game))
+    game.trouble("events", Trouble.TWICE, Trouble.DROP, Trouble.DROP)           # The first answer comes, even two times
+    with pytest.raises(ConnectionLost):
+        board.refresh()
+    board.refresh()
+    assert [event.seq for event in board.events] == list(range(101, 2101))

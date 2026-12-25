@@ -4,13 +4,14 @@ t1 is "Player 1", the computer, holds North America (USA and Canada): enemy.
 t2 is "Player 2", the computer, holds Africa: enemy.
 YOUR CITIES, millions of people at the start, position:
 c25 Moscow 31.6 56N 38E; c26 Saint Petersburg 13.7 60N 30E; c27 Novosibirsk 4.2 55N 83E; c28 Yekaterinburg 3.8 57N 61E; c29 Nizhny Novgorod 3.2 56N 44E; c30 Kazan 3.2 56N 49E; c31 Omsk 3.0 55N 73E; c32 Samara 3.0 53N 50E; c33 Rostov-On-Don 2.9 47N 40E; c34 Ufa 2.9 55N 56E; c35 Krasnoyarsk 2.8 56N 93E; c36 Perm 2.7 58N 56E; c37 Voronezh 2.7 52N 39E; c38 Volgograd 2.6 49N 44E; c39 Krasnodar 2.3 45N 39E; c40 Saratov 2.2 52N 46E; c41 Tyumen 2.0 57N 66E; c42 Irkutsk 1.6 52N 104E; c43 Khabarovsk 1.6 48N 135E; c44 Yaroslavl 1.6 58N 40E; c45 Orenburg 1.4 52N 55E; c46 Novokuznetsk 1.4 54N 87E; c47 Astrakhan 1.4 46N 48E; c48 Kirov 1.3 59N 50E; c49 Stavropol 1.1 45N 42E
-CITIES OF t1 (centre 82 degrees from yours: missiles take 644 s, bombers 1640 s, ships 2733 s), millions of people at the start, position:
+CITIES OF t1 (centre 82 degrees from yours: missiles take 644 s, bombers 1640 s, ships 2733 s, submarines 4099 s), millions of people at the start, position:
 c1 New York 15.5 41N 74W; c2 Los Angeles 10.3 34N 118W; c3 Chicago 7.3 42N 88W; c4 Houston 5.0 30N 95W; c5 Dallas 5.0 33N 97W; c6 Toronto 5.0 44N 79W; c7 Miami 5.0 26N 80W; c8 Atlanta 4.6 34N 84W; c0 Washington, D.C. 4.3 39N 77W; c9 Phoenix 3.6 33N 112W; c10 Boston 3.6 42N 71W; c11 Montreal 3.4 46N 74W; c12 Detroit 3.0 42N 83W; c13 Seattle 2.8 48N 122W; c14 San Francisco 2.7 38N 122W; c15 Minneapolis 2.4 45N 93W; c16 Tampa 2.3 28N 82W; c17 Denver 2.3 40N 105W; c18 Las Vegas 2.1 36N 115W; c19 San Antonio 1.8 29N 98W; c20 St. Louis 1.8 39N 90W; c21 Portland 1.7 46N 123W; c22 Charlotte 1.6 35N 81W; c23 Indianapolis 1.4 40N 86W; c24 Pittsburgh 1.4 40N 80W
-CITIES OF t2 (centre 63 degrees from yours: missiles take 493 s, bombers 1254 s, ships 2091 s), millions of people at the start, position:
+CITIES OF t2 (centre 63 degrees from yours: missiles take 493 s, bombers 1254 s, ships 2091 s, submarines 3136 s), millions of people at the start, position:
 c66 Cairo 15.4 30N 31E; c67 Lagos 10.3 6N 3E; c65 Kinshasa 10.1 4S 15E; c64 Luanda 6.0 9S 13E; c68 Dar Es Salaam 4.6 7S 39E; c63 Khartoum 4.2 16N 33E; c69 Johannesburg 4.2 26S 28E; c62 Abidjan 3.8 5N 4W; c59 Nairobi 3.4 1S 37E; c60 Addis Ababa 3.4 9N 39E; c61 Cape Town 3.4 34S 19E; c70 Kano 2.9 12N 9E; c58 Yaounde 2.8 4N 12E; c71 Casablanca 2.8 34N 8W; c72 Durban 2.4 30S 31E; c56 Kampala 2.3 0N 33E; c57 Antananarivo 2.3 19S 48E; c55 Abuja 2.2 9N 7E; c54 Algiers 2.1 37N 3E; c73 Port Harcourt 2.1 5N 7E; c50 Accra 1.9 6N 0E; c51 Bamako 1.9 13N 8W; c52 Lusaka 1.9 15S 28E; c53 Ouagadougou 1.9 12N 2W; c74 Mbuji-Mayi 1.8 6S 24E
 
 SITUATION at 00:48:28 (2908 s) DEFCON 1 | speed paused
 SCORE you 144 (53.0M of 100M alive) | t1 Player 1 22 (6.2M) | t2 Player 2 59 (12.9M)
+FLEETS lying still: f0 f1 f2 f3 f4 f5 f6
 INCOMING MISSILES, your cities first, in the order of impact
   21 at you from t2 and t1, the first in 3 s; 17 from t2 and t1 may be for you, too early to tell; 3 elsewhere
   c25 Moscow 2.5M: 2 from t2 and t1 in 3 to 232+-41 s
@@ -50,31 +51,32 @@ YOUR FORCES
   f6 3 battleship, 3 carrier at North Pacific 42N 175W; carriers u84 5 fighters 0 bombers 4 nukes, set to fighters, u85 1 fighters 0 bombers 4 nukes, set to antisub, u86 4 fighters 0 bombers 4 nukes, set to fighters
   fighters in the air: u772 over Northeast Pacific, fuel 22; u696 over Volga, fuel 2; u757 over North Pacific, fuel 19
   bombers in the air: u525 over Algeria, fuel 108; u738 over North Pacific, fuel 134; u727 over Chukotka, fuel 133; u761 over Central Pacific, fuel 137; u786 over North Pacific, fuel 140; u611 over Southern Russia, fuel 119; u759 over Urals, fuel 137; u524 over Red Sea, fuel 108 and 33 more
-  your missiles in the air: 10 to e41 silo, 9 to e47 silo, 9 to e35 silo, 4 to e46 silo, 4 to c53 Ouagadougou, 4 to e55 silo, 3 to c18 Las Vegas, 2 to c23 Indianapolis, 2 to c21 Portland, 2 to c15 Minneapolis, 2 to c19 San Antonio, 2 to c2 Los Angeles
+  your missiles in the air, 69: 3 to c18 Las Vegas, 4 to c53 Ouagadougou, 1 to c61 Cape Town, 2 to c21 Portland, 2 to c51 Bamako, 2 to c72 Durban, 1 to c17 Denver, 1 to c57 Antananarivo, 1 to c66 Cairo, 2 to c2 Los Angeles, 2 to c19 San Antonio, 2 to c20 St. Louis, 4 to 3 cities with fewer people, 4 to cities where hardly anybody is left, 38 to buildings, see your enemies
 ENEMIES YOU KNOW OF
-  t1 airbase: e57 Labrador, e70 Arctic Canada
-  t1 bomber: e695 Central Pacific 21N 150W, e670 Arctic Ocean 85N 56E, e661 Greenland 78N 40W
-  t1 fighter: e699 US Rockies 46N 105W, seen 42 s ago, e836 Arctic Canada 76N 89W, e693 Chukotka 69N 169E, e828 Arctic Canada 77N 82W, e701 Northeast Atlantic 48N 26W
-  t1 radar: e12 Alaska, e14 Arctic Canada, e23 US Northwest, e25 British Columbia, e31 Yukon
-  t1 silo: e35 US Rockies launch, e41 Ontario launch, e47 US South launch, e53 US South launch, e55 US Northwest defend
-  t2 battleship: e88 Waters off Portugal 42N 19W, e89 Mid-Atlantic 37N 22W, seen 30 s ago, e90 Waters off Portugal 37N 17W
-  t2 bomber: e328 Germany 51N 15E, e529 Belarus 55N 28E, e567 Egypt 26N 25E, e295 Norway 59N 10E, e583 Poland 50N 23E, e586 Sudan 11N 25E, e301 Turkey 39N 38E, e497 Turkey 38N 30E, e300 Iraq 34N 40E, e843 Northeast Atlantic 44N 13W, e394 Moscow region 52N 38E, e416 Iraq 31N 47E, e423 Pakistan 33N 72E, e424 Iraq 33N 45E, e453 Volga 53N 45E, e574 North Sea 54N 11E, e502 Arabia 22N 45E, e740 North Sea 59N 1W, e790 Northeast Atlantic 53N 11W, e741 Germany 51N 9E, e704 Western Mediterranean 39N 13E
-  t2 carrier: e91 Northeast Atlantic 40N 22W, e92 Waters off Portugal 40N 16W
-  t2 radar: e11 Algeria, e13 Ethiopia, e24 Egypt
-  t2 silo: e32 Nigeria launch, e34 West Africa launch, e40 Botswana launch, e46 Algeria defend, e52 Tanzania launch, e54 Madagascar launch
+  t1 airbase: e57 Labrador 53N 58W; e70 Arctic Canada 71N 107W
+  t1 bomber: e695 Central Pacific 21N 150W; e670 Arctic Ocean 85N 56E; e661 Greenland 78N 40W
+  t1 fighter: e699 US Rockies 46N 105W, seen 42 s ago; e836 Arctic Canada 76N 89W; e693 Chukotka 69N 169E; e828 Arctic Canada 77N 82W; e701 Northeast Atlantic 48N 26W
+  t1 radar: e12 Alaska 63N 156W; e14 Arctic Canada 69N 72W; e23 US Northwest 48N 117W; e25 British Columbia 58N 125W; e31 Yukon 70N 133W
+  t1 silo: e35 US Rockies 39N 114W launch, 9 on the way; e41 Ontario 45N 85W launch, 10 on the way; e47 US South 29N 91W launch, 9 on the way; e53 US South 31N 83W launch, 2 on the way; e55 US Northwest 43N 119W defend, 4 on the way
+  t2 battleship: e88 Waters off Portugal 42N 19W; e89 Mid-Atlantic 37N 22W, seen 30 s ago; e90 Waters off Portugal 37N 17W
+  t2 bomber: 21, the nearest to you are e394 Moscow region 52N 38E; e453 Volga 53N 45E; e529 Belarus 55N 28E; e301 Turkey 39N 38E; e497 Turkey 38N 30E; e583 Poland 50N 23E
+  t2 carrier: e91 Northeast Atlantic 40N 22W; e92 Waters off Portugal 40N 16W
+  t2 radar: e11 Algeria 34N 5E; e13 Ethiopia 6N 42E; e24 Egypt 28N 27E
+  t2 silo: e32 Nigeria 9N 3E launch; e34 West Africa 13N 11W launch; e40 Botswana 20S 24E launch; e52 Tanzania 3S 32E launch; e54 Madagascar 19S 45E launch; e46 Algeria 33N 2W defend, 4 on the way
 BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
+  e32 silo at Nigeria of t2, 414 s
+  e34 silo at West Africa of t2, 427 s
   e40 silo at Botswana of t2, 585 s
   e52 silo at Tanzania of t2, 438 s
   e54 silo at Madagascar of t2, 544 s
-  e34 silo at West Africa of t2, 427 s
-  e32 silo at Nigeria of t2, 414 s, 1 on the way
-  e13 radar at Ethiopia of t2, 352 s
-  e14 radar at Arctic Canada of t1, 193 s
-  e57 airbase at Labrador of t1, 310 s
+  c69 Johannesburg 2.2M of t2, 621 s
+  c52 Lusaka 1.1M of t2, 539 s
+  c59 Nairobi 0.9M of t2, 416 s
+  with one MIRV after the other, and all that their 10 warheads kill: c52 Lusaka of t2 3.0M, c69 Johannesburg of t2 1.6M, c54 Algiers of t2 1.0M, c52 Lusaka of t2 0.8M
 WHAT HAPPENED since the last report
   DEFCON 1 since 00:30:02
   YOUR DEAD 47.2M: c25 Moscow hit 4 times by t1 and t2: 29.1M dead, 2.5M left; c26 Saint Petersburg hit 3 times by t1: 11.8M dead, 1.9M left; c28 Yekaterinburg hit by t2: 1.8M dead, 2.0M left; c29 Nizhny Novgorod hit by t1: 1.5M dead, 1.7M left; c30 Kazan hit by t1: 1.5M dead, 1.7M left; c32 Samara hit by t1: 1.5M dead, 1.5M left
-  YOU LOST sub of f0 at Laptev Sea 80N 133E; 5 fighters by t1; 23 fighters out of fuel; 3 bombers by t1
+  YOU LOST sub u37 of f0 at Laptev Sea 80N 133E by the explosion of something that you shot down there; 5 fighters by t1; 23 fighters out of fuel; 3 bombers by t1
   nothing left to do for: u30 u27
   c1 New York hit 9 times, 3 of them by you: 15.5M dead, 0.0M left
   c66 Cairo hit 5 times by you: 14.8M dead, 0.6M left
@@ -86,8 +88,6 @@ WHAT HAPPENED since the last report
   c5 Dallas hit 6 times, 3 of them by you: 5.0M dead, 0.0M left
   and 42 more cities, 103M dead
   6 missiles of yours shot down
-  destroyed: 7 fighter of t1, 7 fighter of t2, 2 bomber of t2, 7 bomber of t1, 1 missile of t1
+  destroyed by you: 7 fighter of t2, 4 fighter of t1, 2 bomber of t2, 7 bomber of t1, 1 missile of t1; by t2: 3 fighter of t1
   new on radar: 3 radar of t2, 5 radar of t1, 6 silo of t2, 5 silo of t1, 2 airbase of t1, 7 battleship of t2, 7 carrier of t2, 2 battleship of t1, 5 carrier of t1, 28 fighter of t2, 20 fighter of t1, 34 bomber of t2, 11 bomber of t1, 1 sub of t1
   arrived: f6 f4 f0 f2
-CHAT, said by other players
-  the game or a spectator to all: "Tester has joined the game"

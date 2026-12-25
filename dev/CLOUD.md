@@ -17,4 +17,5 @@ message says which piece. This file says how to get ready and how to hand back.
 4. Report to the orchestrating session with the tool that sends a message to another session (its id is in your
    first message): when you begin, when something blocks you, and at the end a complete report: what you did, what you
    saw (numbers), which branch and commit hold it, what is not done. Nothing else of your work is seen by anybody.
-5. The repository is private and is the user's. Put nothing from it anywhere else.
+5. The repository is public. Nothing about the user of this project (name, accounts, computers, his own programs)
+   goes into code, tests, documents or commit messages, and nothing from the repository goes anywhere else.

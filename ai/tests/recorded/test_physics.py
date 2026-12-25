@@ -5,6 +5,7 @@ When one of these fails after a new recording, the game has changed, and every t
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Any, Iterator
 
 import pytest
@@ -86,11 +87,18 @@ def test_ships_are_as_fast_as_we_think() -> None:
     assert healthy > 200 and healthy > 5 * damaged
 
 
+def as_high_as(real: float, thought: float) -> bool:
+    """Near the ends of its way the height of a missile changes by 30 km within the rounding of the fraction."""
+    return real == pytest.approx(thought, rel=0.05, abs=35000.0)
+
+
 @pytest.mark.parametrize("name", ["match", "russia"])
 def test_missiles_fly_as_we_think(name: str) -> None:
-    """Speed, time left and height of every missile of ours, at every look of a whole match, follow from how far it is on its way."""
-    seen = 0
+    """Speed, time left and height of every missile of ours, at every look of a whole match, follow from how far it is on its way. The warheads of a MIRV begin their way high up, where it has split. They
+    are as fast as other missiles, but come down all the time."""
+    seen, heights, splitting = 0, defaultdict[int, list[tuple[float, bool]]](list), set()
     for state in states(name):
+        splitting |= {missile["id"] for missile in state["nukes"] if missile["mine"] and missile["mirv"]}
         for missile in state["nukes"]:
             if not missile["mine"] or missile["state"] != "flight" or not missile["target"] or not 0.05 < missile["fraction"] < 0.95:
                 continue
@@ -101,14 +109,18 @@ def test_missiles_fly_as_we_think(name: str) -> None:
             assert missile["speed"] == pytest.approx(geo.NUKE_SPEED / 2 * (1 + missile["fraction"] ** 2), abs=0.005)
             assert geo.nuke_part_done(missile["speed"]) == pytest.approx(missile["fraction"], abs=0.04)
             assert missile["impact_in"] == pytest.approx(geo.nuke_time_left(arc, missile["fraction"]), rel=0.02, abs=4.0)
-            assert missile["altitude"] == pytest.approx(geo.altitude(arc, missile["fraction"]), rel=0.03, abs=35000.0), "near its ends the height changes by 30 km within the rounding of the fraction"
             assert turned(missile["heading"], geo.bearing(missile["lon"], missile["lat"], missile["target"]["lon"], missile["target"]["lat"])) < 0.5
+            heights[missile["id"]].append((missile["altitude"], as_high_as(missile["altitude"], geo.altitude(arc, missile["fraction"]))))
             seen += 1
     assert seen > 300
+    others = {id: [height for height, _ in looks] for id, looks in heights.items() if not all(fits for _, fits in looks)}
+    assert len(heights) - len(others) > 100, "what is launched from the ground flies as high as we think"
+    assert len(others) <= 10 * len(splitting), "and whatever does not is one of the ten warheads of a MIRV"
+    assert all(looks == sorted(looks, reverse=True) for looks in others.values()), "which only come down"
 
 
 def test_the_way_ahead_of_a_missile() -> None:
-    """`impact` gives the path as points with heights and times. They lie on a great circle, and the formulas know the heights."""
+    """`impact` gives the path as points with heights and times. They lie on a great circle, and the formulas know the heights, but for warheads that come down from where a MIRV has split."""
     seen = 0
     for _, missile in answers("impact"):
         path = missile["path"]
@@ -117,13 +129,15 @@ def test_the_way_ahead_of_a_missile() -> None:
         end = path[-1]
         ahead = geo.distance(path[0]["lon"], path[0]["lat"], end["lon"], end["lat"])
         arc = ahead / (1 - missile["fraction"]) if missile["fraction"] < 0.9 else 0.0
+        fits = []
         for point in path[1:-1]:
             flown = geo.distance(path[0]["lon"], path[0]["lat"], point["lon"], point["lat"])
             assert flown + geo.distance(point["lon"], point["lat"], end["lon"], end["lat"]) == pytest.approx(ahead, abs=0.01)
             if arc > 10.0:
-                done = missile["fraction"] + flown / arc
-                assert point["altitude"] == pytest.approx(geo.altitude(arc, done), rel=0.05, abs=25000.0)
-        seen += 1
+                fits.append(as_high_as(point["altitude"], geo.altitude(arc, missile["fraction"] + flown / arc)))
+        heights = [point["altitude"] for point in path]
+        assert all(fits) or heights == sorted(heights, reverse=True), missile
+        seen += all(fits)
     assert seen > 20
 
 

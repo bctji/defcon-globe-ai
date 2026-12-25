@@ -168,7 +168,7 @@ def test_a_mistake_of_ours_is_not_told_as_a_missing_key(serve: Any) -> None:
 
 @defect("player/claude.py:182-193", "whatever comes back counts as the model: the page of a company's web filter, or the front page of a gateway, is told as "
                                     "`... is ready`. One that calls itself JSON ends the program with `Expecting value: line 1 column 1`",
-        raises=(AssertionError, ValueError))
+        raises=(AssertionError, ValueError), at=("mind.check()", "is ready"))
 @pytest.mark.parametrize("kind", ["text/html", "application/json"])
 def test_a_page_is_no_model_that_is_ready(serve: Any, kind: str) -> None:
     """`send` knows such pages. Before the match they matter more: whoever reads "ready" lets the match begin."""
@@ -285,8 +285,6 @@ def test_the_page_of_a_broken_gateway_does_not_fill_the_log(serve: Any) -> None:
     assert len(failed.value.message) < 1000
 
 
-@defect("player/claude.py:247-259", "a signal comes as an exception out of the wait for the answer, and there every exception is a hiccup: the request is sent again, "
-                                    "the match goes on, and neither `kill` nor a closed window ends the program while the model thinks, which is most of the time", raises=pytest.fail.Exception)
 def test_being_told_to_end_ends_the_wait_for_an_answer(serve: Any, clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
     """`main` turns a signal into an exception, which comes out of whatever is just being done: here out of a look at the clock. It has to get to the end of `main`, where
     the match is left and the game client stopped."""

@@ -285,8 +285,8 @@ UNREADABLE = b'{"id": null, "error": {"code": "bad_request", "message": "The lin
 FULL = b'{"id": null, "error": {"code": "not_permitted", "message": "There are too many connections."}}\n'
 
 
-@defect("client.py:152-154", "the game answers a line that it cannot read without the number of the request, and that answer is dropped. "
-        "Who asked waits until his time is over, and hears that the game did not answer", raises=RequestTimeout)
+@defect("client.py:153-157", "the game answers a line that it cannot read without the number of the request, and that answer is dropped. "
+        "Who asked waits until his time is over, and hears that the game did not answer", raises=RequestTimeout, at="naming.result(")
 def test_a_request_that_the_game_cannot_read_is_refused_with_its_reason(server: Serve, connect: Connect) -> None:
     """Half of a letter is enough. That is what is left of an emoji that a language model did not finish, or of an umlaut from a terminal with another encoding."""
     game = server()
@@ -302,8 +302,8 @@ def test_a_request_that_the_game_cannot_read_is_refused_with_its_reason(server: 
     assert refused.value.code == "bad_request"
 
 
-@defect("client.py:152-154", "the game tells the seventeenth program that connects why it is turned away, without the number of a request, and that answer is dropped. "
-        "The person reads that the game closed the connection", raises=ConnectionLost)
+@defect("client.py:153-157", "the game tells the seventeenth program that connects why it is turned away, without the number of a request, and that answer is dropped. "
+        "The person reads that the game closed the connection", raises=ConnectionLost, at="connecting.result(")
 def test_who_finds_no_place_at_the_game_is_told_so() -> None:
     with socket.create_server(("127.0.0.1", 0)) as listener, ThreadPoolExecutor(1) as pool:
         connecting = pool.submit(GameClient(port=listener.getsockname()[1], timeout=5.0).connect)
@@ -324,8 +324,8 @@ def test_nobody_is_there_under_a_name_that_no_computer_can_have(host: str) -> No
         GameClient(host, 5040).connect()
 
 
-@defect("client.py:217-221", "`close` needs the lock of the thread that connects again. That one looks between two tries whether the client was closed, "
-        "but not while it waits for the greeting: with a game that hangs `defcon watch` ends ten seconds after Ctrl+C", raises=TimeoutError)
+@defect("client.py:223-227", "`close` needs the lock of the thread that connects again. That one looks between two tries whether the client was closed, "
+        "but not while it waits for the greeting: with a game that hangs `defcon watch` ends ten seconds after Ctrl+C", raises=TimeoutError, at="closing.result(")
 def test_closing_does_not_wait_for_a_greeting(server: Serve, connect: Connect) -> None:
     """The system takes connections for a program that hangs, and then nothing comes."""
     game = server()
@@ -345,7 +345,7 @@ def test_closing_does_not_wait_for_a_greeting(server: Serve, connect: Connect) -
             game.cut()                                  # Which is what ends both today
 
 
-@defect("client.py:381-382", "the stream ends when the client is closed, but not while it looks for a game that is away. "
+@defect("client.py:404-405", "the stream ends when the client is closed, but not while it looks for a game that is away. "
         "Whoever listens on a thread of his own then gets an error for closing", raises=ConnectionLost)
 def test_the_stream_ends_when_the_client_is_closed_while_the_game_is_away(server: Serve, connect: Connect, monkeypatch: pytest.MonkeyPatch) -> None:
     game = server()

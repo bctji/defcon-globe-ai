@@ -10,4 +10,4 @@ c8 Mexico City 13.2 19N 99W; c9 Sao Paulo 13.2 24S 47W; c7 Buenos Aires 9.1 35S 
 SITUATION at 00:00:02 (2 s) DEFCON 5, DEFCON 4 in 358 s | speed 1x
 SCORE t0 Tester 0 (100M) | t1 Player 1 0 (100M)
 ENEMIES YOU KNOW OF
-  t0 silo: e1 Germany defend, e2 Italy defend, e3 France defend, e4 Poland defend, e5 Balkans defend, e6 Norway defend
+  t0 silo: e1 Germany 48N 8E defend; e2 Italy 46N 15E defend; e3 France 44N 1E defend; e4 Poland 50N 21E defend; e5 Balkans 42N 23E defend; e6 Norway 58N 8E defend

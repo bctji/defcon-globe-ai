@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import math
 import zlib
 from typing import Iterable, NamedTuple
 
@@ -10,6 +11,7 @@ from . import geo
 from ._land import LAND
 
 _CELLS = zlib.decompress(base64.b85decode(LAND))
+STEPS = (1, 2, 5, 10, 15, 30, 45, 60)           # Degrees between two bars of the ruler
 
 # West, south, east, north. West is greater than east where the date line is inside
 VIEWS: dict[str, tuple[float, float, float, float]] = {
@@ -78,3 +80,23 @@ def draw(markers: Iterable[Marker], view: str | tuple[float, float, float, float
                 line.append(("\033[2m.\033[0m" if colour else ".") if land else " ")
         lines.append("".join(line).rstrip())
     return lines
+
+
+def with_degrees(lines: list[str], view: tuple[float, float, float, float], width: int = 100) -> list[str]:
+    """The lines of `draw` with the latitude before each of them, and one on top where every bar stands above the degree of longitude that is written behind it."""
+    west, south, east, north = view
+    if east <= west:
+        east += 360
+    wide = (east - west) / width                # Degrees in a character
+    step = next((step for step in STEPS if step / wide >= 8), STEPS[-1])
+    ruler = [" "] * width
+    for number in range(math.ceil(west / step), math.ceil(east / step)):        # A bar at the eastern edge would stand beside the map
+        column, label = int((number * step - west) / wide + 1e-9), "|" + _degrees(geo.wrap_lon(number * step), "E", "W")
+        ruler[column:column + len(label)] = label
+    high = (north - south) / len(lines)
+    return ["     " + "".join(ruler).rstrip(), *(f"{_degrees(north - (row + 0.5) * high, 'N', 'S'):>4} {line}".rstrip() for row, line in enumerate(lines))]
+
+
+def _degrees(value: float, above: str, below: str) -> str:
+    whole = round(value)
+    return f"{abs(whole)}{above if whole > 0 else below if whole < 0 and whole > -180 else ''}"

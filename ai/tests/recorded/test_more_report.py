@@ -29,33 +29,28 @@ def test_the_times_in_the_briefing_are_those_of_the_game(seat: Seat, name: str, 
         assert told == pytest.approx([measured["nuke_time"] / measured["distance"], measured["bomber_time"] / measured["distance"], measured["ship_time"] / measured["ship_distance"]], rel=0.02)
 
 
-@defect("report.py:385", "only the twelve targets with most missiles are named, and nothing says that there are more, as the lists of aircraft, cities and events do: 86 of the 143 missiles "
-                         "in the air here are on their way to 34 targets that the report does not mention. Whoever plans the next strike may hit them a second time")
 def test_all_our_missiles_in_the_air_are_accounted_for(seat: Seat) -> None:
     here = seat("russia", "defcon1_incoming")
     ours = [missile for missile in here.world.result("state")["nukes"] if missile["mine"] and missile["target"]]
-    line = next(line for line in here.reporter.full().splitlines() if line.startswith("  your missiles in the air: "))
-    told = sum(int(number) for number in re.findall(r"(\d+) to ", line))
-    assert told == len(ours) or re.search(r"\bmore\b", line), f"{told} of {len(ours)}"
+    [(number, told)] = re.findall(r"^  your missiles in the air, (\d+): (.+)$", here.reporter.full(), re.M)
+    assert int(number) == len(ours) == sum(int(some) for some in re.findall(r"(\d+) to ", told))
 
 
-@defect("report.py:531-534", "every `alliance` event is told as somebody joining. When we leave, the game sends one for each of the others, who are where they were: "
-                             "the report says that our former ally has joined an alliance, and not that he may shoot at us now")
 def test_whoever_stays_where_he_was_has_not_joined_an_alliance(seat: Seat) -> None:
     here = seat("seats", "alone")
     parted = next(event for event in tape("seats").events if event["event"] == "alliance" and event["data"]["team"] == 1)
     assert parted["data"]["ally"] is False and here.world.result("state")["teams"][1]["alliance"] == 0
-    assert not any("joined" in line for line in summarise_events([Event.read(parted)], here.board))
+    assert summarise_events([Event.read(parted)], here.board) == ["t1 is allied with nobody now"]
 
 
-@defect("report.py:299-308", "from DEFCON 1 on, whoever only watches is told that he is out of nuclear weapons")
+@defect("report.py:322-331", "from DEFCON 1 on, whoever only watches is told that he is out of nuclear weapons")
 def test_who_only_watches_is_not_told_of_weapons_of_his_own(seat: Seat) -> None:
     here = seat("spectator", "watching")
     here.board.state.defcon = here.board.status.defcon = 1
     assert not here.board.units() and "you" not in here.reporter.full()
 
 
-@defect("report.py:162-163", "the end of a match is an event, and events are told once. Whoever asks for the full report after that reads `DEFCON 1 | speed paused` and what has not been fired "
+@defect("report.py:171-172", "the end of a match is an event, and events are told once. Whoever asks for the full report after that reads `DEFCON 1 | speed paused` and what has not been fired "
                              "yet, as if the match only stood still")
 def test_a_match_that_is_over_is_over_in_every_full_report(seat: Seat) -> None:
     reporter = seat("match", "finished").reporter

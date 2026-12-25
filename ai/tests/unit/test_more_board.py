@@ -21,7 +21,8 @@ from defcon_testkit import defect
 
 from .small_game import SmallGame
 
-MOSCOW = {"lon": 40.0, "lat": 55.0}         # From here a missile takes 185.7 s to London and 187.1 s to Paris, the two cities that we have
+# From here a missile takes 185.7 s to London and 187.1 s to Paris, the two cities that we have. If a submarine has fired it, it may have been two degrees or 15.7 s from there
+MOSCOW = {"lon": 40.0, "lat": 55.0}
 
 
 @pytest.fixture(autouse=True)
@@ -79,7 +80,7 @@ def test_launches_that_no_radar_shows_are_told_in_the_second_match_as_well() -> 
     game.phase, game.time = "playing", 1900.0
     game.happen("launch", team=2, **MOSCOW)
     board.refresh()
-    assert "what t2 launched from Moscow region may be for you, in 186 to 187 s" in report(board)
+    assert "what t2 launched from Moscow region may be for you, in 170 to 203 s" in report(board)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -95,7 +96,7 @@ def test_what_is_launched_after_our_last_radar_is_gone_is_told() -> None:
     game.happen("launch", team=2, **MOSCOW)
     game.time, game.nukes = 2030.0, [on_radar(visible=False, altitude=None)]
     board.refresh()
-    assert "  not on your radar and you have none left: what t2 launched from Moscow region may be for you, in 166 to 167 s" in report(board).splitlines()
+    assert "  not on your radar and you have none left: what t2 launched from Moscow region may be for you, in 150 to 183 s" in report(board).splitlines()
 
 
 class OtherSeat(SmallGame):
@@ -154,8 +155,8 @@ def test_mirvs_that_were_fired_are_not_told_as_there() -> None:
     assert "NOT FIRED YET 10 missiles and 3 MIRVs in 1 sub (none in launch mode)" in report(board).splitlines()
 
 
-@defect("board.py:517-519", "orders belong to the state in which they were given, but those that wait for fighters are taken off the bombers: an airbase that is about to "
-                            "send three scouts, with 4 bombers and 8 missiles, counts as one that has 1 bomber ready")
+@defect("board.py:573-575", "orders belong to the state in which they were given, but those that wait for fighters are taken off the bombers: an airbase that is about to "
+                            "send three scouts, with 4 bombers and 8 missiles, counts as one that has 1 bomber ready", at="bombers_ready() == 4")
 def test_scouts_that_wait_to_start_do_not_keep_the_bombers_on_the_ground() -> None:
     game = SmallGame()
     airbase = next(unit for unit in game.units if unit["type"] == "airbase")
@@ -166,7 +167,7 @@ def test_scouts_that_wait_to_start_do_not_keep_the_bombers_on_the_ground() -> No
     assert "; 4 bombers with a missile on the ground" in report(board)
 
 
-@defect("board.py:565-567", "MIRVs and doomsday missiles that wait are taken off the ordinary missiles, which no order has claimed. With ten MIRVs ordered from each of "
+@defect("board.py:672-674", "MIRVs and doomsday missiles that wait are taken off the ordinary missiles, which no order has claimed. With ten MIRVs ordered from each of "
                             "two submarines the report counts 20 missiles in them, and `strike` refuses because there are none left")
 def test_mirvs_that_wait_do_not_use_up_the_other_missiles() -> None:
     game = SmallGame()
@@ -194,7 +195,7 @@ def test_a_game_that_cannot_say_how_fast_things_move_is_played_all_the_same() ->
     assert (geo.NUKE_SPEED, geo.BOMBER_SPEED, geo.SHIP_SPEED) == (0.2, 0.05, 0.03)
 
 
-@defect("board.py:312-318", "a connection that breaks just when the board asks how fast things move passes for a game that does not know it. It is not asked again before "
+@defect("board.py:336-342", "a connection that breaks just when the board asks how fast things move passes for a game that does not know it. It is not asked again before "
                             "the next match, and in one with WorldScale 200 every ship and aircraft is told to arrive in half of the time that it takes")
 def test_the_speeds_are_asked_for_again_after_the_connection_broke() -> None:
     answers: list[Any] = [ConnectionLost("The game closed the connection."),

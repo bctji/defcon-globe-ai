@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -47,6 +49,70 @@ def test_an_album_can_have_chapters_of_its_own(album: Album) -> None:
     assert Album.load(album.folder).parts == album.parts
 
 
+@pytest.mark.parametrize("lost, words", [
+    ({"type": "fighter", "team": 1, "by": 0}, "The wreck of a fighter of Africa falls on Oslo at 00:20:00. Europe has shot it down. 100,000 people die, 500,000 are left."),
+    ({"type": "battleship", "team": 1, "by": 0}, "A battleship of Africa explodes off Oslo at 00:20:00. Europe has sunk it. 100,000 people die, 500,000 are left."),
+    ({"type": "nuke", "team": 1, "by": None}, "The wreck of a missile of Africa falls on Oslo at 00:20:00. 100,000 people die, 500,000 are left.")])
+def test_what_guns_destroy_over_a_city_costs_lives_in_it(lost: dict[str, Any], words: str) -> None:
+    hit = Event("city_hit", 1, 1200.0, {"city": "Oslo", "deaths": 1e5, "left": 5e5, "by": None, "lon": 10.7, "lat": 59.9})
+    unit = Event("destroyed", 2, 1200.5, {**lost, "lon": 10.9, "lat": 60.2})
+    title = {0: "Europe", 1: "Africa"}.__getitem__
+    assert storybook.wreck(hit, [unit]) is unit and storybook.wreckage("Oslo", hit, unit, "Africa", title) == words
+    assert storybook.wreck(hit, [replace(unit, time=1190.0), replace(unit, data={**unit.data, "lat": 62.0})]) is None, "that was somewhere else, or at another time"
+    assert storybook.wreck(replace(hit, data={**hit.data, "by": 1}), [unit]) is None, "somebody has fired a missile at it"
+
+
+def test_the_time_stands_once_beside_a_picture() -> None:
+    moment = Moment("film-hit", "Moscow is hit", "", 2002.0, 1, shots=[Shot("moscow.png", clock="00:33:22", camera="film", caption="00:33:22. A missile comes down on Moscow.")])
+    assert storybook.words(moment) == "A missile comes down on Moscow."
+
+
+def test_the_losses_of_three_sides_are_enough(album: Album) -> None:
+    album.sides = [Side(id, land, [land]) for id, land in enumerate(("europe", "russia", "africa", "south_asia", "north_america"))]
+    album.diary = [Event("destroyed", 10 * team + number, 900.0 + number, {"type": "carrier", "team": team}) for team in range(5) for number in range(5 - team)]
+    assert storybook.meanwhile(album, 800.0, 1000.0) == "Europe lost 5 carriers. Russia lost 4 carriers. Africa lost 3 carriers. The others lost less."
+    album.diary = [event for event in album.diary if event.data["team"] < 4]
+    assert storybook.meanwhile(album, 800.0, 1000.0).endswith("Africa lost 3 carriers. The other lost less.")
+
+
+def test_a_chapter_with_words_of_its_own(album: Album) -> None:
+    album.parts = [[0.0, "The order"], [900.0, "Five minutes", "In which nothing happens."], [2400.0, "The dead hand", ""]]
+    assert [passage.words for passage in storybook.story(album) if passage.chapter][1:3] == ["In which nothing happens.", ""]
+
+
+def test_a_row_of_pictures_with_bars_for_the_time(album: Album) -> None:
+    """The five minutes in which a model thought and the dead hand counted, to scale."""
+    row = Moment("strip", "Five minutes", "The hand was faster.", 2310.0, 2, shots=[shot(f"minute-{number}.png", caption=f"Minute {number}") for number in range(3)],
+                 facts={"bars": [["The dead hand counts", 1000.0, 1300.0, "It strikes.", "hand"], ["The model <thinks>", 1100.0, 1400.0, "It answers.", "model"]]})
+    album.moments.insert(3, row)
+    page = storybook.page(album)
+    assert "<time>00:33:00</time><h3>Five minutes</h3>" in page, "its time is that of the first picture"
+    assert page.count('<article class="moment strip">') == 1 and all(f"<time>00:33:00</time> Minute {number}</span>" in page for number in range(3))
+    assert '<i class="hand" style="margin-left:0.00%;width:75.00%"></i>' in page and '<i class="model" style="margin-left:25.00%;width:75.00%"></i>' in page
+    assert "The model &lt;thinks&gt;" in page and "- 00:33:00 [minute-2.png](minute-2.png): Minute 2" in storybook.markdown(album)
+    row.facts = {}
+    assert '<ul class="bars">' not in storybook.page(album)
+
+
+def test_a_question_has_a_page_and_the_last_words_have_headings(album: Album) -> None:
+    album.voices = [Voice(2300.0, "The dead hand fires in 296 s unless you <speak>.", "the program", "question", "The question", acts=["DEFCON 2."])]
+    album.afterword = ["Who thinks.", "# Could it have been stopped?", "Yes, twice.", "# What was changed", "A blast is no nuclear hit."]
+    page, text = storybook.page(album), storybook.markdown(album)
+    assert '<section class="voice question leaf">' in page and "The question, by the program" in page and "unless you &lt;speak&gt;." in page
+    assert [page.index(f"<h2>{title}</h2>") for title in ("Afterword", "Could it have been stopped?", "What was changed")] == sorted(page.index(f"<h2>{title}</h2>") for title in (
+        "Afterword", "Could it have been stopped?", "What was changed")) and page.count('class="afterword short"') == 3
+    assert "## Could it have been stopped?" in text and "# #" not in text
+
+
+def test_every_hit_belongs_to_one_chapter(album: Album) -> None:
+    """Istanbul had been hit in the silence before, and again when its own chapter began."""
+    album.diary = [Event("city_hit", number, when, {"city": city, "deaths": 1e6}) for number, (when, city) in enumerate([(2100.0, "Moscow"), (2390.0, "Kyiv"), (2399.5, "Paris"), (2700.0, "Minsk")])]
+    for parts in ([[0.0, "The order"], [900.0, "Silence"], [2399.0, "Our land is hit"]], []):
+        album.parts = parts
+        told = " ".join(passage.words for passage in storybook.story(album) if passage.chapter)
+        assert sum(int(number) if number.isdigit() else 1 for number in re.findall(r"(\d+|One) cit(?:y was|ies were) hit", told)) == 4, told
+
+
 def test_what_was_ordered_stands_where_it_was_said(album: Album) -> None:
     hold, dead = "Nuclear weapons: not until this order is changed.", "DEAD HAND: nothing heard <from> the commander."
     album.voices = [Voice(2300.0, dead, "", "strike", "Nobody gave this order", acts=["00:38:20 80 missiles ordered."]), Voice(700.0, hold, "the commander", "order", "Order 1", [hold]),
@@ -55,11 +121,11 @@ def test_what_was_ordered_stands_where_it_was_said(album: Album) -> None:
     assert Album.load(album.folder).voices == album.voices
     told = [passage.voice.title or passage.voice.by if passage.voice else passage.moment.title for passage in storybook.story(album) if passage.voice or passage.moment]
     assert told == ["Before", "Order 1", "The fight", "Moscow is hit", "Nobody gave this order", "the model", "Paris is hit", "What is left"]
-    assert [passage.force for passage in storybook.story(album) if passage.moment] == [[], [hold], [hold], [hold], [hold]]
+    assert [passage.force for passage in storybook.story(album) if passage.moment] == [[], [hold], [hold], [], []], "a dead hand that strikes asks no order"
     text, page = storybook.markdown(album), storybook.page(album)
     assert f"> **00:11:40 Order 1, by the commander:** {hold}" in text and "> - 00:38:20 80 missiles ordered." in text and f"Orders in force: {hold}" in text
     assert page.count("voice order leaf") == 1 and page.count("voice strike leaf") == 1, "an order has a page of its own in the printed book"
-    assert "&lt;from&gt;" in page and "<from>" not in page and page.count(f"In force: {hold}") == 4
+    assert "&lt;from&gt;" in page and "<from>" not in page and page.count(f"In force: {hold}") == 2
     assert page.index("What have we done.") < page.index("<h3>Paris is hit") and "voice word leaf" not in page, "and what somebody thought stands with the next picture"
     album.voices.append(Voice(9999.0, "Nobody was there to give the order.", ""))
     page = storybook.page(album)

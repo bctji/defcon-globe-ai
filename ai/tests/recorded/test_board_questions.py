@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from types import SimpleNamespace
 from typing import Callable
@@ -9,7 +10,7 @@ from typing import Callable
 import pytest
 
 from defcon_ai.board import Attack, Shown
-from defcon_ai.models import City, Event, Unit
+from defcon_ai.models import City, Event, Missile, Unit
 from defcon_testkit.tape import tape
 
 Seat = Callable[..., SimpleNamespace]
@@ -99,3 +100,35 @@ def test_damaged_buildings_are_told_with_the_hits_that_they_still_stand(seat: Se
     told = f"  damaged buildings, and how many more hits destroy them: u{silo.id} silo 4, u{other.id} silo 1, u{airbase.id} airbase 1"
     assert told in here.reporter.changes().splitlines()
     assert told not in here.reporter.changes().splitlines(), "only when it changes"
+
+
+def test_our_hits_know_what_a_mirv_will_release(seat: Seat) -> None:
+    board = seat("match", "defcon1_begins").board
+    assert not board.our_hits()
+    new_york = next(city for city in board.state.cities if city.name == "New York")
+    board.state.nukes = [Missile(id=9001, team=board.me, mine=True, mirv=True, target={"id": new_york.id, "lon": new_york.lon, "lat": new_york.lat}),
+                         Missile(id=9002, team=board.me, mine=True, target={"id": new_york.id, "lon": new_york.lon, "lat": new_york.lat}), Missile(id=9003, team=1, mirv=True)]
+    hits = board.our_hits()
+    assert board.on_the_way() == {new_york.id: 2} and sum(hits.values()) == 1 + 10 and hits[new_york.id] >= 2
+    assert {board.city(id).team for id in hits} == {1}, "its other warheads go to cities nearby, and those are American, too"
+
+
+@pytest.mark.parametrize(("name", "moment"), [("match", "defcon2_waiting"), ("match", "defcon1_incoming"), ("match", "defcon1_cities_hit"), ("match", "defcon1_late"), ("russia", "defcon1_late")])
+def test_the_best_targets_are_those_where_one_more_missile_does_most(seat: Seat, name: str, moment: str) -> None:
+    here = seat(name, moment)
+    board, hits = here.board, here.board.our_hits()
+    listed = here.reporter.full().split("BEST TARGETS")[1].split("WHAT HAPPENED")[0]
+    ids = [here.tools.resolver.target(name).id for name in re.findall(r"^  ([ce]\d+) ", listed, re.MULTILINE)]
+    assert len(ids) == 8
+
+    def dead(id: int) -> float:
+        """Of one more missile, in people."""
+        city = board.city(id)
+        if city:
+            return city.population * 0.5 ** (hits[id] + 1)
+        kind = board.enemy(id).type
+        return {"silo": 3.0e6, "airbase": 0.5e6, "radar": 0.3e6}[kind] * 0.5 ** (hits[id] + 1) if hits[id] < {"silo": 5, "airbase": 2, "radar": 1}[kind] else 0.0
+
+    assert [dead(id) for id in ids] == sorted((dead(id) for id in ids), reverse=True)
+    rest = [city.id for city in board.enemy_cities() if city.id not in ids] + [enemy.id for enemy in board.state.enemies if enemy.type in ("silo", "airbase", "radar") and enemy.id not in ids]
+    assert max(map(dead, rest)) <= dead(ids[-1])

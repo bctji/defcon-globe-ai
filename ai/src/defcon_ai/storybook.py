@@ -19,18 +19,21 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence, TypeVar
 
 from . import __version__, geo
+from .board import BLAST_SHARE
 from .errors import DefconError
 from .models import AIRCRAFT, BUILDINGS, SHIPS, Event
 from .report import clock, plural
+from .tape import DEFCON_AT
 
 # How many moments of a kind an album has room for, in the order in which the photographer takes them if there is a choice
-KEEP: dict[str, int] = {"opening": 1, "deployment": 1, "countdown": 1, "defcon": 4, "contact": 1, "fight": 3, "launch": 3, "sky": 4, "shield": 2, "first": 1, "hit": 10,
+KEEP: dict[str, int] = {"opening": 1, "deployment": 1, "countdown": 1, "defcon": 4, "contact": 1, "fight": 3, "launch": 3, "sky": 4, "shield": 2, "wreck": 2, "first": 1, "hit": 10,
                         "timer": 1, "end": 1}
 # How close in place (degrees) and time (game seconds) two moments of a kind are one story, of which one picture is enough
 ONE_STORY = {"hit": (18.0, 200.0), "fight": (16.0, 600.0), "shield": (20.0, 900.0), "sky": (360.0, 45.0)}
 # Which prints show the same event as the pictures of a moment: its kinds, and how close in place and time. A city is often hit several times, and a picture of the last
 # hit is none of the first
 SAME_EVENT = {"film-hit": (("first", "hit"), 0.0, 240.0), "film-launch": (("launch",), 0.0, 240.0), "film-fight": (("fight",), 10.0, 150.0)}
+LOSERS = 3                              # Of so many sides the losses are told in full
 LANDS = {"north_america": "North America", "south_america": "South America", "europe": "Europe", "russia": "Russia", "south_asia": "South Asia", "africa": "Africa"}
 CHAPTERS = {5: ("DEFCON 5", "Peace"), 4: ("DEFCON 4", "The ships put to sea"), 3: ("DEFCON 3", "War at sea and in the air"), 2: ("DEFCON 2", "The last quiet minutes"),
             1: ("DEFCON 1", "Nuclear war"), 0: ("", "What is left")}
@@ -76,6 +79,30 @@ def blow(city: str, hits: Sequence[Event], title: Callable[[Any], str]) -> str:
         return f"{text} The missile came from {senders}." if senders else text
     text = f"{city} has been hit {'twice' if len(hits) == 2 else f'{len(hits)} times'} since {clock(first.time)}. {people(dead)} people are dead{alive}."
     return f"{text} The missiles came from {senders}." if senders else text
+
+
+def wreck(hit: Event, diary: Iterable[Event]) -> Event | None:
+    """What was shot down over a city, if that is what killed the people there. Whatever guns destroy goes up in an explosion, which costs lives in a city within 0.6 degrees. The
+    game reports that like a missile, half a second before the loss of the unit, and does not say that they belong together. Where the city lies is only known of hits that a
+    photographer has seen, so of others it counts what nobody could have fired."""
+    dead, left = float(hit.data.get("deaths") or 0), float(hit.data.get("left") or 0)
+    if hit.data.get("by") is not None or dead > BLAST_SHARE * (dead + left) + 50_000 and left:         # So many no explosion can kill
+        return None
+    lon, lat = hit.data.get("lon"), hit.data.get("lat")
+    if lon is None and hit.time >= DEFCON_AT[1]:
+        return None
+    fallen = [event for event in diary if event.event in ("destroyed", "lost") and event.data.get("type") in (*AIRCRAFT, *SHIPS, "nuke") and abs(event.time - hit.time) <= 1.5]
+    return next((event for event in fallen if lon is None or lat is None or geo.distance(lon, lat, float(event.data.get("lon") or 0), float(event.data.get("lat") or 0)) < 1.0), None)
+
+
+def wreckage(city: str, hit: Event, unit: Event, owner: str, title: Callable[[Any], str]) -> str:
+    """A city on which something has come down that guns have destroyed."""
+    left, by, type = hit.data.get("left"), unit.data.get("by"), str(unit.data.get("type"))
+    what = f"{counted(1, 'missile' if type == 'nuke' else type)} of {owner}"
+    text = f"{what[0].upper()}{what[1:]} explodes off {city}" if type in SHIPS else f"The wreck of {what} falls on {city}"
+    shot = f" {title(by)} has {'sunk' if type in SHIPS else 'shot'} it{'' if type in SHIPS else ' down'}." if by is not None else ""
+    alive = f", {people(float(left))} are left" if left is not None else ""
+    return f"{text} at {clock(hit.time)}.{shot} {people(float(hit.data.get('deaths') or 0))} people die{alive}."
 
 
 def strike(city: str, hits: Sequence[Event], title: Callable[[Any], str]) -> str:
@@ -156,7 +183,8 @@ class Voice:
     time: float
     text: str
     by: str = ""                        # "the commander", "the model", the name of a player
-    kind: str = "word"                  # word: somebody speaks. order: the standing orders change. strike: the rules do what nobody has ordered now. consult: a model is asked
+    kind: str = "word"                  # word: somebody speaks. order: the standing orders change. strike: the rules do what nobody has ordered now. consult: a model is asked.
+                                        # question: words that get a page of their own in the book, such as a question that much depends on
     title: str = ""
     force: list[str] = field(default_factory=list)              # With an order: everything that holds from now on, a sentence each
     acts: list[str] = field(default_factory=list)               # What the rules made of it
@@ -186,7 +214,8 @@ class Album:
     curve: list[dict[str, Any]] = field(default_factory=list)   # Numbers over time: who is alive, what is in the air, what is left of the light
     diary: list[Event] = field(default_factory=list)
     voices: list[Voice] = field(default_factory=list)           # Of whoever commands, if he left something in writing (dispatches.py)
-    parts: list[list[Any]] = field(default_factory=list)        # Chapters of its own, each with its first moment and its title, instead of the DEFCON levels
+    parts: list[list[Any]] = field(default_factory=list)        # Chapters of its own instead of the DEFCON levels, each with its first moment, its title and, if they are
+                                                                # not to be counted out of the diary, the words below it
     subtitle: str = ""                  # Instead of what the album says about itself
     afterword: list[str] = field(default_factory=list)          # Paragraphs for the last page
 
@@ -306,23 +335,27 @@ class Chapter:
     level: int                          # The DEFCON level, 0 for the end, -1 for a part of its own
     kicker: str                         # What stands above the title
     title: str
-    begins: float
+    begins: float                       # What happens from here until the next chapter begins belongs to it
     ends: float
     moments: list[Moment] = field(default_factory=list)
+    words: str | None = None            # What stands below the title, if somebody has written it
 
 
 def chapters(album: Album) -> list[Chapter]:
     """The moments, by DEFCON level, or by the parts that the album has been given. The end of the match is a chapter of its own."""
     found: list[Chapter] = []
     for moment in album.moments:
+        begins, own = moment.time - 5, None             # A picture shows what has happened a moment before it was taken
         if moment.kind in ("end", "film-end", "film-fallout"):
             level, name = 0, CHAPTERS[0]
         elif album.parts:
-            level, name = -1, ("", str(max((part for part in album.parts if part[0] <= moment.time), default=album.parts[0], key=lambda part: part[0])[1]))
+            begins, title, *more = max((part for part in album.parts if part[0] <= moment.time), default=album.parts[0], key=lambda part: part[0])
+            own = str(more[0]) if more else None
+            level, name = -1, ("", str(title))
         else:
             level, name = moment.defcon, CHAPTERS[moment.defcon]
         if not found or (found[-1].kicker, found[-1].title) != name:
-            found.append(Chapter(level, *name, moment.time, moment.time))
+            found.append(Chapter(level, *name, begins, moment.time, words=own))
         found[-1].moments.append(moment)
         found[-1].ends = moment.time
     return found
@@ -333,6 +366,7 @@ def meanwhile(album: Album, start: float, end: float) -> str:
     titles = {side.id: side.title for side in album.sides}
     me = next((side.id for side in album.sides if side.kind == "me"), None)
     hits: list[Event] = []
+    wrecks: list[Event] = []
     lost: dict[int, Counter[str]] = {}
     shot_down = 0
     for event in album.diary:
@@ -340,7 +374,7 @@ def meanwhile(album: Album, start: float, end: float) -> str:
             continue
         data = event.data
         if event.event == "city_hit":
-            hits.append(event)
+            (wrecks if wreck(event, album.diary) else hits).append(event)
         elif event.event in ("destroyed", "lost"):
             type, team = str(data.get("type")), data.get("team", me) if event.event == "destroyed" else me
             if type == "nuke":
@@ -353,9 +387,16 @@ def meanwhile(album: Album, start: float, end: float) -> str:
         dead = sum(float(event.data.get("deaths") or 0) for event in hits)
         times = f", {len(hits)} times in all" if len(hits) > len(cities) else ""
         said.append(f"{'One city was' if len(cities) == 1 else f'{len(cities)} cities were'} hit{times}, and {people(dead)} people died.")
-    for team, count in sorted(lost.items(), key=lambda entry: -sum(entry[1].values())):
+    if wrecks:
+        dead = sum(float(event.data.get("deaths") or 0) for event in wrecks)
+        said.append(f"{'The wreck of an aircraft' if len(wrecks) == 1 else f'The wrecks of {len(wrecks)} aircraft'} fell on {listing(sorted({str(event.data.get('city')) for event in wrecks}))}, "
+                    f"and {people(dead)} people died.")
+    worst = sorted(lost.items(), key=lambda entry: -sum(entry[1].values()))
+    for team, count in worst[:LOSERS]:
         things = [f"{number} aircraft" if word == "aircraft" else plural(number, word) for word, number in count.most_common()]
         said.append(f"{titles.get(team, f'Team {team}')} lost {listing(things)}.")
+    if len(worst) > LOSERS:
+        said.append("The other lost less." if len(worst) == LOSERS + 1 else "The others lost less.")
     if shot_down:
         said.append(f"{plural(shot_down, 'missile')} {'was' if shot_down == 1 else 'were'} shot down.")
     return " ".join(said)
@@ -382,14 +423,14 @@ def story(album: Album) -> Iterator[Passage]:
     last = 0.0
     for index, chapter in enumerate(told):
         until = told[index + 1].begins if index + 1 < len(told) else chapter.ends
-        words = meanwhile(album, chapter.begins - 5, until) if chapter.level else ""
-        yield Passage(chapter, f"{length(until - chapter.begins)}. {words}" if words else "")
+        words = meanwhile(album, chapter.begins, until) if chapter.level else ""
+        yield Passage(chapter, chapter.words if chapter.words is not None else f"{length(until - chapter.begins)}. {words}" if words else "")
         for moment in chapter.moments:
             while waiting and waiting[0].time <= moment.time:
                 voice = waiting.pop(0)
-                force = voice.force if voice.kind in ("order", "consult") else force
+                force = voice.force if voice.kind in ("order", "consult") else [] if voice.kind == "strike" else force      # A dead hand asks no order
                 yield Passage(voice=voice)
-            between = meanwhile(album, last, moment.time) if moment.time - last > QUIET and moment is not chapter.moments[0] else ""
+            between = meanwhile(album, last, moment.time) if moment.time - last > QUIET and moment is not chapter.moments[0] and moment.kind != "strip" else ""
             if between:
                 yield Passage(words=between, start=last, end=moment.time)
             last = moment.time
@@ -459,6 +500,9 @@ def markdown(album: Album) -> str:
             lines += ["> ", *(f"> - {_prose(act)}" for act in voice.acts), ""] if voice.acts else [""]
         elif passage.moment:
             moment = passage.moment
+            if moment.kind == "strip":
+                lines += [f"### {clock(moment.time)} {_prose(moment.title)}", "", _prose(moment.caption), "", *(f"- {shot.clock} [{shot.file}]({shot.file}): {_prose(shot.caption)}" for shot in moment.shots), ""]
+                continue
             first = lead(moment)
             lines += [f"### {first.clock or clock(moment.time)} {_prose(moment.title)}", "", f"![{_prose(moment.title)}]({first.file})", "", _prose(words(moment)), ""]
             others = [shot for shot in moment.shots if shot is not first]
@@ -467,8 +511,8 @@ def markdown(album: Album) -> str:
             lines += [f"Orders in force: {_prose(' '.join(passage.force))}", ""] if passage.force else []
         else:
             lines += [f"*{clock(passage.start)} to {clock(passage.end)}: {_prose(passage.words)}*", ""]
-    if album.afterword:
-        lines += ["## Afterword", ""] + [line for words in album.afterword for line in (_prose(words), "")]
+    for title, paragraphs in _last_words(album):
+        lines += [f"## {_prose(title)}", ""] + [line for words in paragraphs for line in (_prose(words), "")]
     if album.rhythm:
         folder = album.rhythm[0].file.rsplit("/", 1)[0]
         lines += ["## The steady series", "",
@@ -521,16 +565,27 @@ def _charts(album: Album) -> list[dict[str, Any]]:
     """One small chart for each side: how many of its people are alive, over time."""
     charts = []
     for side in album.sides:
-        points = [[round(entry["time"]), round(float(value.get("people") or 0) / 1e6, 2)]
+        points = [[round(entry["time"]), round(float(value.get("people") or 0) / 1e6, 4)]
                   for entry in album.curve for value in entry.get("sides") or [] if value.get("id") == side.id]
         if len(points) > 2:
             charts.append({"name": side.title, "ink": INK.get(side.colour, "#8c8cff"), "points": points})
     return charts
 
 
+def _last_words(album: Album) -> list[tuple[str, list[str]]]:
+    """The pages after the story. A paragraph that begins with "# " is the heading of a new one."""
+    pages: list[tuple[str, list[str]]] = []
+    for words in album.afterword:
+        if words.startswith("# ") or not pages:
+            pages.append((words.removeprefix("# ") if words.startswith("# ") else "Afterword", []))
+        if not words.startswith("# "):
+            pages[-1][1].append(words)
+    return pages
+
+
 def _afterword(album: Album) -> str:
-    text = "".join(f"<p>{html.escape(words)}</p>" for words in album.afterword)
-    return f'<section class="afterword"><h2>Afterword</h2><div>{text}</div></section>' if text else ""
+    return "".join(f'<section class="afterword{" short" if sum(map(len, paragraphs)) < 500 else ""}"><h2>{html.escape(title)}</h2>'
+                   f'<div>{"".join(f"<p>{html.escape(words)}</p>" for words in paragraphs)}</div></section>' for title, paragraphs in _last_words(album))
 
 
 def _note(album: Album) -> str:
@@ -571,7 +626,7 @@ def words(moment: Moment, shot: Shot | None = None) -> str:
     first = lead(moment)
     main = first.caption if first.camera == "film" and first.caption else moment.caption
     if shot is None or shot is first:
-        return main
+        return main.removeprefix(f"{first.clock}. ")            # The time stands beside the title already
     own = shot.caption.removesuffix(f" {LABELS}")
     return "" if own == main else own.removeprefix(f"{main} ")
 
@@ -585,15 +640,30 @@ def _picture(moment: Moment, shot: Shot, main: bool) -> str:
             f'{f"<span>{html.escape(says)}</span>" if says else ""}</a>')
 
 
+def _strip(moment: Moment, before: str, orders: str) -> str:
+    """A moment that is told by a row of small pictures, each with its own words, and by bars that show what took how long: `bars` in its facts, each with what it was, when it
+    began and ended, a few words about it, and whose it was (hand or model), which is its colour."""
+    tiles = "".join(f'<li><a class="shot" href="{html.escape(shot.file)}" title="{html.escape(shot.caption)}"><img loading="lazy" src="{html.escape(shot.file)}" width="{shot.width}" '
+                    f'height="{shot.height}" alt=""><span><time>{shot.clock}</time> {html.escape(shot.caption)}</span></a></li>' for shot in moment.shots)
+    bars: Sequence[Sequence[Any]] = moment.facts.get("bars") or []
+    begin, end = min((bar[1] for bar in bars), default=0.0), max((bar[2] for bar in bars), default=1.0)
+    rows = "".join(f'<li><p><b>{html.escape(str(what))}</b> {html.escape(str(said))}</p><i class="{html.escape(str(whose))}" style="margin-left:{100 * (start - begin) / (end - begin):.2f}%;'
+                   f'width:{100 * (stop - start) / (end - begin):.2f}%"></i></li>' for what, start, stop, said, whose in bars)
+    return (f'<article class="moment strip"><section class="plate">{before}<header><time>{moment.shots[0].clock}</time><h3>{html.escape(moment.title)}</h3></header>'
+            f'<ul class="tiles">{tiles}</ul>{f"""<ul class="bars">{rows}</ul>""" if rows else ""}<p class="caption">{html.escape(moment.caption)}</p>{orders}</section></article>')
+
+
 def _section(moment: Moment, before: str = "", force: Sequence[str] = ()) -> str:
     """A moment: the plate with the large picture and the words, which is a page of the printed book, and below it the other pictures. `before`: what happened until then."""
     first = lead(moment)
+    orders = f'<p class="force">In force: {html.escape(" ".join(force))}</p>' if force else ""
+    if moment.kind == "strip":
+        return _strip(moment, before, orders)
     twins = {twin.file for twin in (_twin(shot, moment.shots) for shot in moment.shots) if twin}
     rest = [_picture(moment, shot, False) for shot in moment.shots if shot is not first and shot.file not in twins]
     button = '<button class="names" type="button" aria-pressed="false">names</button>' if twins else ""
     more = f'<div class="more">{"".join(rest)}</div>' if rest else ""
     header = f"<header><time>{first.clock or clock(moment.time)}</time><h3>{html.escape(moment.title)}</h3>{button}</header>"
-    orders = f'<p class="force">In force: {html.escape(" ".join(force))}</p>' if force else ""
     return (f'<article class="moment {html.escape(moment.kind)}"><section class="plate">{before}{header}{_picture(moment, first, True)}'
             f'<p class="caption">{html.escape(words(moment))}</p>{orders}</section>{more}</article>')
 
@@ -663,7 +733,7 @@ def page(album: Album) -> str:
             before = ""
         elif passage.voice:
             following = next((later.moment for later in passages[index:] if later.moment), None)
-            if following and passage.voice.kind != "consult" and (passage.voice.kind == "word" or not leaves):
+            if following and (passage.voice.kind == "word" or passage.voice.kind in ("order", "strike") and not leaves):
                 before += _voice(passage.voice)
             else:                                       # Orders, and what is said when all is over
                 body.append(_voice(passage.voice, lead(following or album.moments[-1]) if album.moments else None))
@@ -742,6 +812,8 @@ h2 span { color: var(--sea); margin-right: 12px; font-weight: 500 }
 .voice ul { margin-top: 14px; color: var(--quiet); font-size: 15px }
 .voice.strike { border-color: #ff5a5a }
 .voice.strike .said { color: #ff8f86 }
+.voice.question { border-color: #e8d440 }
+.voice.question .said { color: #f2e68c }
 .voice.word { margin: 0 0 40px; padding: 2px 0 4px 24px; background: none }
 .voice.word .said { font-size: 20px }
 .voice.consult { border-color: #e8d440; padding: 0; background: #0b0b16 }
@@ -759,7 +831,19 @@ time { color: var(--quiet); font-variant-numeric: tabular-nums; font-size: 15px 
 .shot img { display: block; width: 100%; height: auto; border-radius: 4px; background: #000 }
 .more { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 14px }
 .more span { display: block; color: var(--quiet); font-size: 14px; line-height: 1.4; margin-top: 6px }
-.more a { text-decoration: none }
+.more a, .tiles a { text-decoration: none }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px 14px }
+.tiles img { display: block; width: 100%; height: auto }
+.tiles time { font-variant-numeric: tabular-nums; color: var(--quiet) }
+.tiles span { display: block; color: #c9c9d8; font-size: 14px; line-height: 1.4; margin-top: 6px }
+.bars { margin: 26px 0 14px }
+.bars li { margin-top: 12px }
+.bars p { margin: 0 0 4px; font-size: 15px; color: #c9c9d8 }
+.bars b { color: var(--ink) }
+.bars i { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--sea) }
+.bars .hand { background: #b83a24 }
+.bars .model { background: #b09e1c }
+.bars .nobody { background: #7474f2 }
 
 button { background: #161626; color: var(--ink); border: 1px solid #3a3a55; border-radius: 5px; font: inherit; font-size: 15px; padding: 4px 14px; cursor: pointer }
 button:hover, button[aria-pressed=true] { border-color: var(--sea); background: #23233c }
@@ -833,10 +917,22 @@ dialog::backdrop { background: #000 }
   .more, .names, .film, #tip, dialog { display: none }
   .opening .more { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-content: center; margin: 0; padding: 0 18mm }
   .more span { font-size: 10pt }
+  .strip .plate { padding: 0 18mm; justify-content: center }
+  .strip .plate header, .strip .plate .caption, .strip .plate .force { order: 0; margin-left: 0; margin-right: 0 }
+  .strip .plate header { margin-top: 0 }
+  .tiles { grid-template-columns: repeat(3, 1fr); gap: 4mm 4mm; margin-top: 4mm }
+  .strip .plate .shot img { height: auto }
+  .tiles span { font-size: 9pt; margin-top: 1mm }
+  .bars { margin: 6mm 0 3mm }
+  .bars li { margin-top: 3mm }
+  .bars p { font-size: 10pt; margin-bottom: 1mm }
+  .bars i { height: 3.2mm; border-radius: 0 1mm 1mm 0 }
   .afterword { width: 297mm; height: 209mm; overflow: hidden; break-after: page; margin: 0; padding: 26mm 18mm 0; border: 0 }
   .afterword h2 { font-size: 30pt; margin-bottom: 9mm }
   .afterword div { columns: 2; column-gap: 14mm }
   .afterword p { font-size: 12.5pt; line-height: 1.5; margin: 0 0 4mm; break-inside: avoid }
+  .afterword.short div { columns: 1 }
+  .afterword.short p { font-size: 22pt; line-height: 1.4; margin: 0 0 8mm; max-width: 235mm }
   .series { display: block; padding: 15mm 18mm 0; break-inside: avoid }
   .series h2 { font-size: 22pt }
   .series ul { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3mm }
@@ -901,7 +997,7 @@ const charts = data.charts.map(chart => {
   draw(svg, "path", { d: `${line}L${x(last[0])} ${y(0)}L${x(chart.points[0][0])} ${y(0)}Z`, fill: chart.ink, opacity: .12 });
   if (end > 1800) {
     draw(svg, "line", { x1: x(1800), x2: x(1800), y1: above, y2: y(0), stroke: "var(--quiet)", "stroke-dasharray": "6 4", "stroke-width": 1.5 });
-    draw(svg, "text", { x: x(1800) - 5, y: y(0) - 6, "text-anchor": "end" }, "DEFCON 1");
+    draw(svg, "text", { x: x(1800) - 5, y: y(most / 4) + 4, "text-anchor": "end" }, "DEFCON 1");     // Between two numbers of the axis: in a long match it reaches over them
   }
   draw(svg, "path", { d: line, fill: "none", stroke: chart.ink, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
   const hair = draw(svg, "line", { y1: above, y2: y(0), stroke: "var(--quiet)", visibility: "hidden" });
@@ -982,6 +1078,12 @@ if (data.film.length > 2) {
   film.hidden = false;
   go(0);
 }
+
+// On paper no link leads to a picture, and a PDF would keep the path of this folder on this computer in each of them
+const links = [...document.querySelectorAll("a[href]")].filter(link => !/^https?:/.test(link.getAttribute("href")));
+const paths = links.map(link => link.getAttribute("href"));
+addEventListener("beforeprint", () => links.forEach(link => link.removeAttribute("href")));
+addEventListener("afterprint", () => links.forEach((link, i) => link.setAttribute("href", paths[i])));
 </script>
 </body>
 </html>

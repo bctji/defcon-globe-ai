@@ -53,7 +53,8 @@ TOKEN_VARIABLE = "DEFCON_MCP_TOKEN"
 INSTRUCTIONS = """\
 DEFCON is the 2006 strategy game about nuclear war, played here on a globe. You take a seat like a human player: you see only what your \
 radar sees, and your orders are a player's orders. A match with other people in it runs in real time and does not wait for you. Against \
-computer players only, it stands still while you think, and time passes when you call wait().
+computer players only, it stands still while you think, and time passes when you call wait(). (If the rules play for you, it stands still for two minutes \
+after your last call, and no longer.)
 
 1. Get into a match with host_match or join_match, choose your seat with lobby, and say lobby(ready=true).
 2. Then play in one of two ways, which you can mix and change at any time.
@@ -81,7 +82,8 @@ WAYS = {
             "turns short. Place everything in the first minutes, scout and fight at sea when DEFCON 3 comes, and have a plan for the moment DEFCON 1 arrives.",
     "command": "You are the commander and not the gunner. When the match has begun, give your standing orders with command(), and let the built-in rules fight by them with "
                'autopilot(mode="full"). wait() then comes back when something is worth a decision: ask yourself who is the danger and who is the prey, change the orders if that is better, and '
-               "call wait() again. Use strike() and order() only for what you want done otherwise than the rules do it.",
+               "call wait() again. You have two minutes of real time for each thought, then the match runs on by the orders that are in force. Use strike() and order() only for what you want done "
+               "otherwise than the rules do it.",
 }
 
 EXPLAIN = """\
@@ -182,6 +184,8 @@ class MatchTools:
         """The model has its answer and thinks. If somebody plays for it, or shall strike for it when it falls silent, the match stands still for a while and no longer."""
         self._forget_patience()
         cockpit = self.cockpit
+        if cockpit.connected:
+            cockpit.heard()                     # Its silence begins now, and not when it called
         if self.pace.still and cockpit.connected and (cockpit.mode == "full" or cockpit.autopilot.doctrine.dead_hand == "armed"):
             timer = threading.Timer(PATIENCE, lambda: self._let_it_run(timer))
             timer.daemon = True
@@ -389,12 +393,18 @@ class MatchTools:
             client.wait(until=["phase"], timeout_real=min(SLICE, left))
 
     def _moments(self, strict: bool) -> list[doctrine.Moment]:
-        """What can be decided now and was not told yet: for somebody who commands all of it, for others only that the dead hand is about to strike."""
+        """What can be decided now and was not told yet, for somebody who commands."""
         found: list[doctrine.Moment] = []
-        while len(found) < 3 and (moment := self.cockpit.moment(mark=False)) and (strict or moment.name == "dead_hand_counts"):
+        while strict and len(found) < 3 and (moment := self._next_moment()):
             self.cockpit.told(moment.name)
             found.append(moment)
         return found
+
+    def _next_moment(self) -> doctrine.Moment | None:
+        """What a commander has not heard of yet. That the dead hand counts is no news for somebody who waits here: he is there."""
+        while (moment := self.cockpit.moment(mark=False)) and moment.name == "dead_hand_counts":
+            self.cockpit.told(moment.name)
+        return moment
 
     def _let_pass(self, number: int, now: float, seconds: float, until: Sequence[str] | None, strict: bool) -> tuple[str, list[tuple[str, str]]]:
         """Lets game time pass until something needs the model. Returns how it ended if nothing did, and what did. Both are empty if this wait has been given up meanwhile.
@@ -405,11 +415,10 @@ class MatchTools:
         began, started, since = time.monotonic(), now, told.seen
         found: list[tuple[str, str]] = []
         while self._wait_number == number:
+            cockpit.heard()                     # Whoever waits is there. A dead hand that strikes while its commander waits for news would be a sad story
             left_real = LONGEST_WAIT - (time.monotonic() - began)
             left = started + seconds - now
-            moment = cockpit.moment(mark=False)
-            if moment and not strict and moment.name != "dead_hand_counts":
-                moment = None
+            moment = self._next_moment() if strict else None
             hurried = any(word not in CAN_WAIT for word, _ in found) or moment is not None and moment.name in AT_ONCE
             if hurried or (found or moment) and (until or now - told.at >= gap or left <= 0 or left_real <= 0):
                 return "", found
@@ -505,7 +514,7 @@ class MatchTools:
 
         With `full` the rules also place everything, so switch it on when the match begins. Against computer players the match then runs until wait() finds something that is worth a decision, and
         stands still while you think: for two minutes of real time after your last call, then it runs on without you. The same holds in every mode while a dead hand is armed (command). It strikes
-        for you if you stay silent for five minutes of the game while your land is hit, which are 15 seconds of real time at speed 20.
+        for you if you stay silent for five minutes of the game while your land is hit, which are 15 seconds of real time at speed 20. A wait() that is running is no silence.
         """
         cockpit = self.cockpit
         with cockpit.lock:
@@ -516,8 +525,8 @@ class MatchTools:
         if mode == "full":
             with cockpit.lock:
                 self.pace.go()                  # Nobody has to think any more
-            text += (f' The match runs on by itself now, at {self.pace.usual}x against computer players. wait() comes back at the moments that are worth a decision, command() changes the orders, '
-                     'and autopilot(mode="reflexes") gives you the controls back.')
+            text += (f' The match runs on by itself now, at {self.pace.usual}x against computer players. wait() comes back at the moments that are worth a decision, and then the match stands still for two '
+                     'minutes after your last call. command() changes the orders, and autopilot(mode="reflexes") gives you the controls back.')
         return Outcome(text)
 
 
@@ -528,7 +537,9 @@ def _in_force(now: doctrine.Doctrine, before: doctrine.Doctrine | None, name_of:
 
     def line(name: str, mark: str = "") -> str:
         value = values[name]
-        return f"  {name}: {', '.join(map(name_of, value)) or 'nobody'}{mark}" if isinstance(value, list) else f"  {name}={value}{mark}: {doctrine.WORDS[name][2][value]}"
+        if isinstance(value, list):
+            return f"  {name}: {', '.join(map(name_of, value)) or 'nobody'}{mark}"
+        return f"  {name}={value}{mark}: " + str(doctrine.WORDS[name][2][value]).removeprefix(f"{value}. ")
 
     if before is None:
         return "\n".join(["ORDERS IN FORCE", *(line(name, "" if values[name] == usual[name] else " (yours)") for name in values)])
@@ -558,7 +569,8 @@ def all_tools(cockpit: Cockpit, player: str | None = None, match_tools: MatchToo
     own = match_tools or MatchTools(cockpit, player)
     game = {tool.name: tool if tool.name in LOOKING else own.ordering(tool) for tool in cockpit.tools([name for name in GAME_TOOLS if name != "set_speed"])}
     game["situation"] = dataclasses.replace(game["situation"], schema=parameters(own.situation), function=own.situation)
-    command = _Orders("command", description(own.command), doctrine.schema(), own.command)
+    usual = ", ".join(f"{name}={value}" for name, value in doctrine.Doctrine().to_dict().items() if value)
+    command = _Orders("command", f"{description(own.command)}\n\nAt the start: {usual}.", doctrine.schema(), own.command)
     tools = [*tools_of(own, ["host_match", "join_match", "lobby", "wait"]), *game.values(), command, *tools_of(own, ["set_speed", "autopilot", "leave_match"])]
     return [dataclasses.replace(tool, function=_heard(own, tool.function)) for tool in tools]
 
@@ -659,7 +671,8 @@ def build_server(cockpit: Cockpit, player: str | None = None, logbook: bool = Fa
                 raise MCPError(types.INVALID_PARAMS, f"way is {' or '.join(WAYS)}.")
             start = f'Join the match at {given["address"]} with join_match.' if "address" in given else f"Open a match with host_match(computer_players={number})."
             seat = f'Take {given["territory"]} as your territory. ' if "territory" in given else ""
-            style = f'Play and chat in this style: {given["style"]}. ' if "style" in given else "Use the chat now and then: it is a game, and the others enjoy an opponent who talks. "
+            style = (f'Play and chat in this style: {given["style"]}. ' if "style" in given
+                     else "Use the chat now and then: it is a game, and the others enjoy an opponent who talks. " if "address" in given else "")
             words = PLAY.format(start=start, seat=seat, way=WAYS[way], style=style)
         elif params.name == "explain_situation":
             audience = f'Explain it for {given["audience"]}. ' if "audience" in given else ""
@@ -738,7 +751,7 @@ def main(words: Sequence[str] | None = None) -> int:
         import anyio
         from mcp.server.lowlevel import Server  # noqa: F401
     except ImportError:
-        print(f"defcon-mcp needs the MCP SDK in version 2, and Python 3.11 or later. To install it: {how_to_install('mcp')}", file=sys.stderr)
+        print(f"defcon-mcp needs the MCP SDK in version 2. To install it: {how_to_install('mcp')}", file=sys.stderr)
         return 2
     mode: Mode = arguments.autopilot
     cockpit = Cockpit(arguments.api, may_start=not arguments.no_start, player=arguments.name, program="defcon-mcp", allow_early_nukes=arguments.early_nukes, mode=mode)

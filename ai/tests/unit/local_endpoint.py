@@ -71,7 +71,7 @@ class Endpoint:
         self.answers: list[int] = []                    # Status codes of the answers
         self.asked: list[str] = []                      # Everything else that was asked for
         self.keys: list[str | None] = []                # What came as Authorization with each request
-        self.moved: tuple[int, str] | None = None       # A code and an address: the server sends everybody on to there
+        self.moved: tuple[int, str] | None = None       # A code and an address, or the beginning of a path here: the server sends everybody on to there
         self._lock = threading.Lock()
         endpoint = self
 
@@ -94,7 +94,7 @@ class Endpoint:
 
             def sent_on(self) -> bool:
                 endpoint.keys.append(self.headers.get("Authorization"))
-                if endpoint.moved is None:
+                if endpoint.moved is None or self.path.startswith(endpoint.moved[1]):       # Or it has arrived already
                     return False
                 code, where = endpoint.moved
                 self.send_response(code)

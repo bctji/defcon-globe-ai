@@ -57,8 +57,8 @@ def test_only_what_was_meant_is_stopped(clients: Clients, capsys: pytest.Capture
     assert (printed.out + printed.err).strip() == said
 
 
-@defect("cli.py:590-605", "when no client has the port that was named, the answer is that none runs at all, and the exit code says that all is well. The client that was meant "
-                          "runs on")
+@defect("cli.py:632-647", "when no client has the port that was named, the answer is that none runs at all, and the exit code says that all is well. The client that was meant "
+                          "runs on", at="5032")
 def test_a_port_that_no_client_has_is_not_stopped(clients: Clients, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["client", "stop", "--port", "5032"]) == 1
     assert "No client is running" not in "".join(capsys.readouterr())
@@ -119,8 +119,6 @@ class Paused(SmallGame):
         self.units.append({"id": 100 + len(self.units), "type": type, "lon": lon, "lat": lat, "state": "defend", "nukes": 20, "queue": 0, "life": 25})
 
 
-@defect("cli.py:478", "the reflexes are asked in a match that stands still, too, as neither the seat nor the autopilot is. Every order is refused then: somebody reads that what "
-                      "was left has been placed, followed by five refusals, and the reflexes, which count them, never place anything again")
 def test_nothing_is_ordered_at_a_shell_while_the_match_stands_still(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     monkeypatch.setenv("DEFCON_AI_HOME", str(tmp_path))
     game = Paused()
@@ -144,7 +142,7 @@ def test_nothing_is_ordered_at_a_shell_while_the_match_stands_still(monkeypatch:
 # Asked at the terminal
 
 
-@defect("cli.py:175-176", "the password is asked for once more after the match was opened, only to say in the invitation that there is one. Whoever gives up at this second "
+@defect("cli.py:177-178", "the password is asked for once more after the match was opened, only to say in the invitation that there is one. Whoever gives up at this second "
                           "question has an open match, and nothing of --name, --territory and --ready was done")
 def test_a_password_is_asked_for_once(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     asked: list[str] = []

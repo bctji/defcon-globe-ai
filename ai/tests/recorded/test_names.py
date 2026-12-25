@@ -14,7 +14,6 @@ from defcon_ai.models import AIRCRAFT, SHIPS, City
 from defcon_ai.places import SEAS, PlaceNotFound, find_place
 from defcon_ai.resolver import seas_near
 from defcon_ai.tooling import ToolFailure
-from defcon_testkit import defect
 from defcon_testkit.tape import tape
 from defcon_testkit.world import World
 

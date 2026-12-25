@@ -22,6 +22,9 @@ git -C "$ROOT" log --first-parent --format='%h  %ad  %s' --date=format:'%Y-%m-%d
 {
     echo "From the root of the source tree, where the folder is tools/ai:"
     echo "    git apply -p2 --directory=tools/ai patch/ai-since-preview-5b.patch"
+    echo "The four .bat files need Windows line endings (ai/.gitattributes says so). git apply writes them as they are in"
+    echo "the patch, with Unix ones, so afterwards:    git add --renormalize tools/ai && git checkout -- tools/ai/*.bat"
+    echo "or take these four files from the folder ai of this zip, where they are right."
     echo "In the Windows package, where the folder is ai: replace the folder ai with the one in this zip."
     echo "The patch is the difference between the folder ai of DEFCON-Globe-preview-5b.zip and commit $REV."
 } > patch/HOW.txt

@@ -15,12 +15,11 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from . import cinema, geo, launcher
-from .cinema import Deed, Lands, Place, Take, War, face, slug, whereabouts
+from .cinema import SHOOTERS, Deed, Lands, Place, Take, War, face, slug, whereabouts
 from .models import SHIPS, Event
 from .report import clock, plural
 from .storybook import counted, listing, people, strike
 from .tape import Clock, Recording
-from .worldmap import is_land
 
 SIZE = (2560, 1440)
 PROOF = (320, 180)                      # Of the tiny pictures that decide where the camera stands
@@ -31,6 +30,7 @@ FIGHTS = 2
 STILL = 0.001                           # Speed of the match while the camera looks at it
 UNFOLD = 4.0                            # Seconds of film until the cloud of a hit has unfolded, although the match stands still. Two seconds later it fades
 AFTER = 8                               # Ticks after a hit
+BESIDE = (6.0, 8.0)                     # So many degrees and game seconds can lie between a hit in the film and the same in the diary
 ROUNDED = 110000.0                      # The API rounds people to 100,000
 WATCHED = 600.0                         # A diary that begins later than this has missed something
 MOMENT = 20.0                           # Game seconds after a hit that its picture can show
@@ -105,11 +105,12 @@ class Chronicle:
                  holders: Mapping[int, str] | None = None) -> None:
         self.war, self.sides, self.diary, self.lands, self.holders = war, dict(sides or {}), list(diary), lands, dict(holders or {})
         self.cities: dict[Deed, str] = {}
+        self.spots = {place.name: (place.lon, place.lat) for place in sorted(places, key=lambda place: place.people)}
         for deed in war.of("hit"):
             place = cinema.nearest(places, deed.lon, deed.lat)
             self.cities[deed] = place.name if place else whereabouts(deed.lon, deed.lat)
-        self.witness = self._compare()
         self.clock = war.clock()
+        self.witness = self._compare()
         if not war.tape.speeds:         # A match that stood still for a picture has ticks without time. The hits that the diary knows set the clock right
             self.clock = Clock([*self.clock.known, *((deed.tick, event.time) for deed, event in self.witness.items())])
         began = min((event.time for event in self.diary), default=math.inf)
@@ -129,6 +130,18 @@ class Chronicle:
                     found[deed] = event
                     known[city.lower()].remove(event)
                     break
+        if self.war.tape.speeds:                        # The film can put a warhead some degrees beside its city. The diary knows the city, by the same moment and as many dead
+            rest = [event for events in known.values() for event in events]
+            for deed in self.cities:
+                if deed in found or deed.value <= 300000:
+                    continue
+                for event in rest:
+                    lon, lat = self.spots.get(str(event.data.get("city")), (math.inf, 0.0))
+                    if (abs(event.time - self.clock.time(deed.tick)) <= BESIDE[1] and abs(float(event.data.get("deaths") or 0) - deed.value) <= max(ROUNDED, deed.value * 0.02)
+                            and lon < math.inf and geo.distance(lon, lat, deed.lon, deed.lat) <= BESIDE[0]):
+                        found[deed], self.cities[deed] = event, str(event.data["city"])
+                        rest.remove(event)
+                        break
         return found
 
     def _tell(self, until: float) -> list[Event]:
@@ -141,6 +154,11 @@ class Chronicle:
                 facts = {"city": self.cities[deed], "deaths": round(deed.value, -4), "film": True}
                 found.append(Event("city_hit", 0, when, {**facts, "team": sides[land]} if land in sides else facts))
         return found
+
+    def spot(self, deed: Deed) -> tuple[float, float]:
+        """Where a hit is to be seen: at its city, if the film has put it far beside that."""
+        lon, lat = self.spots.get(self.cities.get(deed, ""), (deed.lon, deed.lat))
+        return (lon, lat) if geo.distance(lon, lat, deed.lon, deed.lat) > 1.0 else (deed.lon, deed.lat)
 
     def land(self, lon: float, lat: float) -> str:
         """Which territory a place belongs to, or nothing if nobody knows."""
@@ -160,11 +178,15 @@ class Chronicle:
         """How many were alive when, for a match that nobody has watched. `people`: how many live in a territory, unless an option was changed."""
         sides = {name: id for id, name in self.holders.items()}
         losses = sorted((self.time(deed), sides[land], deed.value) for deed in self.war.of("hit") if deed.value and (land := self.land(deed.lon, deed.lat)) in sides)
-        found = []
+        found: list[dict[str, Any]] = []
         for step in range(int(self.war.recording.game_time // every) + 2 if losses else 0):
             now = min(step * every, self.war.recording.game_time)
             alive = {side: people - sum(dead for when, whose, dead in losses if whose == side and when <= now) for side in sides.values()}
             found.append({"time": now, "sides": [{"id": side, "people": round(left)} for side, left in alive.items()]})
+        if found and self.war.recording.finished:       # At the end the game has counted everybody, also those who did not die in a city that is hit
+            dead = {team.id: team.dead for team in self.war.recording.teams}
+            for entry in found[-1]["sides"]:
+                entry["people"] = max(0, round(people - dead[entry["id"]])) if dead.get(entry["id"]) else entry["people"]
         return found
 
     def blow(self, deed: Deed) -> str:
@@ -207,8 +229,11 @@ def plan(chronicle: Chronicle, most: int = SCENES, wanted: Sequence[Scene] = ())
             continue
         distance, elevation = HEIGHTS[len(burning) % len(HEIGHTS)]
         at = f"hit {rank} +{AFTER / cinema.TICKS_PER_SECOND:g}"
+        lon, lat = chronicle.spot(deed)
         takes = [_look("city", at, f"hit {rank}", azimuth=azimuth, distance=distance, elevation=elevation) for azimuth in ROUND]
-        burning.append(Scene("hit", f"{name} burns", chronicle.blow(deed), deed.tick + AFTER, takes, deed.lon, deed.lat, when, name))
+        if (lon, lat) != (deed.lon, deed.lat):
+            takes = [_look("city", f"tick {deed.tick + AFTER}", lon=lon, lat=lat, azimuth=azimuth, distance=distance, elevation=elevation) for azimuth in ROUND]
+        burning.append(Scene("hit", f"{name} burns", chronicle.blow(deed), deed.tick + AFTER, takes, lon, lat, when, name))
     scenes += burning
     return sorted([*wanted, *scenes[:max(most, 1)]], key=lambda scene: scene.tick)
 
@@ -232,7 +257,7 @@ def _fights(chronicle: Chronicle) -> list[Scene]:
     for fight in [*(fight for fight in clusters(early, 12, 60) if len(fight) > 1), *clusters(late, 12, 60)]:
         lon, lat = middle(fight)
         tick = max(deed.tick for deed in fight)
-        where, when = whereabouts(lon, lat), chronicle.clock.time(tick)
+        where, when = whereabouts(lon, lat, "fleet"), chronicle.clock.time(tick)
         if len(scenes) >= FIGHTS or any(scene.subject == where and abs(scene.time - when) < 900 for scene in scenes):
             continue
         at = f"tick {tick}"
@@ -255,17 +280,18 @@ def _launches(chronicle: Chronicle) -> list[Scene]:
                     around("orbit", f"tick {quiet}", lon, lat, 0.9, 32), lon, lat, when)]
     rise, deed = first + 8, launches[0]
     when = chronicle.clock.time(rise)
-    place = f"a {'silo' if is_land(deed.lon, deed.lat) else 'submarine'} in {whereabouts(deed.lon, deed.lat)}"
-    scenes.append(Scene("launch", "The first launch", f"The first missile of the war rises from {place}.", rise,
+    where, by = whereabouts(deed.lon, deed.lat, deed.by or None), SHOOTERS.get(deed.by)
+    words = f"The first missile of the war {f'comes from {by.format(where)}' if by else f'rises over {where}'}."
+    scenes.append(Scene("launch", "The first launch", words, rise,
                         around("city", f"tick {rise}", deed.lon, deed.lat, 0.1, 10), deed.lon, deed.lat, when, "first"))
-    for land, title, who in ((False, "Submarines fire in {}", "Submarines come up and fire"), (True, "Silos open over {}", "Silos fire")):
-        group = clusters([deed for deed in launches if is_land(deed.lon, deed.lat) == land], 8, 40)[:1]
+    for by, title, who in (("sub", "Submarines fire in {}", "Submarines come up and fire"), ("silo", "Silos open over {}", "Silos fire")):
+        group = clusters([deed for deed in launches if deed.by == by], 8, 40)[:1]
         if group and len(group[0]) > 2:
             lon, lat = middle(group[0])
             tick = sorted(deed.tick for deed in group[0])[len(group[0]) * 2 // 3] + 6        # Late enough for the trails, early enough for the flames
             when = chronicle.clock.time(tick)
             words = f"{who}: {plural(len(group[0]), 'missile')} within moments of each other."
-            scenes.append(Scene("salvo", title.format(whereabouts(lon, lat)), words, tick, around("city", f"tick {tick}", lon, lat, 0.26, 14), lon, lat, when))
+            scenes.append(Scene("salvo", title.format(whereabouts(lon, lat, by)), words, tick, around("city", f"tick {tick}", lon, lat, 0.26, 14), lon, lat, when))
     return scenes
 
 
@@ -279,7 +305,7 @@ def _height(chronicle: Chronicle, hits: Sequence[Deed]) -> list[Scene]:
         when = chronicle.clock.time(tick)
         words = f"About {plural(number, 'missile')} are in the air, more than at any other time."
         scenes += [Scene("sky", "The sky is full", words, tick, from_afar(f"tick {tick}", lon, lat, (-60, -30, 0, 30, 60)), lon, lat, when, facts={"flying": number}),
-                   Scene("arcs", "Over the edge of the earth", words, tick, around("horizon", f"tick {tick}", lon, lat, 0.9, 10), lon, lat, when)]
+                   Scene("arcs", "Over the edge of the earth", "The same moment from the side: the missiles climb far above the edge of the earth before they fall.", tick, around("horizon", f"tick {tick}", lon, lat, 0.9, 10), lon, lat, when)]
     if hits:
         times = sorted((chronicle.time(deed), index) for index, deed in enumerate(hits))
         windows = [[hits[index] for when, index in times if start <= when < start + 60] for start, _ in times]

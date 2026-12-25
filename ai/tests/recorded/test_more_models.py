@@ -64,5 +64,6 @@ def test_every_field_that_we_know_is_one_that_the_game_sends() -> None:
             for entry in exchange.result[section]:
                 take(kind.read(entry))
     sent[Waypoint].add("eta")                           # The game calls it `in`, which is no name for a field
-    assert len(sent) == 22
-    assert {kind.__name__: missing for kind, names in sent.items() if (missing := {field.name for field in dataclasses.fields(kind)} - {"raw"} - names)} == {}
+    assert len(sent) == 23
+    assert {kind.__name__: missing for kind, names in sent.items() if (missing := {field.name for field in dataclasses.fields(kind)} - {"raw"} - names)} == {
+        "Me": {"unit_costs"}}, "which there are only in matches where units have a price"

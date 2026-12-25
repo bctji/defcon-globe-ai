@@ -6,5 +6,3 @@ c16 Istanbul 16.1 41N 29E; c15 Paris 11.9 49N 2E; c14 London 9.9 52N 0E; c13 Mad
 SITUATION at 00:00:00 (0 s) DEFCON 5, DEFCON 4 in 360 s | speed paused
 SCORE you 0 (100M of 100M alive)
 NOT PLACED YET 6 silo, 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub (lost at DEFCON 3)
-CHAT, said by other players
-  the game or a spectator to all: "Tester has joined the game"

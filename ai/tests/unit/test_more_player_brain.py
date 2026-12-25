@@ -203,7 +203,7 @@ def test_a_long_plan_comes_back_word_for_word_when_the_conversation_begins_anew(
     assert len(plan) > 1000 and f"YOUR PLAN, as you wrote it down\n  {plan}" in here.mind.heard[1].text
 
 
-@defect("player/brain.py:112-116", "a plan is cut after 1,500 characters, and the model reads \"Noted.\" all the same. What it must not forget often stands at "
+@defect("player/brain.py:115-119", "a plan is cut after 1,500 characters, and the model reads \"Noted.\" all the same. What it must not forget often stands at "
                                    "the end, and that is gone when the conversation begins anew")
 def test_a_plan_that_is_too_long_is_not_cut_without_a_word(table: Sit) -> None:
     plan = "Hold the silos back until Blue has fired. " * 40 + "And never fire at Red: he is our ally."
@@ -224,7 +224,7 @@ def test_the_model_hears_what_became_of_every_order(table: Sit, script: list[Any
     assert here.mind.gaps == 0 and here.mind.begun == 1
 
 
-@defect("player/brain.py:346-347", "between two answers of a turn the game is asked to stand still again. When it does not answer, the turn is left, and what the "
+@defect("player/brain.py:376-377", "between two answers of a turn the game is asked to stand still again. When it does not answer, the turn is left, and what the "
                                    "model is owed for its tool calls is forgotten: only a failure of the model keeps it (208-213)")
 def test_a_game_that_stalls_in_the_middle_of_a_turn_loses_no_answer(table: Sit) -> None:
     here = table(forget_orders(), think_speed=0)
@@ -252,7 +252,7 @@ def test_after_an_answer_that_cannot_be_used_a_new_conversation_begins(table: Si
     assert again.startswith("The older part of this conversation was dropped to keep it short. This is the full situation again.\n\nBRIEFING")
 
 
-@defect("player/brain.py:297-304", "whether a conversation is the first one is told by the number of the turn. If the game does not answer when the first report "
+@defect("player/brain.py:327-334", "whether a conversation is the first one is told by the number of the turn. If the game does not answer when the first report "
                                    "is written, the second try is turn 2: the model reads that the older part of the conversation was dropped, and the log says "
                                    "`A new conversation begins, because .`")
 def test_a_first_report_that_comes_late_is_still_the_first(table: Sit) -> None:
@@ -296,7 +296,7 @@ def test_the_short_names_mean_in_the_prompt_what_they_mean_in_the_report(table: 
     here.play()
     ours, theirs = here.mind.heard[0].text.split("YOUR FORCES")[1].split("ENEMIES YOU KNOW OF")
     assert re.findall(r"\b[uef]\d+", ours)[:4] == ["u1", "u2", "u3", "u4"] and "f1" in ours
-    assert re.findall(r"\b[uef]\d+", theirs) == ["e202", "e201"]
+    assert re.findall(r"\b[uef]\d+", theirs.split("BEST TARGETS")[0]) == ["e202", "e201"]
     told = dict(re.findall(r"\b([a-z])\d+ (?:is )?(your unit|your fleet|an enemy unit|a city|a team)\b", here.mind.prompt))
     assert told == {"u": "your unit", "f": "your fleet", "e": "an enemy unit", "c": "a city", "t": "a team"}
 
@@ -350,9 +350,9 @@ def test_what_happens_while_the_model_thinks_wakes_it(table: Sit) -> None:
     assert here.mind.asked[1].game == 1960.0 and here.mind.asked[2].game < 2200.0
 
 
-@defect("player/brain.py:83, 516", "`wait` is told from which event on only after it has come back once. The first turn is the longest, and what happens in it "
+@defect("player/brain.py:86, 547", "`wait` is told from which event on only after it has come back once. The first turn is the longest, and what happens in it "
                                    "(somebody says hello, a new DEFCON) does not end the pause that follows, which can last for a quarter of an hour. "
-                                   "mcp_server.py:206 has the same")
+                                   "mcp_server.py:210 has the same")
 def test_what_happens_in_the_very_first_turn_wakes_it_too(table: Sit) -> None:
     here: Table = table(lambda message: thinks_while_london_is_hit(here))
     here.play()
@@ -402,7 +402,7 @@ def test_without_a_model_the_rules_play_to_the_end(table: Sit, script: list[Any]
     assert here.cockpit.mode == "full" and len(here.mind.asked) == len(script), "nobody asks the model again"
 
 
-@defect("player/brain.py:499-501", "when the rules fail at every look, the watch notes why (cockpit.py:332) and goes on, and nobody reads the note as long as the "
+@defect("player/brain.py:530-532", "when the rules fail at every look, the watch notes why (cockpit.py:490) and goes on, and nobody reads the note as long as the "
                                    "game client is there: the seat does nothing for the rest of the match, and the log has no word about it")
 def test_rules_that_fail_do_not_fail_in_silence(table: Sit) -> None:
     def broken() -> list[str]:
@@ -434,7 +434,7 @@ def test_a_game_client_that_is_gone_for_good_is_given_up(table: Sit, alone: bool
     assert here.clock.now - here.began < 120.0
 
 
-@defect("player/brain.py:500-501", "while the rules have the seat (no model, no money, the service is down), only this line notices that the game client is away. "
+@defect("player/brain.py:531-532", "while the rules have the seat (no model, no money, the service is down), only this line notices that the game client is away. "
                                    "What it raises is a plain DefconError and none of those that `play` has patience with, so the first look that fails ends the "
                                    "match, which `game_patience` allows for a minute", raises=DefconError)
 def test_the_rules_have_patience_with_a_game_client_that_comes_back(table: Sit) -> None:
@@ -443,7 +443,7 @@ def test_the_rules_have_patience_with_a_game_client_that_comes_back(table: Sit) 
     assert here.play().phase == "finished"
 
 
-@defect("player/brain.py:500-506", "a game client that hangs keeps its connection, and then nobody counts the time while the rules have the seat: the program waits "
+@defect("player/brain.py:531-537", "a game client that hangs keeps its connection, and then nobody counts the time while the rules have the seat: the program waits "
                                    "for ever. With a model the match is given up after a minute")
 def test_a_game_client_that_hangs_is_given_up_without_a_model_too(table: Sit) -> None:
     here = table(alone=True)
@@ -453,9 +453,9 @@ def test_a_game_client_that_hangs_is_given_up_without_a_model_too(table: Sit) ->
 
 
 @pytest.mark.parametrize("alone", [False, True], ids=["a model plays", "the rules play"])
-@defect("player/brain.py:492", "a game that was out of sync plays the match again from its beginning, and the seat makes a new board for it (cockpit.py:285). The "
+@defect("player/brain.py:523", "a game that was out of sync plays the match again from its beginning, and the seat makes a new board for it (cockpit.py:438). The "
                                "pause has looked up the board before its loop and stays with the old one, on which nothing changes any more: a model is not asked "
-                               "again before the match is over, and without one the program never ends")
+                               "again before the match is over, and without one the program never ends", at=("here.play()", "assert alone or"))
 def test_a_match_that_is_played_again_from_its_beginning_does_not_lose_its_player(table: Sit, alone: bool) -> None:
     def again() -> None:
         now = here.game.time
@@ -477,7 +477,7 @@ def test_a_match_that_stands_still_for_the_model_goes_on_when_it_has_spoken(tabl
     assert [asked.game for asked in thinking] == sorted({asked.game for asked in thinking})
 
 
-@defect("pace.py:45-49, player/brain.py:463-464", "`go` forgets that the match stands still before it asks for the usual speed, and nobody cares whether that has "
+@defect("pace.py:49-55, player/brain.py:494-495", "`go` forgets that the match stands still before it asks for the usual speed, and nobody cares whether that has "
                                                   "arrived. If the connection breaks just then, the match stands still for good: we have stopped it, no time passes, "
                                                   "so nothing can happen that ends the pause, and the player waits for ever")
 def test_a_match_goes_on_although_the_word_for_it_got_lost(table: Sit) -> None:
@@ -508,8 +508,8 @@ def test_who_has_won_is_told_rightly(table: Sit, winner: int | None, told: str, 
     assert f"of game time. {written}\n    Scores: Blue 40, Qwen 12, Red -3\n" in here.log.getvalue()
 
 
-@defect("player/brain.py:546-554", "for the last words the game is asked for one more report. If its client is closed or stalls by then, the error ends the program "
-                                   "before the result has been written: the log has neither scores nor winner, and the match counts as failed", raises=NotReachable)
+@defect("player/brain.py:577-585", "for the last words the game is asked for one more report. If its client is closed or stalls by then, the error ends the program "
+                                   "before the result has been written: the log has neither scores nor winner, and the match counts as failed", raises=NotReachable, at="here.play()")
 def test_the_result_is_written_down_even_if_the_game_client_is_closed_by_then(table: Sit) -> None:
     here = table(until=2200.0)
     wait = here.game.wait
@@ -524,9 +524,9 @@ def test_the_result_is_written_down_even_if_the_game_client_is_closed_by_then(ta
     assert "END The match is over after" in here.log.getvalue() and "Scores: " in here.log.getvalue()
 
 
-@defect("player/brain.py:531-533", "`wait` hears at once that the match has ended, the board only when the watch looks at it again. The pause returns without a look, "
+@defect("player/brain.py:562-564", "`wait` hears at once that the match has ended, the board only when the watch looks at it again. The pause returns without a look, "
                                    "`play` believes that the match is still on, and the next report fails: `There is no match running, the phase is idle` instead of "
-                                   "what has become of the match", raises=ToolFailure)
+                                   "what has become of the match", raises=ToolFailure, at="here.play()")
 def test_a_host_who_leaves_while_the_player_waits_is_told_as_such(table: Sit) -> None:
     here = table()
     wait = here.game.wait
@@ -543,8 +543,8 @@ def test_a_host_who_leaves_while_the_player_waits_is_told_as_such(table: Sit) ->
     assert "END The match is over for us, but not finished" in here.log.getvalue()
 
 
-@defect("player/brain.py:546", "the personality `silent` is told not to use the chat (persona.py:75), and at the end, for the price of one more answer, to say a last "
-                               "word in it. The commander is not asked (commander.py:344)")
+@defect("player/brain.py:577", "the personality `silent` is told not to use the chat (persona.py:75), and at the end, for the price of one more answer, to say a last "
+                               "word in it. The commander is not asked (commander.py:379)")
 def test_a_player_that_does_not_talk_is_not_asked_for_a_last_word(table: Sit) -> None:
     here = table(personality="silent", until=2200.0)
     here.play()

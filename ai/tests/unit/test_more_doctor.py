@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import threading
+import urllib.parse
 import urllib.request
 from http.client import HTTPException
 from pathlib import Path
@@ -128,7 +129,7 @@ def test_a_computer_without_a_game_client_does_not_work(computer: Path, monkeypa
 
 
 @pytest.mark.parametrize("python, version, mark", [
-    ((3, 13), None, "note"), ((3, 13), "1.26.0", "bad"), ((3, 13), "2.4.1", "ok"), ((3, 13), "3.0.0", "bad"), ((3, 10), "2.4.1", "note")])
+    ((3, 13), None, "note"), ((3, 13), "1.26.0", "bad"), ((3, 13), "2.4.1", "ok"), ((3, 13), "3.0.0", "bad"), ((3, 10), "2.4.1", "ok")])
 def test_defcon_mcp_runs_with_version_2_of_its_sdk_only(computer: Path, monkeypatch: pytest.MonkeyPatch, python: tuple[int, int], version: str | None, mark: str) -> None:
     monkeypatch.setattr(doctor, "sys", SimpleNamespace(version_info=python))
     install_sdks(monkeypatch, mcp=version)
@@ -178,13 +179,13 @@ def test_friends_are_told_the_port_of_the_match(computer: Path) -> None:
 # Models
 
 
-def test_models_and_keys_are_looked_for_where_the_readme_says() -> None:
+def test_models_and_keys_are_looked_for_where_the_documents_say() -> None:
+    """Of vLLM they give no address. It is its own usual one."""
     readme, local = ((TESTS.parent / name).read_text("utf-8") for name in ("README.md", "docs/LOCAL_MODELS.md"))
-    rows = re.findall(r"^\| ([^|]+) \| (`http://localhost[^|]+) \|", readme, re.M)
-    told = {name: url for names, urls in rows for name, url in zip(names.split(", "), re.findall(r"`(.+?)`", urls))}
-    looked = dict(doctor.LOCAL_SERVERS)
-    assert f"The address is `{looked.pop('hearth')}`" in local
-    assert told == looked
+    chapters = {title: re.findall(r"http://(?:localhost|127\.0\.0\.1):(\d+)/v1", text) for title, text in re.findall(r"^## (.+)\n((?:(?!## ).*\n)*)", local, re.M)}
+    told = {name: {port for title, ports in chapters.items() if title.startswith(name) for port in ports} for name, _ in doctor.LOCAL_SERVERS}
+    looked = {name: {str(urllib.parse.urlsplit(url).port)} for name, url in doctor.LOCAL_SERVERS}
+    assert told == {**looked, "vLLM": set()} and looked["vLLM"] == {"8000"}
     assert all(f"`{variable}`" in readme for _, variable in doctor.KEYS)
 
 
@@ -238,7 +239,7 @@ def test_the_entry_for_mcp_clients_starts_our_server(computer: Path) -> None:
 # What is wrong today
 
 
-@defect("doctor.py:197-200, 209", "a program that speaks no HTTP (ssh, gRPC), an answer that breaks off and JSON that means something else raise what is not caught here, "
+@defect("doctor.py:195-198, 207", "a program that speaks no HTTP (ssh, gRPC), an answer that breaks off and JSON that means something else raise what is not caught here, "
         "and the doctor ends in a traceback", raises=(HTTPException, TypeError))
 @pytest.mark.parametrize("answer", [b"SSH-2.0-OpenSSH_9.9\r\n", bytes.fromhex("00000c040000000000000300000064000400100000"), page('{"data": []}')[:-5], page('{"data": 5}')],
                          ids=["ssh", "gRPC", "breaks off", "another JSON"])
@@ -248,7 +249,7 @@ def test_whatever_is_at_a_usual_port_does_not_end_the_doctor(computer: Path, mon
         assert [finding.mark for finding in doctor.model_servers()] == ["note"]
 
 
-@defect("doctor.py:195, 206", "where the environment names a proxy the doctor asks that one for the servers of this computer, and finds none of them. It says of itself that "
+@defect("doctor.py:193, 204", "where the environment names a proxy the doctor asks that one for the servers of this computer, and finds none of them. It says of itself that "
         "it asks nobody else, and `defcon-player` leaves the proxy out")
 def test_a_server_on_this_computer_is_not_asked_through_a_proxy(computer: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("http_proxy", "HTTP_PROXY", "all_proxy"):
@@ -260,7 +261,7 @@ def test_a_server_on_this_computer_is_not_asked_through_a_proxy(computer: Path, 
         assert doctor.models_at(server.url) == ["qwen3.5:4b"]
 
 
-@defect("doctor.py:249-251", "a client that was found counts, also if it did not start a moment ago: the report ends with commands that the doctor has just seen fail")
+@defect("doctor.py:247-249", "a client that was found counts, also if it did not start a moment ago: the report ends with commands that the doctor has just seen fail")
 def test_no_match_is_recommended_where_no_client_starts(computer: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def start(**_: Any) -> None:
         raise LaunchFailure("The client ended at once with code 1. It said: nothing")
@@ -269,7 +270,7 @@ def test_no_match_is_recommended_where_no_client_starts(computer: Path, monkeypa
     assert [line for line in doctor.suggestions(doctor.examine()) if " client start" in line or " host " in line] == []
 
 
-@defect("doctor.py:124-126, 284-286", "DEFCON_DATA is taken as it is written. With ~, which the launcher understands, the data is said to be missing where everything works. "
+@defect("doctor.py:122-124, 282-284", "DEFCON_DATA is taken as it is written. With ~, which the launcher understands, the data is said to be missing where everything works. "
         "A path that begins in the current folder goes into the entry for Claude Desktop, which starts the server in another one")
 @pytest.mark.parametrize("written", ["~/DEFCON", "DEFCON"])
 def test_the_folder_of_the_game_may_be_written_short(computer: Path, monkeypatch: pytest.MonkeyPatch, written: str) -> None:

@@ -105,7 +105,8 @@ def test_no_key_gets_into_the_files_of_a_match(tmp_path: Path) -> None:
         assert KEY not in text and "[key]" in text
 
 
-@defect("journal.py:91-94", "the finished JSON is searched, not the texts in it: a key that is only digits turns a number into [key] without quotes, the line is no JSON any more, and the match ends with an error", raises=ValueError)
+@defect("journal.py:91-94", "the finished JSON is searched, not the texts in it: a key that is only digits turns a number into [key] without quotes, the line is no JSON any more, and the match ends with an error", raises=ValueError,
+        at="journal.write(")
 def test_a_key_of_digits_does_not_break_the_transcript(tmp_path: Path) -> None:
     """DEFCON_API_TOKEN=123456 is a token that somebody may well choose, and every variable that ends in _TOKEN is searched for."""
     journal = Journal(tmp_path, "test", [Secret("123456")])

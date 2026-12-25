@@ -4,7 +4,9 @@
     World.at(..., obliging=True)                the same, but every order is accepted: what is placed is there, units take on the state that they
                                                 are told, orders wait in their queues, fleets sail. Nothing else comes of it, and no time passes.
                                                 The match runs, because a game that stands still takes no orders. For seeing what is ordered.
-                                                Like the game it says yes to a building five degrees from another one, and then it is not there
+                                                Like the game it says yes to a building five degrees from another one, and then it is not there.
+                                                A fleet can go to every place beside one that it can reach
+    World.suppose("sub", nukes=0)               the same moment, but as if all our units of a kind were otherwise. For what no match can promise to have
     World.during("tools", call)                 goes on: orders have to come as they were recorded, and time passes as it did then
 
 What a program asks in its own words is worked out from what the tape has: some sections of `state` from the whole of it, `events` from
@@ -32,6 +34,7 @@ TIMELESS = ("hello", "help", "options", "measure")      # The same all the time,
 ATLAS = "seas"                                          # Distances and speeds are the same in all recorded matches: this tape has those that others lack
 MOST_EVENTS = 2000                                      # What the game gives at once
 TOO_CLOSE = 5.0 + 1e-3                                  # Degrees. The game has accepted silos exactly 5 apart in one batch and forgotten the second. At 5.08 both have stood
+BESIDE = 10.0                                           # Degrees
 Answer = dict[str, Any]
 
 
@@ -91,6 +94,13 @@ class World:
         seas knows where fleets can go."""
         for fleet in self._last("state").result["fleets"]:
             self._told["fleets", fleet["id"]] = {"moving": True}
+        return self
+
+    def suppose(self, type: str, **facts: Any) -> "World":
+        """As if all our units of this type were otherwise than on the tape. No two matches are the same, so a test that needs empty magazines, or silos that are just firing, says so."""
+        for unit in self._last("state").result["units"]:
+            if unit["type"] == type:
+                self._told.setdefault(("units", unit["id"]), {}).update(facts)
         return self
 
     # -- Standing still
@@ -181,6 +191,11 @@ class World:
                     if params.get("state", answer["result"]["state"]) == answer["result"]["state"] and ("state" in params or "state" not in exchange.params):
                         del answer["result"]["targets"][limit:]
                         return answer
+        if method == "can_move_fleet" and self.obliging:
+            beside = [exchange for exchange in same if not exchange.refused and exchange.params["fleet"] == params["fleet"]
+                      and geo.distance(exchange.params["lon"], exchange.params["lat"], params["lon"], params["lat"]) < BESIDE and exchange.result["ok"]]
+            if beside:
+                return min(beside, key=lambda exchange: geo.distance(exchange.params["lon"], exchange.params["lat"], params["lon"], params["lat"])).answer
         name = "fleet" if method == "can_move_fleet" else "id"
         if name in params and params[name] not in self._known_ids():                # What the game says about a thing that is not there
             for exchange in same:

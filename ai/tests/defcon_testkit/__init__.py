@@ -15,6 +15,7 @@ Tests that take more than half a minute are marked `slow` and run only when DEFC
     world.py      what the game would answer at a moment of a recording, and a `GameClient` that asks it
     server.py     the same as a TCP server, which can misbehave on purpose
     golden.py     texts that were read and found good
+    honest.py     a test for a known mistake has to fail where it says how it should be, and nowhere else
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ from typing import Any
 import pytest
 
 from defcon_ai.client import DEFAULT_PORT
+
+from .honest import Mistake
 
 TESTS = Path(__file__).resolve().parent.parent
 DATA = TESTS / "recorded" / "data"
@@ -48,11 +51,14 @@ not_through_wine = pytest.mark.skipif(_through_wine(), reason="many connections 
                                                               "program of the same prefix, other people's game clients too")
 
 
-def defect(where: str, what: str, raises: type[BaseException] | tuple[type[BaseException], ...] = AssertionError) -> pytest.MarkDecorator:
+def defect(where: str, what: str, raises: type[BaseException] | tuple[type[BaseException], ...] = (AssertionError, pytest.fail.Exception),
+           at: str | tuple[str, ...] | None = None) -> pytest.MarkDecorator:
     """Marks a test that shows a mistake which is still there: the test says how it should be, and is expected to fail. When the mistake
-    is mended the test passes, pytest says so (`strict`), and the mark has to go. `raises`: how the test fails, so that a mistake in the
-    test itself does not pass for the one that it is about. If it fails because nothing was raised, that is `pytest.fail.Exception`."""
-    return pytest.mark.xfail(strict=True, raises=raises, reason=f"{where}: {what}")
+    is mended the test passes, pytest says so (`strict`), and the mark has to go. A failure counts only if it is the right one: at the last
+    statement of the test, or at a line with `at` (or one of several) in it, and with one of the exceptions in `raises` (see honest.py)."""
+    reason = Mistake(f"{where}: {what}")
+    reason.at = at
+    return pytest.mark.xfail(strict=True, raises=raises, reason=reason)
 
 
 def leave_the_usual_port_alone(monkeypatch: pytest.MonkeyPatch) -> None:
