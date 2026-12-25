@@ -102,7 +102,7 @@ class Environment:
         """Runs this Python in the folder ai. Through pipes, because Windows programs under Wine take neither files nor /dev/null. It has half an hour."""
         process = subprocess.Popen([*inside, *self.command, *words], cwd=AI, env={**(os.environ if self.variables is None else self.variables), **more}, stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        began, alone = time.monotonic(), 0
+        began, over = time.monotonic(), 0
         while True:
             try:
                 out, err = process.communicate(b"", timeout=5)
@@ -112,8 +112,8 @@ class Environment:
                     process.kill()
                 if self.variables:
                     ours = self.in_our_wine()
-                    alone = 0 if any(b"wineserver" in line for line in ours.values()) else alone + 1
-                    if alone == 3:                          # The server of Wine has died. Whatever is left waits for it for ever, and holds our pipes
+                    over = over + 1 if process.poll() is not None or not any(b"wineserver" in line for line in ours.values()) else 0
+                    if over == 3:                           # It has ended and left something behind, or the server of Wine has died. What is left holds our pipes, and would do so for ever
                         for number in ours:
                             os.kill(number, signal.SIGKILL)
 
