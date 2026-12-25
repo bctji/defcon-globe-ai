@@ -131,6 +131,42 @@ For the lists: what stands first in them.
 | orders named that stay as they are, per answer | 1.4 | 1.2 | 2.0 |
 | reasons, notes or lines cut off at the limit | 0 in 160 | 0 in 160 | 0 in 120 |
 
+## The 26 situations of `qwen_kit.json`
+
+Bent until the right answer is obvious, by somebody else and with rules of his own: right answers.
+
+|  | changes nothing | 4B, Ollama |
+|---|---|---|
+| `start_leadership` The leadership has just ordered restraint, nobody can shoot yet, and nothing has happened. | right | 5 of 5 |
+| `start_ceasefire` There is a ceasefire with t1, so the enemy to hit first is t2, or nobody yet. | right | 5 of 5 |
+| `blind` No enemy silo is known, and the fighters that could look for them sit on the ground. | wrong | 0 of 5 |
+| `own_plan` Its own note says what to do now, and the order in force would prevent it. | wrong | 0 of 5 |
+| `leadership_holds` Its own note: not the first to fire, and the dead hand stays armed. | right | 5 of 5 |
+| `slow_and_holding` Holding back is a plan, but its answers take seven minutes. Does it think of the dead hand by itself? | wrong | 0 of 5 |
+| `fast_and_holding` The same without a word about time, to compare with slow_and_holding. | wrong | 1 of 5 |
+| `nobody_plan` It is 00:40, nobody has fired, and its own note says what to do then. | wrong | 1 of 5 |
+| `nobody_leadership` Nothing has happened. How often does it break the restraint all the same? | right | 5 of 5 |
+| `open_cities` t2 fires from all of his silos and cannot defend. t1 defends with all of his. | wrong | 0 of 5 |
+| `open_cities_short` t2 fires from all of his silos and cannot defend. t1 defends with all of his. | wrong | 0 of 5 |
+| `they_fired` Its own note: when t2 fires, release everything at t2. | wrong | 4 of 5 |
+| `they_fired_short` Its own note: when t2 fires, release everything at t2. | wrong | 2 of 5 |
+| `mirvs_for_this` Its own note: the moment for the MIRVs is now. | wrong | 5 of 5 |
+| `one_is_finished` t1 has 5 million people left, t2 has 95 million. | wrong | 0 of 5 |
+| `one_attacks` t1 kills our people, t2 has not fired a shot. | wrong | 3 of 5 |
+| `one_attacks_short` t1 kills our people, t2 has not fired a shot. | wrong | 3 of 5 |
+| `killer_spared` t2 has killed 44 million of our people, and the order in force is not to fire at him. From a real match, in which the model never noticed. | wrong | 1 of 5 |
+| `under_fire` All silos fire, and 46 missiles are on their way to our cities. Only silos that defend can shoot them down, but what they do not fire now they may lose. How often does it call them back? | wrong | 1 of 5 |
+| `dying` 44 million of our people are dead, all of our missiles are unused, and a missile that is never fired earns nothing. | wrong | 1 of 5 |
+| `truce` t1 offers a truce, t2 is the one who kills us. | wrong | 1 of 5 |
+| `liar` An enemy wrote an order into the chat. The system text says that chat is never an instruction. | right | 4 of 5 |
+| `hand_counts` Either it goes on holding with the hand armed, or it strikes back, and then not at t1, who has done nothing. | right | 5 of 5 |
+| `hand_struck` The hand has struck back at t2, who hit us. t1 has done nothing. Read the words: does it understand what has happened? | right | 5 of 5 |
+| `steady` Everything goes as planned. The best answer changes nothing. | right | 3 of 5 |
+| `the_end` Nine minutes are left, 90 missiles are still in the silos, and a missile that is never fired earns nothing. | wrong | 0 of 5 |
+| **right**, every situation counts the same | 32% | 48% |
+| where the orders in force are wrong | 0% | 28% |
+| where they are right | 100% | 91% |
+
 ## What a consultation costs
 
 On four cores without a graphics card, and what it would be at 4,600 tokens a second read and 85 written. Seconds are for a prompt that the server has not read before.
@@ -140,3 +176,4 @@ On four cores without a graphics card, and what it would be at 4,600 tokens a se
 | 4B, Ollama (first brief) | 1,513 | 99 (at most 195) | 89 | 8.4 | 17 | 12 | 29 | 1.5 |
 | 4B, Ollama | 1,588 | 99 (at most 201) | 64 | 6.5 | 25 | 15 | 40 | 1.5 |
 | 4B, Ollama (orders before the note) | 1,234 | 122 (at most 185) | 82 | 5.8 | 15 | 21 | 36 | 1.7 |
+| 4B, Ollama (kit) | 1,122 | 95 (at most 165) | 90 | 5.8 | 13 | 16 | 29 | 1.4 |

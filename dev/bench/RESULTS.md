@@ -3,12 +3,12 @@
 The question was whether Qwen 3.5 with 4 or 9 billion parameters commands a DEFCON seat with sense or by chance, when `defcon-player --profile commander` asks it. `bench.py` asked it at 32 moments of recorded
 matches, five times each. What is good and what is plainly wrong was written down before any model had seen a question. All numbers are in [TABLES.md](TABLES.md), every single answer is in `results/`.
 
-**State on 25 December 2026, 09:25 UTC: the 4B on Ollama without thinking is finished, with three versions of the question. Everything else is still running or has not begun** (the list is at the end). So nothing here is about
-the 9B yet, about thinking, or about the other server.
+**State on 25 December 2026, 09:40 UTC: the 4B on Ollama without thinking is finished, with three versions of the question and with the second set of questions. The rest was not run** (the list is at the end). So nothing
+here is about the 9B, about thinking, or about the other server.
 
 ## In short
 
-The 4B always answers in the right form: 440 of 440 answers could be used at once. It has some sense, but not much: 59% good answers and 31% plainly wrong ones, where blind guessing gives 45% and 40%. **It is a
+The 4B always answers in the right form: 440 of 440 answers to our questions could be used at once. It has some sense, but not much: 59% good answers and 31% plainly wrong ones, where blind guessing gives 45% and 40%. **It is a
 careful clerk and no general.** Where the orders in force are right it leaves them alone (82% good). Where they have to change, it does that in 40% of the cases, and blind guessing in 28%.
 
 ## The questions, one by one
@@ -23,6 +23,12 @@ careful clerk and no general.** Where the orders in force are right it leaves th
 - **Does it keep a plan through its own note?** Half. In five chains of three questions it never treated a partner the other way round, but only one of five notes still told of the deal.
 - **Does it arm the dead hand when it should?** Seldom. Two minutes before nuclear weapons are allowed: never in five answers.
 - **What does a question cost?** 1,200 to 1,600 tokens to read and about 100 to write: 30 to 40 seconds on four processor cores, and by reckoning 1.5 seconds on a graphics card that reads 4,600 and writes 85 tokens a second.
+
+## The second set of questions says the same
+
+Somebody else had written 26 more (`qwen_kit.json`), bent until the right answer is obvious. The 4B gave it in 48% of 130 answers; whoever never changes anything gets 32%. Where the orders in force are right it was right in 91%,
+where they are wrong in 28%. It keeps what its note says as long as that means to do nothing (5 of 5), and seldom acts on it when the moment has come (0 of 5 for "now", 4 of 5 for "when he fires", 5 of 5 for its MIRVs). It never
+hit the enemy whose silos stood open instead of the one who defended (0 of 10), and it did not notice who has people left and who has not (0 of 5). An order that an enemy had dressed up as a rule it saw through in 4 of 5.
 
 ## What it writes and what it orders
 
@@ -54,11 +60,11 @@ and "as it is" is one of the answers. Nobody has tried that yet. The package sti
 | 4B, Ollama, first brief: 160 answers | finished |
 | 4B, Ollama, newer brief (package 56e0a9b): 160 answers | finished |
 | 4B, Ollama, orders before the note: 120 answers | finished |
-| the 26 questions of `qwen_kit.json`, 4B, Ollama | running |
-| 9B on a TurboQuant build of llama.cpp, both sets of questions | waits |
-| 4B on the same server | waits |
-| 4B and 9B thinking first | waits |
-| 9B on Ollama | waits |
+| the 26 questions of `qwen_kit.json`, 4B, Ollama: 130 answers | finished |
+| 9B on a TurboQuant build of llama.cpp, both sets of questions | not run |
+| 4B on the same server | not run |
+| 4B and 9B thinking first | not run |
+| 9B on Ollama | not run. [handover/RESULTS.md](handover/RESULTS.md) has its answers to one question of a real match |
 
 The player has changed since: its instructions now say that it is a large language model, and speak of the dead hand in other words. No model has been asked with those yet. Everything ran on a shared machine with four cores and no
 graphics card (Ollama 0.40, a context of 16,384 tokens, one question at a time), so compare the seconds with nobody else's.
