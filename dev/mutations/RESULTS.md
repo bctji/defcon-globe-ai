@@ -21,7 +21,8 @@ How to read the tables:
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | doctrine | 32 | 24 | 4 | 8 | 25% | 8 | 0 | 7 | 0 |
 | arsenal | 19 | 15 | 0 | 4 | 21% | 4 | 0 | 4 | 0 |
-| **all** | 51 | 39 | 4 | 12 | 24% | 12 | 0 | 11 | 0 |
+| logbook | 24 | 9 | 1 | 15 | 62% | 14 | 1 | 9 | 1 |
+| **all** | 75 | 48 | 5 | 27 | 36% | 26 | 1 | 20 | 1 |
 
 ## doctrine
 
@@ -87,3 +88,38 @@ How to read the tables:
 | 17 | arsenal.py:85 | `return [geo.nuke_time(arc), *(split +` → `return [split, *(split +` | the warhead for the target is told to come down when the MIRV splits | test_tools_arsenal: test_and_when |  |
 | 18 | arsenal.py:85 | `*(split + geo.nuke_time(` → `*(geo.nuke_time(` | the nine others are told to come down before they can, by the first half of the way | test_tools_arsenal: test_and_when |  |
 | 19 | arsenal.py:84 | `middle = geo.between(*start, *target, SPLIT_AT)` → `middle = start` | the nine others are thought to start where the submarine is | test_tools_arsenal: test_and_when |  |
+
+## logbook
+
+`logbook.py`: 24 changes, 9 noticed, 15 survived, 14 of these are noticed now.
+
+| # | where | the change | what goes wrong then | noticed before by | now by |
+|--:|---|---|---|---|---|
+| 1 | logbook.py:90 | `time.gmtime()` → `time.localtime()` | the hour is that of the computer and not that of Greenwich, so the album finds another recording or none | **nobody** | test_the_hour_is_that_of_greenwich |
+| 2 | logbook.py:39 | `known = id == board.me or board.team(id) is not None or any(seat.id == id for seat in board.status.teams)` → `known = True` | a team that is not in the match gets a name, and a wrong order passes | test_commands: test_a_session_at_a_shell (golden text) | test_who_is_not_there_is_told_as_he_was_named |
+| 3 | logbook.py:43 | `f"{ref('e', id)} {enemy.type}", "lon": enemy.lon, "lat": enemy.lat} if enemy else None` → `f"{ref('e', id)} {enemy.type}", "lon": enemy.lat, "lat": enemy.lon} if enemy else None` | buildings that were named in an order lie somewhere else on the map | **nobody** | test_what_was_named_in_an_order_is_told_with_its_name_and_its_place |
+| 4 | logbook.py:43 | `return {"name": f"{ref('e', id)} {enemy.type}", "lon"` → `return {"name": f"{ref('e', id)}", "lon"` | a building that was named is told without what it is | **nobody** | test_what_was_named_in_an_order_is_told_with_its_name_and_its_place |
+| 5 | logbook.py:50 | `return str(found["name"]) if found else short` → `return str(found["name"]) if found else ""` | a target that is gone leaves a hole in the sentence | test_logbook: test_an_order_that_is_refused_is_not_written | test_who_is_not_there_is_told_as_he_was_named |
+| 6 | logbook.py:63 | `elif field == "first":` → `elif field == "spare":` | taking back `first` is not told | test_logbook: test_an_order_that_is_taken_back_is_said_too |  |
+| 7 | logbook.py:82 | `self._begun, self.number = False, 0` → `self._begun = False` | orders are counted on from the last match | test_logbook: test_every_match_begins_with_a_line_of_its_own |  |
+| 8 | logbook.py:89 | `seat in status.teams if seat.id is not None and seat.id >= 0]` → `seat in status.teams if seat.id is not None]` | spectators are written down as a team | **nobody** | *open*: cannot happen: the game lists spectators apart from the teams |
+| 9 | logbook.py:91 | `"me": f"t{board.me}" if board.me is not None and board.me >= 0 else None` → `"me": f"t{board.me}"` | somebody who only watches is team t-1 or tNone | **nobody** | test_who_only_watches_has_no_team |
+| 10 | logbook.py:92 | `list(seat.territories) for seat in seats}` → `list(seat.territories) for seat in seats[1:]}` | the lands of the first team are missing | **nobody** | test_the_line_of_a_match_has_all_that_its_story_needs |
+| 11 | logbook.py:92 | `"replays": self.replays,` → `"replays": None,` | nobody finds the recording that belongs to the logbook | **nobody** | test_the_line_of_a_match_has_all_that_its_story_needs |
+| 12 | logbook.py:93 | `"orders": (orders or Doctrine()).to_dict()})` → `"orders": Doctrine().to_dict()})` | a match that begins under orders is told as one without | **nobody** | test_the_line_of_a_match_has_all_that_its_story_needs |
+| 13 | logbook.py:97 | `with self.path.open("a", encoding="utf-8")` → `with self.path.open("w", encoding="utf-8")` | every line wipes out all that was written before | test_logbook: test_an_order_is_written_with_what_changed_and_all_that_holds |  |
+| 14 | logbook.py:96 | `self.path.parent.mkdir(parents=True, exist_ok=True)` → `self.path.parent.mkdir(exist_ok=True)` | no logbook where two folders are missing | **nobody** | test_the_line_of_a_match_has_all_that_its_story_needs |
+| 15 | logbook.py:98 | `ensure_ascii=False) + "\n" for line in lines) self.trouble = None` → `ensure_ascii=False) + "\n" for line in lines)` | a trouble that is over is told for ever | **nobody** | test_a_trouble_that_is_over_is_not_told_any_more |
+| 16 | logbook.py:100 | `except OSError as error:` → `except PermissionError as error:` | a full disk ends the match | test_logbook: test_a_logbook_that_cannot_be_written_does_not_disturb_the_match |  |
+| 17 | logbook.py:106 | `self.number += 1 places` → `places` | all orders have the number 0 | test_logbook: test_an_order_is_written_with_what_changed_and_all_that_holds |  |
+| 18 | logbook.py:107 | `for short in [*orders.first, *orders.spare] if` → `for short in [*orders.first] if` | who was spared is not on the map | **nobody** | test_what_was_named_in_an_order_is_told_with_its_name_and_its_place |
+| 19 | logbook.py:108 | `{"kind": "order", "time": round(board.time if at is None else at, 1)` → `{"kind": "order", "time": round(board.time, 1)` | the order of the dead hand is written with the time at which its step ended | **nobody** | test_a_step_that_took_a_minute_is_written_with_the_time_at_which_it_began |
+| 20 | logbook.py:118 | `else "act", "time": round(board.time if at is None else at, 1)` → `else "act", "time": round(board.time, 1)` | what the rules did is written with the time at which their step ended | **nobody** | test_a_step_that_took_a_minute_is_written_with_the_time_at_which_it_began |
+| 21 | logbook.py:118 | `if text.startswith("DEAD HAND") else "act"` → `if text.startswith("Dead hand") else "act"` | the strike of the dead hand is one line among many | test_logbook: test_the_strike_of_the_dead_hand_is_a_line_of_its_own_kind |  |
+| 22 | logbook.py:132 | `continue` → `break` | after one broken line the rest of the logbook is not read | **nobody** | test_what_is_broken_is_left_out_and_the_rest_is_read |
+| 23 | logbook.py:133 | `if isinstance(entry, dict): entries.append(entry)` → `entries.append(entry)` | a line that is a number or a text reaches whoever reads the logbook, and ends his program | **nobody** | test_what_is_broken_is_left_out_and_the_rest_is_read |
+| 24 | logbook.py:137 | `entries = entries[starts[-1]:] if starts else entries` → `entries = entries[starts[0]:] if starts else entries` | the story of the last match has all others in it | test_logbook: test_every_match_begins_with_a_line_of_its_own |  |
+
+Defects found in logbook, each held by a strict expected failure:
+
+- `logbook.py:86-101`: the line of the match counts as written before it is. If that one time the disk is full or the folder is not there, the match has no line of its own for ever, and `read(last_match=True)` gives its orders to the match before it (`test_a_match_whose_first_line_could_not_be_written_gets_it_later` in `tests/unit/test_more_logbook.py`)
