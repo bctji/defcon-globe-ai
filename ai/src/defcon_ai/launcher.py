@@ -584,7 +584,7 @@ def windows_path(path: str, emulator: str = "wine") -> str:
     tool = shutil.which("winepath", path=os.pathsep.join([str(Path(emulator).resolve().parent), os.environ.get("PATH", "")]))
     if tool:
         try:
-            answer = subprocess.run([tool, "-w", path], capture_output=True, text=True, timeout=30.0, env=wine_environment(), stdin=subprocess.DEVNULL, check=False)
+            answer = subprocess.run([tool, "-w", path], capture_output=True, encoding="locale", timeout=30.0, env=wine_environment(), stdin=subprocess.DEVNULL, check=False)
             if answer.returncode == 0 and answer.stdout.strip():
                 return answer.stdout.strip().splitlines()[-1]
         except (OSError, subprocess.SubprocessError):
