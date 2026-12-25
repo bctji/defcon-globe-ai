@@ -29,8 +29,8 @@ def test_the_times_in_the_briefing_are_those_of_the_game(seat: Seat, name: str, 
         assert told == pytest.approx([measured["nuke_time"] / measured["distance"], measured["bomber_time"] / measured["distance"], measured["ship_time"] / measured["ship_distance"]], rel=0.02)
 
 
-@defect("report.py:385", "only the twelve targets with most missiles are named, and nothing says that there are more: 86 of the 143 missiles in the air here are on their way to 34 targets "
-                         "that the report does not mention, so that whoever plans the next strike hits them a second time. Every other list says how much it leaves out")
+@defect("report.py:385", "only the twelve targets with most missiles are named, and nothing says that there are more, as the lists of aircraft, cities and events do: 86 of the 143 missiles "
+                         "in the air here are on their way to 34 targets that the report does not mention. Whoever plans the next strike may hit them a second time")
 def test_all_our_missiles_in_the_air_are_accounted_for(seat: Seat) -> None:
     here = seat("russia", "defcon1_incoming")
     ours = [missile for missile in here.world.result("state")["nukes"] if missile["mine"] and missile["target"]]
@@ -53,3 +53,11 @@ def test_who_only_watches_is_not_told_of_weapons_of_his_own(seat: Seat) -> None:
     here = seat("spectator", "watching")
     here.board.state.defcon = here.board.status.defcon = 1
     assert not here.board.units() and "you" not in here.reporter.full()
+
+
+@defect("report.py:162-163", "the end of a match is an event, and events are told once. Whoever asks for the full report after that reads `DEFCON 1 | speed paused` and what has not been fired "
+                             "yet, as if the match only stood still")
+def test_a_match_that_is_over_is_over_in_every_full_report(seat: Seat) -> None:
+    reporter = seat("match", "finished").reporter
+    assert "  the match is over, you win" in reporter.full().splitlines()
+    assert re.search(r"\b(over|finished|ended|won)\b", reporter.full())
