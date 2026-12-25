@@ -536,7 +536,8 @@ def test_being_told_to_end_leaves_the_match(name: str, tmp_path: Path) -> None:
     """Otherwise the game client goes on at full speed with nobody at the controls."""
     script = tmp_path / "run.py"
     script.write_text(f'''
-import sys, time
+import signal, sys, time
+signal.signal(signal.{name}, signal.SIG_DFL)            # The player heeds what whoever starts it ignores, and these tests may have been started with nohup
 sys.path.insert(0, {str(Path(__file__).parents[1])!r})
 from unit.test_local_player import Lobby
 from defcon_ai.player import main as program
