@@ -41,8 +41,8 @@ def report(board: Board) -> list[str]:
 
 def missile(scene: Scene, id: int, time: float) -> dict[str, Any]:
     """What the game says about a missile at this moment. A test may change it before the board looks."""
-    frame = next(frame for frame in scene.frames if int(frame["time"]) == time)
-    return next(missile for missile in frame["nukes"] if missile["id"] == id)
+    found: dict[str, Any] = next(missile for frame in scene.frames if int(frame["time"]) == time for missile in frame["nukes"] if missile["id"] == id)
+    return found
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -70,7 +70,7 @@ def test_a_missile_sinks_ships_that_are_two_degrees_away(scene: Scene, degrees: 
 
 
 def test_a_fleet_and_a_silo_with_the_same_number_are_two_places(scene: Scene) -> None:
-    """Fleets are counted from 0 on and units from 1 on, so that every match has some."""
+    """The game counts fleets and units apart, so there are such pairs in every match."""
     frame = next(frame for frame in scene.frames if int(frame["time"]) == 2102)
     for thing in [*frame["fleets"], *(unit for unit in frame["units"] if "fleet" in unit)]:
         thing["id" if "units" in thing else "fleet"] = 1
@@ -83,8 +83,8 @@ def test_a_fleet_and_a_silo_with_the_same_number_are_two_places(scene: Scene) ->
 
 
 def test_the_other_warheads_of_a_mirv_fall_near_its_target_wherever_the_middle_of_the_ellipse_is(scene: Scene) -> None:
-    """The ellipse of this one is 36 degrees long, and its target can lie at either end. Here the middle is moved ten degrees along it, to Lyon. The nine cities are
-    those that were really hit."""
+    """The ellipse of this one is 36 degrees long, and its target can lie at either end. Here the middle is moved ten degrees along it, to Lyon. The warheads flew to
+    these nine cities (the one at Glasgow was down before the radar showed it)."""
     estimate = missile(scene, AT_LONDON, 1871)["estimate"]
     assert (estimate["lon"], estimate["lat"], estimate["semi_major"]) == (-3.667, 54.031, 18.05)
     estimate["lon"], estimate["lat"] = 6.1, 46.2
@@ -98,15 +98,14 @@ def test_the_other_warheads_of_a_mirv_fall_near_its_target_wherever_the_middle_o
 
 @pytest.fixture(scope="module")
 def on_their_way_down() -> list[list[dict[str, Any]]]:
-    """Missiles that had flown more than half of 100 degrees or more when they were seen first, look by look. They are ours, because of those the tape knows the target."""
+    """Flights of more than 100 degrees, look by look, from the middle of the way on. The missiles are ours, because of those the tape knows the target."""
     seen: dict[int, dict[float, dict[str, Any]]] = defaultdict(dict)
     for exchange in tape("russia").exchanges:
         if exchange.method == "state" and not exchange.refused:
-            for missile in exchange.result.get("nukes") or []:
-                if missile["mine"] and missile["state"] == "flight" and missile["target"] and 0.5 < missile["fraction"] < 1.0:
-                    left = geo.distance(missile["lon"], missile["lat"], missile["target"]["lon"], missile["target"]["lat"])
-                    if left / (1.0 - missile["fraction"]) > 100.0:
-                        seen[missile["id"]][exchange.result["time"]] = missile
+            for ours in (entry for entry in exchange.result.get("nukes") or [] if entry["mine"] and entry["state"] == "flight" and entry["target"]):
+                left = geo.distance(ours["lon"], ours["lat"], ours["target"]["lon"], ours["target"]["lat"])
+                if 0.5 < ours["fraction"] < 1.0 and left / (1.0 - ours["fraction"]) > 100.0:
+                    seen[ours["id"]][exchange.result["time"]] = ours
     return [[{**look, "time": time} for time, look in sorted(looks.items())] for looks in seen.values() if len(looks) > 1]
 
 
@@ -138,8 +137,8 @@ def test_one_guess_is_no_certainty(on_their_way_down: list[list[dict[str, Any]]]
 # Events
 
 
-@defect("board.py:330-340", "the number of the last event is noted while events are still being fetched. If the question after that fails, those that had come already are thrown away and "
-                            "never asked for again: a launch, a lost silo or a hit city among them is missing from all reports", raises=AssertionError)
+@defect("board.py:330-340", "the number of the last event is noted while events are still being fetched. If the question after that fails, those that had come already are "
+                            "thrown away and never asked for again: a launch, a lost silo or a hit city among them is missing from all reports", raises=AssertionError)
 def test_what_was_heard_before_the_connection_broke_is_told_afterwards(server: Callable[..., TapeServer], connect: Callable[..., GameClient]) -> None:
     """The board asks for events until there are no more, so there is always a second question."""
     story = tape("match").events
@@ -148,7 +147,7 @@ def test_what_was_heard_before_the_connection_broke_is_told_afterwards(server: C
     board = Board(connect(game))
     board.refresh()
     game.happen(5)
-    game.trouble("events", Trouble.CRUMBS, Trouble.DROP, Trouble.DROP)         # The first answer comes, the next one does not, and neither does it when the client asks again
+    game.trouble("events", Trouble.CRUMBS, Trouble.DROP, Trouble.DROP)         # The first answer comes. The next one does not, also when the client asks again
     with contextlib.suppress(ConnectionLost):
         board.refresh()
     board.refresh()

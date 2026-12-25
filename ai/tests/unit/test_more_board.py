@@ -3,6 +3,7 @@ not answer."""
 
 from __future__ import annotations
 
+import contextlib
 from collections import Counter
 from typing import Any
 
@@ -11,8 +12,8 @@ import pytest
 from defcon_ai import geo
 from defcon_ai.arsenal import Magazine
 from defcon_ai.autopilot import Reflexes
-from defcon_ai.board import Board
-from defcon_ai.errors import ApiError
+from defcon_ai.board import Board, missiles_left
+from defcon_ai.errors import ApiError, ConnectionLost
 from defcon_ai.models import State, Status, Team, UnitDetails, UnitState
 from defcon_ai.report import Reporter
 from defcon_ai.toolbox import Toolbox
@@ -21,6 +22,13 @@ from defcon_testkit import defect
 from .small_game import SmallGame
 
 MOSCOW = {"lon": 40.0, "lat": 55.0}         # From here a missile takes 185.7 s to London and 187.1 s to Paris, the two cities that we have
+
+
+@pytest.fixture(autouse=True)
+def usual_speeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever game was asked before, and nobody after these tests hears of theirs."""
+    for name, speed in {"NUKE_SPEED": 0.2, "BOMBER_SPEED": 0.05, "FIGHTER_SPEED": 0.1, "SHIP_SPEED": 0.03, "SUB_SPEED": 0.02}.items():
+        monkeypatch.setattr(geo, name, speed)
 
 
 def board_of(game: SmallGame) -> Board:
@@ -146,8 +154,8 @@ def test_mirvs_that_were_fired_are_not_told_as_there() -> None:
     assert "NOT FIRED YET 10 missiles and 3 MIRVs in 1 sub (none in launch mode)" in report(board).splitlines()
 
 
-@defect("board.py:517-519", "orders belong to the state in which they were given, but those that wait for fighters are taken off the bombers: an airbase that is about to send three "
-                            "scouts, with 4 bombers and 8 missiles, counts as one that has 1 bomber ready")
+@defect("board.py:517-519", "orders belong to the state in which they were given, but those that wait for fighters are taken off the bombers: an airbase that is about to "
+                            "send three scouts, with 4 bombers and 8 missiles, counts as one that has 1 bomber ready")
 def test_scouts_that_wait_to_start_do_not_keep_the_bombers_on_the_ground() -> None:
     game = SmallGame()
     airbase = next(unit for unit in game.units if unit["type"] == "airbase")
@@ -158,14 +166,23 @@ def test_scouts_that_wait_to_start_do_not_keep_the_bombers_on_the_ground() -> No
     assert "; 4 bombers with a missile on the ground" in report(board)
 
 
+@defect("board.py:565-567", "MIRVs and doomsday missiles that wait are taken off the ordinary missiles, which no order has claimed. With ten MIRVs ordered from each of "
+                            "two submarines the report counts 20 missiles in them, and `strike` refuses because there are none left")
+def test_mirvs_that_wait_do_not_use_up_the_other_missiles() -> None:
+    game = SmallGame()
+    for submarine in (unit for unit in game.units if unit["type"] == "sub"):
+        submarine.update(state="mirv", nukes=10, queue=10)
+    board = board_of(game)
+    assert board.stocks("sub").launch == 20
+    assert [missiles_left(submarine) for submarine in board.units("sub")] == [10, 10]
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # When the game has no answer
 
 
-def test_a_game_that_cannot_say_how_fast_things_move_is_played_all_the_same(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_game_that_cannot_say_how_fast_things_move_is_played_all_the_same() -> None:
     """One from before `measure`. The speeds of the usual match hold then."""
-    for name in ("NUKE_SPEED", "BOMBER_SPEED", "FIGHTER_SPEED", "SHIP_SPEED", "SUB_SPEED"):
-        monkeypatch.setattr(geo, name, getattr(geo, name))
 
     def refuse(*_: Any) -> dict[str, Any]:
         raise ApiError("There is no method measure.", "unknown_method")
@@ -175,6 +192,27 @@ def test_a_game_that_cannot_say_how_fast_things_move_is_played_all_the_same(monk
     board = Board(game)                                 # type: ignore[arg-type]
     assert board.refresh().phase == "playing" and board.units("silo")
     assert (geo.NUKE_SPEED, geo.BOMBER_SPEED, geo.SHIP_SPEED) == (0.2, 0.05, 0.03)
+
+
+@defect("board.py:312-318", "a connection that breaks just when the board asks how fast things move passes for a game that does not know it. It is not asked again before "
+                            "the next match, and in one with WorldScale 200 every ship and aircraft is told to arrive in half of the time that it takes")
+def test_the_speeds_are_asked_for_again_after_the_connection_broke() -> None:
+    answers: list[Any] = [ConnectionLost("The game closed the connection."),
+                          {"distance": 179, "nuke_time": 1406, "bomber_time": 7160, "fighter_time": 3580, "ship_distance": 207.2, "ship_time": 13810}]
+
+    def measure(*_: Any) -> dict[str, Any]:
+        answer = answers.pop(0)
+        if isinstance(answer, ConnectionLost):
+            raise answer
+        return dict(answer)
+
+    game = SmallGame()
+    game.measure = measure                              # type: ignore[attr-defined]
+    board = Board(game)                                 # type: ignore[arg-type]
+    with contextlib.suppress(ConnectionLost):
+        board.refresh()
+    board.refresh()
+    assert (geo.SHIP_SPEED, geo.BOMBER_SPEED) == (0.015, 0.025)
 
 
 class SiloGone(SmallGame):
