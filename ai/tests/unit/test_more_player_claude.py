@@ -53,7 +53,8 @@ def refuses(status: int, type: str) -> Act:
 
 
 def message(*content: dict[str, Any], stop: str | None = "end_turn") -> dict[str, Any]:
-    return {"id": "msg_1", "type": "message", "role": "assistant", "model": MODEL, "content": list(content), "stop_reason": stop, "usage": {"input_tokens": 1000, "output_tokens": 100}}
+    return {"id": "msg_1", "type": "message", "role": "assistant", "model": MODEL, "content": list(content), "stop_reason": stop,
+            "usage": {"input_tokens": 1000, "output_tokens": 100}}
 
 
 def answers(*content: dict[str, Any], stop: str = "end_turn") -> Act:
@@ -131,8 +132,9 @@ def mind_at(address: str | None = None, key: str | None = "no-key-at-all") -> Cl
 # Before the match
 
 
-@pytest.mark.parametrize("status, type, kind, said", [(401, "authentication_error", "key", "does not accept the key"), (403, "permission_error", "key", "does not accept the key"),
-                                                      (404, "not_found_error", "gone", f"has no model {MODEL}")])
+@pytest.mark.parametrize("status, type, kind, said", [
+    (401, "authentication_error", "key", "does not accept the key"), (403, "permission_error", "key", "does not accept the key"),
+    (404, "not_found_error", "gone", f"has no model {MODEL}")])
 def test_what_can_never_work_is_told_before_the_match(serve: Any, status: int, type: str, kind: str, said: str) -> None:
     """A wrong key, or a typing error in the name of the model. As a mere remark it scrolls by, and the autopilot plays for two hours."""
     service = serve(refuses(status, type))
@@ -164,8 +166,9 @@ def test_a_mistake_of_ours_is_not_told_as_a_missing_key(serve: Any) -> None:
         mind.send(HELLO, 20.0)
 
 
-@defect("player/claude.py:197-208", "whatever comes back counts as the model: the page of a company's web filter, or the front page of a gateway, is told as `... is ready`, and one that "
-                                    "calls itself JSON ends the program with `Expecting value: line 1 column 1 (char 0)`", raises=(AssertionError, ValueError))
+@defect("player/claude.py:197-208", "whatever comes back counts as the model: the page of a company's web filter, or the front page of a gateway, is told as "
+                                    "`... is ready`. One that calls itself JSON ends the program with `Expecting value: line 1 column 1`",
+        raises=(AssertionError, ValueError))
 @pytest.mark.parametrize("kind", ["text/html", "application/json"])
 def test_a_page_is_no_model_that_is_ready(serve: Any, kind: str) -> None:
     """`send` knows such pages. Before the match they matter more: whoever reads "ready" lets the match begin."""
@@ -194,7 +197,8 @@ def test_a_new_conversation_knows_nothing_of_the_old_one(serve: Any) -> None:
 
 
 def test_the_conversation_is_read_from_the_cache(serve: Any) -> None:
-    """Nearly all that a match costs is reading the same words again, and from the cache they cost a twentieth. That takes the switch, and that nothing changes which was there before."""
+    """Nearly all that a match costs is reading the same words again, and from the cache they cost a twentieth. That takes the switch, and that nothing changes which was
+    there before."""
     service = serve(answers(YES))
     mind = mind_at(service.url)
     for _ in range(2):
@@ -213,7 +217,8 @@ def test_what_the_tools_have_said_goes_back_to_the_model(serve: Any) -> None:
     near, far = Picture(format="png", data="bmVhcg=="), Picture(format="jpeg", data="ZmFy")
     mind.send(Message([ToolResult(look, "The map.", pictures=[near]), ToolResult(strike, "There is no c1.", failed=True)], "DEFCON 1.", [far]), 20.0)
     assert service.asked[1].body["messages"][-1]["content"] == [
-        {"type": "tool_result", "tool_use_id": "a", "content": [{"type": "text", "text": "The map."}, {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "bmVhcg=="}}]},
+        {"type": "tool_result", "tool_use_id": "a", "content": [
+            {"type": "text", "text": "The map."}, {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "bmVhcg=="}}]},
         {"type": "tool_result", "tool_use_id": "b", "content": "There is no c1.", "is_error": True},
         {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "ZmFy"}},
         {"type": "text", "text": "DEFCON 1."}]
@@ -254,7 +259,8 @@ def test_a_hiccup_gives_an_answer_no_more_time(serve: Any, clock: Clock) -> None
 
 
 def test_thoughts_that_nobody_has_seen_are_paid_for(serve: Any, clock: Clock) -> None:
-    """Most of what the model writes are thoughts, and nothing of them comes before they are finished. A minute of them is up to 6,000 tokens, which stand in no answer when the line breaks."""
+    """Most of what the model writes are thoughts, and nothing of them comes before they are finished. A minute of them is up to 6,000 tokens, which stand in no answer when
+    the line breaks."""
     def breaks_off(handler: Any) -> None:
         begun = {"type": "message_start", "message": message(stop=None) | {"usage": {"input_tokens": 1000, "output_tokens": 1}}}
         says(200, f"event: message_start\ndata: {json.dumps(begun)}\n\n".encode(), "text/event-stream")(handler)
@@ -270,8 +276,8 @@ def test_thoughts_that_nobody_has_seen_are_paid_for(serve: Any, clock: Clock) ->
 # Failures that are taken for something else
 
 
-@defect("player/claude.py:330", "an error that is no JSON is told with all of its body: the page of a gateway (502) puts hundreds of lines of HTML on the terminal and into the log, and what the player does "
-                                "about it stands at their end")
+@defect("player/claude.py:330", "an error that is no JSON is told with all of its body: the page of a gateway (502) puts hundreds of lines of HTML on the terminal and "
+                                "into the log, and what the player does about it stands at their end")
 def test_the_page_of_a_broken_gateway_does_not_fill_the_log(serve: Any) -> None:
     page = "<html><title>502 Bad Gateway</title>" + "<p>Please try again in a few minutes.</p>\n" * 200 + "</html>"
     with pytest.raises(ModelFailure, match="502") as failed:
@@ -279,11 +285,11 @@ def test_the_page_of_a_broken_gateway_does_not_fill_the_log(serve: Any) -> None:
     assert len(failed.value.message) < 1000
 
 
-@defect("player/claude.py:262-274", "a signal comes as an exception out of the wait for the answer, and there every exception is a hiccup: the request is sent again, the match goes on, and neither `kill` "
-                                    "nor a closed window ends the program while the model thinks, which is most of the time")
+@defect("player/claude.py:262-274", "a signal comes as an exception out of the wait for the answer, and there every exception is a hiccup: the request is sent again, "
+                                    "the match goes on, and neither `kill` nor a closed window ends the program while the model thinks, which is most of the time")
 def test_being_told_to_end_ends_the_wait_for_an_answer(serve: Any, clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
-    """`main` turns a signal into an exception, which comes out of whatever is just being done: here out of a look at the clock. It has to get to the end of `main`, where the match
-    is left and the game client stopped."""
+    """`main` turns a signal into an exception, which comes out of whatever is just being done: here out of a look at the clock. It has to get to the end of `main`, where
+    the match is left and the game client stopped."""
     told, heard = threading.Event(), threading.Event()
 
     def monotonic() -> float:
@@ -308,8 +314,9 @@ def sign_in(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[..., No
 
     def leave(service: Service, token: str, left: float) -> None:
         monkeypatch.setenv("ANTHROPIC_BASE_URL", service.url)
-        for name, value in {"configs": {"version": "1.0", "authentication": {"type": "user_oauth", "client_id": "nobody"}},
-                            "credentials": {"version": "1.0", "type": "oauth_token", "access_token": token, "refresh_token": "not-a-token-either", "expires_at": int(time.time() + left)}}.items():
+        settings = {"version": "1.0", "authentication": {"type": "user_oauth", "client_id": "nobody"}}
+        tokens = {"version": "1.0", "type": "oauth_token", "access_token": token, "refresh_token": "not-a-token-either", "expires_at": int(time.time() + left)}
+        for name, value in (("configs", settings), ("credentials", tokens)):
             (tmp_path / name).mkdir(exist_ok=True)
             file = tmp_path / name / "default.json"
             file.write_text(json.dumps(value), encoding="utf-8")
@@ -329,16 +336,16 @@ def comes_through(mind: Claude) -> bool:
     return False
 
 
-@defect("player/claude.py:322-323", "every failure of the SDK that is no answer to the request itself counts as a missing key, also a service that is too busy to renew a sign-in (503). Then the autopilot plays "
-                                    "the rest of the match, and the log says that there is no key")
+@defect("player/claude.py:322-323", "every failure of the SDK that is no answer to the request itself counts as a missing key, also a service that is too busy to "
+                                    "renew a sign-in (503). Then the autopilot plays the rest of the match, and the log says that there is no key")
 def test_a_sign_in_that_cannot_be_renewed_for_a_moment_is_not_lost(serve: Any, sign_in: Any) -> None:
-    """A token of `ant auth login`, the first way in that the README names, does not live as long as a match."""
+    """The token of `ant auth login`, the first way in that the README names, is good for a while and then renewed, also in the middle of a match."""
     sign_in(serve(refuses(503, "overloaded_error"), says(200, {"access_token": "a-newer-token", "expires_in": 3600}), answers(YES)), "not-a-token", left=-10.0)
     assert comes_through(mind_at(key=None))
 
 
-@defect("player/claude.py:180", "without retries the SDK cannot do the one that it needs: when another program has renewed the same sign-in, our token is no longer good, and the first 401 ends the match for the "
-                                "model, although the new token is there already")
+@defect("player/claude.py:180", "without retries the SDK cannot do the one that it needs: when another program has renewed the same sign-in, our token is no longer "
+                                "good, and the first 401 ends the match for the model, although the new token is there already")
 def test_a_sign_in_that_another_program_has_renewed_is_still_ours(serve: Any, sign_in: Any) -> None:
     """Two players of the same person, or `ant` in another window."""
     def renewed_elsewhere(handler: Any) -> None:
