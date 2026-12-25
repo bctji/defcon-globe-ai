@@ -8,7 +8,7 @@
 | `defcon_testkit/` | | the tools behind them: tapes, stand-ins, golden files |
 
 ```
-python -m pytest tests/unit tests/recorded          # about 3,900 tests, two minutes, no game, no network, no key
+python -m pytest tests/unit tests/recorded          # about 4,800 tests, three minutes, no game, no network, no key
 python -m pytest tests/live                         # against the game itself, about nine minutes, with defcon-headless
 ```
 

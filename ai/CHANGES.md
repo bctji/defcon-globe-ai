@@ -490,7 +490,7 @@ see `dev/in-flight/README.md` for what else was in flight.
 `tests/` had come without its files, so these are new, and they are placed where they cannot collide with the ones
 in the source tree: nothing lies in `tests/` itself. `tests/README.md` says how they work.
 
-- `tests/unit/` and `tests/recorded/`: about 3,700 tests that need no game and run in two to three minutes:
+- `tests/unit/` and `tests/recorded/`: about 4,800 tests that need no game and run in about three minutes:
   `python -m pytest tests/unit tests/recorded`. The recorded ones play back tapes of real matches of the 5b engine
   (`tests/defcon_testkit/`: the tapes, stand-ins that answer from them, one of which accepts every order as the game
   would, and the recorder that makes new ones with `python -m defcon_testkit.record <name>`), and compare whole

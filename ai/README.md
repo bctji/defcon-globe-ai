@@ -25,7 +25,7 @@ say to each other is written down in [docs/AGENT_API_OBSERVED.md](docs/AGENT_API
 A war of missiles is two jobs. One is to decide: when to strike, whom first, whom to spare, what to hold back. That takes
 thought, and a language model or a person is good at it. The other is to carry it out, on dozens of units at once and within
 seconds: build, sail, scout, shoot down, fire. Built-in rules are good at that. So the one who thinks gives **standing orders**,
-thirteen of them with a few plain words each, and the rules fight under them at their own speed. The thinker may take minutes for
+fourteen of them with a few plain words each, and the rules fight under them at their own speed. The thinker may take minutes for
 a decision and still command a whole war. Whoever wants to can also do everything by hand.
 
 One of the orders is a **dead hand**. With `dead_hand=armed`, if nuclear weapons have hit your land and nothing has been heard

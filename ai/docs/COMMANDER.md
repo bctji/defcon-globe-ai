@@ -8,7 +8,7 @@ model can weigh a war, but it needs seconds or minutes for one thought. So the w
 | **the commander** | you, a language model, or nobody | gives standing orders | when a decision is due |
 | **the rules** | the built-in player of this package | place, sail, scout, defend and fire | twice a second |
 
-There are thirteen standing orders, a few words each. An order holds until it is changed. What nobody orders is done as
+There are fourteen standing orders, a few words each. An order holds until it is changed. What nobody orders is done as
 the rules think best. So a match without any order is still a whole match, and a commander who falls silent leaves a
 side that fights on.
 
@@ -87,7 +87,11 @@ kind, add `--profile commander`. With Claude and a key that option only ends the
 tools, and commands through the MCP server.
 <!-- For whoever merges agent/claudecmd: runs/manual/commander_after_merges.patch has the words for that state. -->
 
-## 2. The thirteen orders
+## 2. The orders
+
+Thirteen are described here. The fourteenth, `turn`, is newer than this manual: `turn="t1 t3 at 30:00"` ends the alliance and the ceasefire with
+those it names just before that game time and fires at them first, whatever else is ordered; "nobody" takes it back. `defcon orders --words` has every
+order with its words.
 
 | order | what it decides | its words | usual |
 |---|---|---|---|
