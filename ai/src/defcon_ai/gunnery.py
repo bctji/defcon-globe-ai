@@ -158,7 +158,7 @@ class Plan:
             return sum(self.worth(id, count, aim.type) for id, count in hits.items() if id in wanted)
 
         able = list(weapons)
-        while number > 0 and able:
+        while number > 0 and able and aims:
             best, aim, weapon = max(((gain(aim, weapon), aim, weapon) for weapon in able for aim in aims), key=lambda choice: choice[0])
             if best < least:
                 return

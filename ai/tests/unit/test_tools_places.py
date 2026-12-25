@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import dataclasses
+import re
 from typing import Any, Callable
 
 import pytest
 
-from defcon_ai import geo
+from defcon_ai import geo, ground
 from defcon_ai.board import Board
 from defcon_ai.errors import ApiError
-from defcon_ai.models import Fleet, Me, Spot, State, Status, Unit
+from defcon_ai.models import Enemy, Fleet, Me, Spot, State, Status, Unit
 from defcon_ai.resolver import around
 from defcon_ai.toolbox import BETWEEN_FLEETS, Toolbox
 from defcon_ai.tooling import ToolFailure
@@ -27,12 +29,13 @@ class Game:
         self.questions = 0                      # About fleets
         self.defcon = 5
         self.drops = 0                          # So many orders for buildings are accepted and forgotten
+        self.lands = list[str]()                # Our territories, for what goes by the real map
 
     def status(self) -> Status:
         return Status(phase="playing", team=0, defcon=self.defcon, speed=1)
 
     def state(self, *_: str) -> State:
-        return State(time=1.0, defcon=self.defcon, me=Me(team=0, units_left=dict(self.left)), units=list(self.units), fleets=list(self.fleets))
+        return State(time=1.0, defcon=self.defcon, me=Me(team=0, territories=self.lands, units_left=dict(self.left)), units=list(self.units), fleets=list(self.fleets))
 
     def events(self, since: int = 0, limit: int = 100) -> tuple[list[Any], int]:
         return [], 0
@@ -83,6 +86,18 @@ class Game:
 def seat(**rules: Any) -> tuple[Toolbox, Game]:
     game = Game(**rules)
     return Toolbox(Board(game), confirm_for=0.05), game             # type: ignore[arg-type]
+
+
+def real_seat(territory: str) -> tuple[Toolbox, Game]:
+    """The same with the land and the waters of a real territory."""
+    land, sea = set(ground.spots([territory], afloat=False)), set(ground.spots([territory], afloat=True))
+
+    def among(points: set[tuple[float, float]]) -> Callable[[float, float], bool]:
+        return lambda lon, lat: (float((round(lon / 3) * 3 + 180) % 360 - 180), float(round(lat / 3) * 3)) in points
+
+    tools, game = seat(land=among(land), sea=among(sea))
+    game.lands = [territory]
+    return tools, game
 
 
 def test_rings_go_from_the_inside_out() -> None:
@@ -178,7 +193,7 @@ def test_numbers_are_meant_as_they_are_said() -> None:
     tools, game = navy(2)
     text = tools.order(["f0", "f1"], "move", to="-20,40").text
     assert [(lon, lat) for _, lon, lat in game.sailed] == [(-20.0, 40.0), (-20.0, 40.0)]
-    assert "Close together will be f1 and f0 (0 degrees). One missile sinks every ship within two degrees." in text
+    assert "Close together will be f1 and f0 (0 degrees). That is good in a battle. From DEFCON 1 on, one missile sinks every ship within two degrees." in text
 
 
 def test_a_goal_on_land_does_not_cost_a_thousand_questions() -> None:
@@ -251,11 +266,37 @@ def test_seas_that_no_ship_can_enter_are_called_so() -> None:
 
 def test_where_fleets_can_start_is_told_before_anything_is_placed() -> None:
     """Two models learned it from the answer to their first order, which had put six submarines into the wrong ocean."""
-    tools, _ = seat()
+    tools, _ = real_seat("europe")
     tools.board.refresh()
     text = tools.waters()
     assert text.startswith("Your fleets start in your own waters: ") and "No ship can enter: " in text and "Mediterranean" in text
+    assert "Norwegian Sea 63-69N 12W-9E" in text, "how far it goes, because a fleet cannot be taken back and somebody asked with real ones"
     assert "own waters" not in tools.place("silo", 1).text, "that belongs into the first report, and not under every building"
+
+
+def test_waters_across_the_date_line() -> None:
+    text = "; ".join(ground.waters(["russia"]))
+    assert "North Pacific 24-54N 165E-162W" in text and "Barents Sea 72-78N 27-54E" in text
+
+
+@pytest.mark.parametrize("territory", ["africa", "europe", "north_america", "russia", "south_america", "south_asia"])
+def test_every_territory_has_ground_and_water(territory: str) -> None:
+    """And its largest cities stand on it, which no net of three degrees can miss by more than one of its steps."""
+    land, sea = ground.spots([territory], afloat=False), ground.spots([territory], afloat=True)
+    assert len(land) > 90 and len(sea) > 90 and not set(land) & set(sea)
+
+
+@pytest.mark.parametrize("what, wish, lon, lat, most", [("fleet", "towards London", 0.0, 52.0, 40.0), ("radar", "towards Mexico City", -99.0, 19.0, 68.0), ("silo", "towards New York", -74.0, 41.0, 62.0)])
+def test_towards_is_never_the_other_side_of_the_country(what: Any, wish: str, lon: float, lat: float, most: float) -> None:
+    """Russia's fleet "towards London" stood in the Bering Sea, 73 degrees from there, because three others lay in the Arctic. Its radar station "towards Mexico City" was in the Kara Sea."""
+    tools, game = real_seat("russia")
+    tools.resolver.place = lambda text, exact=False: (text, lon, lat)                   # type: ignore[method-assign, assignment]  # There are no cities in this game
+    if what == "fleet":
+        for x, y in ((33.0, 75.0), (42.0, 75.0), (36.0, 84.0)):
+            game.place_fleet(["sub"] * 4, x, y)
+    tools.place(what, 1, wish, ["battleship"] * 6 if what == "fleet" else None)
+    thing = game.fleets[-1] if what == "fleet" else game.units[0]
+    assert geo.distance(thing.lon, thing.lat, lon, lat) < most
 
 
 @pytest.mark.parametrize("name, lon, lat", [("Europe", 8, 54), ("south asia", 90, 21), ("North America", -108, 46), ("Africa", 15, 0)])
@@ -351,3 +392,73 @@ def test_several_places_are_several_things() -> None:
     tools, game = seat()
     assert tools.place("silo", near="10,40; -5,40; 10,50").text.startswith("Placed 3 silo") and len(game.units) == 3
     assert tools.place("silo", near="10,60").text.startswith("Placed 1 silo")
+
+
+def test_cancel_stops_a_fleet() -> None:
+    """Somebody wanted his ships to stay where they were, and there was no word for that."""
+    tools, game = seat()
+    game.place_fleet(["battleship"] * 2, -20.0, 40.0)
+    game.fleets[0].units, game.units = [1, 2], [Unit(id=id, type="battleship", lon=-20.0, lat=40.0, fleet=0) for id in (1, 2)]
+    tools.client.request = lambda method, params: {"results": [{"result": {}} for _ in params["orders"]]}           # type: ignore[method-assign, assignment, misc]
+    tools.order(["f0"], "move", to="-30,40")
+    assert game.fleets[0].moving
+    game.fleets[0].lon = -24.0
+    assert "f0 stops" in tools.order(["f0"], "cancel").text and game.sailed[-1] == (0, -24.0, 40.0)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Why a voyage takes longer than its way
+
+
+class Strait(Game):
+    """Open sea with an island at 60N 20W. The game sails far round it, unless both parts of the way keep clear of it."""
+
+    def __init__(self) -> None:
+        super().__init__(sea=lambda lon, lat: True)
+        self.foes: list[Enemy] = []
+
+    def state(self, *sections: str) -> State:
+        return dataclasses.replace(super().state(*sections), enemies=list(self.foes))
+
+    def straight(self, lon1: float, lat1: float, lon2: float, lat2: float) -> bool:
+        return all(geo.distance(*geo.between(lon1, lat1, lon2, lat2, part / 40), -20.0, 60.0) > 2.0 for part in range(41))
+
+    def can_move_fleet(self, fleet: int, lon: float, lat: float) -> dict[str, Any]:
+        here = self.fleets[fleet]
+        arc = geo.distance(here.lon, here.lat, lon, lat)
+        far = arc if self.straight(here.lon, here.lat, lon, lat) else 2.4 * arc
+        return {"ok": True, "distance": far, "eta": far / 0.0075, "reason": None}            # The speed of this moment, beside others
+
+    def measure(self, start: tuple[float, float], end: tuple[float, float]) -> dict[str, Any]:
+        return {"ship_distance": geo.distance(*start, *end) * (1.0 if self.straight(*start, *end) else 2.4)}
+
+
+def strait(ships: str = "battleship") -> tuple[Toolbox, Strait]:
+    game = Strait()
+    game.fleets.append(Fleet(id=0, lon=-32.0, lat=60.0, units=[1]))
+    game.units.append(Unit(id=1, type=ships, lon=-32.0, lat=60.0, fleet=0))
+    return Toolbox(Board(game), confirm_for=0.0), game                       # type: ignore[arg-type]
+
+
+def test_a_place_between_is_named_when_the_straight_way_is_blocked() -> None:
+    """A fleet sailed north along Svalbard for "113 s" of way, and two models found out by themselves that a point between is the cure. Now the tool names it, ready to be given back."""
+    tools, game = strait()
+    text = tools.order(["f0"], "move", to="60N 8W").text
+    match = re.search(r'\(by way of (\S+ \S+) it goes straight all the time and takes (\d+) s: to="([^"]+)"\)', text)
+    assert match and match[3] == f"{match[1]}; 60N 8W" and 360 < int(match[2]) < 520, text
+    text = tools.order(["f0"], "move", to=match[3]).text
+    assert "as there is no straight way" not in text and "from there on by itself to 60N 8W" in text and game.straight(-32.0, 60.0, *game.sailed[-1][1:])
+
+
+def test_the_speed_of_this_moment_does_not_count() -> None:
+    """ "f5 sails to 45N 27W, 794 s" for six degrees: the game reckons with the speed that a fleet has just now, and among foreign ships that is a fifth."""
+    tools, _ = strait()
+    assert "f0 sails to Northeast Atlantic 54N 32W, 200 s." in tools.order(["f0"], "move", to="54N 32W").text
+
+
+@pytest.mark.parametrize("ships, far, words", [("battleship", 7.0, ", and longer because warships of t1 are 7 degrees from it: that near, a fleet makes 49% of its speed."), ("battleship", 12.0, "s."), ("sub", 3.0, "s.")])
+def test_foreign_warships_slow_a_fleet_down(ships: str, far: float, words: str) -> None:
+    tools, game = strait(ships)
+    game.foes = [Enemy(id=9, type="carrier", team=1, lon=-32.0, lat=60.0 + far, visible=True), Enemy(id=10, type="sub", team=1, lon=-32.0, lat=60.5, visible=True)]
+    text = tools.order(["f0"], "move", to="50N 32W").text
+    assert text.endswith(words) and ("speed" in text) == ("speed" in words)

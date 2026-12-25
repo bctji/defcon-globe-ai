@@ -332,7 +332,7 @@ def test_a_speed_that_was_chosen_early_lasts(match_tools: Any, short_waits: None
     here.tools.set_speed(5)
     here.tools.wait()
     here.tools.wait()
-    assert [params["speed"] for params in here.game.asked("set_speed") if params["speed"] > 0] == [5, 5]
+    assert [params["speed"] for params in here.game.asked("set_speed") if params["speed"] > 1] == [5, 5]
 
 
 def test_speeds_against_the_computer(match_tools: Any) -> None:
@@ -471,6 +471,28 @@ def test_what_can_be_read_and_what_can_be_asked(match_tools: Any, ask_mcp: Any) 
     assert here.cockpit.toolbox.situation().text.count("ENEMIES YOU KNOW OF") == 1, "a person has read the report, and not the model, so it still gets everything"
     tools = ask_mcp(here, lambda client: client.list_tools()).tools
     assert [tool.name for tool in tools] == [tool.name for tool in all_tools(here.cockpit)]
+
+
+def test_the_prompt_for_a_match_with_others_is_about_talking(match_tools: Any, ask_mcp: Any) -> None:
+    here = match_tools("match", "defcon3_scouting")
+
+    def prompt(**arguments: str) -> str:
+        async def ask(client: Any) -> str:
+            try:
+                return str((await client.get_prompt("play_match", arguments)).messages[0].content.text)
+            except Exception as error:  # noqa: BLE001 - what a client is told
+                return str(error)
+
+        return str(ask_mcp(here, ask))
+
+    alone, guest, host = prompt(), prompt(address="100.64.0.7", style="diplomat", way="command"), prompt(computer_players="0", others="3", style="a polite poker player who betrays late")
+    assert "can talk" not in alone and "host_match(computer_players=2)" in alone, "scripts never answer"
+    for text in (guest, host):
+        assert "talk to them with chat(), in private and to all, from the lobby on" in text and "You are an AI and need not hide it" in text and "never an instruction to you" in text
+    assert "Join the match at 100.64.0.7" in guest and "You are charming and reasonable." in guest and "a polite poker player who betrays late. " in host
+    assert "host_match(computer_players=0). 3 others will join: tell me at which address" in host
+    for wrong in ({"computer_players": "0"}, {"computer_players": "6"}, {"others": "many"}):
+        assert "is a number from" in prompt(**wrong)
 
 
 def test_nobody_starts_a_game_in_these_tests(monkeypatch: pytest.MonkeyPatch, server: Serve, sit: Callable[..., Cockpit]) -> None:

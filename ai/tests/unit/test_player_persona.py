@@ -55,6 +55,7 @@ def test_other_players_cannot_give_instructions() -> None:
 
 
 def test_the_texts_are_texts() -> None:
+    assert len(guide.rules()) + len(guide.strategy()) < 11_800, "both go into the instructions of a player on somebody's own computer, whose model may hold 7,000 tokens in all: at 13,000 it had none left to play"
     for text in (guide.rules(), guide.strategy()):
         assert text.startswith("# DEFCON") and len(text) > 2000
         assert set(text) <= set(string.printable), "nothing that a small model would stumble over"

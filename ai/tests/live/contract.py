@@ -14,14 +14,11 @@ A shape is a dictionary of field names. The words behind a name say what the val
 from __future__ import annotations
 
 import time
-from typing import Any, Callable, Iterable, Iterator, Mapping, TypeVar
+from typing import Any, Callable, Iterable, Mapping, TypeVar
 
-import pytest
-
-from .conftest import FIRST_PORT
-from defcon_ai import launcher
+from .conftest import guest_info  # noqa: F401 - a fixture that the tests import from here
 from defcon_ai.client import GameClient
-from defcon_ai.errors import ApiError, DefconError
+from defcon_ai.errors import ApiError
 
 T = TypeVar("T")
 Shape = Mapping[str, str]
@@ -340,19 +337,6 @@ def an_event(client: GameClient, since: int, kind: str, timeout: float = 10.0, *
 
 # ---------------------------------------------------------------------------------------------------------------------
 # A second player
-
-
-@pytest.fixture(scope="module")
-def guest_info(client_info: launcher.ClientInfo) -> Iterator[launcher.ClientInfo]:
-    """One more headless client, for tests that need somebody else in the match. Import it together with `guest`."""
-    try:
-        info = launcher.start(name="Guest", port=launcher.free_port(FIRST_PORT), eyes=False)
-    except DefconError as error:
-        pytest.skip(f"no second game client can be started here: {error.message}")
-    try:
-        yield info
-    finally:
-        launcher.stop(info)
 
 
 def to_idle(client: GameClient) -> None:
