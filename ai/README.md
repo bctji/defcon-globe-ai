@@ -86,6 +86,7 @@ commands. Only variables are set differently:
 | "Windows protected your PC", or a warning about `install.bat` | The same as for the game: "More info", "Run anyway". The files carry no signature that Microsoft knows |
 | Windows asks whether defcon-headless or Defcon may use the network | Allow it for private networks if friends shall join. Matches against the computer work without |
 | `NOT INSTALLED:` and a part, at the end of `install.bat` | Only that part is missing. Without internet: try again later. With a Python that is brand new: get 3.15 as well, and `ai\install 3.15` |
+| "the path of this folder is too long for Windows" | Move the folder of the game nearer to the top of a drive, for example to `C:\DEFCON`, and start `install.bat` there |
 | "Terminate batch job (Y/N)?" after Ctrl+C | Either answer ends it |
 | "The Python behind these tools was removed or replaced" | Start `install.bat` again |
 | You have moved the folder of the game | The commands still work. Start `install.bat` again all the same, and renew the entry for Claude Desktop, which has the old path in it |
@@ -145,24 +146,40 @@ A client has one seat, so one program plays in it at a time. `defcon-player` and
    with you there. It cannot leave a match that was there before it came;
 4. otherwise they start one of their own, on the next free port, and stop it in the end.
 
-So two chats or two players at once get a client each, and can play against each other. A client that somebody else has started is left
-alone unless you name it. `defcon client` lists those that run here and who plays in them.
+So two chats or two players at once get a client each, and can play against each other: `defcon-player --host --wait-for 1` in one terminal,
+`defcon-player --join 127.0.0.1` in another. A client that somebody else has started is left alone unless you name it. `defcon client` lists those
+that run here, and `defcon doctor` says who plays in them.
 
 ## A model on your own computer
 
-Any server that speaks OpenAI's chat completions will do: hearth, llama.cpp, LM Studio, Ollama, vLLM. No key, no bill, no internet.
-With hearth, or the llama-server that comes with it:
+Any server that speaks OpenAI's chat completions will do. No key, no bill, no internet:
 
 ```
 defcon-player --host --ai 2 --territory europe --provider openai --base-url http://127.0.0.1:8811/v1 --model local
 ```
 
-Before the match the player asks the server what it holds and how fast it is, and says how the model will play.
-**[docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)** has every server with its settings, what to do about small windows and slow computers, and what
-the messages mean. Ollama's usual window of 4,096 tokens is the most frequent trap.
+Before the match the player asks the server what it is, how long a conversation may be and whether the model sees, and says what it found. If
+nobody answers there, it says so and ends without touching a game. A model at home then **commands**: at the moments that matter it gets a short
+brief and a picture of the war, and gives standing orders, which the built-in rules carry out second by second. That fits into the smallest
+window that servers use. `--profile full` gives a model all the tools instead.
 
-The first whole match of a small model at home (Qwen 3.5 with 4 billion parameters, as commander on a llama.cpp server, against two
-computer players) was won 112 : 94 : 83. That is one match, and the rules alone win two of three.
+| server | `--base-url` | key |
+|---|---|---|
+| hearth, llama.cpp | `http://127.0.0.1:8811/v1`, `http://127.0.0.1:8080/v1` | none |
+| Ollama | `http://localhost:11434/v1` | none |
+| LM Studio | `http://localhost:1234/v1` | none |
+| vLLM | `http://localhost:8000/v1` | none |
+| OpenRouter | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
+| OpenAI | `https://api.openai.com/v1` (the default) | `OPENAI_API_KEY` |
+| anything else | its address | `--key-env NAME`, or `--ask-key` |
+
+**[docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)** says how to set up each server (Ollama needs one setting for more than the commander), what a small
+model can do and what it cannot, how large its pictures have to be, and what to do when something goes wrong. A model at home sends no bill, so it
+has no token limit. For all others behind this kind of endpoint the budget is `--max-tokens` (3,000,000 unless you say otherwise), or
+`--price IN,OUT` with `--max-cost`.
+
+The first whole match of a small model at home (Qwen 3.5 with 4 billion parameters, as commander, on four processor cores without a graphics
+card, against two computer players) was won 112 : 94 : 83. That is one match, and the rules alone win two of three.
 
 ## Claude Desktop, Claude Code and other MCP clients
 
@@ -186,8 +203,8 @@ Windows it looks like this:
 
 - **Claude Desktop**: Settings, Developer, Edit Config opens the folder with `claude_desktop_config.json`. Put the entry in. If the file has
   `mcpServers` already, add only the part `"defcon": {...}` to it. Then quit Claude Desktop completely, also next to the clock, and start it again.
-- **Claude Code**: put the same into `.mcp.json` in your project, or type `claude mcp add defcon -- ` and behind it the command and the
-  arguments of the entry, the command in quotes if it has a blank in it.
+- **Claude Code**: put the same into `.mcp.json` in your project, or type this in one line, with the command and the arguments of your entry:
+  `claude mcp add defcon -- "C:\Users\you\DEFCON Globe\ai\.venv\Scripts\python.exe" -m defcon_ai.mcp_server`
 - **Any other client**: the same command and arguments. The server speaks MCP over standard input and output.
 
 Then say what you want:
@@ -228,12 +245,6 @@ service may let another Claude model answer in its place (Anthropic's server-sid
 `defcon-player` refuses arguments that look like one. The key is not stored, and the log and the transcript are searched for it before
 anything is written. A key for one service is never sent to another: for an endpoint of your own choosing you name the variable with
 `--key-env`.
-
-| endpoint | `--provider openai --base-url` | key |
-|---|---|---|
-| OpenRouter | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
-| OpenAI | `https://api.openai.com/v1` (the default) | `OPENAI_API_KEY` |
-| anything else | its address | `--key-env NAME`, or `--ask-key` |
 
 **The budget** is for one match: `--max-cost` in dollars (5 unless you say otherwise) and `--max-tokens`. After every answer the terminal shows
 what the turn used and what the match has cost:

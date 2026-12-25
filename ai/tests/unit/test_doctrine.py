@@ -11,7 +11,7 @@ import pytest
 
 from defcon_ai.board import Board, Launch
 from defcon_ai.client import GameClient
-from defcon_ai.doctrine import LISTS, WORDS, Doctrine, moment, schema
+from defcon_ai.doctrine import LISTS, WORDS, Doctrine, meaning, moment, schema
 from defcon_ai.models import Enemy, Event, Missile, State, Status, Team
 from defcon_ai.tooling import ToolFailure
 
@@ -64,7 +64,7 @@ def test_the_schema_is_closed_and_asks_for_nothing() -> None:
         assert len(entry["description"]) < 320 and "\n" not in entry["description"]
         if name not in LISTS:
             assert entry["type"] == "string" and entry["enum"] == list(WORDS[name][2])
-            assert all(f"{word}: {meaning}" in entry["description"] for word, meaning in WORDS[name][2].items())
+            assert all(f"{word}: {meaning(name, word)}" in entry["description"] for word in WORDS[name][2])
     assert schema(["t1", "c31"])["properties"]["first"]["items"] == {"type": "string", "enum": ["t1", "c31"]}
     json.dumps(form)
 

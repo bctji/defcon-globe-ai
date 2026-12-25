@@ -32,7 +32,7 @@ from .tape import NOBODY, POLLS, Call, Exchange, Tape, tape
 
 TIMELESS = ("hello", "help", "options", "measure")      # The same all the time, so any answer on the tape will do
 ATLAS = "seas"                                          # Distances and speeds are the same in all recorded matches: this tape has those that others lack
-MOST_EVENTS = 2000                                      # What the game gives at once
+MOST_EVENTS = 2000                                      # What the game remembers, and gives at once. Whoever comes late to a long match has missed its beginning
 TOO_CLOSE = 5.0 + 1e-3                                  # Degrees. The game has accepted silos exactly 5 apart in one batch and forgotten the second. At 5.08 both have stood
 BESIDE = 10.0                                           # Degrees
 Answer = dict[str, Any]
@@ -96,11 +96,14 @@ class World:
             self._told["fleets", fleet["id"]] = {"moving": True}
         return self
 
-    def suppose(self, type: str, **facts: Any) -> "World":
-        """As if all our units of this type were otherwise than on the tape. No two matches are the same, so a test that needs empty magazines, or silos that are just firing, says so."""
-        for unit in self._last("state").result["units"]:
-            if unit["type"] == type:
-                self._told.setdefault(("units", unit["id"]), {}).update(facts)
+    def suppose(self, what: str | int, **facts: Any) -> "World":
+        """As if something was otherwise than on the tape: all our units of a type, or the city with this number. No two matches are the same, so a test that needs empty magazines, silos that are just
+        firing or a city without people says so."""
+        state = self._last("state").result
+        things = [("units", unit["id"]) for unit in state["units"] if unit["type"] == what] or [("cities", city["id"]) for city in state["cities"] if city["id"] == what]
+        assert things, f"{self.label} has no {what}"
+        for thing in things:
+            self._told.setdefault(thing, {}).update(facts)
         return self
 
     # -- Standing still
@@ -266,7 +269,7 @@ class World:
         if self.running:
             self._poll("events")
         newest = self._newest()
-        found = [event for event in self.tape.events if since < event["seq"] <= newest][:limit]
+        found = [event for event in self.tape.events if max(since, newest - MOST_EVENTS) < event["seq"] <= newest][:limit]
         return {"result": {"events": json.loads(json.dumps(found)), "last": found[-1]["seq"] if found else newest, "newest": newest}}
 
 

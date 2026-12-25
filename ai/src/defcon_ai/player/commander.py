@@ -18,12 +18,12 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from .. import doctrine
+from .. import doctrine, geo
 from ..board import city_ref
 from ..doctrine import Doctrine, Moment
 from ..errors import DefconError
 from ..eyes import visual_tokens
-from ..models import Status
+from ..models import Picture, Status
 from ..tooling import Tool, ToolFailure
 from . import brief, persona
 from .brain import AWAY, Player
@@ -47,12 +47,15 @@ COUNTDOWN = 120.0                   # Game seconds before the dead hand would st
 
 
 class Commander(Player):
-    """`model` must know how to answer one question (`ask`)."""
+    """`model` must know how to answer one question (`ask`). `looks`: whether it may choose what it sees with the next question."""
 
     mode = "full"                                   # The rules never rest
 
-    def __init__(self, *arguments: Any, **options: Any) -> None:
+    def __init__(self, *arguments: Any, looks: bool = True, **options: Any) -> None:
         super().__init__(*arguments, **options)
+        self.looks = looks
+        self._look: list[str] = []                  # What it wants to see with the next question
+        self._saw: list[str] = []                   # And what it had asked for when it got the present one
         self.note = ""
         self.system = ""
         self._question = Question()
@@ -188,9 +191,9 @@ class Commander(Player):
             toolbox = cockpit.toolbox
             toolbox.pictures = self.model.sees and settings.eyes_every > 0
             toolbox.eyes.width, toolbox.eyes.height = settings.picture or (None, None)
-            picture = self._picture() if toolbox.pictures and (self.turn - 1) % settings.eyes_every == 0 else None
+            picture, shows = self._see() if toolbox.pictures and ((self.turn - 1) % settings.eyes_every == 0 or self._look) else (None, "")
             self._gather()                          # What the staff did goes into the log. The brief says what came of it, and repeats only what concerns the dead hand
-            text = self._brief(picture is not None)
+            text = self._brief(shows if picture else "")
         self._fresh = self._missed = False
         self._reported, self._meanwhile = self._strike(), []
         return Message([], text, [picture] if picture else [])
@@ -209,8 +212,45 @@ class Commander(Player):
         except ModelFailure:
             return False
 
-    def _brief(self, pictured: bool = False) -> str:
-        """The brief with its question. Remembers what the question was about, to understand the answer."""
+    def _see(self) -> tuple[Picture | None, str]:
+        """The picture for this question, and what it shows: the one that the model has asked for, or the whole world."""
+        wish, self._look, self._saw = self._look, [], []
+        place = next((word for word in wish if word != brief.GLOBE and word not in brief.OVERLAYS), "me" if wish else "")
+        if not place:
+            return self._picture(), brief.shown()
+        globe, layer = brief.GLOBE in wish, next((word for word in wish if word in brief.OVERLAYS), "")
+        lon, lat, zoom = self._vantage(place, globe)
+        eyes, size = self.cockpit.toolbox.eyes, self.settings.picture
+        width, height = (None, None) if not size or not globe else (round((size[0] * size[1] * 1.6) ** 0.5), round((size[0] * size[1] / 1.6) ** 0.5))       # A globe is round
+        try:
+            picture = eyes.look(lon, lat, zoom, brief.GLOBE if globe else "map", [layer] if layer else None, width=width, height=height)
+        except DefconError as error:
+            self.journal.write("note", *self._now(), text=f"It asked to see {' '.join(wish)}, and that did not work: {error.message}")
+            picture = None
+        if picture is None:
+            return self._picture(), brief.shown()
+        self._saw = wish
+        return picture, brief.shown(self._words_for(place), globe, lon, lat, zoom, layer)
+
+    def _vantage(self, place: str, globe: bool) -> tuple[float, float, float]:
+        """Where to look down at, and how closely, so that all of a place is in the picture. The way between two lands is the short one, across the pole if need be."""
+        board = self.cockpit.board
+        if place.startswith("c"):
+            city = next((city for city in board.state.cities if city_ref(city.id) == place), None)
+            if city:
+                return city.lon, city.lat, 5.0
+        teams = [board.me if name == "me" else int(name[1:]) for name in place.split("-") if name == "me" or name[1:].isdigit()]
+        lands = [[(city.lon, city.lat) for city in board.state.cities if city.team == team] or [(0.0, 0.0)] for team in teams or [board.me]]
+        lon, lat = geo.middle([geo.middle(land) for land in lands])
+        far = max(geo.distance(lon, lat, *spot) for land in lands for spot in land)
+        return lon, lat, round(2 * max(1.0, min(4.0, 90.0 / (far + 5.0) if globe else 125.0 / (far + 10.0)))) / 2
+
+    def _words_for(self, place: str) -> str:
+        names = ["your land" if name == "me" else self.cockpit._name(name) for name in place.split("-")]
+        return f"the way between {' and '.join(names)}" if len(names) > 1 else names[0]
+
+    def _brief(self, shows: str = "") -> str:
+        """The brief with its question. Remembers what the question was about, to understand the answer. `shows`: what the picture beside it shows, if there is one."""
         board, since = self.cockpit.board, self._seen
         moment = self._moment() or Moment("time", "Do your orders still fit?", ("first", "spare", "aim", "silos"))
         spoken, self._answer_to = brief.spoken_to(board, since)
@@ -234,13 +274,16 @@ class Commander(Player):
             brief.Arsenal.of(board).text() if board.state.defcon <= 3 else "",
             f"NEWS: {'; '.join(happened)}." if happened else "",
             *(["CHAT, words of other players:", *(f"  {line}" for line in said)] if said else []),
-            "The picture shows the map as your side sees it. Every team has its colour, see the list in the corner." if pictured else "",
+            shows,
             *(["YOUR STAFF POINTS OUT:", *(f"  {line}" for line in odd)] if odd else []),
         ]
         wanted = self._worth_asking(moment, orders)
         fields = [brief.why_field(), *self._order_fields(tuple(dict.fromkeys([*wanted, *(["spare"] if odd and orders.spare else [])])), orders)]
         if self._deals:
             fields.append(brief.deal_field(self._deals))
+        if self.looks and self.cockpit.toolbox.pictures:
+            others = [f"t{team.id}" for team in board.state.teams]
+            fields.append(brief.look_field(["me", *others, *(f"me-{name}" for name in others), *(name for name in self._names() if name.startswith("c"))]))
         fields.append(brief.note_field())
         talks = self.settings.chat and self.settings.personality.strip().lower() != "silent"
         if talks and (spoken or self.turn == 1 or board.state.defcon != self._level or board.time - self._spoke_at > SILENCE):
@@ -347,6 +390,7 @@ class Commander(Player):
             action, team, vote = deal
             self._carry_out(ToolCall("deal", "diplomacy", {"action": action, "team": team, "vote": vote}))
         self.note = str(decision.get("note") or "") or self.note
+        self._look = list(decision.get("look") or [])
         self._say(str(decision.get("say") or ""), self._answer_to)
         self._idle = 0 if update or deal else self._idle + 1
 
@@ -370,7 +414,7 @@ class Commander(Player):
         if self.model.sees:
             self.budget.pictures += len(message.pictures)
             self.budget.picture_tokens += seen
-        self.journal.write("saw", *self._now(), turn=self.turn, moment=self._now_asked[0], text=message.text, results=0,
+        self.journal.write("saw", *self._now(), turn=self.turn, moment=self._now_asked[0], look=self._saw if message.pictures else [], text=message.text, results=0,
                            pictures=[self.journal.picture(picture, visual_tokens(picture.width, picture.height)) for picture in message.pictures])
 
     def _farewell(self, status: Status, verdict: str, table: str) -> None:

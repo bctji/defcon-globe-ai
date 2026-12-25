@@ -2,12 +2,13 @@
 
     check_golden("report/defcon3_scouting.txt", text)
 
-compares a text with `recorded/golden/report/defcon3_scouting.txt`. When a text was changed on purpose:
+compares a text with `recorded/golden/report/defcon3_scouting.txt`. When a text was changed on purpose, in the folder `tests`:
 
-    DEFCON_TEST_UPDATE=1 python -m pytest tests/recorded        writes all golden files anew
-    git diff tests/recorded/golden                              and this is the review: read what a model or a person will read now
+    python -m defcon_testkit.golden --write                     runs the tests in `recorded` and writes all golden files anew. The same in every shell, also on Windows
+    git diff recorded/golden                                    and this is the review: read what a model or a person will read now
 
-A new file is written the same way. `python -m defcon_testkit.golden` lists golden files that no test asks for any more.
+What follows `--write` goes to pytest: `--write -k doctrines`. A new file is written the same way. Setting DEFCON_TEST_UPDATE=1 for a run of pytest does the same.
+`python -m defcon_testkit.golden` alone lists golden files that no test asks for any more.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Sequence
 
 import pytest
 
@@ -36,7 +38,7 @@ def check_golden(name: str, text: str) -> None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8", newline="\n")
         return
-    how = f"If that is meant to be: {UPDATE}=1 python -m pytest tests/recorded, and read the change with git diff."
+    how = "If that is meant to be: python -m defcon_testkit.golden --write (in the folder tests), and read the change with git diff."
     if not path.exists():
         pytest.fail(f"There is no golden file {name}. {how}", pytrace=False)
     golden = path.read_text(encoding="utf-8")
@@ -47,7 +49,10 @@ def check_golden(name: str, text: str) -> None:
     pytest.fail("\n".join([f"The text is not the one in the golden file {name}. {how}", *(line[:400] for line in lines[:SHOWN]), *more]), pytrace=False)
 
 
-def main() -> int:
+def main(words: Sequence[str] = ()) -> int:
+    if words and words[0] == "--write":
+        os.environ[UPDATE] = "1"
+        return int(pytest.main([str(TESTS / "recorded"), "-q", *words[1:]]))
     asked = {match for file in (TESTS / "recorded").glob("*.py") for match in re.findall(r"check_golden\(f?\"([^\"]+)\"", file.read_text(encoding="utf-8"))}
     patterns = [re.compile(re.sub(r"\\{[^}]*\\}", "[^/]+", re.escape(name))) for name in asked]
     orphans = [path for path in sorted(GOLDEN.rglob("*.txt")) if not any(pattern.fullmatch(path.relative_to(GOLDEN).as_posix()) for pattern in patterns)]
@@ -57,4 +62,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

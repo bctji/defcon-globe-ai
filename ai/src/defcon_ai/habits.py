@@ -1,8 +1,8 @@
 """What the game's own computer players do in every match.
 
 They build where the ground pays best, with a little chance in it, so their silos stand near the same places again and again. Whoever has played against them ten times
-knows these places. This table was learned from 41 to 43 short matches per territory that were played for nothing else. It says nothing about people or other programs, and nobody
-may use it against them.
+knows these places. The table of silos was learned from 41 to 43 short matches per territory that were played for nothing else. Their submarines, too, always wait for DEFCON 1 in the same
+few waters. The tables say nothing about people or other programs, and nobody may use them against those.
 """
 
 from __future__ import annotations
@@ -41,9 +41,54 @@ SILOS: dict[str, tuple[tuple[float, float, float], ...]] = {
 }
 
 
+# From which waters the submarines of the second territory fire at the first one in the first two minutes of DEFCON 1: the middle of a group, and in what part of the matches between the two
+# somebody fired within 4.5 degrees of it. Learned from 118 matches. A pair that is not here has no waters from which the one reaches the other
+WATERS: dict[str, dict[str, tuple[tuple[float, float, float], ...]]] = {
+    "africa": {
+        "south_america": ((0.4, -32.8, 0.18), (-20.6, 6.6, 0.12), (-16.7, -4.2, 0.12), (-19.2, 1.3, 0.06),
+            (-15.3, -14.9, 0.06), (2.6, -28.4, 0.06), (-1.6, -23.2, 0.06), (-5.7, -1.9, 0.06)),
+        "south_asia": ((51.4, -6.5, 0.18), (54.2, -11.3, 0.05), (54.5, -1.2, 0.05)),
+    },
+    "europe": {
+        "africa": ((-22, 28.1, 0.38), (-17.6, 34.9, 0.31), (-43.7, 46.9, 0.15), (-28.3, 25.1, 0.15), (-40.7, 35.6, 0.08), (-19.2, 39.8, 0.08)),
+        "north_america": ((-42.2, 52.5, 0.15), (-45.5, 43, 0.15), (-19, 35.5, 0.08), (-24.5, 30, 0.08)),
+        "south_america": ((-24.8, 28.1, 0.24), (-17.1, 32.7, 0.1), (-20, 25.8, 0.1), (-24.2, 35.2, 0.05)),
+    },
+    "north_america": {
+        "africa": ((-45.3, 46, 0.5), (-47.6, 36, 0.5), (-51.5, 41.3, 0.14), (-45.1, 29.8, 0.14),
+            (-45.6, 52.1, 0.14), (-57.7, 23, 0.07), (-51.1, 32.4, 0.07), (-40.8, 42.4, 0.07)),
+        "europe": ((-44.3, 48.2, 0.88), (-46.9, 35.7, 0.69), (-44.2, 42.2, 0.38), (-40.6, 53, 0.25), (-38.6, 45.4, 0.12), (-49.3, 51.3, 0.06)),
+        "russia": ((-144.5, 42.9, 0.4), (-142.8, 49.8, 0.4), (-141.5, 31, 0.2)),
+        "south_america": ((-105.5, 3.1, 0.45), (-94.8, 1.4, 0.42), (-111.6, 8.6, 0.32), (-88.7, 1.4, 0.23),
+            (-53.4, 20.7, 0.19), (-103.1, 8.4, 0.19), (-117, 7.1, 0.19), (-100.3, 1.4, 0.1)),
+    },
+    "russia": {
+        "africa": ((-4.8, 66, 0.09), (-14.4, 59, 0.09)),
+        "europe": ((-1.5, 70.3, 1), (-5.1, 65, 0.8), (10.1, 74.6, 0.3), (-17.9, 56, 0.1), (12.1, 70, 0.1), (-10.1, 59.7, 0.1), (-15, 68.2, 0.1)),
+        "north_america": ((-15.4, 61.6, 0.2), (-20.6, 57.9, 0.07)),
+    },
+    "south_america": {
+        "africa": ((-60, 29.8, 0.48), (-46.8, 20.7, 0.24), (-27.6, -16.9, 0.24), (-66.8, 30.6, 0.1),
+            (-54.2, 27.5, 0.05), (-39.8, 25.2, 0.05), (-33.6, -33.9, 0.05), (-47.2, 25.4, 0.05)),
+        "europe": ((-63.3, 28.7, 0.21), (-44.9, 27.9, 0.14), (-42.5, 22.1, 0.07), (-50.6, 13.6, 0.07)),
+        "north_america": ((-62, 30.1, 0.55), (-48, 17.3, 0.23), (-54.1, 31.7, 0.19), (-67.4, 26.6, 0.16),
+            (-40.2, 21.4, 0.06), (-67.4, 33.5, 0.06), (-44.1, 27.1, 0.06), (-60.7, 24.3, 0.03)),
+    },
+    "south_asia": {
+        "africa": ((66.1, 7.2, 0.39), (63, 12, 0.19), (70.4, 8.5, 0.1), (85.1, -6.4, 0.06), (79.5, -5.8, 0.03), (69.6, 4, 0.03)),
+        "russia": ((139.7, 27.6, 0.54), (132.4, 23.3, 0.31), (144.4, 31.9, 0.15), (139.1, 18.1, 0.15), (133.6, 10, 0.15)),
+    },
+}
+
+
 def silos(territory: str) -> list[tuple[int, float, float, float]]:
     """Where a computer player's silos in this territory stand most of the time: a number below zero for each place, longitude, latitude, and the chance."""
     if territory not in SILOS:
         return []
     first = 100 * (1 + sorted(SILOS).index(territory))
     return [(-first - index, *place) for index, place in enumerate(SILOS[territory])]
+
+
+def waters(ours: str, theirs: str) -> list[tuple[float, float, float]]:
+    """From where the submarines of a computer player in the territory `theirs` fire at `ours`: longitude, latitude, and the chance."""
+    return list(WATERS.get(ours, {}).get(theirs, ()))

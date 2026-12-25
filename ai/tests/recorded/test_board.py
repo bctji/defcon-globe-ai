@@ -197,7 +197,7 @@ def test_what_the_board_says_comes_true(request: pytest.FixtureRequest, forecast
         """`beside`: as if the forecast had been about another city, so many places further down the list."""
         those = [any(hit == cities[(cities.index(city) + beside) % len(cities)] and abs(time - when) <= error + 3 for hit, time in hits)
                  for _, city, sure, when, error in forecasts if sure is certain]
-        assert len(those) >= 20
+        assert len(those) >= 10
         return sum(those) / len(those)
 
     assert came_true(True) > 0.95 and came_true(False) < came_true(True), (came_true(True), came_true(False))

@@ -10,6 +10,7 @@ import pytest
 
 from defcon_ai.arsenal import Magazine
 from defcon_ai.models import Unit
+from defcon_testkit import knows
 
 Seat = Callable[..., SimpleNamespace]
 
@@ -18,6 +19,7 @@ def line(report: str, beginning: str) -> str:
     return next(line.strip() for line in report.splitlines() if line.strip().startswith(beginning))
 
 
+@knows("match")
 @pytest.mark.parametrize(("name", "moment", "silos", "subs", "told"), [
     ("match", "defcon1_incoming", Magazine(48, 60), Magazine(80, 110),
      "NOT FIRED YET 48 missiles and 60 doomsday missiles in 6 silos (6 in launch mode); 80 missiles and 110 MIRVs in 11 subs (8 in launch mode); 28 bombers with a missile on the ground"),
@@ -29,6 +31,7 @@ def test_nobody_is_out_of_weapons_with_a_full_second_magazine(seat: Seat, name: 
     assert line(here.reporter.full(), "NOT FIRED YET") == told
 
 
+@knows("match")
 def test_the_forces_tell_both_magazines(seat: Seat) -> None:
     here = seat("match", "defcon1_late")
     report = here.reporter.full()
@@ -47,6 +50,7 @@ def test_there_are_targets_as_long_as_there_is_anything_to_fire(seat: Seat) -> N
     assert "BEST TARGETS" in here.reporter.full()
 
 
+@knows("match")
 def test_silos_in_doomsday_mode_count_their_orders_against_the_other_magazine(seat: Seat, monkeypatch: pytest.MonkeyPatch) -> None:
     here = seat("match", "defcon1_late")
     silo = here.board.units("silo")[0]

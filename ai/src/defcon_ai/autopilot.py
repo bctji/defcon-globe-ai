@@ -15,14 +15,13 @@ from collections import Counter
 from typing import Callable, Collection, Iterable, Literal, Mapping, Sequence
 
 from . import geo, habits
-from .approach import Point, approach, clear_way
+from .approach import TRIES, Point, approach, clear_way, open_sea
 from .board import Board, ref
 from .doctrine import DEAD_HAND_AFTER, DEFCON_1, PATIENCE, Doctrine
 from .errors import ApiError
 from .models import BUILDINGS, City, Enemy, Event, Fleet, Team, Unit
-from .places import SEAS, Region
 from .report import clock, plural
-from .salvo import BLAST, Gun, Place, Prospect, Target, order_for, plan
+from .salvo import BLAST, ENOUGH, Gun, Place, Prospect, Target, order_for, plan
 from .toolbox import FUEL, Toolbox
 from .tooling import ToolFailure
 
@@ -33,8 +32,13 @@ IN_TIME = 240.0                 # Seconds of flight after which a silo that has 
 QUIET = 2400.0                  # Seconds after DEFCON 1 after which most of what computer players fire has come down
 SILOS_EACH = 6                  # What a territory has in the usual match
 PLACES_AT_ONCE = 20             # More the game does not suggest
+BOMBER_WAY = 60.0               # Degrees to a ship from where a bomber still comes back in time for the next one
+HUNT_AGAIN = 300.0              # Seconds until a ship that is still there gets another bomber
+FLEETS = 6                      # As many warships as we have, two battleships and two carriers together
 FIGHTER_WAY = 44.0              # Fuel of a fighter in degrees, and a little less
 SCOUT_SEES = 5.0                # Degrees around a fighter, and one less, as a silo stands beside its place rather than on it
+SONAR = 4.5                     # Degrees within which a carrier that listens finds submarines. The game says five
+SHIPS_APART = 4.0               # Degrees between two fleets that belong together. One missile sinks every ship within two
 APART = 6.0                     # Degrees around a silo within which the same team hardly ever has another one. The game itself demands 5
 
 SiloPolicy = Literal["auto", "defend", "hold"]
@@ -170,6 +174,8 @@ class Autopilot:
         self._goals: dict[int, Point] = {}          # Where submarines will be sent that wait for their order
         self._turning: set[int] = set()             # Fleets that are under way under older orders
         self._diving: set[int] = set()              # Those that are submarines
+        self._hunters: set[int] = set()             # Those that wait where submarines come up to fire at us
+        self._listening: set[int] = set()           # Their carriers, once they use their sonar
         self._stuck: Counter[int] = Counter()       # How often the game has refused to let a fleet sail
         self._failed: Counter[str] = Counter()
         self._looked: set[int] = set()              # Cities and places that a scout was sent over, and bombers that fighters were sent at
@@ -195,6 +201,8 @@ class Autopilot:
         self._taken: dict[int, float] = {}          # Units that got orders from somebody else, and when
         self._at_work: set[int] = set()             # Those of them that were seen carrying them out
         self._at_war = False                        # DEFCON 1 has begun
+        self._in_vain: Counter[tuple[str, str]] = Counter()     # How often in a row no missile of a magazine could be fired
+        self._hunted: dict[int, float] = {}         # Ships that a bomber was sent at, and when
         self._scouted: Counter[int] = Counter()     # How many scouts were sent over the land of each enemy
 
     @property
@@ -241,6 +249,7 @@ class Autopilot:
                 done.append(self._due("build", 5, self.build_something))
             done.append(self._due("sail", 5, self._sail))
         if defcon <= 3:
+            done.append(self._due("listen", 20, self._listen))
             done.append(self._due("fly", 30, self._fly))
         self._ours, self._last_step = dict(touched), now
         return [text for text in done if text]
@@ -291,10 +300,10 @@ class Autopilot:
                         raise error
                 parts.append(f"{plural(sum(gun.queue for gun in waiting), 'missile')} that waited in {plural(len(waiting), 'unit')} taken back")
             if silos:
-                self.toolbox.order([ref("u", silo.id) for silo in silos], "set_state", state="defend")
+                self.toolbox.order(units=[ref("u", silo.id) for silo in silos], action="set_state", state="defend")
                 parts.append(f"{plural(len(silos), 'silo')} back to defence")
             if planes:
-                self.toolbox.order([ref("u", plane.id) for plane in planes], "land")
+                self.toolbox.order(units=[ref("u", plane.id) for plane in planes], action="land")
                 parts.append(f"{plural(len(planes), 'bomber')} turned round")
         except (ToolFailure, ApiError):                     # The match stands still, or one of them has just been destroyed. Once more at the next step
             return None
@@ -416,7 +425,7 @@ class Autopilot:
                 # Aircraft start on the side of whom the commander wants first. For the rest the game knows the best ground
                 near = "towards {:.1f},{:.1f}".format(*self._centre(self._rivals()[0])) if kind == "airbase" and self.doctrine.first and self._rivals() else None
                 try:
-                    return self.toolbox.place(kind, min(left[kind], PLACES_AT_ONCE), near).text     # type: ignore[arg-type]
+                    return self.toolbox.place(what=kind, count=min(left[kind], PLACES_AT_ONCE), near=near).text     # type: ignore[arg-type]
                 except (ToolFailure, ApiError) as error:
                     self._failed[kind] += 1
                     return error.message
@@ -424,20 +433,23 @@ class Autopilot:
         if not ships or self._failed["fleet"] > 4:
             return None
         near = None
-        if self._failed["fleet"] < 3 and (ships[0] == "sub" or self.random.random() < 0.5):
+        if self._failed["fleet"] < 3 and ships[0] != "sub" and self.doctrine.fleets == "home":
+            near = "; ".join(f"towards {lon:.1f},{lat:.1f}" for lon, lat, _ in sorted(self._waters(), key=lambda sea: -sea[2])[:FLEETS]) or None
+        elif self._failed["fleet"] < 3 and (ships[0] == "sub" or self.random.random() < 0.5):
             rivals = self._rivals() if ships[0] == "sub" else self._rivals()[:1]        # On the side of the enemy, and of all of them in turn if they can hit any
             near = "; ".join("towards {:.1f},{:.1f}".format(*self._centre(team)) for team in rivals) or None
         try:
-            return self.toolbox.place("fleet", max(1, min(left.get(ship, 0) // ships.count(ship) for ship in set(ships))), near, ships).text   # type: ignore[arg-type]
+            number = max(1, min(left.get(ship, 0) // ships.count(ship) for ship in set(ships)))
+            return self.toolbox.place(what="fleet", count=number, near=near, ships=ships).text      # type: ignore[arg-type]
         except (ToolFailure, ApiError) as error:
             self._failed["fleet"] += 1
             return error.message
 
-    @staticmethod
-    def _next_fleet(left: dict[str, int]) -> list[str]:
+    def _next_fleet(self, left: dict[str, int]) -> list[str]:
         if left.get("sub"):
             return ["sub"] * min(4, left["sub"])
-        return (["battleship"] * min(3, left.get("battleship", 0)) + ["carrier"] * min(3, left.get("carrier", 0)))
+        each = 2 if self.doctrine.fleets == "home" else 3   # Two carriers are enough to clear a sea of submarines, and there are many seas
+        return ["battleship"] * min(each, left.get("battleship", 0)) + ["carrier"] * min(each, left.get("carrier", 0))
 
     # -----------------------------------------------------------------------------------------------------------------
     # Who comes first
@@ -477,74 +489,98 @@ class Autopilot:
         idle = [fleet for fleet in self.board.state.fleets if fleet.units and fleet.id not in self._sent and (not fleet.moving or fleet.id in self._turning) and all(id in free for id in fleet.units)]
         if not self._rivals() or not idle:
             return None
+        self._diving |= {fleet.id for fleet in idle if all(free[id].type == "sub" for id in fleet.units)}
         fleet = min(idle, key=lambda fleet: self._stuck[fleet.id])      # One that the game does not let go must not keep the others waiting
-        here, dives = (fleet.lon, fleet.lat), lambda fleet: all(free[id].type == "sub" for id in fleet.units)
-        if dives(fleet):
-            self._diving.add(fleet.id)
-        where = self.doctrine.submarines if dives(fleet) else self.doctrine.fleets
-        if dives(fleet) and where == "coasts":
-            if fleet.id not in self._goals:                 # All that wait at the same time, so that they share the enemies among themselves
-                self._goals = self._approach([other for other in idle if dives(other)])
-            goal, name = self._goals.pop(fleet.id), None
-        else:
-            sea = self._sea_for(fleet, where)
-            goal, name = ((sea.lon, sea.lat), sea.name) if sea else (here, None)
-        text = None
-        if goal != here or fleet.moving:
-            try:
-                text = self.toolbox.order([ref("f", fleet.id)], "move", to=name or "{:.2f},{:.2f}".format(*goal)).text
+        if fleet.id not in self._goals:                     # Of all that wait at the same time and dive or do not, so that they share the work among themselves
+            self._goals = self._places_at_sea([other for other in idle if (other.id in self._diving) == (fleet.id in self._diving)], fleet.id in self._diving)
+        goal, text = self._goals.pop(fleet.id), None
+        if goal != (fleet.lon, fleet.lat) or fleet.moving:
+            try:                                            # In numbers: a sea by name the toolbox moves away from other fleets, however far
+                text = self.toolbox.order(units=[ref("f", fleet.id)], action="move", to="{:.2f},{:.2f}".format(*goal)).text
             except (ToolFailure, ApiError):
                 self._stuck[fleet.id] += 1
                 if self._stuck[fleet.id] < 5:               # The match may just stand still
                     raise
-                goal = here
+                goal = (fleet.lon, fleet.lat)
         self._sent[fleet.id] = goal
         self._turning.discard(fleet.id)
         return text
 
-    def _approach(self, fleets: Sequence[Fleet]) -> dict[int, Point]:
-        """Where these submarines should be when they may fire: as near as possible to the people of all enemies that count."""
-        time, rivals = max(DEFCON_1 - self.board.time, 600.0), {team.id for team in self._rivals()}
+    def _places_at_sea(self, fleets: Sequence[Fleet], subs: bool) -> dict[int, Point]:
+        """Where these fleets should be. All of them are submarines, or none."""
+        where = self.doctrine.submarines if subs else self.doctrine.fleets
+        speed, time = geo.SUB_SPEED if subs else geo.SHIP_SPEED, 3600.0 if where == "between" else max(DEFCON_1 - self.board.time, 600.0)       # Elsewhere they want to be when it begins
         starts = {fleet.id: (fleet.lon, fleet.lat) for fleet in fleets}
+        others = [goal for id, goal in self._sent.items() if (id in self._diving) == subs and id not in starts]
 
         def can_sail(id: int, goal: Point) -> bool:
             check = self.board.client.can_move_fleet(id, *goal)     # The time that it tells is an upper limit, up to twice the real one
-            return bool(check.get("ok")) and ((check.get("eta") or 0) <= time or clear_way(starts[id], goal))
+            return bool(check.get("ok")) and ((check.get("eta") or 0) <= time or clear_way(starts[id], goal) and geo.distance(*starts[id], *goal) <= time * speed)
 
-        people = [(city.lon, city.lat, float(city.population)) for city in self.board.state.cities if city.team in rivals]
-        return approach(starts, people, time * geo.SUB_SPEED, can_sail, [goal for id, goal in self._sent.items() if id in self._diving and id not in starts])
+        goals: dict[int, Point] = {}
+        waters = self._waters() if where == "home" and not subs else []
+        if waters:
+            goals = self._ambush(starts, waters, others, can_sail)
+            where, time = "between", 3600.0                 # For those that are left over
+        elif where == "home" or subs:                       # As near as possible to all of our people, or to all of theirs
+            whose = {self.board.me} if where == "home" else {team.id for team in self._rivals()}
+            people = [(city.lon, city.lat, float(city.population)) for city in self.board.state.cities if city.team in whose]
+            goals = approach(starts, people, time * speed, can_sail, others)
+        if not subs:
+            self._hunters = self._hunters - set(starts) | (set(goals) if self.doctrine.fleets == "home" else set())
+        home, enemy = self._home(), min((self._centre(team) for team in self._rivals()), key=lambda centre: geo.distance(*self._home(), *centre))
+        middle = geo.between(*home, *enemy, 0.45)
+        for id, here in starts.items():
+            if id in goals:
+                continue
+            taken = [*others, *goals.values()]
+            worth = self._worth_seeing(taken) if where == "coasts" else lambda lon, lat: -geo.distance(lon, lat, *middle)
+            # Together, so that nobody meets the enemy alone, but not so near that one missile sinks two of them
+            points = [point for point in open_sea() if geo.distance(*here, *point) <= time * speed and all(geo.distance(*point, *goal) >= SHIPS_APART for goal in taken)]
+            better = [point for point in sorted(points, key=lambda point: -worth(*point))[:TRIES] if where == "between" or worth(*point) > 1.05 * worth(*here)]
+            goals[id] = next((point for point in better if can_sail(id, point)), here)
+        return goals
 
-    def _sea_for(self, fleet: Fleet, where: str) -> Region | None:
-        """The best sea for ships that go home, half way to the nearest enemy, or near all of them. Nobody else has it yet, and the fleet can reach it in time. None if it is best
-        where it is."""
-        home = self._home()
-        enemy = min((self._centre(team) for team in self._rivals()), key=lambda centre: geo.distance(*home, *centre))
-        time = max(DEFCON_1 - self.board.time, 600.0) if where == "coasts" else 3600.0      # There they want to be when it begins
-        worth = self._worth_seeing(fleet) if where == "coasts" else None
+    def _waters(self) -> list[tuple[float, float, float]]:
+        """Where the submarines of computer players come up to fire at us, and in what part of all matches."""
+        ours = self.board.state.me.territories if self.board.state.me else []
+        return [sea for team in self.board.enemies() if team.kind == "cpu" and self.use_habits for land in team.territories for we in ours for sea in habits.waters(we, land)]
 
-        def appeal(lon: float, lat: float) -> float:
-            if worth:
-                return worth(lon, lat)
-            to_home = geo.distance(lon, lat, *home)
-            return -to_home if where == "home" else -abs(geo.distance(lon, lat, *enemy) - 0.55 * geo.distance(*home, *enemy)) - 0.5 * to_home
-
-        seas = [sea for sea in SEAS if (sea.lon, sea.lat) not in self._sent.values() and geo.distance(fleet.lon, fleet.lat, sea.lon, sea.lat) <= time * geo.SHIP_SPEED]
-        for sea in sorted(seas, key=lambda sea: -appeal(sea.lon, sea.lat))[:8]:
-            if worth and worth(sea.lon, sea.lat) <= 1.05 * worth(fleet.lon, fleet.lat):     # Hardly better than here
+    @staticmethod
+    def _ambush(fleets: Mapping[int, Point], waters: Sequence[tuple[float, float, float]], others: Collection[Point], can_sail: Callable[[int, Point], bool]) -> dict[int, Point]:
+        """Sends one fleet after the other to where submarines are most likely to come up and nobody of ours waits for them yet."""
+        goals: dict[int, Point] = {}
+        for _ in range(len(waters) + len(fleets)):
+            chances = {(lon, lat): chance * 0.2 ** sum(geo.distance(lon, lat, *sea) < SONAR for sea in (*others, *goals.values())) for lon, lat, chance in waters}
+            goal = max(chances, key=lambda sea: chances[sea], default=None)
+            if goal is None or chances[goal] < 0.03:
                 break
-            check = self.board.client.can_move_fleet(fleet.id, sea.lon, sea.lat)
-            if check.get("ok") and (check.get("eta") or 0) < 1.1 * time:
-                return sea
-        return None
+            nearest = sorted((id for id in fleets if id not in goals), key=lambda id: geo.distance(*fleets[id], *goal))
+            found = next((id for id in nearest[:3] if can_sail(id, goal)), None)
+            if found is None:                               # Too far away
+                waters = [sea for sea in waters if sea[:2] != goal]
+            else:
+                goals[found] = goal
+        return goals
 
-    def _worth_seeing(self, fleet: Fleet) -> Callable[[float, float], float]:
+    def _listen(self) -> str | None:
+        """Carriers that wait for submarines switch on their sonar. It finds all within five degrees, and depth charges kill about half of those every minute."""
+        near = {id for fleet in self.board.state.fleets if fleet.id in self._hunters & set(self._sent) and geo.distance(fleet.lon, fleet.lat, *self._sent[fleet.id]) < 2 * SONAR for id in fleet.units}
+        carriers = {carrier.id: carrier for carrier in self._free("carrier")}
+        start = [id for id, carrier in carriers.items() if id in near and carrier.state != "antisub"]
+        stop = [id for id, carrier in carriers.items() if id in self._listening - near and carrier.state == "antisub"]
+        self._listening = self._listening & near | set(start)
+        done = [self.toolbox.order(units=[ref("u", id) for id in ids], action="set_state", state=state).text for ids, state in ((start, "antisub"), (stop, "fighters")) if ids]
+        return " ".join(done) or None
+
+    def _worth_seeing(self, taken: Collection[Point]) -> Callable[[float, float], float]:
         """What makes a place at sea good for ships with radar near the enemy: silos that nobody has seen probably stand there, or else people live there. What other such
         fleets see counts little."""
         rivals = {team.id for team in self._rivals()}
         goals = [(place.lon, place.lat, place.chance) for place in self._places() if place.team in rivals]
         sight = _in_sight if goals else _near
         goals = goals or [(city.lon, city.lat, city.population / 1e6) for city in self.board.state.cities if city.team in rivals]
-        for sea in [goal for id, goal in self._sent.items() if id != fleet.id and id not in self._diving]:
+        for sea in taken:
             goals = [(lon, lat, worth * (1 - 0.7 * sight(geo.distance(*sea, lon, lat)))) for lon, lat, worth in goals]
         return lambda lon, lat: sum(worth * sight(geo.distance(lon, lat, *spot)) for *spot, worth in goals)
 
@@ -557,9 +593,13 @@ class Autopilot:
                 self._hunt_ships() if self.doctrine.bombers == "ships" else None]
         return " ".join(filter(None, done)) or None
 
+    def _decks(self) -> list[Unit]:
+        """Airbases, and those carriers that do not look for submarines."""
+        return [base for base in self._free("airbase", "carrier") if base.id not in self._listening]
+
     def _bases(self, state: str) -> list[Unit]:
         """Airbases and carriers that could send aircraft now."""
-        return [base for base in self._free("airbase", "carrier") if not base.queue and base.state == state and ((base.fighters if state == "fighters" else base.bombers) or 0) > 0]
+        return [base for base in self._decks() if not base.queue and base.state == state and ((base.fighters if state == "fighters" else base.bombers) or 0) > 0]
 
     def _scout(self) -> str | None:
         """Sends a fighter over places where silos may stand that we do not know. It need not come back. All enemies get their share."""
@@ -586,7 +626,7 @@ class Autopilot:
         _, base, goal = max((flight for flight in flights if flight[2] not in self._looked), key=appeal)
         self._looked |= self._along(base, goal, spots)
         self._scouted[whose[goal]] += 1
-        return self.toolbox.order([ref("u", base.id)], "attack", state="fighters", to="{:.2f},{:.2f}".format(*spots[goal][:2])).text
+        return self.toolbox.order(units=[ref("u", base.id)], action="attack", state="fighters", to="{:.2f},{:.2f}".format(*spots[goal][:2])).text
 
     @staticmethod
     def _along(base: Unit, goal: int, spots: Mapping[int, tuple[float, float, float]]) -> set[int]:
@@ -608,18 +648,21 @@ class Autopilot:
             near = min(self._bases("fighters"), key=lambda base: geo.distance(base.lon, base.lat, bomber.lon, bomber.lat), default=None)
             if near and geo.distance(near.lon, near.lat, bomber.lon, bomber.lat) < FIGHTER_WAY / 2:
                 self._looked.add(bomber.id)
-                return self.toolbox.order([ref("u", near.id)], "attack", state="fighters", target=ref("e", bomber.id), count=2).text
+                return self.toolbox.order(units=[ref("u", near.id)], action="attack", state="fighters", target=ref("e", bomber.id), count=2).text
         return None
 
     def _hunt_ships(self) -> str | None:
-        """Sends a bomber at a ship that we see, from the base that is nearest to it."""
-        ships = [enemy for enemy in self.board.state.enemies if enemy.type in ("carrier", "battleship", "sub") and enemy.visible]
-        bases = [base for base in self._free("airbase", "carrier") if (base.bombers or 0) > 0 and not base.queue]
-        pairs = [(geo.distance(base.lon, base.lat, ship.lon, ship.lat), base, ship) for base in bases for ship in ships]
-        way, base, ship = min(pairs, key=lambda pair: pair[0], default=(180.0, None, None))
-        if base is None or ship is None or way > 60:
-            return None
-        return self.toolbox.order([ref("u", base.id)], "attack", state="bombers", target=ref("e", ship.id)).text
+        """Sends a bomber at every ship that we see within their reach, each from the nearest base that has one left."""
+        ships = [enemy for enemy in self.board.state.enemies if enemy.type in ("carrier", "battleship", "sub") and enemy.visible and self.board.time - self._hunted.get(enemy.id, -1e9) > HUNT_AGAIN]
+        ready = {base.id: (base.bombers or 0) - base.queue for base in self._decks()}
+        pairs = sorted(((geo.distance(base.lon, base.lat, ship.lon, ship.lat), base.id, ship.id) for base in self._decks() for ship in ships))
+        done: list[str] = []
+        for way, base, ship in pairs:
+            if way < BOMBER_WAY and ready[base] > 0 and self._hunted.get(ship) != self.board.time and len(done) < 6:
+                self._hunted[ship] = self.board.time
+                ready[base] -= 1
+                done.append(self.toolbox.order(units=[ref("u", base)], action="attack", state="bombers", target=ref("e", ship)).text)
+        return " ".join(done) or None
 
     # -----------------------------------------------------------------------------------------------------------------
     # Nuclear weapons
@@ -638,12 +681,14 @@ class Autopilot:
         busy: set[int] = set()
 
         def volley(type: str, state: str, least: float, only: Collection[int] | None = None, most: int | None = None) -> str | None:
+            if self._in_vain[type, state] >= 3 and self._strikes % 10:      # Silos that cannot fire had better defend
+                return None
             able = [gun for gun in guns if gun.type == type][:most]
             return self._volley([gun for gun in able if gun.id not in busy and (gun.state == state or not gun.queue)], state, least, only, busy)
 
         revenge = orders == self._last_will                 # Until a commander is back and changes the orders
         everything = late and orders.ending == "fire_everything" or revenge
-        rest = 0.0 if everything else 0.3                   # Even at empty cities: the match only ends when most missiles are gone
+        rest = 0.0 if everything else ENOUGH                # Even at empty cities: the match only ends when most missiles are gone
         # The silos defend as long as that is worth more. But the match also waits for what is in them
         everything = everything and (revenge and orders.silos == "all_out" or (revenge or ending or since > QUIET) and not self._much_incoming())
         done = []
@@ -652,9 +697,9 @@ class Autopilot:
             done.append(volley("sub", "mirv", least, None if orders.mirv == "at_once" or late else firing))
         done.append(volley("sub", "launch", rest))
         if orders.doomsday != "never" and (orders.doomsday == "at_once" or everything):
-            done.append(volley("silo", "doomsday", rest))
+            done.append(volley("silo", "doomsday", 0.0 if orders.doomsday == "at_once" else rest))      # All ten of a silo are out in ten seconds, and what waits may burn
         elif orders.doomsday == "reserve" and (soon := self._in_time(silo for silo in silos if silo.id in firing)):
-            done.append(volley("silo", "doomsday", 0.3, soon))      # A silo that fires them does not defend for six minutes, so only as many as it takes
+            done.append(volley("silo", "doomsday", ENOUGH, soon))      # A silo that fires them does not defend for six minutes, so only as many as it takes
         if orders.silos != "defend" or everything:
             # Silos that are ordered to fire do so until they are empty: what waits in them may burn there. Those that somebody fires by hand belong to the half that fires
             by_hand = sum(silo.id in self._taken and silo.state != "defend" for silo in board.units("silo"))
@@ -663,7 +708,7 @@ class Autopilot:
             done.append(self._bombers(rest))
         idle = [gun for gun in guns if gun.type == "silo" and gun.state != "defend" and not gun.queue and gun.id not in busy and gun.id not in self._just_ordered()]
         if idle:                                            # They only go back by themselves when their usual missiles are gone
-            self.toolbox.order([ref("u", silo.id) for silo in idle], "set_state", state="defend")
+            self.toolbox.order(units=[ref("u", silo.id) for silo in idle], action="set_state", state="defend")
         return " ".join(filter(None, done)) or None
 
     def _count_magazines(self) -> None:
@@ -706,7 +751,7 @@ class Autopilot:
             return None
         used = Counter(shot.gun for shot in shots)
         busy.update(used)
-        self.toolbox.order([ref("u", id) for id in used], "set_state", state=state)
+        self.toolbox.order(units=[ref("u", id) for id in used], action="set_state", state=state)
         in_state = {unit.id for unit in self.board.units() if unit.id in used and unit.state == state}
         shots = [shot for shot in shots if shot.gun in in_state]        # The others were destroyed, or the game takes its time. They get their orders the next time
         errors = self.board.client.batch([("attack", {"id": shot.gun, **order_for(shot.aim)}) for shot in shots])
@@ -717,16 +762,18 @@ class Autopilot:
             self._blind.update(id for id in falls if id < 0)
         if self.doctrine == self._last_will:
             self._avenged += len(fired)
+        type = next(gun.type for gun in guns if gun.id in used)
+        self._in_vain[type, state] = 0 if fired else self._in_vain[type, state] + 1
         if not fired:
             return f"No missile ({state}) could be fired: {errors[0].message if errors and errors[0] else 'the units did not change their state'}"
-        units = plural(len({shot.gun for shot in fired}), next(gun.type for gun in guns if gun.id == fired[0].gun))
+        units = plural(len({shot.gun for shot in fired}), type)
         blind = sum(isinstance(shot.aim, Place) for shot in fired)
         return f"{plural(len(fired), 'missile')} ({state}) ordered from {units} at {plural(len({shot.aim.id for shot in fired}), 'target')}, " + \
             (f"{blind} of them at places where silos probably stand, " if blind else "") + f"{sum(gun.left for gun in ready) - len(shots)} left."
 
     def _bombers(self, least: float) -> str | None:
         """Sends bombers with nuclear missiles at the best targets within their reach."""
-        bases = [base for base in self._free("airbase", "carrier") if min(base.bombers or 0, base.nukes or 0) > base.queue]
+        bases = [base for base in self._decks() if min(base.bombers or 0, base.nukes or 0) > base.queue]
         things = self._things()
         prospect = self._prospect(things)
         gain = {thing.id: prospect.gain([thing.id]) for thing in things}
@@ -734,7 +781,7 @@ class Autopilot:
         if not near:
             return None
         best = sorted(near, key=lambda thing: (self._order(thing, prospect.worth(thing.id)), -gain[thing.id]))[:4]
-        return self.toolbox.strike([ref("e", thing.id) for thing in best], 1, units=[ref("u", base.id) for base in bases]).text
+        return self.toolbox.strike(targets=[ref("e", thing.id) for thing in best], missiles_each=1, units=[ref("u", base.id) for base in bases]).text
 
     def _things(self) -> list[Target]:
         """Everything that we may fire a missile at, and that somebody of us has seen."""
@@ -768,12 +815,15 @@ class Autopilot:
 
     def _prospect(self, targets: Collection[Target]) -> Prospect:
         friends = {self.board.me, *(team.id for team in self.board.state.teams if team.ally)}
-        return Prospect(targets, [city for city in self.board.state.cities if city.team not in friends], self._coming(), self._spared())
+        cities = self.board.state.cities
+        return Prospect(targets, [city for city in cities if city.team not in friends], self._coming(), self._spared(), [city for city in cities if city.team in friends])
 
     def _order(self, thing: Target, worth: float) -> tuple[int, int]:
-        """What decides before the worth does: the place in the orders, and whether cities or silos come first."""
-        silo = not isinstance(thing, City) and thing.type == "silo" and worth > 0
-        return self._rank(thing), int(silo) if self.doctrine.aim == "cities" else int(not silo) if self.doctrine.aim == "silos" else 0
+        """What decides before the worth does: the place in the orders, and whether cities or silos come first. First means before the others and not instead of them, so a target that has
+        had nearly all that is worth it is one like any other."""
+        enough = worth < ENOUGH                              # It has had enough
+        wanted = {"both": True, "cities": isinstance(thing, City) and not enough, "silos": not isinstance(thing, City) and thing.type == "silo" and not enough}[self.doctrine.aim]
+        return len(self.doctrine.first) if enough else self._rank(thing), int(not wanted)
 
     def _coming(self) -> Counter[int]:
         """How many warheads of ours are on their way to each target, or are ordered."""

@@ -39,12 +39,16 @@ class Game:
 def slept(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     """Nobody waits for real, but the time is counted."""
     waits: list[float] = []
-    monkeypatch.setattr(pace, "time", SimpleNamespace(monotonic=lambda: sum(waits), sleep=waits.append))
+    monkeypatch.setattr(pace, "time", SimpleNamespace(monotonic=lambda: 1000.0 + sum(waits), sleep=waits.append))       # Clocks do not begin at 0
     return waits
 
 
 def paced(game: Game, **options: Any) -> Pace:
     return Pace(SimpleNamespace(client=game), **options)            # type: ignore[arg-type]
+
+
+def test_the_speeds_are_ones_that_the_game_has() -> None:
+    assert (PAUSED, SLOW, FAST) == (0, 1, 20), "it knows 0, 1, 5, 10 and 20, and refuses all others"
 
 
 def test_a_turn_against_the_computer() -> None:

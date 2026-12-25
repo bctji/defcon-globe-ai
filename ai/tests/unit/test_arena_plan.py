@@ -264,3 +264,18 @@ def test_a_busy_computer_gets_more_time_to_prepare_a_match(tmp_path: Path) -> No
     usual = arena._preparation(match)
     arena._slowness = 4.0
     assert arena._preparation(match) == pytest.approx(5.2 * usual), "as long as the last one took, and a little more"
+
+
+def test_a_deal_that_somebody_has_begun_is_finished_first(tmp_path: Path) -> None:
+    """Otherwise the first pilot of every deal plays early, and the last one late, when the computer has more or less to do."""
+    arena = Arena(Setup(), [], tmp_path / "x.jsonl")
+    arena._slowness = 0.0
+    soon, begun, later = Match(1, 40, [("old", "europe")]), Match(4, 130, [("new", "russia")]), Match(5, 200, [("new", "africa")])
+    waiting = [soon, begun, later]
+    assert arena._next(waiting, 0.0) == soon
+    arena._begun = [Match(3, 130, [("old", "russia")])]
+    assert arena._next(waiting, 0.0) == begun, "90 seconds later, but then both have played it"
+    arena._begun = [Match(3, 200, [("old", "africa")])]
+    assert arena._next(waiting, 0.0) == soon, "160 seconds are too long"
+    arena._begun = [Match(3, 130, [("old", "europe")])]
+    assert arena._next(waiting, 0.0) == soon, "the same second from another territory is another deal"

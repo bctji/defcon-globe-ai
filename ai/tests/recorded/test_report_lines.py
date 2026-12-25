@@ -12,6 +12,7 @@ import pytest
 from defcon_ai import geo
 from defcon_ai.models import City
 from defcon_ai.report import CLOSE, SHOWN_MIRVS, SHOWN_PLANES
+from defcon_testkit import knows
 
 Seat = Callable[..., SimpleNamespace]
 
@@ -48,6 +49,7 @@ def test_nobody_takes_silos_that_he_has_not_seen_for_silos_that_are_not_there(se
     assert "none seen yet" not in here.reporter.full(), "nobody can look for them before DEFCON 3"
 
 
+@knows("match")
 def test_submarines_that_launch_say_so(seat: Seat) -> None:
     """There is no better target. In this moment six of t1 are at it, and those of t2 have finished."""
     here = seat("match", "defcon1_incoming")
@@ -58,6 +60,7 @@ def test_submarines_that_launch_say_so(seat: Seat) -> None:
     assert line(here.reporter.changes(), "ENEMIES", "t1 sub: ").count(" launching") == 5, "and it is news when one stops"
 
 
+@knows("match")
 def test_of_many_aircraft_the_nearest(seat: Seat) -> None:
     here = seat("match", "defcon1_cities_hit")
     board, told = here.board, line(here.reporter.full(), "ENEMIES", "t2 bomber: ")
@@ -69,6 +72,7 @@ def test_of_many_aircraft_the_nearest(seat: Seat) -> None:
     assert shown == sorted(far, key=lambda id: far[id])[:SHOWN_PLANES]
 
 
+@knows("match")
 def test_a_fleet_that_has_company(seat: Seat) -> None:
     here = seat("match", "defcon1_cities_hit")
     fleet = next(fleet for fleet in here.board.state.fleets if fleet.id == 1)

@@ -21,6 +21,7 @@ from defcon_ai.models import BUILDINGS, SHIPS
 from defcon_ai.places import LANDS, SEAS, parse_position
 from defcon_ai.toolbox import Toolbox
 from defcon_ai.tooling import ToolFailure, tools_of
+from defcon_testkit import knows
 from defcon_testkit.golden import check_golden
 from defcon_testkit.tape import Call, tape
 from defcon_testkit.world import Clock, RecordedClient, World, is_order
@@ -133,10 +134,13 @@ def test_a_fleet_is_sent_after_one_enemy(seat: Seat) -> None:
 
 def test_an_aircraft_lands_at_the_nearest_of_the_bases_that_are_named(seat: Seat) -> None:
     """ "airbase" means all of them, and not the first one in the list."""
-    here = next(here for name in ("match", "russia") for moment in tape(name).moments if moment.startswith("defcon3") if len((here := seat(name, moment, obliging=True)).board.units("fighter")) > 3)
-    first = here.board.units("airbase")[0]
-    nearest = {plane.id: next(pad.id for pad in here.tools.landing_pads(plane) if pad.type == "airbase") for plane in here.board.units("fighter")}
-    plane = next(id for id, base in nearest.items() if base != first.id)
+    for here in (seat(name, moment, obliging=True) for name in ("match", "russia", "wreck") for moment in tape(name).moments if moment.startswith("defcon") or name == "wreck"):
+        bases = here.board.units("airbase")
+        nearest = {plane.id: next((pad.id for pad in here.tools.landing_pads(plane) if pad.type == "airbase"), None) for plane in here.board.units("fighter")}
+        plane = next((id for id, base in nearest.items() if base not in (None, bases[0].id)), None)
+        if plane is not None:
+            break
+    assert plane is not None, "no moment of any tape has a fighter that is nearer to another airbase than to the first"
     here.tools.order([ref("u", plane)], "land", to="airbase")
     assert [params for method, params in here.world.orders() if method == "land"] == [{"id": plane, "target": nearest[plane]}]
 
@@ -261,10 +265,10 @@ def test_missiles_miss_what_moves(seat: Seat) -> None:
 
 
 def test_a_dead_city_is_no_target(seat: Seat) -> None:
-    here = seat("match", "victory_timer")
-    dead = [city for city in here.board.enemy_cities() if city.population < 50000]
-    if not dead:
-        pytest.skip("nobody was wiped out in this recording")
+    here = seat("match", "defcon1_begins", obliging=True)
+    dead = here.board.enemy_cities()[:3]
+    for city in dead:
+        here.world.suppose(city.id, population=0)
     ordered_nothing(here, lambda: here.tools.strike([city_ref(city.id) for city in dead]), "has nobody left and was skipped")
 
 
@@ -288,6 +292,7 @@ def test_diplomacy_needs_somebody_else(seat: Seat) -> None:
     ordered_nothing(nobody, lambda: nobody.tools.diplomacy("vote_yes"), "Say which vote. Open votes: none.")
 
 
+@knows("match")
 def test_a_strike_says_what_else_it_hits(seat: Seat) -> None:
     """An airbase stands one degree beside Port Harcourt. Whatever comes down on the city hits it as well."""
     here = seat("match", "defcon1_begins", obliging=True)

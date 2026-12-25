@@ -60,6 +60,7 @@ MATCH_PORTS = 1000                  # The match that a client hosts gets the por
 MOST_AT_ONCE = 32
 PREPARATION = (5.0, 3.0)            # Real seconds from starting the clients of a match until everybody can be ready: for one seat, and for every further one
 LOOK_EVERY = 0.5                    # Real seconds between two looks at a match
+WORTH_A_WAIT = 120.0                # Real seconds that a place may stay empty so that all pilots play a deal at about the same time
 MANNERS = 10.0                      # How long a pilot may take to end when its match is over
 SILO_REACH = 30.0                   # Degrees within which a silo defends
 SETTINGS: dict[str, tuple[str, ...]] = {"autopilot": ("fierceness", "seed", "habits", "doctrine"), "reflexes": (), "idle": (), "computer": ()}
@@ -396,7 +397,7 @@ class Watcher:
                 if what == "silo":
                     before = self._units.get(int(data.get("id") or 0), {})
                     self.silos_lost.append({"time": when, "state": before.get("state"), "missiles": before.get("nukes")})
-            elif kind == "city_hit":
+            elif kind == "city_hit" and _is_nuclear(data):
                 ours = data.get("team") == self.me
                 self.hits.append({"time": when, "city": data.get("id"), "team": data.get("team"), "by": data.get("by"), "dead": _millions(data.get("deaths")),
                                   "cover": self._cover(data.get("id")) if ours else None})
@@ -446,6 +447,12 @@ class Watcher:
                  "score": final.get(str(team["id"]), team.get("score")), "alive": _millions(team.get("population")), "killed": _millions(team.get("kills")),
                  "lost": _millions(team.get("deaths")), "collateral": _millions(team.get("collateral")), "nukes": team.get("nukes")}
                 for team in sorted(self.state.get("teams") or [], key=lambda team: team["id"])]
+
+
+def _is_nuclear(hit: dict[str, Any]) -> bool:
+    """Whether a nuclear weapon hit the city. What is shot down explodes, too, and kills up to 15% of a city below it. The game names nobody for that, and rounds to 100,000."""
+    dead, left = int(hit.get("deaths") or 0), int(hit.get("left") or 0)
+    return hit.get("by") is not None or dead > 0.15 * (dead + left) + 50_000
 
 
 def _millions(people: Any) -> float:
@@ -555,6 +562,7 @@ class Arena:
         self._next_port = first_port
         self._lock = threading.Lock()
         self._janitor: subprocess.Popen[bytes] | None = None
+        self._begun: list[Match] = []                       # Matches that have been played or are being played
         self._slowness = 1.0                                # How much longer than usual the last match took to get ready
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -580,7 +588,9 @@ class Arena:
             raise ToolFailure(f"There is no plan next to {out}, so nobody can go on with it.") from None
         done = {result["match"] for result in read_results([out])} if out.exists() else set()
         matches = [Match(match["match"], match["deal"], [(name, territory) for name, territory in match["seats"]]) for match in plan["matches"]]
-        return cls(Setup(**plan["setup"]), [Pilot(**pilot) for pilot in plan["pilots"]], out, **options), [match for match in matches if match.match not in done]
+        arena = cls(Setup(**plan["setup"]), [Pilot(**pilot) for pilot in plan["pilots"]], out, **options)
+        arena._begun = [match for match in matches if match.match in done]
+        return arena, [match for match in matches if match.match not in done]
 
     def run(self, matches: Sequence[Match]) -> Iterator[Result]:
         """Plays the matches and yields each result when it is there. Ctrl+C ends it early, and so does whoever does not want the next result any more."""
@@ -592,9 +602,9 @@ class Arena:
                 try:
                     while waiting or running:
                         while waiting and len(running) < self._places():
-                            now = time.time()
-                            match = min(waiting, key=lambda match: (seconds_until(match.deal, now + self._preparation(match)), match.match))     # noqa: B023 - used at once
+                            match = self._next(waiting, time.time())
                             waiting.remove(match)
+                            self._begun.append(match)
                             running.add(pool.submit(self._play, match))
                         done, _ = concurrent.futures.wait(running, 0.5, concurrent.futures.FIRST_COMPLETED)
                         for future in done:
@@ -611,6 +621,16 @@ class Arena:
                         self._write_down(future)
         finally:
             self._end_janitor()
+
+    def _next(self, waiting: Sequence[Match], now: float) -> Match:
+        """The match whose second comes first. But a deal that others have begun is worth a wait: a computer is not equally busy all day, and those who are compared shall play at the same time."""
+        begun = {(match.deal, tuple(territory for _, territory in match.seats)) for match in self._begun}
+
+        def cost(match: Match) -> float:
+            shared = (match.deal, tuple(territory for _, territory in match.seats)) in begun
+            return seconds_until(match.deal, now + self._preparation(match)) - (WORTH_A_WAIT if shared else 0.0)
+
+        return min(waiting, key=lambda match: (cost(match), match.match))
 
     def _preparation(self, match: Match) -> float:
         """How long it will take until a match can begin. On a busy computer that is longer, and whoever misses his second waits four minutes for the next one."""
