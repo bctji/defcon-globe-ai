@@ -181,7 +181,7 @@ def test_the_one_that_answers_must_be_the_one_that_was_started(server: Serve, tm
 
 def test_a_client_is_not_stopped_under_somebody_else(server: Serve, another: Callable[..., Any]) -> None:
     game = server("lobby", "idle")
-    info = register(game.port)
+    info = register(game.port, another(1)[0])               # A process of its own. If it is ever ended here, that must not be the one that runs the tests
     pid, _ = another(game.port)
     with pytest.raises(InUse, match=rf"port {game.port} is in use: defcon-mcp \(process {pid}\) plays in it") as refused:
         launcher.stop(info)
