@@ -36,7 +36,8 @@ How to read the tables:
 | cinema | 28 | 10 | 0 | 18 | 64% | 18 | 0 | 24 | 9 |
 | darkroom | 22 | 12 | 0 | 10 | 45% | 10 | 0 | 14 | 6 |
 | storybook | 34 | 8 | 0 | 26 | 76% | 26 | 0 | 30 | 11 |
-| **all** | 516 | 231 | 25 | 285 | 55% | 283 | 2 | 361 | 114 |
+| eyes | 26 | 17 | 2 | 9 | 35% | 9 | 0 | 11 | 0 |
+| **all** | 542 | 248 | 27 | 294 | 54% | 292 | 2 | 372 | 114 |
 
 ## doctrine
 
@@ -831,3 +832,36 @@ Defects found in storybook, each held by a strict expected failure:
 - `storybook.py:283-286`: the diary is read as a whole or not at all. With one broken line all of it is dropped without a word, and the pages tell a war in which no city was hit and no ship was lost, while a logbook (logbook.py:121-138) loses only that line (`test_half_a_line_in_the_diary_costs_only_that_line` in `tests/unit/test_more_storybook.py`)
 - `storybook.py:224-228`: a print goes to the first moment that fits, not to the nearest. If the second hit on the first city is the heavier one, its print stands beside the picture of the first, minutes away, although there is a picture of the same hit (`test_a_print_hangs_with_the_picture_of_its_own_hit` in `tests/unit/test_more_storybook.py`)
 - `storybook.py:673`: the charts end where the result says, and there is none if the game was gone before the match was over. The axis goes from 0:00 to 0:00 then, and the lines run a million pixels out of the picture (`test_the_charts_of_a_match_that_broke_off_go_as_far_as_their_lines` in `tests/unit/test_more_storybook.py`)
+
+## eyes
+
+`eyes.py`, `worldmap.py`: 26 changes, 17 noticed, 9 survived, 9 of these are noticed now.
+
+| # | where | the change | what goes wrong then | noticed before by | now by |
+|--:|---|---|---|---|---|
+| 1 | eyes.py:20 | `CANNOT_DRAW = ("no_graphics", "unknown_method")` → `CANNOT_DRAW = ("no_graphics",)` | with an older game client `look` ends in an error instead of the map of letters | test_eyes: test_an_older_game_does_not_say_that_it_is_blind |  |
+| 2 | eyes.py:21 | `VIEW = "map"` → `VIEW = "globe"` | who does not say otherwise gets the globe, which hides half of the war | test_eyes: test_a_picture_from_the_game |  |
+| 3 | eyes.py:24 | `LARGEST = 2048` → `LARGEST = 4096` | pictures that are larger than the game can draw are asked for, and refused | **nobody** | test_no_picture_is_asked_for_that_is_larger_than_the_game_can_draw |
+| 4 | eyes.py:28 | `R radar W battleship C carrier U sub` → `R radar W carrier C battleship U sub` | the line below the map of letters takes carriers for battleships | test_eyes: test_the_world_in_letters (golden text) | test_the_line_below_the_map_says_what_its_letters_stand_for |
+| 5 | eyes.py:32 | `"3 IN FLIGHT" at a red sign counts your missiles on their way to it, "3 IN QUEUE" those` → `"3 IN QUEUE" at a red sign counts your missiles on their way to it, "3 IN FLIGHT" those` | missiles that are only ordered are explained as those in the air, and the other way round | **nobody** | test_what_flies_is_told_from_what_only_waits |
+| 6 | eyes.py:39 | `"orders": "Red circles are what your weapons are ordered to hit, blue circles where` → `"orders": "Blue circles are what your weapons are ordered to hit, red circles where` | the places where our units are going are explained as our targets | test_eyes_captions: test_the_first_caption_explains_every_sign |  |
+| 7 | eyes.py:53 | `return math.ceil(width / 28) * math.ceil(height / 28)` → `return width // 28 * (height // 28)` | a picture is said to cost less than it does | test_eyes: test_what_a_picture_costs |  |
+| 8 | eyes.py:71 | `"o" if city.population >= 2e6 else ","` → `"o" if city.population_start >= 2e6 else ","` | cities in which hardly anybody is left are still drawn as large ones | **nobody** | test_a_city_is_as_large_as_the_number_of_people_who_are_left_in_it |
+| 9 | eyes.py:73 | `for other in [*board.state.enemies, *board.state.allies]]` → `for other in board.state.enemies]` | the units of our allies are missing on the map | test_eyes: test_everything_that_is_known_is_on_the_map |  |
+| 10 | eyes.py:76 | `symbol if team == me else symbol.lower()` → `symbol.lower() if team == me else symbol` | our units are drawn with the letters of the others, and theirs with ours | test_eyes: test_everything_that_is_known_is_on_the_map |  |
+| 11 | eyes.py:76 | `colour_of(team), rank + 2)` → `colour_of(team), rank)` | a large city hides the fighters over it | test_eyes: test_units_are_drawn_over_cities |  |
+| 12 | eyes.py:77 | `Marker(missile.lon, missile.lat, "*"` → `Marker(missile.lat, missile.lon, "*"` | missiles are drawn at a wrong place, longitude and latitude swapped | test_eyes: test_the_world_in_letters (golden text) | test_a_missile_stands_where_it_flies |
+| 13 | eyes.py:77 | `"*", colour_of(missile.team), 9)` → `"*", colour_of(me), 9)` | the missiles of others have our own colour | **nobody** | test_a_missile_has_the_colour_of_whoever_has_fired_it |
+| 14 | eyes.py:90 | `return west, south, west + wide if west + wide <= 180.0 else west + wide - 360.0, south + high` → `return west, south, min(180.0, west + wide), south + high` | a closer look at Kamchatka ends at the date line, and what lies behind it is missing | test_eyes: test_every_window_is_on_the_map |  |
+| 15 | eyes.py:95 | `zoom if lon is not None and lat is not None else 1.0` → `zoom if lon and lat else 1.0` | a closer look at a place on the equator or on the meridian of Greenwich shows the whole world | **nobody** | test_a_closer_look_at_a_place_whose_longitude_or_latitude_is_zero |
+| 16 | eyes.py:97 | `latitude {south:.0f} to {north:.0f}` → `latitude {north:.0f} to {south:.0f}` | the title of the map swaps its northern and its southern edge | test_eyes: test_looking_at_an_enemy |  |
+| 17 | eyes.py:115 | `return bool(self.board.status.can_see)` → `return bool(self.board.status.can_see) and self.blind is None` | a client that gets its window later is never asked for a picture again | **nobody** | test_a_client_that_gets_its_window_later_is_asked_again |
+| 18 | eyes.py:126 | `screenshot(view, lon, lat, zoom,` → `screenshot(view, lat, lon, zoom,` | the picture shows another place than the one that was asked for | test_eyes: test_the_tool_shows_the_picture |  |
+| 19 | eyes.py:128 | `if error.code not in CANNOT_DRAW: raise` → (nothing) | a wish that the game refuses, a zoom of 99 for example, is answered with: this game cannot take pictures | **nobody** | test_a_wish_that_the_game_refuses_is_answered_in_its_own_words |
+| 20 | eyes.py:133 | `self.layers = None if layers is None else tuple(layers)` → `self.layers = self.layers if layers is None else tuple(layers)` | a usual picture is explained as if it had the layers of an earlier one | test_eyes_captions: test_a_layer_is_explained_whenever_it_was_asked_for |  |
+| 21 | eyes.py:143 | `{'E' if picture.lon >= 0 else 'W'}` → `{'W' if picture.lon >= 0 else 'E'}` | the caption of a picture of America says that it shows Asia | test_eyes: test_captions_name_the_hemisphere |  |
+| 22 | eyes.py:146 | `self.taken % EXPLAIN_EVERY == 1` → `self.taken % EXPLAIN_EVERY == 0` | the first seven pictures come without a word about what their signs mean | test_eyes: test_captions_name_the_hemisphere |  |
+| 23 | eyes.py:152 | `Labels: u your unit, f your fleet, e somebody else's unit, c` → `Labels: e your unit, f your fleet, u somebody else's unit, c` | seven of eight captions take our units for those of others | **nobody** | test_every_caption_says_whose_unit_has_which_name |
+| 24 | eyes.py:159 | `not (mark.get("type") in SHIPS and mark.get("id") in sailing)` → `mark.get("type") not in SHIPS` | ships without a name are not missed, although nothing names their fleet | test_eyes_captions: test_what_has_no_label_is_counted |  |
+| 25 | worldmap.py:57 | `while lon < west: lon += 360` → (nothing) | on the maps of Russia and of the Pacific nothing is drawn beyond the date line | test_worldmap: test_a_view_across_the_date_line |  |
+| 26 | worldmap.py:21 | `"south_asia": (28, -14, 152, 56)` → `"south_asia": (28, -14, 132, 56)` | Japan is not on the map of South Asia, of which it is a part | **nobody** | test_the_map_of_a_land_has_all_its_cities |
