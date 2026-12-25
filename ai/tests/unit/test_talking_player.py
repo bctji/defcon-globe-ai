@@ -541,3 +541,19 @@ def test_the_voice_works_beside_the_game() -> None:
     assert game.given("chat") == [{0: "Yes?", 1: 1}] and voice.budget.paid > 0
     voice.stop()
     assert voice._thread is None and not voice.step()
+
+
+def test_nobody_says_goodbye_to_an_empty_table() -> None:
+    """Whoever closes the game when the match is over does not hear it. The program waited three minutes for him."""
+    with Endpoint(WAITS) as server:
+        made, _ = table(server, humans=True, stay=20.0)
+        voice = made.player.voice
+        assert voice is not None
+        made.game.phase = "finished"
+        for team in made.game.teams:
+            team["kind"] = "cpu"
+        voice.happened("end", "THE MATCH IS OVER. Say a last word to the others.")
+        assert voice.quiet_for() == 0.0, "it has something to say"
+        began = time.monotonic()
+        made.player._stay(voice)
+        assert time.monotonic() - began < 5.0

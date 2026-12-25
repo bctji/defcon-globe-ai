@@ -53,6 +53,7 @@ SAY_LIMIT, NOTE_LIMIT = 340, 220            # Characters. Three lines of the cha
 WAKE = 45.0                     # Real seconds between two times that the playing part is woken up. What it is told waits in its next report in any case
 SLOWEST = 15.0                  # Real seconds that a line may take where the war has to wait for it. After two that took longer the voice leaves the talking to the playing part
 RETRY = (15.0, 300.0)           # Real seconds until a model that is away is asked again: the first time, and at most
+LAST_WAIT = 20.0                # And how long that may be when the match is over
 
 
 class Notes:
@@ -528,7 +529,10 @@ class Voice:
         with self.cockpit.lock:
             self._not_before = self.clock() + wait
             self._open = [*turn.lines, *self._open]     # They get their answer if that does not take too long
-        self._write("note", text=f"The voice has no answer: {failure.message} It tries again in {wait:.0f} s.")
+            over = self.cockpit.board.status.phase == "finished" and wait > LAST_WAIT
+        if over:                                        # Nobody waits half a minute for a goodbye
+            self.off = failure.message
+        self._write("note", text=f"The voice has no answer: {failure.message} {'The match is over, so that was its last word.' if over else f'It tries again in {wait:.0f} s.'}")
 
     def _carry_out(self, turn: Turn, decision: Mapping[str, Any], thoughts: str, asked: str) -> None:
         """Does and says what was decided. The dead hand does not take this for a word from the commander (cockpit.heard): whoever talks has not given an order yet. What it was `asked`
