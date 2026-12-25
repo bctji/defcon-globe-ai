@@ -232,6 +232,12 @@ see `dev/in-flight/README.md` for what else was in flight.
 
 ## New
 
+- **What a deal is worth in this game** (`texts/table.md`, `guide.py`, `player/persona.py`, `player/brain.py`, `player/voice.py`, `mcp_server.py`). The whole table in the instructions of every model that holds enough
+  (all services do, and servers at home from 60,000 tokens on) and has somebody to talk with: who hears what, what alliances and ceasefires do in this engine and what they do not, that whoever keeps a ceasefire has no
+  defence against the one who breaks it, when a word counts and when it is broken, whom to believe, that silence is a move, and that other models think of the same things in the same minute. It is taken from what the engine
+  was seen to do and from the first match of four models at one table. MCP clients read it as `defcon://table`. A voice at a server at home gets two sentences of it. A new character, `loyal`, keeps its word: where all are
+  told that they may break it, nobody can be believed. `defcon-table` gives it to the third model. `tests/unit/test_player_persona.py`, `tests/unit/test_talking_player.py`.
+
 - **A language model is somebody at the table: it knows what it is, talks with everybody while it plays, and commands the built-in rules** (`player/persona.py`, `player/voice.py`,
   `player/brain.py`, `player/commander.py`, `player/main.py`, `player/claude.py`, `player/services.py`). The prompt called the model a player and left the rest to its imagination. Now it says
   plainly that it is a large language model with a seat in this game, what it sees and with what it acts, who the others are as far as anybody knows, and that the game's own computer players follow a script

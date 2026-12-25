@@ -402,7 +402,8 @@ class Voice:
 
     def _compose(self, board: Board, turn: Turn) -> tuple[str, str, Question]:
         status = board.status
-        system = persona.talker_prompt(self.name, self.personality, model=getattr(self.model, "name", ""), table=persona.seats(status, self.knows), own=self.own)
+        system = persona.talker_prompt(self.name, self.personality, model=getattr(self.model, "name", ""), table=persona.seats(status, self.knows), own=self.own,
+                                       deals=not getattr(self.model, "at_home", False))        # At home every line would have to be read again
         before = [line for line in self.lines if line not in turn.lines][-LINES:]
         named = {f"t{seat.id}": f"t{seat.id} {quote(seat.name)}" for seat in status.teams}
         deals = self._deals(board, turn) if status.phase == "playing" else {}
