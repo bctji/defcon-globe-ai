@@ -9,12 +9,14 @@ How to read the tables:
 - The changes were chosen from the code by the harm that they would do, before anybody knew which of them the tests notice. So the share that survived says how well the code was held
   where it matters, and not how well it is held on the whole.
 - *noticed before by*: the first test that failed with the change, as the suite was at commit `56b33c6` (the second stage: `8773e1f`). **nobody**: the change survived the suite. A survivor was tried against every
-  test that runs the changed line (known from coverage data), or against all tests where the line is run at import. 63 survivors, 40 of them drawn by lot, were tried against the whole
+  test that runs the changed line (known from coverage data), or against all tests where the line is run at import. 68 survivors, 52 of them drawn by lot, were tried against the whole
   suite as well, and no test noticed any of them.
 - *(golden text)*: only the comparison with a golden file noticed it. That counts as noticed, but golden files are written anew with one command, so the bad ones got a test as well.
 - *now by*: the new test. *open*: no test was written, and why.
 - Line numbers in the tables are those of commit `56b33c6` (the second stage: `8773e1f`), those of the defects are those of the code that lies beside this file. The changes were made in scratch copies. None of them was
   ever in the repository.
+- Coverage data book what runs in a fixture for a whole module to the first of its tests. 188 verdicts that could have been wrong for this reason were tried again with all tests of those modules: one survivor was noticed
+  after all.
 - Changes that turned out to alter nothing at all, or that kept the package from loading, were replaced by others and are not listed.
 - A number with a plus sign was put on the list afterwards, because a new test holds it as well. Those are not counted in the *share that survived*, which is about the changes that were
   chosen beforehand.
@@ -32,14 +34,14 @@ How to read the tables:
 | board | 29 | 16 | 0 | 13 | 45% | 13 | 0 | 18 | 4 | 0 |
 | report | 33 | 27 | 10 | 6 | 18% | 6 | 0 | 19 | 4 | 2 |
 | models | 24 | 18 | 2 | 6 | 22% | 6 | 0 | 8 | 0 | 0 |
-| client | 30 | 18 | 3 | 12 | 37% | 12 | 0 | 16 | 5 | 0 |
+| client | 30 | 18 | 0 | 12 | 37% | 12 | 0 | 16 | 5 | 0 |
 | geo | 17 | 16 | 0 | 1 | 6% | 1 | 0 | 1 | 0 | 0 |
 | launcher | 34 | 9 | 0 | 25 | 71% | 25 | 0 | 33 | 12 | 0 |
 | doctor | 21 | 1 | 0 | 20 | 95% | 20 | 0 | 23 | 0 | 7 |
 | player_brain | 30 | 9 | 0 | 21 | 70% | 21 | 0 | 30 | 12 | 0 |
 | player_brief | 24 | 3 | 0 | 21 | 88% | 21 | 0 | 18 | 2 | 5 |
 | player_commander | 36 | 12 | 0 | 24 | 60% | 23 | 1 | 31 | 0 | 11 |
-| player_main | 39 | 5 | 0 | 34 | 83% | 34 | 0 | 36 | 0 | 7 |
+| player_main | 39 | 5 | 0 | 34 | 83% | 34 | 0 | 38 | 0 | 7 |
 | player_claude | 28 | 16 | 0 | 12 | 43% | 12 | 0 | 16 | 4 | 1 |
 | player_chat_completions | 28 | 13 | 0 | 15 | 50% | 15 | 0 | 26 | 10 | 1 |
 | player_journal | 27 | 24 | 0 | 3 | 11% | 3 | 0 | 8 | 4 | 0 |
@@ -52,30 +54,30 @@ How to read the tables:
 | storybook | 34 | 8 | 0 | 26 | 76% | 26 | 0 | 31 | 10 | 2 |
 | tape | 20 | 9 | 0 | 11 | 55% | 11 | 0 | 11 | 2 | 0 |
 | eyes | 26 | 17 | 2 | 9 | 35% | 9 | 0 | 11 | 0 | 0 |
-| **all** | 836 | 369 | 40 | 467 | 54% | 465 | 2 | 600 | 139 | 57 |
+| **all** | 836 | 369 | 37 | 467 | 54% | 465 | 2 | 602 | 139 | 57 |
 
 The second stage: the tools that language models call, and what understands their words. These changes were made to the code of `8773e1f`, and tried against all the tests that there were by then, those of the first stage too.
 
 | module | changes | noticed | of these by a golden text only | survived | share that survived | noticed now | open | new tests | defects | mended since |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| toolbox_looks | 34 | 18 | 13 | 16 | 47% | 16 | 0 | 34 | 13 | 0 |
-| toolbox_places | 41 | 25 | 6 | 16 | 31% | 16 | 0 | 41 | 21 | 0 |
-| toolbox_fires | 35 | 14 | 11 | 21 | 60% | 21 | 0 | 50 | 26 | 0 |
+| toolbox_looks | 34 | 18 | 10 | 16 | 47% | 16 | 0 | 34 | 13 | 0 |
+| toolbox_places | 41 | 25 | 3 | 16 | 31% | 16 | 0 | 41 | 21 | 0 |
+| toolbox_fires | 35 | 14 | 5 | 21 | 60% | 21 | 0 | 50 | 26 | 0 |
 | toolbox_flies | 33 | 16 | 1 | 17 | 43% | 17 | 0 | 32 | 19 | 0 |
-| toolbox_talks | 18 | 12 | 2 | 6 | 33% | 6 | 0 | 19 | 11 | 0 |
-| gunnery | 21 | 16 | 4 | 5 | 24% | 5 | 0 | 10 | 2 | 0 |
+| toolbox_talks | 18 | 13 | 0 | 5 | 28% | 5 | 0 | 19 | 11 | 0 |
+| gunnery | 21 | 16 | 3 | 5 | 24% | 5 | 0 | 10 | 2 | 0 |
 | mcp_server | 40 | 8 | 0 | 32 | 78% | 32 | 0 | 57 | 26 | 3 |
 | alarm | 19 | 13 | 0 | 6 | 32% | 6 | 0 | 9 | 2 | 0 |
 | tooling | 26 | 16 | 0 | 10 | 38% | 10 | 0 | 10 | 4 | 0 |
 | session | 18 | 10 | 2 | 8 | 44% | 8 | 0 | 14 | 7 | 0 |
-| resolver | 31 | 22 | 4 | 9 | 29% | 9 | 0 | 36 | 23 | 0 |
+| resolver | 31 | 22 | 0 | 9 | 29% | 9 | 0 | 36 | 23 | 0 |
 | places | 23 | 22 | 0 | 1 | 4% | 1 | 0 | 7 | 6 | 0 |
 | worldmap | 10 | 9 | 2 | 1 | 10% | 1 | 0 | 2 | 0 | 0 |
-| **all** | 349 | 201 | 45 | 148 | 40% | 148 | 0 | 321 | 160 | 3 |
+| **all** | 349 | 202 | 26 | 147 | 40% | 147 | 0 | 321 | 160 | 3 |
 
 | module | changes | noticed | of these by a golden text only | survived | share that survived | noticed now | open | new tests | defects | mended since |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| **both stages** | 1185 | 570 | 85 | 615 | 50% | 613 | 2 | 921 | 299 | 60 |
+| **both stages** | 1185 | 571 | 63 | 614 | 50% | 612 | 2 | 923 | 299 | 60 |
 
 ## The 299 defects that are open, by what they do
 
@@ -83,7 +85,7 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 
 ### A match is lost or spoiled: orders are not carried out or turned round, nobody plays, or it stands still (74)
 
-- `autopilot.py:474-502`: whoever gets the controls in the middle of the war has sent no fleet yet: the rules when a model is gone or `defcon autopilot` is started then, and the dead hand. In one step they have the submarines fire and send their fleet to a better sea. It dives, what was ordered stays on board, and five seconds later the next fleet follows. On the tape of a match these were 98 MIRVs, which count as fired all the same. *test_more_autopilot: test_submarines_that_were_just_told_to_fire_are_not_sent_away*
+- `autopilot.py:486-506`: whoever gets the controls in the middle of the war has sent no fleet yet: the rules when a model is gone or `defcon autopilot` is started then, and the dead hand. In one step they have the submarines fire and send their fleet to a better sea. It dives, what was ordered stays on board, and five seconds later the next fleet follows. On the tape of a match these were 98 MIRVs, which count as fired all the same. *test_more_autopilot: test_submarines_that_were_just_told_to_fire_are_not_sent_away*
 - `toolbox.py:1272-1275`: only what has an owner is held against friends and ourselves. A city that is named with `to`, or a position, has none, so that order(attack) fires a nuclear missile at our own city, and says when it comes down. `strike` refuses the same. *test_more_toolbox_flies: test_no_missile_is_ordered_at_our_own_city*
 - `toolbox.py:1102-1109`: a fleet that lies less than nine degrees from the next place of its way counts as arrived, also when it was stopped there because its submarines have come up to fire. It is sent on at the next look, the submarines dive, and the strike that somebody has just ordered from them is off. *test_more_toolbox_places: test_submarines_that_have_come_up_to_fire_are_not_sent_on*
 - `toolbox.py:235-237, 311, 351`: units count as ordered by hand although their order was refused, and the rules leave them alone for ten minutes. A commander who asks for state launch a minute too early keeps all his silos and submarines out of the first nine minutes of the nuclear war. *test_more_toolbox_looks: test_an_order_that_was_refused_takes_nobody_away_from_the_rules*
@@ -170,7 +172,7 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `tooling.py:133, 222-226`: a name that is none is left out, and the order is carried out without it, also if it is the name that another tool has for the same thing. A private word to `team`, as diplomacy calls it, is said to everybody, also to the one whom it is about, and a silo that was wanted `at` Paris, as look calls it, stands somewhere else. The model hears it when neither can be taken back. *test_more_tooling: test_a_name_from_another_tool_is_understood_or_refused*
 - `tooling.py:221-226, toolbox.py:1460`: a parameter that there is not is left out, and a message without `to` goes to all. Whoever writes chat(text=..., channel="t1") has his secret read by the one whom it is about. The answer says so afterwards, when nothing can be taken back. *test_more_toolbox_talks: test_a_whisper_whose_address_has_the_wrong_name_is_not_read_by_everybody*
 - `toolbox.py:1278-1303`: units that do not have the state are left out, and if nobody is left the answer is an empty text, without a refusal: no aircraft has started, and the model that wrote `fighter` for `fighters` believes that all is well. `set_state` says which states there are. *test_more_toolbox_flies: test_a_state_that_nobody_has_is_not_passed_over_in_silence*
-- `doctrine.py:97-104`: command writes t1 Red and c25 Moscow, and nobody where there is none, as all reports do. Whoever writes the same is refused: `first takes short names from the report ... "moscow" is none`. strike understands c25 Moscow. *test_more_mcp_server: test_command_understands_the_names_that_it_writes_itself*
+- `doctrine.py:102-109`: command writes t1 Red and c25 Moscow, and nobody where there is none, as all reports do. Whoever writes the same is refused: `first takes short names from the report ... "moscow" is none`. strike understands c25 Moscow. *test_more_mcp_server: test_command_understands_the_names_that_it_writes_itself*
 - `mcp_server.py:500-503, cockpit.py:358`: names are held against the board as it was read last, and before the first report it was never read. Whoever goes on with a match after the server was started anew, and mistypes a city that he wants to spare, reads that his order is in force. *test_more_mcp_server: test_a_name_that_nobody_has_is_refused_also_before_the_first_report*
 - `resolver.py:267-277`: every answer and every report calls a team `t1 Red`. Whoever takes the name from there hears: There is no other team t1 Red. Teams: t1 Red, t2 Player 2, t3 Friend. The same goes for the chat. *test_more_toolbox_talks: test_a_team_can_be_called_as_the_tools_call_it*
 - `toolbox.py:1506-1509`: the first two lines end where a sentence or a part of it does, however short they are then, and what the third has no room for is dropped. Of a message of 288 letters the end is lost, here the condition of a promise, although three lines hold 360 and the description says that only what does not fit is dropped. *test_more_toolbox_talks: test_what_fits_into_three_lines_arrives_whole*
@@ -215,18 +217,18 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 
 ### The arena draws a wrong conclusion (7)
 
-- `arena.py:662-701`: the arena keeps the seat in every client that it starts (`launcher.sit`), and `defcon autopilot`, which the text of the module names first as a pilot, does not sit down where somebody sits. It ends at once, the match is played with an empty seat, and counts. *test_more_arena: test_the_autopilot_of_the_command_line_gets_the_seat_that_it_was_started_for*
-- `arena.py:119-132`: one standing order is made into a whole set of the usual ones, and fierceness counts for nothing any more. `defcon autopilot --fierceness 0 --order spare=t1` waits to be attacked, and the same words in the arena strike at once. *test_more_arena: test_a_calm_player_stays_calm_with_an_order_more*
-- `arena.py:717-719`: only the first seat is asked whether it is still in the match. When a guest leaves, the game's own player takes its place, and what that one does counts as the guest's, without a word. *test_more_arena: test_a_guest_that_leaves_the_match_is_told_of*
-- `arena.py:1242-1244`: the time limit is worked out for the speed on the command line, which is 20 if nobody names one, and the speed of the file comes later. A match at speed 5 is ended after 1,080 of the 1,160 seconds that it takes, and counts. *test_more_arena: test_matches_like_those_of_a_slower_file_get_the_time_that_they_need*
-- `arena.py:1028-1030`: the speed is not among the conditions of a table, although `--like` counts it as one. Players act in real time, so that at a quarter of the speed they act four times as often, and this is told as progress. *test_more_arena: test_another_speed_is_another_table*
-- `arena.py:639`: every letter of a name that is not a Latin one becomes the same underscore, so that two players of a match write into one file, one over the other, and both are judged by what is in it. *test_more_arena: test_every_player_has_a_log_of_its_own*
-- `arena.py:1263`: matches of one player on the same deal from the same territory are taken for one. There are 256 deals, so that 300 matches come back as 295. *test_more_arena: test_a_deal_that_was_played_twice_is_played_twice_again*
+- `arena.py:682-721`: the arena keeps the seat in every client that it starts (`launcher.sit`), and `defcon autopilot`, which the text of the module names first as a pilot, does not sit down where somebody sits. It ends at once, the match is played with an empty seat, and counts. *test_more_arena: test_the_autopilot_of_the_command_line_gets_the_seat_that_it_was_started_for*
+- `arena.py:120-133`: one standing order is made into a whole set of the usual ones, and fierceness counts for nothing any more. `defcon autopilot --fierceness 0 --order spare=t1` waits to be attacked, and the same words in the arena strike at once. *test_more_arena: test_a_calm_player_stays_calm_with_an_order_more*
+- `arena.py:737-739`: only the first seat is asked whether it is still in the match. When a guest leaves, the game's own player takes its place, and what that one does counts as the guest's, without a word. *test_more_arena: test_a_guest_that_leaves_the_match_is_told_of*
+- `arena.py:1262-1264`: the time limit is worked out for the speed on the command line, which is 20 if nobody names one, and the speed of the file comes later. A match at speed 5 is ended after 1,080 of the 1,160 seconds that it takes, and counts. *test_more_arena: test_matches_like_those_of_a_slower_file_get_the_time_that_they_need*
+- `arena.py:1048-1050`: the speed is not among the conditions of a table, although `--like` counts it as one. Players act in real time, so that at a quarter of the speed they act four times as often, and this is told as progress. *test_more_arena: test_another_speed_is_another_table*
+- `arena.py:659`: every letter of a name that is not a Latin one becomes the same underscore, so that two players of a match write into one file, one over the other, and both are judged by what is in it. *test_more_arena: test_every_player_has_a_log_of_its_own*
+- `arena.py:1283`: matches of one player on the same deal from the same territory are taken for one. There are 256 deals, so that 300 matches come back as 295. *test_more_arena: test_a_deal_that_was_played_twice_is_played_twice_again*
 
 ### A model or a person is told something false (89)
 
 - `toolbox.py:447-449, 456-458`: a MIRV does not know of a ceasefire, and nobody says so before it is ordered. Here the answer ends with `t2 is left out, because you have a ceasefire there`, and the second target that it recommends is Khabarovsk: the nine other warheads all come down in cities of t2, from Tokyo to Beijing. *test_more_toolbox_looks: test_a_mirv_that_breaks_a_ceasefire_is_not_recommended_in_silence*
-- `toolbox.py:354-356`: what waits is looked up among the orders that were given with these tools. The rules give theirs to the game directly (autopilot.py:712), so that afterwards old targets are told for the new orders, and a strike takes warheads for granted that nobody has ordered. *test_more_toolbox_looks: test_what_the_rules_have_ordered_is_not_told_with_the_targets_of_an_earlier_strike*
+- `toolbox.py:354-356`: what waits is looked up among the orders that were given with these tools. The rules give theirs to the game directly (autopilot.py:757), so that afterwards old targets are told for the new orders, and a strike takes warheads for granted that nobody has ordered. *test_more_toolbox_looks: test_what_the_rules_have_ordered_is_not_told_with_the_targets_of_an_earlier_strike*
 - `mcp_server.py:370-371`: what was done meanwhile is told only to those who play by hand, and the first thing that the dead hand does is to give the seat to the rules. Whoever comes back reads a brief instead of his report, and finds his weapons gone. That they were fired for him, and that he does not play by hand any more, he is not told. *test_more_mcp_server: test_who_comes_back_hears_that_the_dead_hand_has_struck*
 - `mcp_server.py:120-139, 364`: a brief is written without a look at the phase. When the host has closed the match, a commander reads that DEFCON is 5 at 00:00, that everybody builds, and that his weapons are used up. *test_more_mcp_server: test_a_commander_does_not_take_the_end_of_a_match_for_the_beginning_of_another*
 - `alarm.py:64, 137-139`: the alarm knows only those allies of whose alliance it has read an event itself, and the engine sends none for an alliance that was made in the lobby. When such an ally leaves us, `(team in self._allies) == ally` takes it for old news: nobody is called, not even who waits for nothing but `alliance`. *test_more_alarm: test_an_ally_from_the_lobby_who_leaves_is_news*
@@ -235,7 +237,7 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `mcp_server.py:505-506`: that nobody carries the orders out is said of all of them. In mode reflexes the dead hand is carried out: it takes the seat and fires everything. *test_more_mcp_server: test_an_armed_dead_hand_is_not_said_to_do_nothing*
 - `mcp_server.py:344-350, 362-367`: the game says why a match is gone (`status.error`), and nobody passes it on. In the lobby a model reads `The phase is idle.`, by hand `There is no match running, the phase is idle.`, a commander gets a brief, and whoever was thinking at that time reads `You are not in a match`, as if there had never been one. *test_more_mcp_server: test_who_loses_his_match_hears_why*
 - `mcp_server.py:691-692`: `You are not in a match` is only a guess before the first call of a tool: the server has not looked yet. Whoever opens his program anew in the middle of a match and gives the model this resource has it believe that, and it is told to open another one. *test_more_mcp_server: test_the_situation_is_not_denied_before_anybody_has_looked*
-- `player/brief.py:252-261, mcp_server.py:141-144`: a brief has the last four lines of the chat and does not say that there were more, and all of them count as told: what was said before those never reaches a commander. *test_more_mcp_server: test_a_commander_hears_of_it_when_the_others_have_said_more_than_a_brief_holds*
+- `player/brief.py:255-264, mcp_server.py:141-144`: a brief has the last four lines of the chat and does not say that there were more, and all of them count as told: what was said before those never reaches a commander. *test_more_mcp_server: test_a_commander_hears_of_it_when_the_others_have_said_more_than_a_brief_holds*
 - `mcp_server.py:364-367`: the last report is made, which counts as told, and thrown away. What the others have said since the one before (good game, another one?) never reaches a model: neither this wait nor any later one nor situation() has it, though one can still answer in the chat. *test_more_mcp_server: test_the_last_words_of_the_others_are_not_lost*
 - `mcp_server.py:433, alarm.py:128`: the dead that a wait has counted before it was given up are counted again by the next one: 5 million become 10, and a commander is called for a heavy loss that there was not. *test_more_mcp_server: test_nobody_dies_twice_because_a_person_has_interrupted*
 - `toolbox.py:72-83, mcp_server.py:623`: what the game says is put into the words of the tools, but not this: Call host to open one, or join to enter one. The tools are called host_match and join_match, and a small model does as it is told: There is no tool host. *test_more_mcp_server: test_who_is_in_no_match_hears_of_tools_that_there_are*
@@ -290,17 +292,17 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `board.py:357-372`: the last event is noted while events are still being fetched. If there are so many that the board has to ask twice, and the second question fails, the first 2,000 are thrown away and never asked for again. Whoever comes into a long war at that moment hears of nothing that was before. *test_more_board: test_what_was_heard_before_the_connection_broke_is_told_afterwards*
 - `board.py:573-575`: orders belong to the state in which they were given, but those that wait for fighters are taken off the bombers: an airbase that is about to send three scouts, with 4 bombers and 8 missiles, counts as one that has 1 bomber ready. *test_more_board: test_scouts_that_wait_to_start_do_not_keep_the_bombers_on_the_ground*
 - `board.py:336-342`: a connection that breaks just when the board asks how fast things move passes for a game that does not know it. It is not asked again before the next match, and in one with WorldScale 200 every ship and aircraft is told to arrive in half of the time that it takes. *test_more_board: test_the_speeds_are_asked_for_again_after_the_connection_broke*
-- `player/brief.py:93-95, board.py:22, 584-590`: the dead are counted in the events, and the board keeps the last 2,000 of those. The tape of a match of three teams has 1,636, so in a larger one the first exchange drops out, and the commander reads of the one who has done him the most harm: He has killed none of yours. *test_more_player_brief: test_what_an_enemy_has_done_is_not_forgotten_in_a_long_match*
+- `player/brief.py:96-98, board.py:22, 584-590`: the dead are counted in the events, and the board keeps the last 2,000 of those. The tape of a match of three teams has 1,636, so in a larger one the first exchange drops out, and the commander reads of the one who has done him the most harm: He has killed none of yours. *test_more_player_brief: test_what_an_enemy_has_done_is_not_forgotten_in_a_long_match*
 - `report.py:113, 178, 533, 616`: names of players go into the report as they are. A name can have 47 letters, quotation marks too, and that is enough for a sentence that the report seems to say itself. *test_more_report: test_a_name_cannot_pass_for_a_part_of_the_report*
 - `report.py:171-172`: the end of a match is an event, and events are told once. Whoever asks for the full report after that reads `DEFCON 1 \| speed paused` and what has not been fired yet, as if the match only stood still. *test_more_report: test_a_match_that_is_over_is_over_in_every_full_report*
 - `report.py:322-331`: from DEFCON 1 on, whoever only watches is told that he is out of nuclear weapons. *test_more_report: test_who_only_watches_is_not_told_of_weapons_of_his_own*
 - `report.py:528`: of more than eight messages the older ones are left out, and nothing says so. The game splits a text after 120 letters, so that two long ones are ten messages, and the beginning of the first is missing. *test_more_report: test_the_report_says_when_it_leaves_out_messages*
-- `player/brief.py:207`: `vote 3 by t1: kick, open` does not say who is to be thrown out, and the commander has to vote yes or no on it. What he has proposed himself is told as the wish of a t0 of whom he has never heard: nobody tells him that this is he. *test_more_player_brief: test_a_vote_says_whom_it_is_about*
+- `player/brief.py:210`: `vote 3 by t1: kick, open` does not say who is to be thrown out, and the commander has to vote yes or no on it. What he has proposed himself is told as the wish of a t0 of whom he has never heard: nobody tells him that this is he. *test_more_player_brief: test_a_vote_says_whom_it_is_about*
 - `player/brain.py:115-119`: a plan is cut after 1,500 characters, and the model reads "Noted." all the same. What it must not forget often stands at the end, and that is gone when the conversation begins anew. *test_more_player_brain: test_a_plan_that_is_too_long_is_not_cut_without_a_word*
 - `player/brain.py:327-334`: whether a conversation is the first one is told by the number of the turn. If the game does not answer when the first report is written, the second try is turn 2: the model reads that the older part of the conversation was dropped, and the log says `A new conversation begins, because .`. *test_more_player_brain: test_a_first_report_that_comes_late_is_still_the_first*
 - `player/chat_completions.py:238-241`: with a picture the text is never empty, so that `The picture:` is never said. Beside the picture that a model has asked for (`look`) it reads `Nothing new.`. *test_more_player_chat_completions: test_a_picture_that_was_asked_for_is_something_new*
 - `player/chat_completions.py:399`: `rstrip` takes a set of letters, not a word: before a call that was written as text the last word loses every j, s, o and n at its end, in the log and in the conversation. *test_more_player_chat_completions: test_words_before_a_call_keep_their_last_letters*
-- `player/brain.py:577`: the personality `silent` is told not to use the chat (persona.py:75), and at the end, for the price of one more answer, to say a last word in it. The commander is not asked (commander.py:379). *test_more_player_brain: test_a_player_that_does_not_talk_is_not_asked_for_a_last_word*
+- `player/brain.py:577`: the personality `silent` is told not to use the chat (persona.py:75), and at the end, for the price of one more answer, to say a last word in it. The commander is not asked (commander.py:423). *test_more_player_brain: test_a_player_that_does_not_talk_is_not_asked_for_a_last_word*
 - `player/claude.py:182-193`: whatever comes back counts as the model: the page of a company's web filter, or the front page of a gateway, is told as `... is ready`. One that calls itself JSON ends the program with `Expecting value: line 1 column 1`. *test_more_player_claude: test_a_page_is_no_model_that_is_ready*
 - `cli.py:302-314, 924`: the kind of unit is not checked, as it is for `defcon units`. With a word that is none, such as the plural, every enemy is left out, and the answer is that nothing was found yet. *test_more_cli: test_a_kind_of_enemy_that_does_not_exist_is_not_said_to_be_unknown*
 - `cli.py:320-322, 926`: our own team is only found as "me". Its number and its name are looked for among the others, although the help names both. For the host of a match, who is t0, the very example of the help is refused: There is no other team t0. *test_more_cli: test_our_own_cities_are_found_by_our_number_too*
@@ -355,12 +357,12 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 
 ### A file, a result or a recording is lost (20)
 
-- `arena.py:779-784`: whatever a program prints is searched for the notes of our own players. A line of JSON with `end` in it breaks the result, outside of what `_play` catches: the arena ends with a traceback, and all matches that run are lost. *test_more_arena: test_a_player_may_print_what_it_likes*
-- `arena.py:626-632`: the first result after a line that was cut off is written right behind it, and is lost with it. The table lacks a match that was played, and whoever goes on once more plays it again. *test_more_arena: test_nothing_is_lost_behind_a_line_that_was_cut_off*
+- `arena.py:799-804`: whatever a program prints is searched for the notes of our own players. A line of JSON with `end` in it breaks the result, outside of what `_play` catches: the arena ends with a traceback, and all matches that run are lost. *test_more_arena: test_a_player_may_print_what_it_likes*
+- `arena.py:646-652`: the first result after a line that was cut off is written right behind it, and is lost with it. The table lacks a match that was played, and whoever goes on once more plays it again. *test_more_arena: test_nothing_is_lost_behind_a_line_that_was_cut_off*
 - `mcp_server.py:169-175`: a logbook is only begun by host_match, join_match and leave_match. In a match that was there before the server, also when it was started anew in the middle of one of its own, nothing that is ordered is written down, and an album of that match has no story. *test_more_mcp_server: test_what_a_model_orders_in_a_match_that_was_there_is_written_down_too*
-- `arena.py:981`: the file is read as a whole, and a letter of two bytes that lost one of them makes all of it unreadable, for the tables and for going on. *test_more_arena: test_a_line_can_be_cut_off_in_the_middle_of_a_letter*
-- `arena.py:550`: everything behind the last dot of the file's name is left out of the folder's, so that fierce0.5 and fierce0.7 share one: the second run writes its plan over that of the first, and whoever goes on with the first plays the matches of the second. *test_more_arena: test_every_results_file_has_a_plan_of_its_own*
-- `arena.py:1238-1241`: the name has only seconds in it: two arenas that a script starts at once write into one file and into the same logs, and the plan of one over that of the other. *test_more_arena: test_arenas_that_begin_in_the_same_second_have_files_of_their_own*
+- `arena.py:1001`: the file is read as a whole, and a letter of two bytes that lost one of them makes all of it unreadable, for the tables and for going on. *test_more_arena: test_a_line_can_be_cut_off_in_the_middle_of_a_letter*
+- `arena.py:557`: everything behind the last dot of the file's name is left out of the folder's, so that fierce0.5 and fierce0.7 share one: the second run writes its plan over that of the first, and whoever goes on with the first plays the matches of the second. *test_more_arena: test_every_results_file_has_a_plan_of_its_own*
+- `arena.py:1258-1261`: the name has only seconds in it: two arenas that a script starts at once write into one file and into the same logs, and the plan of one over that of the other. *test_more_arena: test_arenas_that_begin_in_the_same_second_have_files_of_their_own*
 - `cinema.py:61-76`: every client without a window that we start keeps its matches in the folder `replays` of our own one (launcher.py:554-558), which is not looked into. `defcon-album war` finds no recording of the match that it has led itself, so there are no prints, and `defcon-album list` does not know it. *test_more_cinema: test_what_our_own_clients_have_recorded_is_found*
 - `launcher.py:555`: DEFCON_REPLAYS is passed on as it is, and the game goes to the folder of its data before it looks. With a path that begins in our current folder, or with ~, we make one folder and the game looks for another: the recordings lie where nobody looks for them, or there are none. *test_more_launcher: test_the_game_records_in_the_folder_that_we_have_made_for_it*
 - `album.py:110`: the old prints are deleted before anybody has tried to make new ones. If the game is not found, the style is misspelt or the size too large, they are gone, there are none in their place, and album.html shows broken pictures. *test_more_album: test_old_prints_stay_until_there_are_new_ones*
@@ -383,7 +385,7 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `session.py:83`: the number of territories is read here before the game has seen it, and nobody expects a word. `defcon host --option TerritoriesPerTeam=two` prints `invalid literal for int() with base 10: 'two'`, and not which option it is and what it can be, as the game says it of every option. *test_more_session: test_a_word_where_an_option_wants_a_number_is_refused_by_the_game*
 - `cli.py:632-647, launcher.py:637-644`: `running` leaves out a client of ours that does not answer, and `defcon client stop` knows no other list. So the one that needs it most, a client that hangs, cannot be stopped: No client is running that was started here. *test_more_launcher: test_a_client_of_ours_that_hangs_can_be_stopped*
 - `launcher.py:568-584`: only the end of its time ends a client that does not answer yet. When its start is broken off (Ctrl+C, a program that is told to end), it runs on in the background, at the usual port and in no list: `defcon client stop --all` says that there is none. *test_more_launcher: test_a_start_that_is_broken_off_leaves_no_client_behind*
-- `arena.py:175-190, 734-741`: nobody is ended any more once the program that was started has ended itself: neither what it leaves behind when it goes, nor what takes longer than it to obey. `_end` promises to end a program with everything that it has started. *test_more_arena: test_nothing_that_a_player_has_started_outlives_its_match*
+- `arena.py:176-191, 754-761`: nobody is ended any more once the program that was started has ended itself: neither what it leaves behind when it goes, nor what takes longer than it to obey. `_end` promises to end a program with everything that it has started. *test_more_arena: test_nothing_that_a_player_has_started_outlives_its_match*
 - `launcher.py:665-677`: where there is no /proc (macOS), a client of ours that has ended counts as living until somebody takes notice of its end, and `stop` does that only after it has waited for it: 15 seconds for every program that closes its client, and at last SIGTERM for nobody. *test_more_launcher: test_a_client_that_has_ended_is_not_waited_for_where_there_is_no_proc*
 - `launcher.py:412-415`: the game is looked for next to the headless client as `defcon`, which is also the name of our own command. Where both lie in one folder, /usr/local/bin or that of a virtual environment, we start ourselves: `defcon client start --eyes` ends with the usage of our own command line, the doctor finds a game that can draw, and `defcon doctor --mcp` writes ourselves down as DEFCON_GAME. *test_more_launcher: test_our_own_command_is_not_taken_for_the_game*
 - `photographer.py:197, 201`: a team can be null where nobody knows whose it was. `int(None)` ends the album of a match in a traceback, while the board and the reports take it as it comes. *test_more_photographer: test_an_event_without_a_team_is_no_reason_to_stop*
@@ -399,10 +401,10 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `player/chat_completions.py:145`: the same before the match: a typing error in the port, or a port where something else listens, ends in a traceback instead of a sentence. *test_more_player_chat_completions: test_an_address_where_no_such_server_is*
 - `player/keys.py:95`: whoever ends the question for the key with Ctrl+D instead of a key gets a traceback. *test_more_player_journal: test_whoever_types_no_key_hears_that_there_is_none*
 - `launcher.py:445-452`: a number that is no port ends `defcon client start --port` in a traceback. *test_more_launcher: test_a_number_that_is_no_port_is_refused_in_words*
-- `arena.py:1244-1248`: `--like FILE --matches 0` ends in a traceback, because there is no longest of no matches. *test_more_arena: test_asking_for_no_matches_breaks_nothing*
+- `arena.py:1264-1268`: `--like FILE --matches 0` ends in a traceback, because there is no longest of no matches. *test_more_arena: test_asking_for_no_matches_breaks_nothing*
 - `client.py:223-227`: `close` needs the lock of the thread that connects again. That one looks between two tries whether the client was closed, but not while it waits for the greeting: with a game that hangs `defcon watch` ends ten seconds after Ctrl+C. *test_more_client: test_closing_does_not_wait_for_a_greeting*
 - `client.py:404-405`: the stream ends when the client is closed, but not while it looks for a game that is away. Whoever listens on a thread of his own then gets an error for closing. *test_more_client: test_the_stream_ends_when_the_client_is_closed_while_the_game_is_away*
-- `arena.py:593-599`: waiting for the first of no matches takes no time, so that an arena that somebody has told to pause keeps a processor busy with asking whether it may go on. *test_more_arena: test_an_arena_that_was_told_to_pause_leaves_the_computer_alone*
+- `arena.py:603-609`: waiting for the first of no matches takes no time, so that an arena that somebody has told to pause keeps a processor busy with asking whether it may go on. *test_more_arena: test_an_arena_that_was_told_to_pause_leaves_the_computer_alone*
 
 ## The 60 defects that are mended
 
@@ -509,9 +511,13 @@ away that they have just told to fire). In no case was the code worse than befor
 
 The snapshot 9dd82fd came an hour later. It has mended all six defects of the doctor that were left. Nothing else in these tests had to change.
 
+The snapshot c989b23 has mended none of these defects. A commander may choose now what it sees with the next question, so the stand-in of `test_more_player_main.py` takes options, and two tests hold who may
+choose. Since `da088d4` the rules send their fleet out sooner, and in the match of `unit/small_game.py` no ship ever moved: the toolbox waited three real seconds to see it sail, twice for every order. It sails
+now, and the unit tests take a minute instead of three.
+
 ## Seen or suspected, and held by no test
 
-Line numbers here are those of `56b33c6`. What the snapshot `d14a222` has mended is left out. Nobody has held the rest against `da088d4`.
+Line numbers are those of `56b33c6`, from "The tools" on those of `8773e1f`. What the snapshot `d14a222` has mended is left out. Nobody has held the rest against the snapshots that came later.
 
 *(seen)*: somebody ran it and saw it. *(read)*: it follows from the code or from `docs/AGENT_API_OBSERVED.md`, and nobody has run it.
 
@@ -561,13 +567,55 @@ The album
 - Nothing holds that PNGs of another kind (16 bits, interlaced) are refused (`cinema.py:476`).
 - `storybook.py:346-347, 548, 902-904`: a missile that its own side has destroyed counts as shot down, the number of missiles "seen in the air at once" can be that of the film, and DEFCON 1 is always drawn at 30:00. (read)
 
-Used by tests alone: `geo.compass`, `geo.KM_PER_DEGREE`, `geo.nuke_part_done`, `player.model.tool_definitions`.
+The tools: strikes
+- `toolbox.py:831`: with eleven or more orders waiting for one position the advice is `"e-440022601*1" fires all the same`. `:869`: orders that wait for a bare position do not count for the silo beside it, although the
+  first answer said that it is hit. (seen)
+- `:826-827`: a strike with named units deducts from "silos of t1" the orders that the same unit forgets when it is switched: the silo gets two missiles and not five. (seen)
+- `:796-798`: with `auto`, beside a ceasefire, "no more missiles were free" while MIRVs are left that may not be used there. (seen)
+- At DEFCON 2 `units=["u21"]` (an airbase) is refused, and nobody says that `weapons="bombers"` would help. `missiles` together with `missiles_each` or `c1*4`: the second number has no effect, without a word. `c1*20` becomes
+  ten, and `c31*3` in `order` loses its number, both in silence. (seen)
+- That the game drops the first target of a bomber that gets a second one rests on a remark in `test_tools_flights.py`. (suspected)
+
+The tools: units and places
+- `:1181`: the answer is lost in an IndexError when the 250th question to the game finds a spot, and the place itself was never asked about for that size. The fleets sail all the same. Rare. (seen, in a made-up case)
+- `:1105-1110`: the next place of a way is crossed off before the order for it is given: if the match is paused in that moment, the rest of the way is lost. (seen)
+- `:161-162`: the reason why a fleet of six does not fit can be that of a fleet of three. `:1147`: "they stay where they are" is said of fleets under way, too. (seen; read)
+- `:693-695`: a fleet that does not show within three seconds is told as placed, without a position, and a second one for the same sea is ordered at the same point. (read)
+- `:720`: placing looks nine degrees around the middle of a sea, sailing as far as the sea is large. The first report names "Mid-Atlantic 43N 34W", eleven degrees from the middle. (read)
+- For one or two ships the Gulf of Mexico is water without a way out, so a small fleet that is placed there may be shut in. (suspected)
+- An aircraft in the air that is told to attack hears nothing of its fuel. The time that is told for bombers is that of the flight: neither the 120 seconds for switching nor the two minutes between two of them. `to="e9"` flies
+  to where a ship was, but reads like an attack. (seen)
+- "any silo" means all of them: `order(["any silo"], ...)` takes all six out of defence. "north of Norway" is the middle of Norway, up to twelve degrees off. What stands after a comma is dropped if no table knows it:
+  "Portland, Maine" is Portland in Oregon, "Athens, Georgia" is in Greece. (seen)
+- `options` looks for MIRVs at the game's first forty targets. In one of 23 moments the best one was not among them. (seen)
+- `defcon place silo 0` places one, and `defcon place ... --near "a; b; c"` only the first, because the count is one if nobody says otherwise. (read)
+
+The tools: others
+- What becomes of attack orders that wait when a ceasefire begins, and whether a new alliance destroys our missiles that are on their way to the new ally: nothing warns of either. (suspected)
+- A message that is too long for the chat is cut without a remark. The game makes "ss" of "ß", so that a line that was full may be split again. (seen; suspected)
+- `propose_alliance` to an ally is sent as if it made sense, and `end_ceasefire` with an ally says that our units fire at him again. (seen)
+- `session.py`: `join` gives up after 30 seconds and leaves the client connecting, so that the next try hears "You are in a match already". Whoever joins a full lobby becomes a spectator, and hears that the match is
+  running. A name of nothing but emoji is refused after the match was opened, and that is told as a failure. (read)
+- Clear, and refused all the same: `{"battleship": "2"}`, "two subs", `["battleship, carrier"]`, `targets=[[37.6, 55.7]]`. (seen)
+
+The server for models, and what calls them
+- A match that was opened with SlowestSpeed 1 cannot be paused: it runs at 5x while the model thinks, and the texts of the tools say the opposite. (seen)
+- After a brief, `situation()` tells the whole chat again as news. The report of what was done meanwhile stops at twelve lines, that of the chat at eight, without a word. (seen; read)
+- The match runs between `lobby(ready=true)` and the first `wait`, too. `first` and `spare` are taken before there is a match, and dropped by `host_match`. (read)
+- A launch is told again after 600 seconds although the silo never paused (4 of 17 calls on the tape `match`), and `wait` calls that "a place that was quiet". (seen)
+- Whoever plays by hand and has nothing left to fire reads "Worth deciding now with command: ... mirv, doomsday". A spectator may switch to `full` and reads that the rules play. "t1 proposes to kick" does not say whom. (seen)
+- A second conversation in the same process gets no briefing, and `explain_situation` does not ask for one. The address that is printed for an IPv6 host has no brackets. (read)
+- `alarm.py:31`: "dead_hand_counts" is among the moments that cannot wait, and since `da088d4` nobody is called for it. (read)
+
+Used by tests alone: `resolver.seas_near`, `Resolver.places`, `geo.compass`, `geo.KM_PER_DEGREE`, `geo.nuke_part_done`, `player.model.tool_definitions`.
 
 ## Tests that were there and hold less than they say
 
 Mended:
 - `recorded/test_reports.py::test_a_silo_that_is_firing_is_not_switching` looked for a word that no report has, and could not fail.
 - `recorded/test_seats.py::test_a_client_is_not_stopped_under_somebody_else` registered the test run itself as the client: with the mistake that it is about, the whole run was ended and said nothing.
+- `unit/test_local_player.py::test_being_told_to_end_leaves_the_match[SIGHUP]` failed whenever the tests were started with `nohup`: the program that it starts ignored the signal then, as it should.
+- The test kit took a marked test that was skipped (`@knows`) for one that fails at the wrong place.
 - The offline tests wrote a logbook into the home folder of whoever ran them (`~/.local/state/defcon-ai/seats`), and took a seat there. Each has a folder of its own now (`leave_the_home_folder_alone` in the test kit).
 
 Not mended. What they should hold is held by a new test where it says so:
@@ -583,12 +631,23 @@ Not mended. What they should hold is held by a new test where it says so:
   team that is null, which is the case that fails.
 - `unit/test_album_cinema.py::test_the_side_of_the_globe_that_shows_most` also passes when the camera looks at the middle of all points (held now).
 - `unit/test_player_model.py:29` and `unit/test_tooling.py::test_vendors_get_name_text_and_schema` are about a function that nothing in the package calls.
+- `unit/test_tools_places.py::test_an_order_that_the_game_drops_is_given_again_elsewhere` also passes when the same spot is ordered again, and `recorded/test_tools.py::test_seas_that_are_recommended_can_be_reached` when the
+  game is never asked (both held now). `unit/test_tools_places.py::test_a_fleet_sails_from_place_to_place_by_itself` has one fleet that lies exactly on its goal, and that hides two defects.
+- `unit/test_chat.py::test_nothing_gets_lost_that_fits` says "up to three lines", and looks only at messages below 160 letters. The board of `unit/test_tools_flights.py` has no fleets.
+- `recorded/test_names.py::test_groups_of_units`: at its moment no bomber flies and no airbase is busy, and "idle" is compared with a copy of the formula. `unit/test_worldmap.py::test_every_view_can_be_drawn` passes with a map
+  that is upside down or has no America. `::test_the_edges_of_the_world_are_part_of_it` compares longitudes beyond 180 only where both edges are alike (held now).
+- `unit/test_harden_tooling.py::test_whatever_is_sent...` never looks whether somebody hears what was left out. `unit/test_tooling.py::test_a_number_out_of_range`: its first branch can never pass.
+- `unit/test_tools_alarm.py:53` says "it has been quiet for ten minutes", and the last launch was 160 seconds before. In `unit/test_tools_wait.py` time passes at speed 0. `recorded/test_seat.py:221` has two `MatchTools` with
+  memories of their own, and `::test_a_match_that_is_over_says_so` does not look who has won.
+- On every tape we are team 0 at DEFCON 1, so that no recorded test can show what a guest sees.
 - `unit/test_lobby.py`, `unit/test_address.py`, `unit/test_cli_seat.py` run no line of the modules that they seem to be about (`player/main.py`, `launcher.py`).
 
 These hold a mistake as right, and have to change when it is mended:
 - `unit/test_album_storybook.py::test_a_model_that_commands` (`storybook.py:388-391`: three times "In force" and not four), the golden files `votes.txt` and `report/seats-alone.txt` (`report.py:531-534`).
 - `unit/test_album_darkroom.py::test_ships_are_mourned_by_their_side` gives an event `lost` a team. None of the 338 on the tapes has one, and that hides `darkroom.py:183`.
   `unit/test_album_dispatches.py::test_the_strike_was_before_the_logbook_says` lets the other player speak so late that only the time leaves him out, and that hides `dispatches.py:150-151`.
+- `unit/test_tools_alarm.py:83-86`: an ally who is one on the board already "is your ally now" (`alarm.py:137-139`). `unit/test_tools_diplomacy.py::test_proposals_say_who_decides`: "The other allies were asked", in an
+  alliance of two, where nobody is.
 - `live/test_album_live.py` (`assert match.kept`) should fail with a real game because of `cinema.py:62-77`. Nobody could run it here.
 
 Unsteady under a heavy load, each seen to fail once:
@@ -967,9 +1026,9 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 24 | client.py:448 | `(status.error and waited > 2.0)` → `status.error` | who tries to join once more after a failure is told the old error at once, although the new try is under way | **nobody** | test_an_error_of_an_earlier_try_does_not_end_the_next_one |
 | 25 | client.py:491 | `self._order("targets", id=id, state=state, limit=limit)` → `self._order("targets", id=id, limit=limit)` | asked what a silo could hit with its missiles, the game answers for the state that it is in now | test_reports: test_every_name_in_a_report_can_be_used |  |
 | 26+ | client.py:526 | `for name, value in params.items() if value is not None},` → `for name, value in params.items() if value},` | pictures that are asked for without labels have them all the same | test_commands: test_a_picture_goes_into_a_file |  |
-| 27 | client.py:501 | `{"lon": near[0], "lat": near[1]}` → `{"lon": near[1], "lat": near[0]}` | what is to be placed near somewhere goes elsewhere: longitude and latitude are swapped | test_commands: test_a_session_at_a_shell (golden text) | test_a_question_is_asked_again_in_the_same_words |
-| 28 | client.py:562 | `self._order("chat", text=text, to=to)` → `self._order("chat", text=text)` | what is whispered to one player is read by all | test_commands: test_a_session_at_a_shell (golden text) | test_an_order_is_given_once_and_word_by_word |
-| 29 | client.py:565 | `self._order("ceasefire", team=team, on=on)` → `self._order("ceasefire", team=team)` | a ceasefire can neither be offered nor ended: a word is missing in the order, and the game refuses it | test_commands: test_a_session_at_a_shell (golden text) | test_an_order_is_given_once_and_word_by_word |
+| 27 | client.py:501 | `{"lon": near[0], "lat": near[1]}` → `{"lon": near[1], "lat": near[0]}` | what is to be placed near somewhere goes elsewhere: longitude and latitude are swapped | test_tools: test_no_order_of_the_session_was_left_out | test_a_question_is_asked_again_in_the_same_words |
+| 28 | client.py:562 | `self._order("chat", text=text, to=to)` → `self._order("chat", text=text)` | what is whispered to one player is read by all | test_tools: test_no_order_of_the_session_was_left_out | test_an_order_is_given_once_and_word_by_word |
+| 29 | client.py:565 | `self._order("ceasefire", team=team, on=on)` → `self._order("ceasefire", team=team)` | a ceasefire can neither be offered nor ended: a word is missing in the order, and the game refuses it | test_tools: test_no_order_of_the_session_was_left_out | test_an_order_is_given_once_and_word_by_word |
 | 30 | client.py:584 | `missing = min(start + MAX_BATCH, len(orders)) - len(results)` → `missing = len(orders) - len(results)` | of more than a hundred orders at once, those behind the first hundred are said to have failed although they are on their way | test_client: test_a_batch_is_sent_in_portions_and_keeps_its_order |  |
 
 ## geo
@@ -1309,7 +1368,7 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 9 | player/journal.py:120 | `self.transcript_path.with_name(f"{self.transcript_path.stem}-{name}")` → `self.transcript_path.with_name(name)` | the logbook of every match overwrites that of the match before | **nobody** | test_the_logbook_of_a_match_lies_beside_its_transcript |
 | 10 | player/journal.py:136 | `continue` → `break` | a story that is told again ends at the first damaged line, although the match went on | **nobody** | test_a_damaged_line_does_not_end_the_story |
 | 11 | player/journal.py:174 | `if self._next >= len(self._answers):` → `if self._next > len(self._answers):` | when the recorded answers are used up the program ends with a traceback in the middle of the match | test_player_journal: test_a_transcript_answers_like_the_model_did |  |
-| 12 | player/budget.py:14 | `"claude-opus-5-6": (4.0, 20.0, 0.20)` → `"claude-opus-5-6": (4.0, 2.0, 0.20)` | what the usual model writes costs ten times as much as the budget says | test_player_budget: test_the_price_list_is_plausible |  |
+| 12 | player/budget.py:14 | `"claude-…": (4.0, 20.0, 0.20)` → `"claude-…": (4.0, 2.0, 0.20)` | what the usual model writes costs ten times as much as the budget says | test_player_budget: test_the_price_list_is_plausible |  |
 | 13 | player/budget.py:56 | `self.estimated or other.estimated` → `self.estimated and other.estimated` | a sum with guesses in it looks as if it had been counted | test_player_budget: test_the_line_with_guesses_and_pictures |  |
 | 14 | player/budget.py:50 | `if any(model for model, _ in attempts)` → `if all(model for model, _ in attempts)` | an answer that a second, dearer model has finished is counted at the price of the first | test_harden_budget: test_attempts_of_other_models_have_their_own_price |  |
 | 15 | player/budget.py:60 | `return self.input + self.output` → `return self.input` | what the model writes does not count for the limit in tokens | test_player_budget: test_a_limit_in_tokens |  |
@@ -1658,13 +1717,13 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 10 | toolbox.py:272 | `return answers` → `return answers` | of more than a hundred orders only the first hundred are given, and nobody says so | **nobody** | test_every_answer_stays_with_its_order_however_many_there_are |
 | 11 | toolbox.py:265 | `else {"error": "The game gave no answer to this order."}` → `else {}` | an order to which the game gave no answer counts as carried out | **nobody** | test_an_order_to_which_the_game_says_nothing_is_not_told_as_carried_out |
 | 12 | toolbox.py:283 | `return accepted` → `return len(orders)` | units whose order was refused are counted among those that carry it out | **nobody** | test_every_answer_stays_with_its_order_however_many_there_are and 1 more |
-| 13 | toolbox.py:289 | `if unit.state != state:` → `if True:` | units that are in the wanted state already are switched once more, and forget what they were told to fire at | test_tools: test_a_session_of_tool_calls (golden text) | test_who_is_in_the_state_already_keeps_the_orders_that_wait and 1 more |
-| 14 | toolbox.py:297 | `self._confirm(lambda: all(now is None or now.state` → `self._confirm(lambda: any(now is None or now.state` | as soon as one of several units has switched nobody waits for the others, and those fire nothing | test_tools: test_a_session_of_tool_calls (golden text) | test_a_slow_game_is_waited_for_until_all_have_switched |
+| 13 | toolbox.py:289 | `if unit.state != state:` → `if True:` | units that are in the wanted state already are switched once more, and forget what they were told to fire at | test_tools: test_no_order_of_the_session_was_left_out | test_who_is_in_the_state_already_keeps_the_orders_that_wait and 1 more |
+| 14 | toolbox.py:297 | `self._confirm(lambda: all(now is None or now.state` → `self._confirm(lambda: any(now is None or now.state` | as soon as one of several units has switched nobody waits for the others, and those fire nothing | test_tools: test_no_order_of_the_session_was_left_out | test_a_slow_game_is_waited_for_until_all_have_switched |
 | 15 | toolbox.py:300 | `if not any(now.id == unit.id for now in done):` → `if not done:` | a unit that has not switched in time is left out without a word if others have | **nobody** | test_a_slow_game_is_waited_for_until_all_have_switched |
 | 16 | toolbox.py:302 | `forgotten = [unit for unit in changed if unit.queue]` → `forgotten = [unit for unit in done if unit.queue]` | nobody hears that a change of state has cost a unit the orders that waited | test_tools: test_a_session_of_tool_calls (golden text) | test_who_is_in_the_state_already_keeps_the_orders_that_wait |
 | 17 | toolbox.py:305 | `if unit.type == "sub" and state in NUCLEAR_STATES["sub"] and` → `if unit.type == "sub" and state == "launch" and` | nobody hears that submarines come up to fire MIRVs, are seen, and stop their fleet | test_tools: test_a_session_of_tool_calls (golden text) | test_what_it_costs_that_submarines_come_up_is_told_once |
 | 18 | toolbox.py:337 | `remarks.note(plain(answer.get("warning") or "")) added[unit.id] += 1` → `added[unit.id] += 1` | what the game warns of when it takes a shot, such as a ceasefire that is broken, is not passed on | **nobody** | test_what_the_game_warns_of_is_passed_on |
-| 19 | toolbox.py:333 | `if isinstance(answer, ApiError)` → `self._given.setdefault(unit.id, deque(maxlen=50)).append(aim) if isinstance(answer, ApiError)` | shots that the game refused count as if they waited for their launch, twice those that it took | test_tools: test_a_session_of_tool_calls (golden text) | test_what_waits_is_what_was_ordered_last_and_what_the_game_has_taken |
+| 19 | toolbox.py:333 | `if isinstance(answer, ApiError)` → `self._given.setdefault(unit.id, deque(maxlen=50)).append(aim) if isinstance(answer, ApiError)` | shots that the game refused count as if they waited for their launch, twice those that it took | test_tools: test_no_order_of_the_session_was_left_out | test_what_waits_is_what_was_ordered_last_and_what_the_game_has_taken |
 | 20 | toolbox.py:346 | `now > max(0, before - number):` → `now > max(0, before):` | nobody waits until the game shows the orders of a strike, so that the next strike gives the same missiles away once more | **nobody** | test_two_strikes_in_a_row_never_give_a_missile_away_twice |
 | 21 | toolbox.py:356 | `[-unit.queue:] if unit.queue else []` → `[:unit.queue] if unit.queue else []` | targets at which a unit has fired already are told as those that wait, and what really waits is not | **nobody** | test_what_waits_is_what_was_ordered_last_and_what_the_game_has_taken |
 | 22 | toolbox.py:361 | `if not done and remarks.refusals:` → `if remarks.refusals:` | an order that one of many units cannot carry out is told as a failure, and what the others do is left out | test_tools_flights: test_a_place_that_no_base_reaches_among_others |  |
@@ -1693,8 +1752,8 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 4 | toolbox.py:537 | `if self.board.state.defcon < 4:` → `if self.board.state.defcon < 3:` | at DEFCON 3, when all that was left is lost, the answer is that everything is placed | test_tools_places: test_what_was_never_placed_is_lost_and_not_placed |  |
 | 5 | toolbox.py:541 | `count = count or len(wishes)` → `count = count or 1` | of several places that are named without a number only the first gets something | test_tools_places: test_several_places_are_several_things |  |
 | 6 | toolbox.py:568 | `self.client.suggest_placement(ship, min(MOST_SUGGESTIONS, left[ship]))` → `self.client.suggest_placement(ship, left[ship])` | with several territories the first report of the match fails: the game is asked for more than twenty places | **nobody** | test_the_first_report_says_where_our_fleets_can_start |
-| 7 | toolbox.py:586 | `goal, remarks = min(count, stock), Remarks()` → `goal, remarks = count, Remarks()` | more buildings than there are left are ordered, and the answer blames the map for those that do not come | test_tools: test_a_session_of_tool_calls (golden text) | test_what_is_left_is_shared_out_in_turns |
-| 8 | toolbox.py:587 | `missing = Counter(wishes[index % len(wishes)] for index in range(goal)` → `missing = Counter(wishes[min(index, len(wishes) - 1)] for index in range(goal)` | of six silos for two places the first gets one and the last gets five | test_tools: test_a_session_of_tool_calls (golden text) | test_what_is_left_is_shared_out_in_turns |
+| 7 | toolbox.py:586 | `goal, remarks = min(count, stock), Remarks()` → `goal, remarks = count, Remarks()` | more buildings than there are left are ordered, and the answer blames the map for those that do not come | test_tools: test_no_order_of_the_session_was_left_out | test_what_is_left_is_shared_out_in_turns |
+| 8 | toolbox.py:587 | `missing = Counter(wishes[index % len(wishes)] for index in range(goal)` → `missing = Counter(wishes[min(index, len(wishes) - 1)] for index in range(goal)` | of six silos for two places the first gets one and the last gets five | test_tools: test_no_order_of_the_session_was_left_out | test_what_is_left_is_shared_out_in_turns |
 | 9 | toolbox.py:601 | `reach = ROOM_FOR_BUILDINGS * (2 if many[wish] else 1)` → `reach = ROOM_FOR_BUILDINGS * 2` | a single building goes up to nine degrees from where it was wanted, and nothing can be taken back | test_tools_places: test_a_building_does_not_go_far_away_without_being_asked |  |
 | 10 | toolbox.py:621 | `dropped.append(spot) continue` → `continue` | a building that the game has taken and forgotten is ordered at the same spot again and again, and never stands | **nobody** | test_a_place_where_the_game_forgets_a_building_is_left_alone and 2 more |
 | 11 | toolbox.py:626 | `if len(new) < goal and not remarks.refusals:` → `if new and len(new) < goal and not remarks.refusals:` | when the game carries out none of the orders the answer is empty | **nobody** | test_only_what_stands_is_told_as_placed |
@@ -1704,7 +1763,7 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 15 | toolbox.py:659 | `spots[0][0], why) if spots and spots[0][0] <= reach else (None, 0.0, why)` → `spots[0][0], why) if spots else (None, 0.0, why)` | a silo that was wanted in Crete is built in Romania | test_tools_places: test_a_building_does_not_go_far_away_without_being_asked |  |
 | 16 | toolbox.py:681 | `if wish in used and wish and wish.exact:` → `if wish in used and wish and wish.towards:` | the second fleet at one position is refused, or put in the way of the first | test_tools_places: test_towards_a_place_is_the_nearest_water_and_not_another_ocean |  |
 | 17 | toolbox.py:685 | `number in need.items() if left.get(type, 0) < number]` → `number in need.items() if left.get(type, 0) <= number]` | the last ships of a kind cannot be placed, and are lost at DEFCON 3 | test_tools_places: test_what_stands_in_its_own_way_is_said_once |  |
-| 18 | toolbox.py:680 | `wish = wishes[index % len(wishes)]` → `wish = wishes[0]` | all fleets go to the first of the places that were named | test_tools: test_a_session_of_tool_calls (golden text) | test_fleets_take_turns_at_the_places_that_were_named |
+| 18 | toolbox.py:680 | `wish = wishes[index % len(wishes)]` → `wish = wishes[0]` | all fleets go to the first of the places that were named | test_tools: test_no_order_of_the_session_was_left_out | test_fleets_take_turns_at_the_places_that_were_named |
 | 19 | toolbox.py:706 | `key=lambda spot: (_apart(spot.lon, spot.lat, fleets) < BETWEEN_FLEETS, geo.distance(spot.lon, spot.lat, wish.…` → `key=lambda spot: geo.distance(spot.lon, spot.lat, wish.lon, wish.lat)` | the second fleet "towards" somebody is placed among the ships of the first, where one missile sinks both | test_tools_places: test_towards_a_place_is_the_nearest_water_and_not_another_ocean |  |
 | 20 | toolbox.py:720 | `reach = ROOM_FOR_BUILDINGS if wish.exact else ROOM_FOR_FLEETS` → `reach = ROOM_FOR_FLEETS` | a fleet that was wanted at a position in numbers starts up to nine degrees from it | test_tools_places: test_a_fleet_starts_where_it_is_wanted_or_nowhere |  |
 | 21 | toolbox.py:724 | `for gap in (0.0,) if wish.exact else CROWDING:` → `for gap in (0.0,):` | the second fleet in one sea is placed right beside the first, where one missile sinks both | test_tools_places: test_a_fleet_starts_beside_another_if_the_place_is_given_in_numbers |  |
@@ -1744,19 +1803,19 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 7 | toolbox.py:797 | `weapons in ("auto", "silos", "doomsday") and not all_out and units is None` → `weapons in ("auto", "silos", "doomsday") and all_out and units is None` | when missiles are missing, only who has said all_out already hears that all_out would help | **nobody** (no test runs this line) | test_half_of_the_silos_go_on_defending_until_somebody_says_otherwise and 1 more |
 | 8 | toolbox.py:800 | `remarks.note(f"{sum(silo.state == 'defend' for silo in silos)` → `remarks.note(f"{sum(silo.state != 'defend' for silo in silos)` | the silos that fire are told as those that defend | test_tools: test_a_session_of_tool_calls (golden text) | test_half_of_the_silos_go_on_defending_until_somebody_says_otherwise |
 | 9 | toolbox.py:811 | `else [group.hits or each or HITS_NEEDED.get(aim.type,` → `else [each or group.hits or HITS_NEEDED.get(aim.type,` | the number in "c31*5" does not count when there is a number for all | **nobody** | test_the_number_behind_a_target_goes_before_the_one_for_all |
-| 10 | toolbox.py:811 | `group.hits or each or HITS_NEEDED.get(aim.type, 2) for aim` → `group.hits or each or 2 for aim` | a silo gets two missiles if nobody says how many, and survives them | test_tools: test_a_session_of_tool_calls (golden text) | test_a_building_gets_what_destroys_it_and_not_a_second_time and 3 more |
+| 10 | toolbox.py:811 | `group.hits or each or HITS_NEEDED.get(aim.type, 2) for aim` → `group.hits or each or 2 for aim` | a silo gets two missiles if nobody says how many, and survives them | test_tools: test_no_order_of_the_session_was_left_out | test_a_building_gets_what_destroys_it_and_not_a_second_time and 3 more |
 | 11 | toolbox.py:826 | `if not city and group.team: number -= waits` → (nothing) | "silos of t1" gets all of its missiles again although they are on the way already | **nobody** | test_the_silos_of_a_team_get_only_what_is_missing |
 | 12 | toolbox.py:828 | `else waits >= HITS_NEEDED.get(aim.type,` → `else waits > HITS_NEEDED.get(aim.type,` | a silo with its five missiles on the way gets five more | **nobody** | test_a_building_gets_what_destroys_it_and_not_a_second_time and 1 more |
 | 13 | toolbox.py:829 | `if enough and not group.team and not group.hits:` → `if enough and not group.team:` | a target with enough on the way is skipped with the advice to write "c31*2", and that is skipped, too | **nobody** | test_a_building_gets_what_destroys_it_and_not_a_second_time and 2 more |
 | 14 | toolbox.py:833 | `need[aim.id] = max(need[aim.id], number)` → `need[aim.id] += number` | a target that is named twice gets the missiles of both | **nobody** | test_a_target_that_is_named_twice_gets_the_larger_number_and_not_both |
-| 15 | toolbox.py:843 | `round(each + math.log2(number / middle))) - coming[aim.id or 0] if` → `round(each + math.log2(number / middle))) if` | a strike at a whole team hits its cities again although enough is on the way | test_tools: test_a_session_of_tool_calls (golden text) | test_a_whole_team_is_hit_where_its_people_are_and_only_once and 2 more |
-| 16 | toolbox.py:843 | `math.log2(number / middle)` → `math.log2(middle / number)` | in a strike at a whole team the small cities get more missiles than the large ones | test_tools: test_a_session_of_tool_calls (golden text) | test_a_whole_team_is_hit_where_its_people_are_and_only_once and 3 more |
+| 15 | toolbox.py:843 | `round(each + math.log2(number / middle))) - coming[aim.id or 0] if` → `round(each + math.log2(number / middle))) if` | a strike at a whole team hits its cities again although enough is on the way | test_tools: test_no_order_of_the_session_was_left_out | test_a_whole_team_is_hit_where_its_people_are_and_only_once and 2 more |
+| 16 | toolbox.py:843 | `math.log2(number / middle)` → `math.log2(middle / number)` | in a strike at a whole team the small cities get more missiles than the large ones | test_tools: test_no_order_of_the_session_was_left_out | test_a_whole_team_is_hit_where_its_people_are_and_only_once and 3 more |
 | 17 | toolbox.py:848 | `return [aim for aim in aims if not any(city.team in truce for city in plan.falls(aim))]` → `return [aim for aim in aims if aim.team not in truce]` | MIRVs are aimed beside a team with which we have a ceasefire, and hit it | **nobody** | test_no_mirv_falls_on_a_team_with_which_we_have_a_ceasefire and 3 more |
 | 18 | toolbox.py:863 | `missile.raw.get("mirv") and isinstance(missile.target, dict):` → `missile.raw.get("mirv") and isinstance(missile.target, int):` | the warheads of our MIRVs in the air are forgotten, so that their cities are hit again | **nobody** | test_the_warheads_of_a_mirv_in_the_air_count_before_it_splits |
 | 19 | toolbox.py:865 | `for unit in self.board.units("silo", "sub"):` → `for unit in self.board.units("sub"):` | orders that wait in silos do not count as missiles on the way | test_tools: test_a_session_of_tool_calls (golden text) | test_orders_that_wait_count_whoever_has_them |
-| 20 | toolbox.py:877 | `ready = unit.busy_for + unit.queue * mode.reload if armed else mode.prepare` → `ready = unit.busy_for if armed else mode.prepare` | a unit with ten orders waiting is said to hit as soon as one without any | test_tools: test_a_session_of_tool_calls (golden text) | test_a_strike_promises_what_the_game_says_to_its_orders |
+| 20 | toolbox.py:877 | `ready = unit.busy_for + unit.queue * mode.reload if armed else mode.prepare` → `ready = unit.busy_for if armed else mode.prepare` | a unit with ten orders waiting is said to hit as soon as one without any | test_tools: test_no_order_of_the_session_was_left_out | test_a_strike_promises_what_the_game_says_to_its_orders |
 | 21 | toolbox.py:884 | `return Launcher(unit, weapon, state, min(unit.bombers or 0, unit.nukes or 0) - (unit.queue if` → `return Launcher(unit, weapon, state, (unit.bombers or 0) - (unit.queue if` | an airbase without nuclear missiles is counted as if every bomber had one | **nobody** | test_an_airbase_sends_no_more_bombers_than_it_has_missiles_for_them |
-| 22 | toolbox.py:893 | `and (names or unit.state == state or not unit.queue): # Orders` → `: # Orders` | a unit that has orders waiting is switched for a new strike and forgets them | test_tools: test_a_session_of_tool_calls (golden text) | test_a_submarine_that_has_orders_waiting_keeps_them and 3 more |
+| 22 | toolbox.py:893 | `and (names or unit.state == state or not unit.queue): # Orders` → `: # Orders` | a unit that has orders waiting is switched for a new strike and forgets them | test_tools: test_no_order_of_the_session_was_left_out | test_a_submarine_that_has_orders_waiting_keeps_them and 3 more |
 | 23 | toolbox.py:896 | `if names is None and not all_out: # Whoever` → `if not all_out: # Whoever` | of the silos that were named only half may fire | **nobody** | test_silos_that_are_named_all_fire and 1 more |
 | 24 | toolbox.py:902 | `may_leave = max(0, len(silos) // 2 - sum(silo.state != "defend" for silo in silos))` → `may_leave = len(silos) // 2` | every strike takes another half of the silos out of defence, until none defends | **nobody** | test_half_of_the_silos_go_on_defending_until_somebody_says_otherwise |
 | 25 | toolbox.py:918 | `if held.get(weapons) and not all_out:` → `if held.get(weapons) and all_out:` | when only silos in defence are left, the answer is that no missiles are left, and nothing of all_out | **nobody** | test_half_of_the_silos_go_on_defending_until_somebody_says_otherwise and 2 more |
@@ -1767,7 +1826,7 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 30 | toolbox.py:960 | `accepted += [shot for shot, answer in zip(shots, answers) if answer is not None]` → `accepted += shots` | missiles that the game has refused are told as fired | **nobody** | test_what_the_game_refuses_is_not_told_as_fired |
 | 31 | toolbox.py:970 | `first[shot.aim.label] = min(first.get(shot.aim.label, math.inf), shot.lands[0][1])` → `first[shot.aim.label] = shot.lands[0][1]` | the time of the last hit is told as that of the first | test_tools: test_a_session_of_tool_calls (golden text) | test_what_the_game_refuses_is_not_told_as_fired and 1 more |
 | 32 | toolbox.py:995 | `:= self.board.team(city.team)) and team.we_ceasefire})` → `:= self.board.team(city.team)) and team.ally})` | nothing says that a MIRV hits a team with which we have a ceasefire | **nobody** | test_whoever_asks_for_mirvs_there_reads_whom_they_hit |
-| 33 | toolbox.py:1035 | `self._give([("clear_orders", {"id": unit.id}) for unit in chosen], remarks)` → `self._give([("clear_orders", {"id": unit.id, "last": True}) for unit in chosen], remarks)` | cancel takes back only the last order, and says that all are forgotten | test_tools: test_a_session_of_tool_calls (golden text) | test_cancel_takes_back_every_order_that_waits and 1 more |
+| 33 | toolbox.py:1035 | `self._give([("clear_orders", {"id": unit.id}) for unit in chosen], remarks)` → `self._give([("clear_orders", {"id": unit.id, "last": True}) for unit in chosen], remarks)` | cancel takes back only the last order, and says that all are forgotten | test_tools: test_no_order_of_the_session_was_left_out | test_cancel_takes_back_every_order_that_waits and 1 more |
 | 34 | toolbox.py:1025 | `return self._move(units, to or target)` → `return self._move(units, to)` | a fleet whose goal was written as `target` does not sail | **nobody** | test_the_goal_of_a_move_may_be_given_as_its_target |
 | 35 | toolbox.py:1049 | `waits.setdefault(round(unit.busy_for), []).append(unit)` → `waits.setdefault(round(unit.switching_in), []).append(unit)` | units that have just fired are told as ready at once | test_tools: test_a_session_of_tool_calls (golden text) | test_a_new_state_is_told_with_the_time_that_each_unit_needs |
 
@@ -1813,7 +1872,7 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 
 ## toolbox_talks
 
-`toolbox.py`: 18 changes, 12 noticed, 6 survived, 6 of these are noticed now.
+`toolbox.py`: 18 changes, 13 noticed, 5 survived, 5 of these are noticed now.
 
 | # | where | the change | what goes wrong then | noticed before by | now by |
 |--:|---|---|---|---|---|
@@ -1828,13 +1887,13 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 9 | toolbox.py:1441 | `self.client.share_radar(id, action == "share_radar")` → `self.client.share_radar(id, True)` | whoever stops sharing his radar goes on sharing it | **nobody** | test_radar_is_shared_until_it_is_taken_back |
 | 10 | toolbox.py:1436 | `computer player and goes on as before." if computer else` → `computer player and goes on as before." if not computer else` | a computer player is said to be worth talking to about a ceasefire, and a person not | test_tools_diplomacy: test_a_ceasefire_says_whom_it_binds |  |
 | 11 | toolbox.py:1454 | `\| {enemy.id: enemy.team for enemy in self.board.state.enemies}` → (nothing) | missiles that fly to his silos are destroyed by a ceasefire without a question before | **nobody** | test_a_missile_that_flies_at_him_is_worth_a_question_whatever_it_hits |
-| 12 | toolbox.py:1467 | `"allies": "alliance", "alliance": "alliance"}` → `"allies": "public", "alliance": "alliance"}` | what is meant for the allies is read by everybody | test_tools: test_a_session_of_tool_calls (golden text) | test_words_go_to_those_for_whom_they_are_meant |
+| 12 | toolbox.py:1467 | `"allies": "alliance", "alliance": "alliance"}` → `"allies": "public", "alliance": "alliance"}` | what is meant for the allies is read by everybody | test_tools: test_no_order_of_the_session_was_left_out | test_words_go_to_those_for_whom_they_are_meant |
 | 13 | toolbox.py:1467 | `.get(to.strip().lower(), "")` → `.get(to.strip().lower(), "public")` | what is meant for one team alone is read by everybody | test_more_player_commander: test_the_last_word_is_for_everybody |  |
-| 14 | toolbox.py:1475 | `for part in parts:` → `for part in parts[:1]:` | only the first line of a long message is sent, and the answer has all of it | **nobody** | test_every_line_of_a_long_message_is_sent |
+| 14 | toolbox.py:1475 | `for part in parts:` → `for part in parts[:1]:` | only the first line of a long message is sent, and the answer has all of it | test_tools: test_no_order_of_the_session_was_left_out | test_every_line_of_a_long_message_is_sent |
 | 15 | toolbox.py:1499 | `.replace("%", " percent")` → `.replace("%", "")` | "50% sure" arrives as "50 sure" | test_chat: test_messages_as_they_arrive |  |
 | 16 | toolbox.py:1499 | `letter.isspace() or "\x20" <= letter <= "\xff" and letter.isprintable()` → `letter.isspace() or "\x20" <= letter <= "\x7e" and letter.isprintable()` | letters with accents are left out, so that words lose their middle | test_chat: test_messages_as_they_arrive |  |
 | 17 | toolbox.py:1503 | `if len(text) <= limit:` → `if len(text) < limit:` | a line of exactly 120 letters is broken into two | **nobody** | test_a_line_of_exactly_120_letters_stays_one |
-| 18 | toolbox.py:1506 | `(". ", "! ", "? ", ", "))` → `(". ", "! ", "? "))` | a long sentence is broken in the middle of a phrase and not at its comma | test_tools: test_a_session_of_tool_calls (golden text) | test_a_long_sentence_breaks_at_its_comma |
+| 18 | toolbox.py:1506 | `(". ", "! ", "? ", ", "))` → `(". ", "! ", "? "))` | a long sentence is broken in the middle of a phrase and not at its comma | test_tools: test_no_order_of_the_session_was_left_out | test_a_long_sentence_breaks_at_its_comma |
 
 ## gunnery
 
@@ -1856,7 +1915,7 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 12 | gunnery.py:129 | `if sum(hits.values()) >= least]` → `if sum(hits.values()) > least]` | a MIRV that brings just enough of the hits is not fired, and submarines and silos fire one by one instead | test_tools_gunnery: test_warheads_of_a_mirv_count_for_what_stands_beside |  |
 | 13 | gunnery.py:128 | `useful = {aim: {id: min(number, need[id]) for id, number in hits.items()` → `useful = {aim: {id: number for id, number in hits.items()` | a MIRV that hits one city twice is taken for more useful than it is, and too many are fired | **nobody** | test_a_city_that_is_hit_four_times_counts_only_for_what_it_needs |
 | 14 | gunnery.py:136 | `need[id] = max(0, need[id] - number)` → `need[id] = need[id] - number` | warheads that nobody asked for are told as missing hits with a minus, or hide those that are missing | test_tools: test_a_session_of_tool_calls (golden text) | test_a_city_that_is_hit_four_times_counts_only_for_what_it_needs |
-| 15 | gunnery.py:145 | `able.remove(aim)` → `return` | when one target has all of its hits, the others get no more | test_tools: test_a_session_of_tool_calls (golden text) | test_a_target_that_has_its_hits_leaves_the_rest_to_the_others and 1 more |
+| 15 | gunnery.py:145 | `able.remove(aim)` → `return` | when one target has all of its hits, the others get no more | test_tools: test_no_order_of_the_session_was_left_out | test_a_target_that_has_its_hits_leaves_the_rest_to_the_others and 1 more |
 | 16 | gunnery.py:148 | `for id in (aim.id or 0, *self.blast.beside(aim.id)):` → `for id in (aim.id or 0,):` | a silo beside a city gets its own five missiles although those at the city hit it too | test_tools_gunnery: test_a_building_beside_a_city_gets_the_hits_of_the_city |  |
 | 17 | gunnery.py:184 | `launcher.ready_in += launcher.reload` → (nothing) | one submarine is given all missiles because it is the nearest, and they are said to come down at once | test_tools_gunnery: test_a_salvo_uses_every_boat_and_spreads_over_the_people |  |
 | 18 | gunnery.py:191 | `launcher.weapon in weapons and launcher.free > 0 and self._state` → `launcher.weapon in weapons and self._state` | more missiles are ordered from a unit than it has | test_tools_gunnery: test_a_salvo_stops_where_nobody_is_left |  |
@@ -2017,16 +2076,16 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 14 | resolver.py:148 | `if len(found) > 1:` → `if len(found) > 2:` | of two cities with the same name the first is hit, whoever owns it | test_names: test_two_cities_with_the_same_name_are_asked_back |  |
 | 15 | resolver.py:167 | `for size in range(len(pieces), 1, -1)` → `for size in range(len(pieces), 2, -1)` | “Washington, D.C.” is taken for two targets, and D.C. is none, so the whole strike is refused | test_names: test_every_city_can_be_struck_by_the_name_that_the_report_gives |  |
 | 16 | resolver.py:168 | `\d+\.?\d*\)?(\s*[*\u00d7x]\s*\d+)?", ";"` → `\d+\.?\d*\)?", ";"` | “37.6,55.7*3”, three missiles at a position, is torn into two numbers that are no targets | test_names: test_positions_and_names_in_one_entry |  |
-| 17 | resolver.py:188 | `return Group([aim], aim.type, None, hits)` → `return Group([aim], aim.type)` | “c31*5” gets the usual two hits and not five | test_tools: test_a_session_of_tool_calls (golden text) | test_everybody_gets_as_many_hits_as_were_asked_for |
-| 18 | resolver.py:193 | `for enemy in board.state.enemies if (enemy.team, enemy.type) == (team, kind)]` → `for enemy in board.state.enemies if enemy.type == kind]` | “silos of t1” means the silos of everybody, also of those who are to be left alone | test_tools: test_a_session_of_tool_calls (golden text) | test_the_silos_of_one_team_are_not_those_of_another and 2 more |
-| 19 | resolver.py:191 | `sorted(board.state.cities, key=lambda city: -city.population)` → `sorted(board.state.cities, key=lambda city: city.population)` | a strike at a whole team begins with its smallest towns, and the missiles run out before the large cities | test_tools: test_a_session_of_tool_calls (golden text) | test_the_largest_cities_of_a_team_come_first |
+| 17 | resolver.py:188 | `return Group([aim], aim.type, None, hits)` → `return Group([aim], aim.type)` | “c31*5” gets the usual two hits and not five | test_tools: test_no_order_of_the_session_was_left_out | test_everybody_gets_as_many_hits_as_were_asked_for |
+| 18 | resolver.py:193 | `for enemy in board.state.enemies if (enemy.team, enemy.type) == (team, kind)]` → `for enemy in board.state.enemies if enemy.type == kind]` | “silos of t1” means the silos of everybody, also of those who are to be left alone | test_tools: test_no_order_of_the_session_was_left_out | test_the_silos_of_one_team_are_not_those_of_another and 2 more |
+| 19 | resolver.py:191 | `sorted(board.state.cities, key=lambda city: -city.population)` → `sorted(board.state.cities, key=lambda city: city.population)` | a strike at a whole team begins with its smallest towns, and the missiles run out before the large cities | test_tools: test_no_order_of_the_session_was_left_out | test_the_largest_cities_of_a_team_come_first |
 | 20 | resolver.py:194 | `if not aims: raise ToolFailure(f"You know of no {kind} of t{team}. Fighters and radar find them, and everybod…` → (nothing) | whoever strikes silos that nobody has found yet reads that enough missiles are on the way to them | **nobody** | test_silos_that_nobody_has_found_are_not_said_to_be_taken_care_of |
 | 21 | resolver.py:207 | `return Aim(-1 - round((lat + 90) * 100) * 40000 - round((lon + 180) * 100), None,` → `return Aim(-1, None,` | of several positions in one strike only the last is fired at | **nobody** | test_several_positions_in_one_strike_are_all_fired_at |
 | 22 | resolver.py:215 | `if surely and text in (team.name.lower()` → `if text in (team.name.lower()` | “Russia”, or the name of a player, without a word about cities is taken for the order to hit all of them | **nobody** | test_the_name_of_a_player_or_of_a_land_alone_is_no_order_to_hit_all_of_it and 1 more |
 | 23 | resolver.py:215 | `*(land.replace("_", " ") for land in team.territories)` → `*team.territories` | “silos of North America” is refused, as if nobody held it | **nobody** | test_a_team_is_known_by_its_land_as_the_briefing_calls_it |
 | 24 | resolver.py:240 | `for city in self.board.state.cities], exact)` → `for city in self.board.state.cities])` | “Beijing, China” becomes two places, and every second silo goes to the middle of the country | test_names: test_every_city_is_found_by_name_and_by_short_name |  |
 | 25 | resolver.py:251 | `re.split(r";" if ";" in text else r",\|\band\b", text)` → `re.split(r"[;,]\|\band\b", text)` | “Paris; 9.1,48.2” is torn into three places, two of which are single numbers | test_names: test_one_order_may_name_several_places |  |
-| 26 | resolver.py:255 | `if len(names) > 1 and not re.fullmatch(r"[\s\d.,()-]+", text):` → `if len(names) > 1:` | the position “9,48” is taken for the places of our units 9 and 48 | test_tools: test_a_session_of_tool_calls (golden text) | test_two_numbers_are_one_position_whatever_units_have_these_numbers |
+| 26 | resolver.py:255 | `if len(names) > 1 and not re.fullmatch(r"[\s\d.,()-]+", text):` → `if len(names) > 1:` | the position “9,48” is taken for the places of our units 9 and 48 | test_tools: test_no_order_of_the_session_was_left_out | test_two_numbers_are_one_position_whatever_units_have_these_numbers |
 | 27 | resolver.py:263 | `\s*towards?\s+(.+)` → `\s*towards\s+(.+)` | “toward Moscow”, as Americans write it, is no place | **nobody** | test_toward_a_place_is_towards_it |
 | 28 | resolver.py:265 | `return Wish(name, lon, lat, bool(towards), not towards and self._position(text) is not None)` → `return Wish(name, lon, lat, bool(towards))` | a position in numbers is not taken at its word: fleets that shall meet there are kept apart | test_tools_places: test_a_fleet_starts_beside_another_if_the_place_is_given_in_numbers |  |
 | 29 | resolver.py:270 | `if reference and reference[0] in ("", "t") and reference[1] in teams:` → `if reference and reference[0] in ("", "t"):` | a ceasefire with a team that does not exist ends with a traceback | test_names: test_no_team_at_all |  |
