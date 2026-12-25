@@ -191,6 +191,22 @@ def test_leaving_ends_the_watch(server: Serve, sit: Callable[..., Cockpit]) -> N
     assert len(game.asked("leave")) == 1 and cockpit._watch is None
 
 
+def test_a_match_that_is_not_ours_to_leave_is_looked_after_as_before(server: Serve, sit: Callable[..., Cockpit]) -> None:
+    """The person at the window of the game opened it (launcher.py). The model is told so, and its reflexes stay."""
+    game = obliging(server("match", "defcon3_scouting"))
+    cockpit = sit(game, interval=0.01)
+    cockpit.watch()
+
+    def refuse() -> None:
+        raise launcher.InUse("This match is theirs to leave.")
+
+    cockpit.client.leave = refuse                                       # type: ignore[method-assign]
+    with pytest.raises(launcher.InUse, match="theirs to leave"):
+        {tool.name: tool for tool in all_tools(cockpit)}["leave_match"].call({})
+    assert cockpit._watch is not None and cockpit._watch.is_alive() and cockpit.mode == "reflexes"
+    cockpit.stop_watch()
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # The tools of the MCP server
 
@@ -244,7 +260,7 @@ def test_the_loop_in_which_a_model_plays(match_tools: Any, short_waits: None, mo
     first = wait().text
     assert first.startswith("The match has begun.\n\nBRIEFING") and "SITUATION at 00:13:" in first
     second = wait().text
-    assert second.startswith("Nothing that needs you has happened in 0 game seconds. The match goes on: call wait() again.\n\nOnly what changed.")
+    assert second.startswith("0 game seconds have passed. That is as long as one wait can take, so call wait() again.\n\nOnly what changed.")
     urgent(here.game)                                   # While the model thinks
     monkeypatch.setattr(mcp_server, "LONGEST_WAIT", 30.0)
     began = time.monotonic()
@@ -332,9 +348,9 @@ def test_speeds_against_the_computer(match_tools: Any) -> None:
 
 
 def test_matches_on_the_local_network(match_tools: Any) -> None:
-    games = [{"name": "Bo's match", "host": "192.168.1.5", "port": 5010, "teams": 2, "max_teams": 4, "password": True, "in_progress": False, "version": "1.6"}]
+    games = [{"name": "Guest's match", "host": "192.168.1.5", "port": 5010, "teams": 2, "max_teams": 4, "password": True, "in_progress": False, "version": "1.6"}]
     here = match_tools("lobby", "idle", find_games={"games": games})
-    assert '"Bo\'s match" at 192.168.1.5:5010, 2 of 4 players, in the lobby, with password' in here.by_name["join_match"].call({}).text
+    assert '"Guest\'s match" at 192.168.1.5:5010, 2 of 4 players, in the lobby, with password' in here.by_name["join_match"].call({}).text
     assert "No match answers" in match_tools("lobby", "idle", find_games={"games": []}).by_name["join_match"].call({}).text
 
 
@@ -376,7 +392,7 @@ def test_a_refusal_through_the_protocol(match_tools: Any, ask_mcp: Any) -> None:
 def test_a_picture_through_the_protocol(match_tools: Any, ask_mcp: Any) -> None:
     here = match_tools("pictures", "seeing")
     here.cockpit.toolbox.eyes = Eyes(here.cockpit.board, *PICTURE)
-    result = ask_mcp(here, lambda client: client.call_tool("look", {}))
+    result = ask_mcp(here, lambda client: client.call_tool("look", {"zoom": 1}))
     words, picture = result.content
     assert words.text.startswith("Picture at") and picture.mime_type == "image/png"
     assert base64.b64decode(picture.data).startswith(b"\x89PNG")
@@ -451,7 +467,8 @@ def test_what_can_be_read_and_what_can_be_asked(match_tools: Any, ask_mcp: Any) 
 
     texts = ask_mcp(here, read)
     assert texts["defcon://rules"] == guide.rules() and texts["defcon://strategy"] == guide.strategy()
-    assert "SITUATION at 00:13:" in texts["defcon://situation"]
+    assert "SITUATION at 00:13:" in texts["defcon://situation"] and texts["defcon://situation"].startswith("BRIEFING")
+    assert here.cockpit.toolbox.situation().text.count("ENEMIES YOU KNOW OF") == 1, "a person has read the report, and not the model, so it still gets everything"
     tools = ask_mcp(here, lambda client: client.list_tools()).tools
     assert [tool.name for tool in tools] == [tool.name for tool in all_tools(here.cockpit)]
 

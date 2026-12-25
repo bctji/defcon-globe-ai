@@ -353,17 +353,17 @@ class Reporter:
         if radars:
             add("radars", f"radars: {names('u', (radar.id for radar in radars))}")
         for base in board.units("airbase"):
-            add(f"airbase {ref('u', base.id)}", self._carrier_text(base) + f" at {region_name(base.lon, base.lat)}", f"{base.fighters} {base.bombers} {base.nukes} {base.state} {base.queue > 0}")
+            add(f"airbase {ref('u', base.id)}", self._carrier_text(base) + f" at {region_name(base.lon, base.lat, base.type)}", f"{base.fighters} {base.bombers} {base.nukes} {base.state} {base.queue > 0}")
         for fleet in board.state.fleets:
             ships = [unit for unit in (board.unit(id) for id in fleet.units) if unit]
             kinds = Counter(ship.type for ship in ships)
             subs = [ship for ship in ships if ship.type == "sub"]
             carriers = [ship for ship in ships if ship.type == "carrier"]
-            text = f"{ref('f', fleet.id)} {', '.join(f'{number} {type}' for type, number in kinds.items())} at {describe(fleet.lon, fleet.lat)}"
-            gist = f"{sorted(fleet.units)} {fleet.moving} {region_name(fleet.lon, fleet.lat)}"
+            text = f"{ref('f', fleet.id)} {', '.join(f'{number} {type}' for type, number in kinds.items())} at {describe(fleet.lon, fleet.lat, 'fleet')}"
+            gist = f"{sorted(fleet.units)} {fleet.moving} {region_name(fleet.lon, fleet.lat, 'fleet')}"
             if fleet.moving and fleet.target:
-                text += f", sailing to {describe(fleet.target['lon'], fleet.target['lat'])}, {seconds(fleet.eta)}"
-                gist += describe(fleet.target["lon"], fleet.target["lat"])
+                text += f", sailing to {describe(fleet.target['lon'], fleet.target['lat'], 'fleet')}, {seconds(fleet.eta)}"
+                gist += describe(fleet.target["lon"], fleet.target["lat"], "fleet")
             if subs:
                 stocks = [board.magazine(sub) for sub in subs]
                 stock = Magazine(sum(stock.launch for stock in stocks), sum(stock.extra for stock in stocks))
@@ -400,11 +400,11 @@ class Reporter:
             groups[enemy.team, enemy.type].append(enemy)
         for (team, type), group in sorted(groups.items()):
             if type in ("silo", "radar", "airbase"):
-                entries = [f"{ref('e', enemy.id)} {region_name(enemy.lon, enemy.lat)}" + (f" {enemy.state}" if type == "silo" and enemy.state else "") for enemy in group]
+                entries = [f"{ref('e', enemy.id)} {region_name(enemy.lon, enemy.lat, type)}" + (f" {enemy.state}" if type == "silo" and enemy.state else "") for enemy in group]
                 gist = ";".join(sorted(f"{enemy.id} {enemy.state if type == 'silo' else ''}" for enemy in group))
             else:
-                entries = [f"{ref('e', enemy.id)} {describe(enemy.lon, enemy.lat)}" + ("" if enemy.visible else f", seen {enemy.seen_ago:.0f} s ago") for enemy in group]
-                gist = ";".join(sorted(f"{enemy.id} {region_name(enemy.lon, enemy.lat)} {enemy.visible}" for enemy in group))
+                entries = [f"{ref('e', enemy.id)} {describe(enemy.lon, enemy.lat, type)}" + ("" if enemy.visible else f", seen {enemy.seen_ago:.0f} s ago") for enemy in group]
+                gist = ";".join(sorted(f"{enemy.id} {region_name(enemy.lon, enemy.lat, type)} {enemy.visible}" for enemy in group))
             section.add(f"{section.title}:t{team} {type}", f"  t{team} {type}: {', '.join(entries)}", gist)
         return section
 
@@ -433,7 +433,7 @@ class Reporter:
         allowed = {team.id for team in board.enemies()}
         for option in [option for option in options if option.team in allowed][:SHOWN_TARGETS]:
             nearest = min(geo.distance(shooter.lon, shooter.lat, option.lon, option.lat) for shooter in shooters)
-            what = f"{option.name or ''} {millions(option.population or 0)}" if option.type == "city" else f"{option.type} at {region_name(option.lon, option.lat)}"
+            what = f"{option.name or ''} {millions(option.population or 0)}" if option.type == "city" else f"{option.type} at {region_name(option.lon, option.lat, option.type)}"
             coming = f", {option.incoming} on the way" if option.incoming else ""
             section.add(f"{section.title}:{ref('e', option.id)}", f"  {ref('e', option.id)} {what} of t{option.team}, {geo.nuke_time(nearest):.0f} s{coming}",
                         f"{round((option.population or 0) / 5e5)} {option.incoming}")
@@ -641,7 +641,7 @@ def _has_place(data: dict[str, Any]) -> bool:
 
 
 def _at(event: Event, word: str) -> str:
-    return f" {word} {describe(event.data['lon'], event.data['lat'])}" if _has_place(event.data) else ""
+    return f" {word} {describe(event.data['lon'], event.data['lat'], event.data.get('type'))}" if _has_place(event.data) else ""
 
 
 def _apart(one: dict[str, Any], other: dict[str, Any]) -> float:

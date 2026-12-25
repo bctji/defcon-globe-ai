@@ -25,6 +25,8 @@ from .worldmap import is_land
 SIZE = (2560, 1440)
 PROOF = (320, 180)                      # Of the tiny pictures that decide where the camera stands
 SCENES = 18
+STRIP = (1280, 720)                     # Of the pictures of the steady series
+SERIES = 240                            # So many at most
 FIGHTS = 2
 STILL = 0.001                           # Speed of the match while the camera looks at it
 UNFOLD = 4.0                            # Seconds of film until the cloud of a hit has unfolded, although the match stands still. Two seconds later it fades
@@ -361,5 +363,26 @@ def develop(recording: Path, scenes: Sequence[Scene], folder: Path, work: Path, 
                 shutil.move(str(picture), file)
                 prints.append(Print(scene, take, file))
         return sorted(prints, key=lambda entry: entry.scene.tick)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def series(chronicle: Chronicle, folder: Path, work: Path, sky: str | None = None, style: str | None = None, every: float = 120.0,
+           say: Callable[[str], None] = lambda text: None) -> list[tuple[float, Path, Take]]:
+    """The same view of the world every two minutes of the match, for an album that nobody has taken pictures for while it ran."""
+    recording = chronicle.war.recording
+    times = [step * every for step in range(int(recording.game_time // every) + 1)][:SERIES]
+    seen = [(deed.lon, deed.lat) for deed in chronicle.war.of("launch", "hit")]
+    lon, lat = face(seen or [(10.0, 40.0)])
+    takes = [_look("planet", f"tick {chronicle.clock.tick(when)}", lon=lon, lat=lat, distance=2.7) for when in times]
+    say(f"Taking the steady series: {plural(len(takes), 'picture')} of the same view.")
+    studio = cinema.studio(launcher.home() / "studio-film", sky, style, living=False, settings={"RecordMatches": 0})
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        files = []
+        for number, picture in enumerate(cinema.film(recording.file, takes, work / "series", STRIP, studio), 1):
+            files.append(folder / f"{number:04}.png")
+            shutil.move(str(picture), files[-1])
+        return list(zip(times, files, takes))
     finally:
         shutil.rmtree(work, ignore_errors=True)

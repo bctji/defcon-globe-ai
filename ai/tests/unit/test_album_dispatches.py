@@ -188,6 +188,13 @@ def test_what_a_model_was_shown_and_what_it_answered() -> None:
     assert [voice.kind for voice in dispatches.conversation(dispatches.voices(LOG), [first])] == ["consult", "order", "strike"], "those of others are"
 
 
+def test_a_model_that_was_gone() -> None:
+    """Its server had been killed in the middle of the match. What the rules did then is not the model's doing."""
+    gone = {"t": 700.0, "time": 1700.0, "kind": "switch", "to": "autopilot", "why": "127.0.0.1 cannot be reached. The autopilot plays, the model is asked again in 20 s."}
+    first, second = dispatches.consultations([JOURNAL[3], gone, {**JOURNAL[3], "time": 2000.0}, {**JOURNAL[4], "time": 2100.0}])
+    assert first.text == "No answer. The model could not be reached, and the rules went on by themselves." and second.text == "We must fire first."
+
+
 @pytest.mark.parametrize("text, said", [("We wait.", "We wait."), ('{"why": 5}', "5"), ("{broken", "{broken"), ("[1, 2]", "[1, 2]"), ("", "No answer.")])
 def test_answers_that_are_no_answers(text: str, said: str) -> None:
     assert dispatches.consultations([JOURNAL[1], {"t": 9, "time": 0, "kind": "reply", "text": text}])[0].text == said

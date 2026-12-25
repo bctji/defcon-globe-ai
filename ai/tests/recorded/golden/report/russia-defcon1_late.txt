@@ -56,7 +56,7 @@ ENEMIES YOU KNOW OF
   t1 bomber: e695 Central Pacific 21N 150W, e670 Arctic Ocean 85N 56E, e661 Greenland 78N 40W
   t1 fighter: e699 US Rockies 46N 105W, seen 42 s ago, e836 Arctic Canada 76N 89W, e693 Chukotka 69N 169E, e828 Arctic Canada 77N 82W, e701 Northeast Atlantic 48N 26W
   t1 radar: e12 Alaska, e14 Arctic Canada, e23 US Northwest, e25 British Columbia, e31 Yukon
-  t1 silo: e35 US Rockies launch, e41 Ontario launch, e47 Gulf of Mexico launch, e53 US South launch, e55 US Northwest defend
+  t1 silo: e35 US Rockies launch, e41 Ontario launch, e47 US South launch, e53 US South launch, e55 US Northwest defend
   t2 battleship: e88 Waters off Portugal 42N 19W, e89 Mid-Atlantic 37N 22W, seen 30 s ago, e90 Waters off Portugal 37N 17W
   t2 bomber: e328 Germany 51N 15E, e529 Belarus 55N 28E, e567 Egypt 26N 25E, e295 Norway 59N 10E, e583 Poland 50N 23E, e586 Sudan 11N 25E, e301 Turkey 39N 38E, e497 Turkey 38N 30E, e300 Iraq 34N 40E, e843 Northeast Atlantic 44N 13W, e394 Moscow region 52N 38E, e416 Iraq 31N 47E, e423 Pakistan 33N 72E, e424 Iraq 33N 45E, e453 Volga 53N 45E, e574 North Sea 54N 11E, e502 Arabia 22N 45E, e740 North Sea 59N 1W, e790 Northeast Atlantic 53N 11W, e741 Germany 51N 9E, e704 Western Mediterranean 39N 13E
   t2 carrier: e91 Northeast Atlantic 40N 22W, e92 Waters off Portugal 40N 16W

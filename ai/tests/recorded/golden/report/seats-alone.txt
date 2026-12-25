@@ -19,7 +19,7 @@ YOUR FORCES
   radars: u34 u35 u36 u37 u38 u39 u40
   u50 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Poland
   u51 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Southern Russia
-  u52 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Western Mediterranean
+  u52 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Spain
   u53 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Sweden
   f0 4 sub at Greenland Sea 73N 10E; subs u81 u82 u83 u84: 40 missiles and 40 MIRVs, passive
   f1 4 sub at Norwegian Sea 66N 2W; subs u85 u86 u87 u88: 40 missiles and 40 MIRVs, passive
@@ -30,17 +30,17 @@ YOUR FORCES
   f6 2 battleship, 2 carrier at Mid-Atlantic 43N 35W; carriers u166 0 fighters 2 bombers 6 nukes, set to bombers, u168 0 fighters 2 bombers 6 nukes, set to bombers
   fighters in the air: u335 over Mid-Atlantic, fuel 35; u366 over Mid-Atlantic, fuel 37; u226 over Mid-Atlantic, fuel 27; u231 over Mid-Atlantic, fuel 27; u233 over Northeast Atlantic, fuel 27; u235 over Mid-Atlantic, fuel 27; u352 over Waters off Portugal, fuel 35; u261 over Mid-Atlantic, fuel 29 and 33 more
 ENEMIES YOU KNOW OF
-  t1 airbase: e42 Chad, e43 Eastern Mediterranean, e44 Congo, e45 Algeria
+  t1 airbase: e42 Chad, e43 Libya, e44 Congo, e45 Algeria
   t1 battleship: e100 Waters off Portugal 36N 19W, e101 Mid-Atlantic 30N 19W, e102 Mid-Atlantic 31N 16W, e109 Mid-Atlantic 40N 28W
   t1 fighter: e331 Mid-Atlantic 33N 25W, e286 Mid-Atlantic 33N 34W, e249 Northeast Atlantic 43N 23W, e251 Mid-Atlantic 40N 35W, e252 Waters off Portugal 39N 16W, e254 Northeast Atlantic 48N 18W, e356 Mid-Atlantic 31N 26W, e357 Northeast Atlantic 44N 27W
-  t1 radar: e20 Sudan, e21 Congo, e22 Western Indian Ocean, e23 Algeria, e24 Namibia, e25 Gulf of Guinea, e26 Madagascar
+  t1 radar: e20 Sudan, e21 Congo, e22 Somalia, e23 Algeria, e24 Namibia, e25 Ivory Coast, e26 Madagascar
   t1 silo: e1 Congo defend, e2 Chad defend, e3 Nigeria defend, e4 Congo defend, e5 Egypt defend, e6 Zimbabwe defend
   t2 airbase: e46 Tibet, e47 Manchuria, e48 Pakistan, e49 Sichuan
-  t2 radar: e27 Xinjiang, e28 Sichuan, e29 Arabia, e30 Manchuria, e31 Southern India, e32 Southern Russia, e33 South China Sea
+  t2 radar: e27 Xinjiang, e28 Sichuan, e29 Arabia, e30 Manchuria, e31 Southern India, e32 Southern Russia, e33 Indochina
   t2 silo: e7 North China defend, e8 Central India defend, e9 Tibet defend, e10 Japan defend, e11 Bengal defend, e12 South China defend
   t3 airbase: e173 Kola, e174 Yakutia, e176 Yamal
   t3 battleship: e189 Arctic Ocean 82N 45E, e190 Barents Sea 76N 45E, e191 Barents Sea 78N 48E
-  t3 carrier: e192 Barents Sea 78N 42E, e193 Greenland 81N 48E, e194 Arctic Ocean 81N 42E
+  t3 carrier: e192 Barents Sea 78N 42E, e193 Arctic Ocean 81N 48E, e194 Arctic Ocean 81N 42E
   t3 fighter: e328 Finland 67N 24E, e316 Norwegian Sea 69N 13E, e353 Norwegian Sea 70N 15E, e246 Sweden 62N 14E, e247 Northwest Russia 63N 38E, e248 Norwegian Sea 66N 1W, e315 Kola 67N 35E, e314 Kola 63N 41E, e282 Sweden 64N 14E, e283 Norwegian Sea 69N 1E, e284 Norwegian Sea 68N 3E, e329 Barents Sea 69N 41E, e330 Greenland Sea 74N 8W, e354 Greenland Sea 75N 6E, e355 Greenland Sea 73N 12E
   t3 radar: e19 Northwest Russia, e41 Central Siberia, e59 Taymyr, e93 Baikal, e105 Central Siberia
   t3 silo: e125 Moscow region defend, e149 West Siberia defend, e169 West Siberia defend, e170 Volga defend, e171 Volga defend, e172 Central Siberia defend

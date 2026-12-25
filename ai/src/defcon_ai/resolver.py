@@ -11,7 +11,8 @@ from typing import Iterator, Sequence
 from . import geo
 from .board import Board, city_ref, parse_ref, ref
 from .models import AIRCRAFT, SHIPS, City, Enemy, Fleet, Unit
-from .places import SEAS, Region, find_place
+from .places import SEAS, TERRITORIES, Region, find_place, parse_position
+from .worldmap import VIEWS
 from .tooling import ToolFailure
 
 _WORDS = {"submarine": "sub", "plane": "aircraft", "jet": "fighter", "base": "airbase", "ship": "ships", "warship": "battleship"}
@@ -27,7 +28,7 @@ _HITS = re.compile(r"(.+?)(?:\s*[*\u00d7]\s*|\s+x\s*|(?<=\d)x)(\d+)")           
 class Aim:
     """Something to shoot at or to go to."""
 
-    id: int | None
+    id: int | None                  # Below zero for a bare position that has to be told from others
     team: int | None
     type: str
     lon: float
@@ -36,7 +37,7 @@ class Aim:
 
     def params(self) -> dict[str, object]:
         """How the agent API wants to hear it."""
-        return {"target": self.id} if self.id is not None else {"lon": self.lon, "lat": self.lat}
+        return {"target": self.id} if self.id is not None and self.id >= 0 else {"lon": self.lon, "lat": self.lat}
 
 
 @dataclass(frozen=True)
@@ -51,12 +52,13 @@ class Group:
 
 @dataclass(frozen=True)
 class Wish:
-    """Where somebody would like to have something. `towards`: as near to it as the game allows, however far that is."""
+    """Where somebody would like to have something. `towards`: as near to it as the game allows, however far that is. `exact`: it was given in numbers, and is meant so."""
 
     label: str
     lon: float
     lat: float
     towards: bool = False
+    exact: bool = False
 
 
 class Resolver:
@@ -152,7 +154,7 @@ class Resolver:
         return Aim(city.id, city.team, "city", city.lon, city.lat, f"{city_ref(city.id)} {city.name}")
 
     def targets(self, text: str) -> list[Group]:
-        """Everything that one entry of a list of targets names: "c31", "Moscow*3", "t1" for the cities of a team, "silos of t1", or several of these with commas."""
+        """Everything that one entry of a list of targets names: "c31", "Moscow*3", "t1" for the cities of a team, "silos of t1", "37.6,55.7", or several of these with commas."""
         return [self._group(name) for name in self._apart(text)]
 
     def _apart(self, text: str) -> list[str]:
@@ -163,6 +165,8 @@ class Resolver:
             pieces = [piece.strip() for piece in part.split(",")]
             while pieces:
                 size = next((size for size in range(len(pieces), 1, -1) if _HITS.sub(r"\1", ", ".join(pieces[:size]).lower()) in known), 1)
+                if size == 1 and re.fullmatch(r"\(?-?\d+\.?\d*;-?\d+\.?\d*\)?(\s*[*\u00d7x]\s*\d+)?", ";".join(pieces[:2])):       # "37.6,55.7*3" is a position
+                    size = 2
                 names.append(", ".join(pieces[:size]))
                 del pieces[:size]
         return [name for name in names if name]
@@ -172,6 +176,8 @@ class Resolver:
         match = _HITS.fullmatch(text)
         if match:
             text, hits = match[1], max(1, min(10, int(match[2])))
+        if position := self._position(text):
+            return Group([position], "place", None, hits)
         match = _OF_A_TEAM.fullmatch(text.strip().lower())
         said = (match[1] or match[3]) if match else None
         team = self._team(match[2], bool(said)) if match else None
@@ -188,6 +194,17 @@ class Resolver:
         if not aims:
             raise ToolFailure(f"You know of no {kind} of t{team}. Fighters and radar find them, and everybody sees a silo that launches.")
         return Group(aims, kind, team, hits)
+
+    def _position(self, text: str) -> Aim | None:
+        """A target that is only a place on the map, given in numbers."""
+        try:
+            position = parse_position(text)
+        except ValueError as error:
+            raise ToolFailure(str(error)) from None
+        if position is None:
+            return None
+        lon, lat = position                         # The same place gets the same number
+        return Aim(-1 - round((lat + 90) * 100) * 40000 - round((lon + 180) * 100), None, "place", lon, lat, geo.format_position(lon, lat))
 
     def _team(self, text: str, surely: bool) -> int | None:
         """The team that is meant, by its short name, its name or its land. None if it can be something else, too, or nothing. `surely`: a team has to be meant."""
@@ -215,10 +232,15 @@ class Resolver:
             if theirs:
                 return f"the middle of {text}", *geo.middle(theirs)
             raise ToolFailure(f"I do not know where {text} is.")
+        land = re.sub(r"[\s_-]+", "_", text.strip().lower()).replace("southern_asia", "south_asia")
+        if land in TERRITORIES:
+            west, south, east, north = VIEWS[land]
+            return f"the middle of {land.replace('_', ' ').title()}", geo.wrap_lon((west + east) / 2), (south + north) / 2
         try:
             return find_place(text, [(city.name, city.lon, city.lat) for city in self.board.state.cities], exact)
         except ValueError as error:
-            raise ToolFailure(str(error)) from None
+            hint = "" if "longitude" in str(error).lower() else ' Or give its position as "longitude,latitude".'
+            raise ToolFailure(str(error) + hint) from None
 
     def places(self, text: str) -> list[tuple[float, float]]:
         """Positions of one place, or of several as models like to write them: "c16, c15, c14" or "Norwegian Sea; 9.1,48.2"."""
@@ -240,7 +262,7 @@ class Resolver:
     def _wish(self, text: str, exact: bool = False) -> Wish:
         towards = re.fullmatch(r"\s*towards?\s+(.+)", text, re.IGNORECASE)
         name, lon, lat = self.place(towards[1] if towards else text, exact)
-        return Wish(name, lon, lat, bool(towards))
+        return Wish(name, lon, lat, bool(towards), not towards and self._position(text) is not None)
 
     def team(self, text: str) -> int:
         reference = parse_ref(text)
@@ -260,9 +282,9 @@ def seas_near(lon: float, lat: float, count: int = 3) -> str:
     return ", ".join(sea.name for sea in by_distance(lon, lat)[:count])
 
 
-def by_distance(lon: float, lat: float) -> list[Region]:
-    """The seas that a fleet can sail to, the nearest first."""
-    return sorted(SEAS, key=lambda region: geo.distance(lon, lat, region.lon, region.lat))
+def by_distance(lon: float, lat: float, seas: Sequence[Region] = SEAS) -> list[Region]:
+    """The seas that a fleet can sail to, or others, the nearest first."""
+    return sorted(seas, key=lambda region: geo.distance(lon, lat, region.lon, region.lat))
 
 
 def around(lon: float, lat: float, reach: float) -> Iterator[tuple[float, float, float]]:

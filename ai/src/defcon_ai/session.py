@@ -62,7 +62,11 @@ def host(client: GameClient, name: str | None = None, password: str | None = Non
     if client.status().phase == "finished":
         client.leave()
         client.wait_for_phase("idle")
-    port = client.host_game(name, password, max_teams or room_for(computer_players, options), options)
+    patience, client.timeout = client.timeout, max(client.timeout, 45.0)        # On a computer that has much to do it takes a while, and a match opens that nobody waits for any more
+    try:
+        port = client.host_game(name, password, max_teams or room_for(computer_players, options), options)
+    finally:
+        client.timeout = patience
     try:
         client.wait_for_phase("lobby")
         if computer_players:

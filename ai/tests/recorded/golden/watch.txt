@@ -6,8 +6,8 @@
 00:00:07 placed silo at Germany
 00:00:07 placed silo at Italy
 00:00:21 placed radar at Morocco
-00:00:21 placed radar at Denmark Strait
-00:00:37 placed airbase at Western Mediterranean
+00:00:21 placed radar at Iceland
+00:00:37 placed airbase at Spain
 00:00:37 placed airbase at Baltic states
 00:00:53 placed sub at Waters off Portugal
 00:00:53 placed sub at Waters off Portugal
@@ -72,7 +72,7 @@
 00:21:59 destroyed: 1 battleship of t1
 00:22:21 destroyed: 1 bomber of t1
 00:22:45 destroyed: 1 bomber of t2
-00:24:35 YOU LOST radar u15 at Denmark Strait 64N 18W
+00:24:35 YOU LOST radar u15 at Iceland 64N 18W
 00:25:01 destroyed: 1 battleship of t2
 00:26:21 destroyed: 1 carrier of t1
 00:26:45 YOU LOST 1 fighter
@@ -127,7 +127,7 @@
 00:46:13 arrived id=651 type=bomber lon=3.24 lat=38.68 landed_on=26
 00:47:11 arrived id=685 type=bomber lon=-7.42 lat=68.07 landed_on=61
 00:47:41 destroyed: 1 missile of t2
-00:52:39 YOU LOST radar u19 at Western Mediterranean 38N 15E by t2
+00:52:39 YOU LOST radar u19 at Italy 38N 15E by t2
 00:52:47 YOU LOST airbase u29 at Southern Russia 48N 38E by t2
 00:52:57 YOU LOST radar u18 at Ireland 52N 7W by t2
 00:54:31 YOU LOST 1 bomber

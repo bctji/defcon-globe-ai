@@ -1,6 +1,6 @@
 ### no orders: {}
 defcon5_empty: no shot
-  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 North Sea 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub. Your fleets start in your own waters: Northeast Atlantic, Waters off Portugal, Mid-Atlantic, Norwegian Sea, Greenland Sea.
+  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 Norway 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
 defcon5_placed: no shot
 defcon4_sailing: no shot
 defcon3_scouting: no shot
@@ -11,7 +11,7 @@ defcon2_waiting: no shot
   Fighters to 13N 8W: 1 from u26 (27 degrees, 270 s, no fuel to come back).
 defcon1_begins: 1 x airbase bombers at t2, 2 x carrier bombers at t1, 1 x carrier bombers at t2, 25 x sub mirv at t1, 26 x sub mirv at t2
   Fighters to 16N 33E: 1 from u29 (32 degrees, 322 s, no fuel to come back).
-  51 missiles (mirv) ordered from 11 subs at 20 targets, 59 left. 4 missiles ordered from u83, u68, u26, u84: c1 New York 1 (first in 432 s), c50 Accra 1 (first in 446 s), c51 Bamako 1 (first in 478 s), c4 Houston 1 (first in 900 s). 6 of 6 silos defend. Left to fire: 110 missiles and 110 MIRVs on submarines, 120 missiles and 60 doomsday missiles in silos.
+  51 missiles (mirv) ordered from 11 subs at 20 targets, 59 left. 4 missiles ordered from u83, u68, u26, u84: c1 New York 1 (first in 432 s), c50 Accra 1 (first in 446 s), c51 Bamako 1 (first in 478 s), c4 Houston 1 (first in 900 s). u27, u28, u29, u59, u60, u61 have nothing to do: the others bring all that you asked for sooner. Ask for more hits, or for a number of `missiles` to let all fire. 6 of 6 silos defend. Left to fire: 110 missiles and 110 MIRVs on submarines, 120 missiles and 60 doomsday missiles in silos.
 defcon1_strike: 8 x sub launch at t1, 5 x sub launch at t2
   Fighters to 9N 39E: 1 from u29 (38 degrees, 385 s, no fuel to come back).
   13 missiles (launch) ordered from 6 subs at 9 targets, 87 left.
@@ -25,7 +25,7 @@ victory_timer: 25 x sub mirv at t1, 24 x sub mirv at t2
 finished: no shot
 ### wait, and then hit t2 only: {'release': 'when_attacked', 'spare': ['t1']}
 defcon5_empty: no shot
-  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 North Sea 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub. Your fleets start in your own waters: Northeast Atlantic, Waters off Portugal, Mid-Atlantic, Norwegian Sea, Greenland Sea.
+  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 Norway 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
 defcon5_placed: no shot
 defcon4_sailing: no shot
 defcon3_scouting: no shot
@@ -47,7 +47,7 @@ victory_timer: 24 x sub mirv at t2
 finished: no shot
 ### everything at once, cities first: {'silos': 'all_out', 'doomsday': 'at_once', 'mirv': 'never', 'aim': 'cities'}
 defcon5_empty: no shot
-  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 North Sea 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub. Your fleets start in your own waters: Northeast Atlantic, Waters off Portugal, Mid-Atlantic, Norwegian Sea, Greenland Sea.
+  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 Norway 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
 defcon5_placed: no shot
 defcon4_sailing: no shot
 defcon3_scouting: no shot
@@ -58,7 +58,7 @@ defcon2_waiting: no shot
   Fighters to 13N 8W: 1 from u26 (27 degrees, 270 s, no fuel to come back).
 defcon1_begins: 1 x airbase bombers at t2, 3 x carrier bombers at t1, 29 x silo doomsday at t1, 31 x silo doomsday at t2, 55 x sub launch at t1, 55 x sub launch at t2
   Fighters to 16N 33E: 1 from u29 (32 degrees, 322 s, no fuel to come back).
-  110 missiles (launch) ordered from 11 subs at 50 targets, 0 left. 60 missiles (doomsday) ordered from 6 silos at 50 targets, 0 left. 4 missiles ordered from u83, u84, u26: c9 Phoenix 1 (first in 997 s), c10 Boston 1 (first in 440 s), c74 Mbuji-Mayi 1 (first in 806 s), c11 Montreal 1 (first in 533 s). 0 of 6 silos defend. Left to fire: 0 missiles and 110 MIRVs on submarines, 120 missiles and 60 doomsday missiles in silos.
+  110 missiles (launch) ordered from 11 subs at 50 targets, 0 left. 60 missiles (doomsday) ordered from 6 silos at 50 targets, 0 left. 4 missiles ordered from u83, u84, u26: c9 Phoenix 1 (first in 997 s), c10 Boston 1 (first in 440 s), c74 Mbuji-Mayi 1 (first in 806 s), c11 Montreal 1 (first in 533 s). u27, u28, u29, u59, u60, u61, u68 have nothing to do: the others bring all that you asked for sooner. Ask for more hits, or for a number of `missiles` to let all fire. 0 of 6 silos defend. Left to fire: 0 missiles and 110 MIRVs on submarines, 120 missiles and 60 doomsday missiles in silos.
 defcon1_strike: 33 x silo launch at t1, 31 x silo launch at t2, 21 x sub launch at t1, 26 x sub launch at t2
   Fighters to 9N 39E: 1 from u29 (38 degrees, 385 s, no fuel to come back).
   47 missiles (launch) ordered from 11 subs at 31 targets, 53 left. 64 missiles (launch) ordered from 6 silos at 56 targets, 0 left.

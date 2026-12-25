@@ -25,7 +25,7 @@ ENEMIES YOU KNOW OF
   t1 airbase: e71 Labrador, e79 Arctic Canada, e87 Arctic Canada
   t1 bomber: e992 Northeast Atlantic 55N 14W, seen 16 s ago
   t1 fighter: e1029 Texas 29N 96W
-  t1 radar: e10 US Southwest, e12 Arctic Canada, e23 Hudson Bay, e25 Canadian Prairies
+  t1 radar: e10 US Southwest, e12 Arctic Canada, e23 Arctic Canada, e25 Canadian Prairies
   t1 silo: e35 California defend, e45 Texas defend, e55 US Northwest defend
   t2 airbase: e62 West Africa, e86 Somalia
   t2 bomber: e994 France 48N 0E, e1003 France 44N 2E, e1017 Gulf of Mexico 24N 85W, e1001 Alps 46N 9E

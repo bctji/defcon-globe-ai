@@ -106,6 +106,19 @@ def take_speeds(measured: Mapping[str, Any]) -> None:
 # Missiles
 
 
+def sailing_time(told: float, straight: float) -> tuple[float, str]:
+    """How long a voyage takes, and what to say of it. `told`: what the game says, which plans over a coarse net and is too much whenever the way is not straight. `straight`: the time for
+    the straight way. Of 22 voyages on the engine 19 took between 1.00 and 1.14 times the straight way, whatever the game had said, and that was up to twice as much; two in the high
+    Arctic took 1.4 and 1.6 times. (runs/tools/lab/m3_eta.jsonl of the development folder)"""
+    if told <= 1.1 * straight + 5:
+        return told, f"{told:.0f} s"
+    if told <= 2.2 * straight:
+        return 1.08 * straight, f"about {1.08 * straight:.0f} s"
+    if told <= 3.5 * straight:
+        return 1.5 * straight, f"about {1.5 * straight:.0f} s, as there is no straight way"
+    return told, f"up to {told:.0f} s, because it has to go a long way round"
+
+
 def nuke_time(arc: float) -> float:
     """Flight time of a missile in game seconds. It flies at speed/2 * (1 + f*f), where f is the part of the way done."""
     return arc / (NUKE_SPEED / 2) * math.atan(1.0)

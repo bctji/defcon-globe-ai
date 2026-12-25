@@ -27,12 +27,13 @@ class Game:
         self.landed: list[tuple[int, int]] = []
         self.moved: list[int] = []
         self.answer: dict[str, Any] = {"flight_time": 100.0}
+        self.enemies = [Enemy(id=9, type="carrier", team=1, lon=35.0, lat=0.0)]
 
     def status(self) -> Status:
         return Status(phase="playing", team=0, defcon=3, speed=self.speed, time=self.time)
 
     def state(self, *_: str) -> State:
-        return State(time=self.time, defcon=3, me=Me(team=0), units=list(self.units), cities=self.cities, teams=[Team(id=1, name="Red", population=5_000_000)], enemies=[Enemy(id=9, type="carrier", team=1, lon=35.0, lat=0.0)])
+        return State(time=self.time, defcon=3, me=Me(team=0), units=list(self.units), cities=self.cities, teams=[Team(id=1, name="Red", population=5_000_000)], enemies=list(self.enemies))
 
     def events(self, since: int = 0, limit: int = 100) -> tuple[list[Any], int]:
         return [], 0
@@ -243,3 +244,52 @@ def test_a_ship_goes_on_firing_and_says_so(seat: tuple[Toolbox, Game]) -> None:
     text = tools.order(["u30", "u31"], "attack", target="e9", count=5).text
     assert text == "u30, u31 attack e9 carrier, 20% to hit with each shot. They go on until it is sunk or out of sight. It is out of reach, so f2 sails there with all ships."
     assert len(game.attacks) == 2
+
+
+def test_a_word_for_all_does_not_call_those_who_are_far_away(seat: tuple[Toolbox, Game]) -> None:
+    """ "all bombers" at a submarine near the Azores took two over Chad and Siberia off their missions."""
+    tools, game = seat
+    game.units += [Unit(id=40, type="bomber", lon=30.0, lat=0.0, state="naval", fuel=90.0), Unit(id=41, type="bomber", lon=100.0, lat=0.0, state="naval", fuel=90.0)]
+    text = tools.order(["all bombers"], "attack", target="e9").text
+    assert [order["id"] for order in game.attacks] == [40] and "Left alone, because they are far from there: u41 (65 degrees). Name them if you mean them." in text
+    tools.order(["all bombers", "u41"], "move", to="35,0")
+    assert game.moved == [40, 41], "whoever is named goes"
+    game.units = [unit for unit in game.units if unit.id != 40]
+    game.attacks.clear()
+    tools.order(["all bombers"], "attack", target="e9")
+    assert [order["id"] for order in game.attacks] == [41], "if all are far away, they are meant"
+
+
+def test_aircraft_in_the_air_share_several_places(seat: tuple[Toolbox, Game]) -> None:
+    """The description of `to` promised it for all aircraft, and `move` answered that it knows no place called "Bogota; Brasilia; Lima"."""
+    tools, game = seat
+    game.units += [Unit(id=40, type="bomber", lon=9.0, lat=0.0, state="naval", fuel=90.0), Unit(id=41, type="bomber", lon=29.0, lat=0.0, state="naval", fuel=90.0)]
+    text = tools.order(["u40", "u41"], "move", to="City 30; City 10").text
+    assert text.startswith("u41 flies to City 30; u40 flies to City 10.") and game.moved == [41, 40]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Found by the test kit in a recorded session
+
+
+def test_a_fleet_attacks_one_target_with_all_its_ships(seat: tuple[Toolbox, Game]) -> None:
+    """Three targets were shared out ship by ship. The answer said that f1 sails to one and also to another, and ten fleets ended up at one spot, where four battleships went down at one blow."""
+    tools, game = seat
+    game.enemies = [Enemy(id=9, type="carrier", team=1, lon=35.0, lat=0.0), Enemy(id=8, type="battleship", team=1, lon=0.0, lat=-35.0)]
+    game.units += [Unit(id=30 + index, type="battleship", lon=30.0 if index < 3 else 0.0, lat=0.0 if index < 3 else -25.0, state="attack", fleet=1 if index < 3 else 2) for index in range(6)]
+    game.answer = {"odds": 20.0, "pursuing": True}
+    text = tools.order(["all battleships"], "attack", target="e9, e8").text
+    assert {(order["id"], order["target"]) for order in game.attacks} == {(30, 9), (31, 9), (32, 9), (33, 8), (34, 8), (35, 8)}
+    assert text.count("so f1 sails there") == text.count("so f2 sails there") == 1
+    game.attacks.clear()
+    assert "They will be close together, and one missile sinks every ship within two degrees." in tools.order(["all battleships"], "attack", target="e9").text
+
+
+def test_aircraft_land_at_the_nearest_of_the_bases_that_were_named(seat: tuple[Toolbox, Game]) -> None:
+    """`to="airbase"` sent a fighter that was over its own base to another one, 21 degrees away."""
+    tools, game = seat
+    fighters(game, (0.0, 38.0), (1.0, 3.0), landing=None)
+    tools.order(["all fighters"], "land", to="all airbases")
+    assert game.landed == [(100, 2), (101, 1)]
+    with pytest.raises(ToolFailure, match="all fighters is neither an airbase nor a carrier"):
+        tools.order(["u100"], "land", to="all fighters")

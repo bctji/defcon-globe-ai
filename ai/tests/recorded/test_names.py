@@ -98,7 +98,6 @@ def test_two_cities_with_the_same_name_are_asked_back(seat: Seat) -> None:
         here.tools.resolver.target(theirs.name)
 
 
-@defect("places.py:157", "a city that is not in this match becomes some other place if part of its name is known")
 def test_cities_of_other_matches_are_unknown_and_not_somewhere_else() -> None:
     """Models know the world by heart and name cities that this match does not have. Everybody of the six territories is asked for in a match with three of them."""
     here = [(city["name"], city["lon"], city["lat"]) for city in World.at("match", "defcon5_empty").result("state", sections=["cities"])["cities"]]
@@ -116,8 +115,6 @@ def test_cities_of_other_matches_are_unknown_and_not_somewhere_else() -> None:
     assert wrong == {}
 
 
-@defect("places.py:119-161", "five of the six territories are no places, and the others become some other place without a word: South America is South Africa, and Southern Asia, as the briefing "
-                             "calls it, is Southern Russia", raises=(AssertionError, PlaceNotFound))
 @pytest.mark.parametrize("name", ["North America", "South America", "Europe", "Russia", "South Asia", "Southern Asia", "Africa"])
 def test_a_territory_is_a_place(name: str) -> None:
     """ "Scouts to South America": the city that is nearest to it has to be one of that territory. Both are names that a model reads in our own texts."""
@@ -220,3 +217,26 @@ def test_the_seas_that_are_nearest(lon: float, lat: float, first: str) -> None:
     names = seas_near(lon, lat).split(", ")
     assert names[0] == first and len(names) == 3
     assert set(names) <= {sea.name for sea in SEAS}, "only seas that a fleet can go to"
+
+
+@pytest.mark.parametrize("text, wanted", [
+    ("37.6,55.7", [(37.6, 55.7, None)]), ("37.6, 55.7", [(37.6, 55.7, None)]), ("-70.5,-12*3", [(-70.5, -12.0, 3)]), ("48.2N 9.1E", [(9.1, 48.2, None)]),
+    ("37.6,55.7; 10,20", [(37.6, 55.7, None), (10.0, 20.0, None)])])
+def test_a_position_is_a_target(seat: Seat, text: str, wanted: list[tuple[float, float, int | None]]) -> None:
+    """For what somebody suspects somewhere, or saw there a while ago."""
+    groups = seat("match", "defcon1_begins").tools.resolver.targets(text)
+    assert [(aim.lon, aim.lat, group.hits) for group in groups for aim in group.aims] == wanted
+    assert all(aim.params() == {"lon": aim.lon, "lat": aim.lat} and aim.id < 0 for group in groups for aim in group.aims)
+
+
+def test_positions_and_names_in_one_entry(seat: Seat) -> None:
+    here = seat("match", "defcon1_begins")
+    enemy = max(here.board.enemy_cities(), key=lambda city: city.population)
+    aims = [aim for group in here.tools.resolver.targets(f"{city_ref(enemy.id)}, 37.6,55.7*2, {enemy.name}") for aim in group.aims]
+    assert [aim.id for aim in aims if aim.id >= 0] == [enemy.id, enemy.id] and [(aim.lon, aim.lat) for aim in aims if aim.id < 0] == [(37.6, 55.7)]
+
+
+def test_a_place_that_is_not_on_the_map_can_be_given_in_numbers(seat: Seat) -> None:
+    """The names that come to mind for "Winnipeg" are no help. Models know where it is."""
+    with pytest.raises(ToolFailure, match="longitude,latitude"):
+        seat("match", "defcon3_scouting").tools.resolver.place("Winnipeg")

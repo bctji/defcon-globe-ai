@@ -60,7 +60,7 @@ class Reflexes:
         """Looks at the board as it is and acts. Returns what it did, one sentence each."""
         if self.board.status.phase != "playing":
             return []
-        return [*self._defend(), *self._land(), *self._place_leftovers()]
+        return [*self._defend(), *self._land(), *self.toolbox.sail_on(), *self._place_leftovers()]
 
     def under_attack(self) -> bool:
         """Enemy missiles are in the air that are for us or may be, whether we see them or only their launch."""

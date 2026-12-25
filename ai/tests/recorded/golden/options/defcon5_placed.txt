@@ -1,35 +1,35 @@
 > options(unit='silo')
 u3 silo at Germany 48N 8E, state defend, ready, sees 10 degrees around
-  state launch: 20 left, reaches everywhere, first 35 s after switching, then every 30 s - NOT NOW: from DEFCON 1 on, in 1695 s
+  state launch: 20 left, reaches everywhere, first 35 s after switching, then every 30 s - NOT NOW: from DEFCON 1 on, in 1694 s
   state defend: reaches 30 degrees, first 340 s after switching, then every 60 s. Shoots at missiles and aircraft, one shot in four hits
-  state doomsday: 10 left, reaches everywhere, first 1 s after switching, then every 1 s. Extra missiles, the same as the others, but out within seconds - NOT NOW: from DEFCON 1 on, in 1695 s
+  state doomsday: 10 left, reaches everywhere, first 1 s after switching, then every 1 s. Extra missiles, the same as the others, but out within seconds - NOT NOW: from DEFCON 1 on, in 1694 s
 No targets in state defend.
 
 > options(unit='radar')
 u14 radar at Morocco 36N 5W, state scan, ready, sees 40 degrees around
 
 > options(unit='airbase')
-u26 airbase at Western Mediterranean 38N 1E, state fighters, ready, sees 15 degrees around
-  state fighters: 5 left, flies 45 degrees, half of that if it shall come back, first 18 s after switching, then every 20 s - NOT NOW: from DEFCON 3 on, in 615 s
-  state bombers: 5 left, flies 140 degrees, fires its missile from 25, first 120 s after switching, then every 120 s - NOT NOW: from DEFCON 3 on, in 615 s
+u26 airbase at Spain 38N 1E, state fighters, ready, sees 15 degrees around
+  state fighters: 5 left, flies 45 degrees, half of that if it shall come back, first 18 s after switching, then every 20 s - NOT NOW: from DEFCON 3 on, in 614 s
+  state bombers: 5 left, flies 140 degrees, fires its missile from 25, first 120 s after switching, then every 120 s - NOT NOW: from DEFCON 3 on, in 614 s
 No targets in state fighters.
 
 > options(unit='sub')
 u36 sub at Waters off Portugal 38N 19W, state passive, ready
-  state passive: reaches 5 degrees, first 240 s after switching, then every 20 s. Hidden - NOT NOW: from DEFCON 3 on, in 615 s
-  state active: reaches 8 degrees, first 20 s after switching, then every 15 s. Sonar: finds ships and submarines, and is found - NOT NOW: from DEFCON 3 on, in 615 s
-  state launch: 10 left, reaches everywhere, first 20 s after switching, then every 10 s - NOT NOW: from DEFCON 1 on, in 1695 s
-  state mirv: 10 left, reaches everywhere, first 10 s after switching, then every 10 s. Extra missiles, each splits half-way into 10 warheads for the cities around its target - NOT NOW: from DEFCON 1 on, in 1695 s
+  state passive: reaches 5 degrees, first 240 s after switching, then every 20 s. Hidden - NOT NOW: from DEFCON 3 on, in 614 s
+  state active: reaches 8 degrees, first 20 s after switching, then every 15 s. Sonar: finds ships and submarines, and is found - NOT NOW: from DEFCON 3 on, in 614 s
+  state launch: 10 left, reaches everywhere, first 20 s after switching, then every 10 s - NOT NOW: from DEFCON 1 on, in 1694 s
+  state mirv: 10 left, reaches everywhere, first 10 s after switching, then every 10 s. Extra missiles, each splits half-way into 10 warheads for the cities around its target - NOT NOW: from DEFCON 1 on, in 1694 s
 No targets in state passive.
 
 > options(unit='battleship')
 u56 battleship at Northeast Atlantic 58N 28W, state attack, ready, sees 10 degrees around
-  state attack: reaches 10 degrees, first 60 s after switching, then every 20 s - NOT NOW: from DEFCON 3 on
+  state attack: reaches 10 degrees, first 60 s after switching, then every 20 s - NOT NOW: from DEFCON 3 on, in 614 s
 No targets in state attack.
 
 > options(unit='carrier')
 u59 carrier at Northeast Atlantic 54N 31W, state fighters, ready, sees 15 degrees around
-  state fighters: 5 left, flies 45 degrees, half of that if it shall come back, first 10 s after switching, then every 20 s - NOT NOW: from DEFCON 3 on, in 615 s
-  state bombers: 2 left, flies 140 degrees, fires its missile from 25, first 120 s after switching, then every 120 s - NOT NOW: from DEFCON 3 on, in 615 s
-  state antisub: reaches 5 degrees, first 240 s after switching, then every 60 s. Depth charges - NOT NOW: from DEFCON 3 on, in 615 s
+  state fighters: 5 left, flies 45 degrees, half of that if it shall come back, first 10 s after switching, then every 20 s - NOT NOW: from DEFCON 3 on, in 614 s
+  state bombers: 2 left, flies 140 degrees, fires its missile from 25, first 120 s after switching, then every 120 s - NOT NOW: from DEFCON 3 on, in 614 s
+  state antisub: reaches 5 degrees, first 240 s after switching, then every 60 s. Depth charges - NOT NOW: from DEFCON 3 on, in 614 s
 No targets in state fighters.

@@ -65,13 +65,13 @@ def test_the_terminal_gets_the_short_version() -> None:
 
 def test_a_match_leaves_a_log_and_a_transcript(tmp_path: Path) -> None:
     echo = io.StringIO()
-    journal = Journal(tmp_path / "matches", "Claude / bo's match", echo=echo)
+    journal = Journal(tmp_path / "matches", "Claude / Guest's match", echo=echo)
     for record, _ in RECORDS:
         journal.write(**{("time_" if name == "time" else name): value for name, value in record.items()})
     journal.close()
     journal.close()
     assert journal.log_path is not None and journal.transcript_path is not None
-    assert journal.log_path.parent == tmp_path / "matches" and "Claude---bo-s-match" in journal.log_path.name
+    assert journal.log_path.parent == tmp_path / "matches" and "Claude---Guest-s-match" in journal.log_path.name
     records = list(read(journal.transcript_path))
     assert [record["kind"] for record in records] == [record["kind"] for record, _ in RECORDS]
     for wrote, (record, _) in zip(records, RECORDS):

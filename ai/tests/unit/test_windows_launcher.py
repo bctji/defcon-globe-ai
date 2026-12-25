@@ -58,8 +58,8 @@ def test_naming_the_game_is_enough_to_find_the_client_without_pictures(package: 
 @windows
 def test_its_files_are_where_windows_keeps_such_things(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DEFCON_AI_HOME", raising=False)
-    monkeypatch.setenv("LOCALAPPDATA", r"C:\Users\Bo M\u00fcller\AppData\Local")
-    assert launcher.home() == Path(r"C:\Users\Bo M\u00fcller\AppData\Local\defcon-ai")
+    monkeypatch.setenv("LOCALAPPDATA", r"C:\Users\Jo M\u00fcller\AppData\Local")
+    assert launcher.home() == Path(r"C:\Users\Jo M\u00fcller\AppData\Local\defcon-ai")
     monkeypatch.delenv("LOCALAPPDATA")
     assert launcher.home() == Path.home() / "AppData" / "Local" / "defcon-ai"
 

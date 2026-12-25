@@ -3,7 +3,7 @@
 The game keeps a recording of every match in its war archive: files that end in .dcrec, some kilobytes each, because it plays the match again from
 the orders in it. When the variable DEFCON_FILM names a film script, the game plays a recording, saves what its camera sees as PNG files, and ends:
 
-    replay "C:/Users/bo/AppData/Roaming/Defcon Globe/replays/2026-12-25_022712.dcrec"
+    replay "C:/Users/you/AppData/Roaming/Defcon Globe/replays/2026-12-25_022712.dcrec"
     output "C:/albums/prints"
     size 2560 1440
     fps 1

@@ -1,0 +1,27 @@
+# What goes into the folder evidence/ of the hand-back zip: paths below runs/, one per line, globs allowed. Small files only.
+review/REPORT.md
+contract/REPORT.md
+playtest1/REPORT.md
+playtest1/notes.md
+playtest2/REPORT.md
+playtest2/notes.md
+playtest3/REPORT.md
+playtest4/REPORT.md
+playtest5/REPORT.md
+playtest-round2/COMPARISON.md
+workflow/REVIEW2.md
+main/live_orders
+main/live_dead_hand
+tools/after
+qwen/commander-match/FACTS.txt
+qwen/commander-match/*-logbook.jsonl
+qwen/commander-match/*-Qwen.jsonl
+qwen/replays/2026-12-25_041943.dcrec
+qwen/perimeter/FACTS.txt
+qwen/perimeter/SPEED.txt
+qwen/perimeter/*-logbook.jsonl
+qwen/perimeter/*-Perimeter.jsonl
+qwen/perimeter/events-until-the-hand.json
+qwen/perimeter/replays/*.dcrec
+arena/TABLE*.md
+arena/REPORT.md

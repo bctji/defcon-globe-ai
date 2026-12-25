@@ -14,7 +14,7 @@ SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
 YOUR FORCES
   silos defending: u3 20, u4 20, u5 20, u6 20, u7 20, u8 20 missiles, and 10 doomsday missiles each
   radars: u14 u15 u16 u17 u18 u19 u20
-  u26 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Western Mediterranean
+  u26 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Spain
   u27 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Baltic states
   u28 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Britain
   u29 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Southern Russia

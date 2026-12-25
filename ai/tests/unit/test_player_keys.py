@@ -76,7 +76,6 @@ def test_what_does_not(text: str) -> None:
     assert not looks_like_a_key(text)
 
 
-@defect("keys.py:15", "any name of 40 letters, digits and hyphens passes for a key, also those of local models. `defcon-player --model` refuses them, and there is no way round it")
 @pytest.mark.parametrize("model", ["nous-hermes-2-mixtral-8x7b-dpo-awq-gptq-4bit", "deepseek-r1-distill-qwen-14b-japanese-q4_k_m", "mistral-small-24b-instruct-2501-abliterated-gguf"])
 def test_long_names_of_models_are_no_keys(model: str) -> None:
     assert not looks_like_a_key(model)

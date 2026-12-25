@@ -22,7 +22,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from .. import __version__, launcher, session
+from .. import __version__, doctor, launcher, session
 from ..cockpit import Cockpit
 from ..doctrine import Doctrine
 from ..errors import DefconError, NotReachable
@@ -144,7 +144,7 @@ def make_model(arguments: argparse.Namespace) -> tuple[Model | None, list[Secret
         try:
             from .claude import DEFAULT_MODEL, Claude
         except ImportError:
-            raise Misuse("Playing with Claude needs Anthropic's SDK: pip install 'defcon-ai[anthropic]'") from None
+            raise Misuse(f"Playing with Claude needs Anthropic's SDK. {doctor.how_to_install('anthropic')}") from None
         key = keys.ask("Anthropic API key") if arguments.ask_key else named
         if arguments.effort == "none":
             raise Misuse("Claude always thinks. The least is --effort low.")

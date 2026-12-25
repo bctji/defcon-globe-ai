@@ -19,7 +19,7 @@ YOUR FORCES
   radars: u34 u35 u36 u37 u38 u39 u40
   u50 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Poland
   u51 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Southern Russia
-  u52 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Western Mediterranean
+  u52 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Spain
   u53 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Sweden
   f0 4 sub at Greenland Sea 73N 10E; subs u81 u82 u83 u84: 40 missiles and 40 MIRVs, passive
   f1 4 sub at Norwegian Sea 66N 2W; subs u85 u86 u87 u88: 40 missiles and 40 MIRVs, passive

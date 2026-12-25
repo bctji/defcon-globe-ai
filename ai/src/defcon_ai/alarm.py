@@ -24,16 +24,34 @@ from .report import millions, quote, read_chat, seconds
 WORDS = {
     "defcon": "a new DEFCON level", "launch": "an enemy fires from a place that was quiet", "city_hit": "a city of yours is hit", "lost": "you lose a ship or a building",
     "chat": "somebody talks", "vote": "others propose something, or a vote ends", "alliance": "somebody becomes your ally or betrays you", "victory_timer": "the end is announced",
-    "finished": "the match is over", "sighted": "new on radar", "destroyed": "an enemy unit is destroyed", "arrived": "a fleet is where it was sent", "idle": "a unit has carried out its orders",
+    "finished": "the match is over", "sighted": "a ship or building is new on radar", "destroyed": "an enemy unit is destroyed", "arrived": "a fleet is where it was sent", "idle": "a unit has carried out its orders",
 }
 URGENT = ("defcon", "launch", "city_hit", "lost", "chat", "vote", "alliance", "victory_timer", "finished")      # What ends a wait if nobody says otherwise
 COMMANDER = ("launch", "city_hit", "chat", "vote", "alliance", "finished")      # The same for somebody who only commands
+AT_ONCE = ("dead_hand_counts", "before_defcon_1", "defcon_3", "start")          # Moments of doctrine.py that cannot wait. The others come as rarely as losses
 CAN_WAIT = ("launch", "city_hit", "lost")       # Of these there are many in a war. They end a wait only when the last report is a while ago
 GAP = 20.0                                      # Game seconds
 BREATH = 60.0                                   # The same for somebody who only commands
 QUIET = 600.0                                   # Game seconds after which a place that fires is news again
 SAME_PLACE = 5.0                                # Degrees. A fleet of submarines fires from different places every time
 HEAVY = 8e6                                     # People whose death is a heavy loss for a commander. The next one has to be twice as heavy, and so on
+
+
+def in_words(reasons: Iterable[tuple[str, str]]) -> str:
+    """What woke somebody, all together: "t1 Red launches missiles from Iran and North Atlantic; you lost carrier u33 to t1"."""
+    found: dict[str, list[str]] = {}
+    for word, why in reasons:
+        head, _, place = why.partition(" from ") if word == "launch" else (why, "", "")
+        known = found.setdefault(f"{word}:{head}" if place else word, [head] if place else [])
+        if (place or why) not in known:
+            known.append(place or why)
+    texts = []
+    for key, parts in found.items():
+        if key.startswith("launch:"):
+            texts.append(f"{parts[0]} from {' and '.join(parts[1:4])}{f' and {len(parts) - 4} more places' if len(parts) > 4 else ''}")
+        else:
+            texts.append(", ".join(parts[:3]) + (f" and {len(parts) - 3} more like that" if len(parts) > 3 else ""))
+    return "; ".join(texts)
 
 
 class Alarm:
@@ -44,21 +62,17 @@ class Alarm:
         self.strict = strict
         self._fired: list[tuple[int, float, float, float]] = []     # Team, place and time of launches that were news
         self._allies: set[int] = set()
-        self._dead = 0.0                        # Our people who died since we last spoke of it
-        self._heavy = HEAVY                     # How many it takes to speak of it again
+        self._dead = 0.0                        # Our people who died since the last report
+        self._heavy = HEAVY                     # How many it takes to speak of it
+
+    def reported(self) -> None:
+        """Somebody has just read how it stands."""
+        self._dead = 0.0
 
     def reasons(self, events: Iterable[Event], wanted: Collection[str] = URGENT) -> list[tuple[str, str]]:
-        """What of all this needs somebody: the word for it, and what it was. Read every event only once, because what was told is no news the second time."""
-        found: dict[str, list[str]] = {}
-        for event in events:
-            why = self._why(event)
-            if why and event.event in wanted and why not in found.setdefault(event.event, []):
-                found[event.event].append(why)
-        return [(word, self._together(whys)) for word, whys in found.items() if whys]
-
-    @staticmethod
-    def _together(whys: list[str]) -> str:
-        return ", ".join(whys[:3]) + (f" and {len(whys) - 3} more like that" if len(whys) > 3 else "")
+        """What of all this needs somebody: for each event the word for it, and what it was. Read every event only once, because what was told is no news the second time."""
+        found = [(event.event, self._why(event)) for event in events]
+        return [(word, why) for word, why in found if why and word in wanted]
 
     def _why(self, event: Event) -> str | None:
         """A few words on an event that needs somebody, None if it does not."""
@@ -72,7 +86,8 @@ class Alarm:
         if event.event == "lost":
             if self.strict or data.get("type") not in (*SHIPS, *BUILDINGS):
                 return None
-            return f"you lost {data['type']} {ref('u', int(data.get('id') or 0))}" + (f" to t{data['by']}" if isinstance(data.get("by"), int) else "")
+            by = data.get("by")
+            return f"you lost {data['type']} {ref('u', int(data.get('id') or 0))}" + (" to your own fire" if by == me else f" to t{by}" if isinstance(by, int) else "")
         if event.event == "defcon":
             return f"DEFCON {data.get('level')} has begun"
         if event.event == "chat":
@@ -93,7 +108,7 @@ class Alarm:
         if event.event == "idle":
             return f"{ref('u', int(data.get('id') or 0))} has nothing left to do"
         if event.event == "sighted":
-            return f"{data.get('type')} of {name}"
+            return f"{data.get('type')} of {name}" if data.get("type") in (*SHIPS, *BUILDINGS) else None         # Fighters take off every few seconds
         if event.event == "destroyed":
             return f"{data.get('type')} of {name} destroyed"
         return None
@@ -115,7 +130,7 @@ class Alarm:
             return None
         self._heavy *= 2
         dead, self._dead = self._dead, 0.0
-        return f"{millions(dead)} of your people are dead since you last heard of it"
+        return f"{millions(dead)} of your people have died since the last report"
 
     def _alliance(self, team: object, ally: object) -> str | None:
         """The game sends this event also when an ally begins to share his radar."""
