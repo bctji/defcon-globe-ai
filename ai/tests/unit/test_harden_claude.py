@@ -615,3 +615,67 @@ def test_the_budget_hears_of_answers_that_broke_off(talk: Any, still: bool) -> N
     player = after_a_turn(mind, still)
     assert len(service.requests) == (2 if still else 1)
     assert player.budget.spent.input == (52_000 if still else 50_000)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# A single question
+
+
+SCHEMA = {"type": "object", "properties": {"to": {"type": "string", "enum": ["all", "t1"]}, "say": {"type": "string", "maxLength": 200}, "number": {"type": "integer", "enum": [1, 2]},
+                                           "first": {"type": "array", "items": {"type": "string", "enum": ["t1", "c31"]}, "maxItems": 4}},
+          "required": ["to", "say"], "additionalProperties": False}
+BONES = {"type": "object", "properties": {"to": {"type": "string"}, "say": {"type": "string"}, "number": {"type": "integer"}, "first": {"type": "array", "items": {"type": "string"}}},
+         "required": ["to", "say"], "additionalProperties": False}
+
+
+def test_a_question_has_nothing_before_it_and_leaves_nothing_behind(talk: Any) -> None:
+    mind, service = talk(Answer([thought(), text('{"to": "t1", "say": "Truce?"}')], usage=used(700, 60)), Answer())
+    reply = mind.ask("You talk.", Message(text="Somebody has spoken."), 20.0, SCHEMA, 300)
+    assert (reply.text, reply.thoughts, reply.stop, reply.usage.total) == ('{"to": "t1", "say": "Truce?"}', "I think.", "end", 760)
+    asked = service.requests[0]
+    assert asked["system"][0]["text"] == "You talk." and [message["role"] for message in asked["messages"]] == ["user"]
+    assert "tools" not in asked and asked["max_tokens"] >= 4000, "the thoughts need room, too, however short the answer shall be"
+    assert mind.context() == 0
+    mind.send(HELLO, 20.0)
+    assert len(service.requests[1]["messages"]) == 1 and service.requests[1]["system"][0]["text"] == "You play DEFCON.", "the conversation has not heard of it"
+    assert not service.complaints
+
+
+def test_only_the_bones_of_a_form_go_to_the_service(talk: Any) -> None:
+    """Limits of length and number are refused, and every new schema has to be prepared first. The names to choose from change with every question, so they stay in its words."""
+    mind, service = talk(Answer([text("{}")]))
+    mind.ask("You talk.", HELLO, 20.0, SCHEMA)
+    assert service.requests[0]["output_config"] == {"effort": "medium", "format": {"type": "json_schema", "schema": BONES}}
+    mind.ask("You talk.", HELLO, 20.0)
+    assert service.requests[1]["output_config"] == {"effort": "medium"}
+    mind.send(HELLO, 20.0)
+    assert service.requests[2]["output_config"] == {"effort": "medium"}, "in a conversation Claude writes as it likes"
+
+
+@pytest.mark.parametrize("no", [Refusal(400, "invalid_request_error", message="output_config.format.schema: this model does not support it"),
+                                Refusal(429, "rate_limit_error", code="schema_compilation_rate_limit_exceeded", message="Too many")])
+def test_without_the_form_it_is_asked_all_the_same(talk: Any, no: Refusal) -> None:
+    mind, service = talk(no, Answer([text('{"to": "all"}')]))
+    assert mind.ask("You talk.", HELLO, 20.0, SCHEMA).text == '{"to": "all"}'
+    assert "format" in service.requests[0]["output_config"] and "format" not in service.requests[1]["output_config"]
+    assert "only asked for it" in mind.remarks[0]
+    mind.ask("You talk.", HELLO, 20.0, SCHEMA)
+    assert "format" not in service.requests[2]["output_config"] and len(mind.remarks) == 1, "it is not tried again"
+
+
+def test_an_answer_that_never_got_into_its_form_is_cut_off(talk: Any) -> None:
+    mind, _ = talk(Answer([text('{"to": "al')], stop="schema_enforcement_failed"))
+    assert mind.ask("You talk.", HELLO, 20.0, SCHEMA).stop == "length"
+
+
+def test_the_part_that_talks_has_a_line_of_its_own(talk: Any) -> None:
+    mind, service = talk(Answer(), Answer([text("Hi.")]), fallback=False)
+    mind.send(HELLO, 20.0)
+    voice = mind.beside(effort="low")
+    assert voice.context() == 0 and voice.name == mind.name and mind.effort == "medium"
+    assert voice.ask("You talk.", HELLO, 20.0).text == "Hi."
+    assert service.requests[1]["output_config"] == {"effort": "low"} and "fallbacks" not in service.requests[1]
+    voice.remarks.append("Something.")
+    assert mind.remarks == [] and mind.context() == 1100
+    other = mind.beside("claude-sonnet-5-6")
+    assert (other.name, other.effort, other.fallback) == ("claude-sonnet-5-6", "medium", False), "what was forbidden for one is forbidden for the other"
