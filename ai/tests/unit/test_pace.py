@@ -124,7 +124,7 @@ def test_patience_has_an_end(slept: list[float]) -> None:
     game = Game(slowness=10**9)
     turn = paced(game)
     turn.think()
-    assert PATIENCE <= sum(slept) < PATIENCE + 0.2
+    assert PATIENCE - 0.001 < sum(slept) < PATIENCE + 0.2           # Before Python 3.12, sixty times 0.05 are a hair less than 3
 
 
 def test_a_match_that_never_stops_does_not_stand_still() -> None:
