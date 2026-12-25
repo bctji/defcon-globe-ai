@@ -584,7 +584,7 @@ class Commands:
         for name, (_, about, words) in WORDS.items():
             print(f"{self.out.bold(name)}  {self.out.dim(about)}")
             for word, meaning in words.items():
-                print(f"    {word.ljust(18)} {meaning}{self.out.dim('  (as usual)') if getattr(usual, name) == word else ''}")
+                print(f"    {word.ljust(18)} {meaning.removeprefix(f'{word}. ')}{self.out.dim('  (as usual)') if getattr(usual, name) == word else ''}")
         print(f"{self.out.bold('first')}  {self.out.dim('whom and what to hit before everything else, in this order: first=t2,c31')}")
         print(f"{self.out.bold('spare')}  {self.out.dim('whom and what nothing is fired at: spare=t1    An empty value takes the order back: spare=')}")
         return 0

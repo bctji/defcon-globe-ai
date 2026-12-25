@@ -14,12 +14,15 @@ from typing import Any, Iterable, Mapping
 from ..arsenal import WARHEADS, Magazine
 from ..board import Attack, Board, city_ref
 from ..doctrine import Doctrine
+from ..eyes import LAYER_SAYS
 from ..models import City, Event, Fleet
 from ..report import clock, listing, plural, quote, read_chat
 from .orders import NOTE_LIMIT, SAY_LIMIT, WHY_LIMIT, Field
 
 LANDS = {"north_america": "North America", "south_america": "South America", "europe": "Europe", "russia": "Russia", "south_asia": "Southern Asia", "africa": "Africa"}
 LARGE = 1e6                         # A city with fewer people left is not worth naming
+GLOBE = "globe"
+OVERLAYS = ("radar", "nukes", "people")         # What can be drawn into a picture on top (eyes.py)
 
 
 def lands_of(names: Iterable[str]) -> str:
@@ -305,6 +308,19 @@ def say_field(to: str = "") -> Field:
     about = ('a line of at most 15 words for the chat of the game, in character, or ""' if not to else "your answer to the other player, a line of at most 15 words. Everybody reads it" if to == "all"
              else f"your answer to {to}, a line of at most 15 words. Nobody else reads it")
     return Field("say", about, limit=SAY_LIMIT)
+
+
+def look_field(places: Iterable[str]) -> Field:
+    """What the commander wants to see with the next question. A place, and at most two words on how: a small model has to carry every one of them."""
+    return Field("look", 'what you want to see with the next question: a place (me, t1, c25, or me-t1 for the way from your land to his), and if you like "globe" to see it from above on the '
+                         f'globe, and one of {", ".join(OVERLAYS)}. Leave it out to see the whole world', (*places, GLOBE, *OVERLAYS), many=3, optional=True)
+
+
+def shown(what: str = "", globe: bool = False, lon: float = 0.0, lat: float = 0.0, zoom: float = 1.0, layer: str = "") -> str:
+    """What the picture beside the brief shows. Whoever chooses his vantage point has to know where he stands."""
+    where = (f"PICTURE, as you asked: {what}, {'from above on the globe' if globe else 'on the flat map'}. In the middle {abs(lat):.0f}{'N' if lat >= 0 else 'S'} {abs(lon):.0f}{'E' if lon >= 0 else 'W'}, "
+             f"zoom {zoom:g}." if what else "PICTURE: the whole world on the flat map.")
+    return " ".join(filter(None, [where, LAYER_SAYS.get(layer, ""), "Every team has its colour, see the list in the corner."]))
 
 
 def deal_field(options: Iterable[str]) -> Field:

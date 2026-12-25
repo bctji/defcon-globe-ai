@@ -14,6 +14,7 @@ import pytest
 from defcon_ai import cli
 from defcon_ai import client as client_module
 from defcon_ai.cli import main as command
+from defcon_testkit import knows
 from defcon_testkit.server import TapeServer
 
 Run = Callable[..., tuple[int, str]]
@@ -38,6 +39,7 @@ def strike(server: Callable[..., TapeServer], capsys: pytest.CaptureFixture[str]
     return run
 
 
+@knows("match")
 @pytest.mark.parametrize("words", [("c1",), ("c1", "e32"), ("c1", "--count", "2"), ("c1", "--weapons", "mirv"), ("e32", "--weapons", "doomsday"), ("e32", "--from", "2 silos"),
                                    ("t1", "--missiles", "12"), ("c1", "--weapons", "subs", "--all-out")], ids=" ".join)
 def test_a_strike_from_a_shell_is_launched(strike: Run, words: tuple[str, ...]) -> None:
@@ -46,6 +48,7 @@ def test_a_strike_from_a_shell_is_launched(strike: Run, words: tuple[str, ...]) 
     assert "Traceback" not in printed and "no missiles left of that kind" not in printed
 
 
+@knows("match")
 def test_the_weapon_that_was_asked_for_is_the_one_that_fires(strike: Run) -> None:
     _, mirvs = strike("c1", "--weapons", "mirv")
     _, silos = strike("e32", "--weapons", "silos")

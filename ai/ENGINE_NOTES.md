@@ -138,6 +138,14 @@ the engine changes. `docs/AGENT_API_OBSERVED.md` has the whole API as it was see
   played and not only afterwards. The tools would pass the words through as they are (`look` has `at`, `zoom`,
   `view` and `layers` today).
 
+- **A wish: the game's own computer player for a seat that a program holds.** The game has played seats by itself
+  since its first version, and a program that plays through the agent API cannot use that: `add_ai` and `remove_ai`
+  make and remove seats of their own in the lobby, and nothing hands a seat that a person or a program holds to the
+  computer player and takes it back. So the layer that acts at the speed of the game below a language model is this
+  package's own rule player, written against the API. With a call such as `autoplay {on}` for our own seat, a model
+  could lead either: the game's own player as it was, or the rules of this package, and a person who has to leave the
+  keyboard could let the computer hold the seat for a while.
+
 ## Small things
 
 - Both programs print "Cannot open main.dat / File not found. / No files to extract" (and the same for `sounds.dat`)

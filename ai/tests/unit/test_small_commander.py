@@ -11,7 +11,7 @@ import pytest
 
 from defcon_ai.autopilot import Autopilot, Reflexes
 from defcon_ai.doctrine import Doctrine
-from defcon_ai.errors import DefconError, RequestTimeout
+from defcon_ai.errors import ApiError, DefconError, RequestTimeout
 from defcon_ai.models import Picture
 from defcon_ai.player import brain
 from defcon_ai.player.brain import Settings
@@ -306,6 +306,72 @@ def test_the_staff_points_out_where_orders_and_war_do_not_go_together() -> None:
         assert "YOUR STAFF POINTS OUT" not in desk.turn()
 
 
+def sights(game: SmallGame) -> list[dict[str, Any]]:
+    """What the game was asked to draw."""
+    drawn: list[dict[str, Any]] = []
+
+    def screenshot(view: str, lon: Any, lat: Any, zoom: float, width: int, height: int, marks: bool, layers: Any, interface: bool) -> Picture:
+        drawn.append({"view": view, "lon": lon, "lat": lat, "zoom": zoom, "size": (width, height), "layers": layers})
+        return Picture(format="png", width=width, height=height, data="iVBORw0KGgo=")
+    game.screenshot = screenshot                                    # type: ignore[attr-defined]
+    return drawn
+
+
+def test_a_commander_chooses_where_he_looks_next() -> None:
+    """The war is on a globe, and where one stands decides what one sees."""
+    game = SmallGame()
+    drawn = sights(game)
+    with Endpoint(answers({**NOTHING, "look": ["me-t2", "globe", "radar"]}, {**NOTHING, "look": ["c25"]}, NOTHING)) as server:
+        desk = Desk(game, server, eyes_every=1)
+        first, second, third, fourth = (desk.turn() for _ in range(4))
+    assert "PICTURE: the whole world on the flat map." in first and '"look": what you want to see with the next question' in first
+    assert "PICTURE, as you asked: the way between your land and t2 Blue, from above on the globe. In the middle" in second and "The light area is what your radar sees." in second
+    assert "PICTURE, as you asked: c25 Moscow, on the flat map. In the middle 56N 38E, zoom 5." in third
+    assert "PICTURE: the whole world on the flat map." in fourth, "a wish holds for one question"
+    assert [(look["view"], look["layers"]) for look in drawn] == [("map", None), ("globe", ["radar"]), ("map", None), ("map", None)]
+    assert 0 < drawn[1]["lon"] < 50 and 45 < drawn[1]["lat"] < 65 and drawn[1]["zoom"] > 1, "between London and Omsk"
+    saw = [json.loads(line) for line in desk.lines if '"kind": "saw"' in line]
+    assert [entry["look"] for entry in saw] == [[], ["me-t2", "globe", "radar"], ["c25"], []], "so that a match can be told through its eyes"
+
+
+def test_the_short_way_between_two_lands_can_go_over_the_pole(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On the flat map Russia and North America are at opposite ends of the world."""
+    monkeypatch.setattr(small_game, "CITIES", [(1, "Yakutsk", 0, 130.0, 62.0, 9.0), (2, "Winnipeg", 1, -97.0, 50.0, 9.0), (25, "Moscow", 2, 38.0, 56.0, 9.0)])
+    game = SmallGame()
+    drawn = sights(game)
+    with Endpoint(answers({**NOTHING, "look": ["me-t1", "globe"]})) as server:
+        desk = Desk(game, server, eyes_every=1, picture=(1092, 546))
+        desk.turn()
+        text = desk.turn()
+    assert drawn[1]["lat"] > 70 and "from above on the globe. In the middle 74N" in text and drawn[0]["size"] == (1092, 546) and drawn[1]["size"] == (977, 610), "as many pixels, but a globe is round"
+
+
+def test_a_wish_that_cannot_be_drawn_gives_the_whole_world() -> None:
+    game = SmallGame()
+    drawn = sights(game)
+    draw = game.screenshot                                          # type: ignore[attr-defined]
+
+    def moody(view: str, *arguments: Any) -> Picture:
+        if view == "globe":
+            raise ApiError("No globe today.", "bad_params")
+        return draw(view, *arguments)
+    game.screenshot = moody                                         # type: ignore[attr-defined]
+    with Endpoint(answers({**NOTHING, "look": ["globe"]})) as server:
+        desk = Desk(game, server, eyes_every=1)
+        desk.turn()
+        assert "PICTURE: the whole world on the flat map." in desk.turn() and len(drawn) == 2 and "It asked to see globe, and that did not work: No globe today." in desk.log.getvalue()
+
+
+def test_who_is_blind_or_has_enough_to_carry_is_not_asked_where_to_look() -> None:
+    with Endpoint(answers(NOTHING)) as server:
+        assert '"look"' not in Desk(SmallGame(), server, eyes_every=0).turn()
+        game = SmallGame()
+        sights(game)
+        desk = Desk(game, server, eyes_every=1)
+        desk.player.looks = False
+        assert '"look"' not in desk.turn()
+
+
 def test_the_size_of_the_pictures_can_be_chosen() -> None:
     game, asked = SmallGame(), []
     game.screenshot = lambda *arguments, **_: asked.append(arguments[4:6]) or Picture(format="png", width=arguments[4], height=arguments[5], data="iVBORw0KGgo=")   # type: ignore[attr-defined, func-returns-value]
@@ -368,7 +434,7 @@ def test_a_picture_comes_with_every_brief_for_a_model_that_sees() -> None:
     game.screenshot = lambda *_, **__: Picture(format="png", width=1456, height=728, data="iVBORw0KGgo=")        # type: ignore[attr-defined]
     with Endpoint(answers(NOTHING)) as server:
         desk = Desk(game, server, eyes_every=1)
-        assert "The picture shows the map" in desk.turn()
+        assert "PICTURE: the whole world on the flat map." in desk.turn()
         assert [part["type"] for part in server.requests[-1]["messages"][-1]["content"]] == ["text", "image_url"]
     with Endpoint(answers(NOTHING), sees=False) as server:
         desk = Desk(game, server, eyes_every=1)
@@ -477,7 +543,7 @@ def test_a_commander_sees_the_war_also_when_the_hand_counts() -> None:
         assert desk.player.cockpit.autopilot.dead_hand_due() is False and desk.moment() == "dead_hand_counts"
         desk.player._took = 250.0
         text = desk.turn()
-        assert "The match does not wait for you. Your last answer took 4 minutes of it." in text and "The picture shows" in text
+        assert "The match does not wait for you. Your last answer took 4 minutes of it." in text and "PICTURE:" in text
 
 
 def test_the_hand_never_strikes_because_nobody_has_asked() -> None:

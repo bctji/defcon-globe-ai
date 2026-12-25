@@ -47,11 +47,11 @@ WORDS: dict[str, tuple[str, str, dict[str, str]]] = {
     "submarines": ("Submarines", "Where our submarines wait for DEFCON 1", {
         "coasts": "close to the enemy's people", "home": "hidden near home"}),
     "fleets": ("Warships", "Where our battleships and carriers go", {
-        "coasts": "to the enemy's coast, to fight there and to see his silos", "between": "between us and the nearest enemy", "home": "along our own coast"}),
+        "coasts": "to the enemy's coast, to fight there and to see his silos", "between": "together to a place between us and the nearest enemy", "home": "where submarines come up to fire at us, and the carriers look for them there"}),
     "fighters": ("Fighters", "What our fighters do", {
         "scout": "look for enemy silos", "guard": "shoot down bombers that come near", "stay": "stay on the ground"}),
     "bombers": ("Bombers", "What our bombers do", {
-        "strike": "carry nuclear missiles to the enemy", "ships": "hunt ships", "stay": "stay on the ground"}),
+        "strike": "carry nuclear missiles to the enemy", "ships": "one at every enemy ship that we see in their reach", "stay": "stay on the ground"}),
     "ending": ("At the end", "What to do when the match is about to end", {
         "fire_everything": "fire all that is left", "keep_defending": "the silos go on defending"}),
     "dead_hand": ("Dead hand", "What happens if our land is hit and nothing is heard from you", {
@@ -60,8 +60,13 @@ WORDS: dict[str, tuple[str, str, dict[str, str]]] = {
 }
 
 
+def meaning(name: str, word: str) -> str:
+    """What the word of an order makes us do, for a line in which the word stands already."""
+    return WORDS[name][2][word].removeprefix(f"{word}. ")
+
+
 def _doc(name: str) -> Doc:
-    return Doc(f"{WORDS[name][1]}. " + "; ".join(f"{word}: {meaning}" for word, meaning in WORDS[name][2].items()))
+    return Doc(f"{WORDS[name][1]}. " + "; ".join(f"{word}: {meaning(name, word)}" for word in WORDS[name][2]))
 
 
 @dataclass(frozen=True)

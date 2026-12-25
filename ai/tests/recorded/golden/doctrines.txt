@@ -61,15 +61,15 @@ defcon2_waiting: no shot
 defcon1_begins: 1 x airbase bombers at t2, 3 x carrier bombers at t1, 29 x silo doomsday at t1, 31 x silo doomsday at t2, 55 x sub launch at t1, 55 x sub launch at t2
   110 missiles (launch) ordered from 11 subs at 50 targets, 0 left. 60 missiles (doomsday) ordered from 6 silos at 50 targets, 0 left. 4 missiles ordered from u83, u84, u26: c9 Phoenix 1 (first in 997 s), c10 Boston 1 (first in 440 s), c74 Mbuji-Mayi 1 (first in 806 s), c11 Montreal 1 (first in 533 s). u27, u28, u29, u59, u60, u61, u68 have nothing to do: the others bring all that you asked for sooner. Ask for more hits, or for a number of `missiles` to let all fire. 0 of 6 silos defend. Left to fire: 0 missiles and 110 MIRVs on submarines, 120 missiles and 60 doomsday missiles in silos.
   Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
-defcon1_strike: 33 x silo launch at t1, 31 x silo launch at t2, 56 x sub launch at t1, 44 x sub launch at t2
-  100 missiles (launch) ordered from 11 subs at 63 targets, 48 of them at places where silos probably stand, 0 left. 64 missiles (launch) ordered from 6 silos at 55 targets, 0 left.
+defcon1_strike: 33 x silo launch at t1, 31 x silo launch at t2, 55 x sub launch at t1, 45 x sub launch at t2
+  100 missiles (launch) ordered from 11 subs at 59 targets, 53 of them at places where silos probably stand, 0 left. 64 missiles (launch) ordered from 6 silos at 58 targets, 33 of them at places where silos probably stand, 0 left.
   Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
-defcon1_incoming: 22 x silo launch at t1, 26 x silo launch at t2, 16 x sub launch at t1, 10 x sub launch at t2
-  26 missiles (launch) ordered from 11 subs at 23 targets, 26 of them at places where silos probably stand, 54 left. 48 missiles (launch) ordered from 6 silos at 48 targets, 0 left.
+defcon1_incoming: 28 x silo launch at t1, 20 x silo launch at t2
+  48 missiles (launch) ordered from 6 silos at 44 targets, 19 of them at places where silos probably stand, 0 left.
   Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
-defcon1_cities_hit: 3 x silo launch at t1, 5 x silo launch at t2
-  8 missiles (launch) ordered from 4 silos at 7 targets, 0 left.
-defcon1_late: 29 x silo doomsday at t1, 29 x silo doomsday at t2
-  58 missiles (doomsday) ordered from 6 silos at 26 targets, 2 left.
+defcon1_cities_hit: 5 x silo launch at t1, 3 x silo launch at t2, 1 x sub launch at t2
+  1 missile (launch) ordered from 1 sub at 1 target, 29 left. 8 missiles (launch) ordered from 4 silos at 7 targets, 4 of them at places where silos probably stand, 0 left.
+defcon1_late: 31 x silo doomsday at t1, 29 x silo doomsday at t2
+  60 missiles (doomsday) ordered from 6 silos at 22 targets, 0 left.
 victory_timer: no shot
 finished: no shot

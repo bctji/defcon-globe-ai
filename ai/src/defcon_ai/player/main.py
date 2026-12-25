@@ -99,6 +99,8 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("--personality", default=persona.DEFAULT, metavar="TEXT", help=f"one of {', '.join(persona.PERSONALITIES)}, or a description in your own words")
     play.add_argument("--no-chat", action="store_true", help="do not talk in the game's chat")
     play.add_argument("--eyes", metavar="N|off", help="send a picture of the map with every Nth report, for models that can see (default 4, 1 for --profile commander)")
+    play.add_argument("--look", choices=("auto", "on", "off"), default="auto", help="for --profile commander: whether the model may choose what it sees with the next question: a land, a city, the way between "
+                      f"two lands, on the map or the globe. auto (default): yes, except for models at home with fewer than {SMALLEST_FULL:.0f} billion parameters, which have enough to carry")
     play.add_argument("--picture", metavar="WxH", help="for --profile commander: the size of his pictures in pixels (default 1456x728). Smaller ones are read faster and show fewer names: "
                       "1092x546 has 42 percent fewer tokens and 14 percent fewer names")
     play.add_argument("--order", action="append", default=[], metavar="NAME=VALUE", help="for --profile commander: a standing order that is in force when the model takes command, such as "
@@ -191,15 +193,20 @@ def folder_of(arguments: argparse.Namespace) -> Path | None:
 
 def get_ready(model: Model, say: Callable[[str], None]) -> None:
     """Asks whether key and model are fine, and has a server at home load the model, so that the match does not begin with waiting for it."""
-    remark = model.check()
-    if remark:
+    remark, home = model.check() or "", getattr(model, "at_home", False)
+    unsure = home and "does not say which" in remark                            # Perhaps because nobody is there at all, and then it is the wrong thing to say
+    if remark and not unsure:
         say(remark)
-    if not getattr(model, "at_home", False):
+    if not home:
         return
     try:
-        say(model.warm_up())                                                    # type: ignore[attr-defined]
+        speed = model.warm_up()                                                 # type: ignore[attr-defined]
     except ModelFailure as failure:
-        raise Misuse(f"{failure.message} Is the server running, and is {model.name} the name of a model that it has? To play without asking it first, use --no-check.") from None
+        raise Misuse(f"{failure.message.rstrip(' .')}. Is the server running at {model.base_url}, and is {model.name} the name of a model that it has? "       # type: ignore[attr-defined]
+                     "To play without asking it first, use --no-check.") from None
+    if unsure:
+        say(remark)
+    say(speed)
 
 
 def profile_of(asked: str, model: Model | None) -> tuple[str, str]:
@@ -219,6 +226,12 @@ def profile_of(asked: str, model: Model | None) -> tuple[str, str]:
     if server.billions and server.billions < SMALLEST_FULL:
         return chosen, f"it has only {server.billions:.1f} billion parameters, and there are ten tools to keep in mind"
     return chosen, ""
+
+
+def looks_of(asked: str, model: Model | None) -> bool:
+    """Whether a commander may choose what it looks at. Every field of an answer is one more thing to keep in mind."""
+    billions = getattr(getattr(model, "server", None), "billions", None) if getattr(model, "at_home", False) else None
+    return asked == "on" or asked == "auto" and not (billions and billions < SMALLEST_FULL)
 
 
 def limit_of(asked: int | None, model: Model | None) -> int:
@@ -431,12 +444,12 @@ def main(words: Sequence[str] | None = None) -> int:
         journal.write("start", name=name, provider=model.provider if model else "autopilot", model=model.name if model else "the built-in rules", profile=profile if model else "",
                       personality=arguments.personality, picture=arguments.picture or "", speed=arguments.speed, think_speed=think_speed_of(arguments), budget=budget.line().split("budget: ")[-1] if budget.max_cost or budget.max_tokens else "",
                       version=__version__)
-        player = (Commander if profile == "commander" else Player)(cockpit, model, budget, journal, settings)
+        player = Commander(cockpit, model, budget, journal, settings, looks=looks_of(arguments.look, model)) if profile == "commander" else Player(cockpit, model, budget, journal, settings)
         status = player.play()
         if player.too_small and status.phase == "playing":
             journal.write("switch", cockpit.board.time, cockpit.board.state.defcon, to="model", why=f"{player.too_small} The model goes on as the commander, with short reports.")
             settings.hands_over = False
-            status = Commander(cockpit, model, budget, journal, settings).play()
+            status = Commander(cockpit, model, budget, journal, settings, looks=looks_of(arguments.look, model)).play()
         if journal.log_path:
             say(f"The log is {journal.log_path}, the transcript {journal.transcript_path}.")
         if status.phase != "finished":

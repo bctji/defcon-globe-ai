@@ -25,4 +25,9 @@ while true; do
     done
     sleep 2
 done
-flock "$LOCK" nice -n 10 python -m pytest -p no:cacheprovider "$@"
+# A run that hangs must not hold up everybody: after SUITE_TIMEOUT seconds (a quarter of an hour; the whole suite takes two to
+# four minutes) it is ended, and its exit code 124 says so.
+flock "$LOCK" timeout -k 30 "${SUITE_TIMEOUT:-900}" nice -n 10 python -m pytest -p no:cacheprovider "$@"
+code=$?
+[ "$code" = 124 ] && echo "suite.sh: ended after ${SUITE_TIMEOUT:-900} s. A test hangs: run the files singly with a traceback (-o faulthandler_timeout=60) to find it." >&2
+exit $code
