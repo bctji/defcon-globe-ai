@@ -402,7 +402,7 @@ def test_without_a_model_the_rules_play_to_the_end(table: Sit, script: list[Any]
     assert here.cockpit.mode == "full" and len(here.mind.asked) == len(script), "nobody asks the model again"
 
 
-@defect("player/brain.py:530-532", "when the rules fail at every look, the watch notes why (cockpit.py:490) and goes on, and nobody reads the note as long as the "
+@defect("player/brain.py:530-532", "when the rules fail at every look, the watch notes why (cockpit.py:497) and goes on, and nobody reads the note as long as the "
                                    "game client is there: the seat does nothing for the rest of the match, and the log has no word about it")
 def test_rules_that_fail_do_not_fail_in_silence(table: Sit) -> None:
     def broken() -> list[str]:
@@ -453,7 +453,7 @@ def test_a_game_client_that_hangs_is_given_up_without_a_model_too(table: Sit) ->
 
 
 @pytest.mark.parametrize("alone", [False, True], ids=["a model plays", "the rules play"])
-@defect("player/brain.py:523", "a game that was out of sync plays the match again from its beginning, and the seat makes a new board for it (cockpit.py:438). The "
+@defect("player/brain.py:523", "a game that was out of sync plays the match again from its beginning, and the seat makes a new board for it (cockpit.py:445). The "
                                "pause has looked up the board before its loop and stays with the old one, on which nothing changes any more: a model is not asked "
                                "again before the match is over, and without one the program never ends", at=("here.play()", "assert alone or"))
 def test_a_match_that_is_played_again_from_its_beginning_does_not_lose_its_player(table: Sit, alone: bool) -> None:

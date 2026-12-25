@@ -35,7 +35,7 @@ How to read the tables:
 | client | 30 | 18 | 3 | 12 | 37% | 12 | 0 | 16 | 5 | 0 |
 | geo | 17 | 16 | 0 | 1 | 6% | 1 | 0 | 1 | 0 | 0 |
 | launcher | 34 | 9 | 0 | 25 | 71% | 25 | 0 | 33 | 12 | 0 |
-| doctor | 21 | 1 | 0 | 20 | 95% | 20 | 0 | 23 | 6 | 1 |
+| doctor | 21 | 1 | 0 | 20 | 95% | 20 | 0 | 23 | 0 | 7 |
 | player_brain | 30 | 9 | 0 | 21 | 70% | 21 | 0 | 30 | 12 | 0 |
 | player_brief | 24 | 3 | 0 | 21 | 88% | 21 | 0 | 18 | 2 | 5 |
 | player_commander | 36 | 12 | 0 | 24 | 60% | 23 | 1 | 31 | 0 | 11 |
@@ -52,9 +52,9 @@ How to read the tables:
 | storybook | 34 | 8 | 0 | 26 | 76% | 26 | 0 | 31 | 10 | 2 |
 | tape | 20 | 9 | 0 | 11 | 55% | 11 | 0 | 11 | 2 | 0 |
 | eyes | 26 | 17 | 2 | 9 | 35% | 9 | 0 | 11 | 0 | 0 |
-| **all** | 836 | 369 | 40 | 467 | 54% | 465 | 2 | 600 | 145 | 51 |
+| **all** | 836 | 369 | 40 | 467 | 54% | 465 | 2 | 600 | 139 | 57 |
 
-## The 145 defects that are open, by what they do
+## The 139 defects that are open, by what they do
 
 Each is held by a strict expected failure (`@defect`) in the new test files, which says so when the defect is mended. Whoever was here did not change the package itself. The worst of each kind come first.
 
@@ -64,8 +64,8 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `board.py:672-674`: MIRVs and doomsday missiles that wait are taken off the ordinary missiles, which no order has claimed. With ten MIRVs ordered from each of two submarines the report counts 20 missiles in them, and `strike` refuses because there are none left. *test_more_board: test_mirvs_that_wait_do_not_use_up_the_other_missiles*
 - `player/chat_completions.py:305`: every reason to stop that is not known counts as a good end, also `error`, OpenRouter's word for an answer that broke off: half an order is carried out, here on city 2 instead of city 26. *test_more_player_chat_completions: test_an_order_that_broke_off_is_not_carried_out*
 - `player/chat_completions.py:387-390`: without tags around each of them only the first of several calls is read. The others are neither carried out nor kept as text, and the model hears nothing of it. *test_more_player_chat_completions: test_all_calls_that_arrive_as_text_are_carried_out*
-- `player/brain.py:530-532`: when the rules fail at every look, the watch notes why (cockpit.py:490) and goes on, and nobody reads the note as long as the game client is there: the seat does nothing for the rest of the match, and the log has no word about it. *test_more_player_brain: test_rules_that_fail_do_not_fail_in_silence*
-- `player/brain.py:523`: a game that was out of sync plays the match again from its beginning, and the seat makes a new board for it (cockpit.py:438). The pause has looked up the board before its loop and stays with the old one, on which nothing changes any more: a model is not asked again before the match is over, and without one the program never ends. *test_more_player_brain: test_a_match_that_is_played_again_from_its_beginning_does_not_lose_its_player*
+- `player/brain.py:530-532`: when the rules fail at every look, the watch notes why (cockpit.py:497) and goes on, and nobody reads the note as long as the game client is there: the seat does nothing for the rest of the match, and the log has no word about it. *test_more_player_brain: test_rules_that_fail_do_not_fail_in_silence*
+- `player/brain.py:523`: a game that was out of sync plays the match again from its beginning, and the seat makes a new board for it (cockpit.py:445). The pause has looked up the board before its loop and stays with the old one, on which nothing changes any more: a model is not asked again before the match is over, and without one the program never ends. *test_more_player_brain: test_a_match_that_is_played_again_from_its_beginning_does_not_lose_its_player*
 - `player/brain.py:531-532`: while the rules have the seat (no model, no money, the service is down), only this line notices that the game client is away. What it raises is a plain DefconError and none of those that `play` has patience with, so the first look that fails ends the match, which `game_patience` allows for a minute. *test_more_player_brain: test_the_rules_have_patience_with_a_game_client_that_comes_back*
 - `player/chat_completions.py:345-370`: the thoughts of a model count in the length of the conversation, although they do not stay in it. When an answer had more of them than the next message has words, the next request looks shorter than it should be: the log says that the server has dropped the beginning, and a new conversation is begun. Where the window is not known, a much too small one is set, and from then on every turn begins a new conversation. *test_more_player_chat_completions: test_a_model_that_thinks_for_long_has_not_lost_the_beginning_of_the_conversation*
 - `player/chat_completions.py:145`: what the web library calls an HTTPException is not caught: a line that breaks in the middle of an answer ends the program with a traceback, in the middle of the match. *test_more_player_chat_completions: test_a_line_that_breaks_in_the_middle_of_an_answer_can_come_back*
@@ -103,7 +103,7 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `arena.py:639`: every letter of a name that is not a Latin one becomes the same underscore, so that two players of a match write into one file, one over the other, and both are judged by what is in it. *test_more_arena: test_every_player_has_a_log_of_its_own*
 - `arena.py:1263`: matches of one player on the same deal from the same territory are taken for one. There are 256 deals, so that 300 matches come back as 295. *test_more_arena: test_a_deal_that_was_played_twice_is_played_twice_again*
 
-### A model or a person is told something false (32)
+### A model or a person is told something false (27)
 
 - `board.py:357-372`: the last event is noted while events are still being fetched. If there are so many that the board has to ask twice, and the second question fails, the first 2,000 are thrown away and never asked for again. Whoever comes into a long war at that moment hears of nothing that was before. *test_more_board: test_what_was_heard_before_the_connection_broke_is_told_afterwards*
 - `board.py:573-575`: orders belong to the state in which they were given, but those that wait for fighters are taken off the bombers: an airbase that is about to send three scouts, with 4 bombers and 8 missiles, counts as one that has 1 bomber ready. *test_more_board: test_scouts_that_wait_to_start_do_not_keep_the_bombers_on_the_ground*
@@ -131,11 +131,6 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `client.py:153-157`: the game answers a line that it cannot read without the number of the request, and that answer is dropped. Who asked waits until his time is over, and hears that the game did not answer. *test_more_client: test_a_request_that_the_game_cannot_read_is_refused_with_its_reason*
 - `client.py:153-157`: the game tells the seventeenth program that connects why it is turned away, without the number of a request, and that answer is dropped. The person reads that the game closed the connection. *test_more_client: test_who_finds_no_place_at_the_game_is_told_so*
 - `client.py:66-70`: what can be no name of a computer (two dots in a row, a dot in front, more than 63 letters without one) raises a UnicodeError, which is no OSError. `defcon --api` answers with a remark about a codec, and the MCP server tells the model of a mistake in defcon-mcp. *test_more_client: test_nobody_is_there_under_a_name_that_no_computer_can_have*
-- `launcher.py:570-584, doctor.py:149-150`: a client of another version is taken for one that does not answer yet. After 40 seconds the doctor says that it does not start, and advises to look at the firewall. What it has to say about versions is never reached. *test_more_doctor: test_a_game_of_another_version_is_called_that*
-- `doctor.py:247-249`: a client that was found counts, also if it did not start a moment ago: the report ends with commands that the doctor has just seen fail. *test_more_doctor: test_no_match_is_recommended_where_no_client_starts*
-- `doctor.py:122-124, 282-284`: DEFCON_DATA is taken as it is written. With ~, which the launcher understands, the data is said to be missing where everything works. A path that begins in the current folder goes into the entry for Claude Desktop, which starts the server in another one. *test_more_doctor: test_the_folder_of_the_game_may_be_written_short*
-- `doctor.py:193, 204`: where the environment names a proxy the doctor asks that one for the servers of this computer, and finds none of them. It says of itself that it asks nobody else, and `defcon-player` leaves the proxy out. *test_more_doctor: test_a_server_on_this_computer_is_not_asked_through_a_proxy*
-- `doctor.py:174`: the command that stops a client is not spelled by `launcher.typed`, as those at the end of the report are. In the folder of the game the Command Prompt of Windows takes `defcon` for Defcon.exe and starts the game. *test_more_doctor: test_the_command_that_ends_a_client_can_be_typed_on_windows*
 - `player/claude.py:315`: an error that is no JSON is told with all of its body: the page of a gateway (502) puts hundreds of lines of HTML on the terminal and into the log, and what the player does about it stands at their end. *test_more_player_claude: test_the_page_of_a_broken_gateway_does_not_fill_the_log*
 
 ### An album tells another story than the match (35)
@@ -198,7 +193,7 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `cinema.py:141-155`: with DEFCON_DATA on the studio, so that all clients draw the night, the studio is its own source: it is deleted, and there is nothing to copy. *test_more_cinema: test_a_studio_that_is_its_own_source_is_not_deleted*
 - `launcher.py:678`: the file in the register is named by the port alone, and `stop` deletes it even if a new client has written it since. That one runs on, and is in no list. *test_more_launcher: test_whoever_has_the_port_by_now_stays_in_the_register*
 
-### A program breaks off, hangs, or stays behind (23)
+### A program breaks off, hangs, or stays behind (22)
 
 - `cli.py:632-647, launcher.py:637-644`: `running` leaves out a client of ours that does not answer, and `defcon client stop` knows no other list. So the one that needs it most, a client that hangs, cannot be stopped: No client is running that was started here. *test_more_launcher: test_a_client_of_ours_that_hangs_can_be_stopped*
 - `launcher.py:568-584`: only the end of its time ends a client that does not answer yet. When its start is broken off (Ctrl+C, a program that is told to end), it runs on in the background, at the usual port and in no list: `defcon client stop --all` says that there is none. *test_more_launcher: test_a_start_that_is_broken_off_leaves_no_client_behind*
@@ -216,7 +211,6 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `launcher.py:57-58`: no shell spells out ~ in the configuration of an MCP client, and unlike DEFCON_HEADLESS, DEFCON_GAME and DEFCON_DATA this one is taken as it is. A folder with the name ~ is made wherever a program happens to run, and none finds the clients and seats of another. *test_more_launcher: test_the_place_of_our_files_can_be_named_with_a_tilde*
 - `storybook.py:303-311`: a comma too many is told in one line, and a misspelt field ends in a traceback. The subtitle and the afterword have no option of their own, so that whoever wants them has to edit album.json. *test_more_storybook: test_a_slip_in_an_album_that_somebody_has_edited_is_told_in_one_line*
 - `player/chat_completions.py:145`: the same before the match: a typing error in the port, or a port where something else listens, ends in a traceback instead of a sentence. *test_more_player_chat_completions: test_an_address_where_no_such_server_is*
-- `doctor.py:195-198, 207`: a program that speaks no HTTP (ssh, gRPC), an answer that breaks off and JSON that means something else raise what is not caught here, and the doctor ends in a traceback. *test_more_doctor: test_whatever_is_at_a_usual_port_does_not_end_the_doctor*
 - `player/keys.py:95`: whoever ends the question for the key with Ctrl+D instead of a key gets a traceback. *test_more_player_journal: test_whoever_types_no_key_hears_that_there_is_none*
 - `launcher.py:445-452`: a number that is no port ends `defcon client start --port` in a traceback. *test_more_launcher: test_a_number_that_is_no_port_is_refused_in_words*
 - `arena.py:1244-1248`: `--like FILE --matches 0` ends in a traceback, because there is no longest of no matches. *test_more_arena: test_asking_for_no_matches_breaks_nothing*
@@ -224,7 +218,7 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `client.py:404-405`: the stream ends when the client is closed, but not while it looks for a game that is away. Whoever listens on a thread of his own then gets an error for closing. *test_more_client: test_the_stream_ends_when_the_client_is_closed_while_the_game_is_away*
 - `arena.py:593-599`: waiting for the first of no matches takes no time, so that an arena that somebody has told to pause keeps a processor busy with asking whether it may go on. *test_more_arena: test_an_arena_that_was_told_to_pause_leaves_the_computer_alone*
 
-## The 51 defects that are mended
+## The 57 defects that are mended
 
 Their tests lost the mark and stay. Line numbers are those of the time when the defect was found.
 
@@ -281,6 +275,12 @@ Their tests lost the mark and stay. Line numbers are those of the time when the 
 | da088d4 | dispatches.py:73-79 | what the dead hand orders is left out, also from what is in force. Under the pictures of our missiles stands: Nuclear weapons: not until this order is changed (storybook.py:390 takes the orders in force from the voices) | test_more_dispatches: test_after_the_strike_the_orders_of_the_commander_are_not_in_force_any_more |
 | da088d4 | storybook.py:384-385 | a chapter is counted from five seconds before its first picture, and the one before it up to that picture. What has happened in between is told in both. In the album of a dead hand a chapter begins with the hit that it is about: there 45.8 million died in the chapters, and 25.3 in the war | test_more_storybook: test_what_has_happened_is_told_in_one_chapter |
 | da088d4 | storybook.py:320-327 | a chapter of its own says when it begins, and is counted from its first picture all the same. Under `Silence: 38 minutes without a word` stood `2 minutes.`, and what was lost in the 25 minutes before that was told in the chapter that had ended | test_more_storybook: test_a_chapter_of_its_own_begins_when_it_says |
+| 9dd82fd | doctor.py:187-190, 199 | a program that speaks no HTTP (ssh, gRPC), an answer that breaks off and JSON that means something else raise what is not caught here, and the doctor ends in a traceback | test_more_doctor: test_whatever_is_at_a_usual_port_does_not_end_the_doctor |
+| 9dd82fd | doctor.py:185, 196 | where the environment names a proxy the doctor asks that one for the servers of this computer, and finds none of them. It says of itself that it asks nobody else, and `defcon-player` leaves the proxy out | test_more_doctor: test_a_server_on_this_computer_is_not_asked_through_a_proxy |
+| 9dd82fd | doctor.py:239-241 | a client that was found counts, also if it did not start a moment ago: the report ends with commands that the doctor has just seen fail | test_more_doctor: test_no_match_is_recommended_where_no_client_starts |
+| 9dd82fd | doctor.py:114-116, 268-270 | DEFCON_DATA is taken as it is written. With ~, which the launcher understands, the data is said to be missing where everything works. A path that begins in the current folder goes into the entry for Claude Desktop, which starts the server in another one | test_more_doctor: test_the_folder_of_the_game_may_be_written_short |
+| 9dd82fd | doctor.py:166 | the command that stops a client is not spelled by `launcher.typed`, as those at the end of the report are. In the folder of the game the Command Prompt of Windows takes `defcon` for Defcon.exe and starts the game | test_more_doctor: test_the_command_that_ends_a_client_can_be_typed_on_windows |
+| 9dd82fd | launcher.py:541-555, doctor.py:141-142 | a client of another version is taken for one that does not answer yet. After 40 seconds the doctor says that it does not start, and advises to look at the firewall. What it has to say about versions is never reached | test_more_doctor: test_a_game_of_another_version_is_called_that |
 
 ## What the snapshot d14a222 has changed in these tests
 
@@ -316,6 +316,8 @@ away that they have just told to fire). In no case was the code worse than befor
 | The film notes who fires | the theatre of `test_more_darkroom.py` does too |
 | The board asks once for events unless there are 2,000 of them | `test_what_was_heard_before_the_connection_broke_is_told_afterwards` has 2,100, and what happens otherwise has a test without a mark |
 | The janitor of the arena uses force, the doctor knows Python 3.10, the README names no local servers, `Me.unit_costs` | one test each |
+
+The snapshot 9dd82fd came an hour later. It has mended all six defects of the doctor that were left. Nothing else in these tests had to change.
 
 ## Seen or suspected, and held by no test
 

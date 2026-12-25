@@ -30,3 +30,10 @@ wars are not history.
   on its screen at that moment, the pictures it asked for, each with its own words beneath ("FOUR missiles in the air
   within 6 seconds. So every silo has a SECOND magazine. I found it by looking at options and daring to try."), and
   between them film pictures of the same war. What happened and what the model thought stand apart on every page.
+- **`two-commanders.pdf`** (87 pages): two matches in the same chair, Europe against two computer players, with the
+  same rules below and only standing orders from above. Part one: a small language model on a processor at home, as it
+  was, with the hour in which it could not say what it wanted and the twenty minutes without a commander; it won
+  112 : 94 : 83. Part two: a large model at the MCP server, 302 : 62 : -77 in 124 calls, with the reason for every
+  order, the five minutes in which six submarines killed 56 million of its people, the dead hand that took its
+  waiting for silence, and its last line in the chat: "Nobody won this, but I won it." It ends with what a commander
+  has to know and no text had told it, and with what the two have in common.

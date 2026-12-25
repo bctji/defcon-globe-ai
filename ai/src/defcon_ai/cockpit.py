@@ -22,7 +22,7 @@ from .autopilot import Autopilot, Reflexes
 from .board import Board
 from .client import GameClient
 from .doctrine import Doctrine, Moment, moment
-from .errors import ConnectionLost, DefconError, NotReachable
+from .errors import ApiError, ConnectionLost, DefconError, NotReachable
 from .logbook import Logbook, name_of
 from .models import Status
 from .toolbox import Toolbox
@@ -56,16 +56,23 @@ class ClientEnded(DefconError):
                          "To play on, host or join another match: a new client is started for it.")
 
 
-def _has_gone(client: GameClient, info: launcher.ClientInfo) -> bool:
-    """Whether the process of this client has ended. Its connections break a moment before that, so with a broken one it gets some time to end or to answer again. A busy
-    computer needs seconds to end a program."""
+def _has_gone(client: GameClient, info: launcher.ClientInfo, doubt: bool = False) -> bool:
+    """Whether the process of this client has ended. Its connections break a moment before that, and not all at once.
+
+    `doubt`: one of them has just broken. The others may not know it yet, so only an answer proves that the game is still there. Without one it gets some time to end: a busy
+    computer needs seconds for that."""
+    if client.connected and not doubt:
+        return not launcher._lives(info.pid, info.born)
     give_up = time.monotonic() + 5.0
     while launcher._lives(info.pid, info.born):
-        if client.connected or time.monotonic() > give_up:
-            return False
         try:
-            client.connect()
+            GameClient.request(client, "status", timeout=2.0)           # Not `client.request`, which would come back here
+            return False
+        except ApiError:
+            return False
         except DefconError:
+            if time.monotonic() > give_up:
+                return False
             time.sleep(0.02)
     return True
 
@@ -146,7 +153,7 @@ class Cockpit:
                 try:
                     return method(*arguments, **options)
                 except (ConnectionLost, NotReachable):
-                    if self._closed or arguments[:1] == ("quit",) or not _has_gone(client, info):
+                    if self._closed or arguments[:1] == ("quit",) or not _has_gone(client, info, doubt=True):
                         raise
                     if self._entered if self._process is info else self._ended is info:
                         raise ClientEnded(info) from None

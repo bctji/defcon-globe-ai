@@ -33,10 +33,16 @@ if match.exists():
 answers = {"hello": {"protocol": 1, "headless": True}, "status": status, "state": {"time": 1000}, "events": {"events": [], "newest": 0}, "find_games": {"games": []}}
 
 class Link(socketserver.StreamRequestHandler):
+    dying = False
+
     def handle(self):
         for line in self.rfile:
             request = json.loads(line)
-            if request["method"] == "wait":
+            if request["method"] == "wait" and request["params"].get("seconds") == 13:      # It dies as a crash does on a busy computer: one connection after the other
+                Link.dying = True
+                threading.Timer(0.7, os._exit, [1]).start()
+                return
+            if request["method"] == "wait" or Link.dying:
                 time.sleep(20)
             if request["method"] == "set_speed":
                 status["speed"] = request["params"]["speed"]
@@ -168,6 +174,15 @@ def test_who_still_waits_when_the_seat_is_closed_starts_no_other_client(seat: Ca
     cockpit.close()
     thread.join(15.0)
     assert [type(error) for error in ended] == [ConnectionLost] and not cockpit.connected and launcher.running() == []
+
+
+def test_the_connection_that_breaks_first_knows_it_before_the_others(seat: Callable[..., Cockpit]) -> None:
+    """`wait` has one of its own. That the other one still seems to be there proves nothing, only an answer does."""
+    cockpit = seat(mode="off")
+    info = cockpit._process
+    assert info is not None
+    with is_told(info):
+        cockpit.client.wait(13, timeout_real=20.0)
 
 
 def test_the_watch_ends_without_starting_anything_and_the_news_waits_for_somebody(seat: Callable[..., Cockpit]) -> None:

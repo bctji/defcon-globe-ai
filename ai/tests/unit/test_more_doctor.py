@@ -13,7 +13,6 @@ import sys
 import threading
 import urllib.parse
 import urllib.request
-from http.client import HTTPException
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Iterator
@@ -26,7 +25,7 @@ from defcon_ai.doctor import Finding
 from defcon_ai.doctrine import Doctrine
 from defcon_ai.launcher import LaunchFailure
 from defcon_ai.player.main import build_parser as player_parser
-from defcon_testkit import TESTS, defect
+from defcon_testkit import TESTS
 
 
 def install_sdks(monkeypatch: pytest.MonkeyPatch, **versions: str | None) -> None:
@@ -239,8 +238,6 @@ def test_the_entry_for_mcp_clients_starts_our_server(computer: Path) -> None:
 # What is wrong today
 
 
-@defect("doctor.py:195-198, 207", "a program that speaks no HTTP (ssh, gRPC), an answer that breaks off and JSON that means something else raise what is not caught here, "
-        "and the doctor ends in a traceback", raises=(HTTPException, TypeError))
 @pytest.mark.parametrize("answer", [b"SSH-2.0-OpenSSH_9.9\r\n", bytes.fromhex("00000c040000000000000300000064000400100000"), page('{"data": []}')[:-5], page('{"data": 5}')],
                          ids=["ssh", "gRPC", "breaks off", "another JSON"])
 def test_whatever_is_at_a_usual_port_does_not_end_the_doctor(computer: Path, monkeypatch: pytest.MonkeyPatch, answer: bytes) -> None:
@@ -249,8 +246,6 @@ def test_whatever_is_at_a_usual_port_does_not_end_the_doctor(computer: Path, mon
         assert [finding.mark for finding in doctor.model_servers()] == ["note"]
 
 
-@defect("doctor.py:193, 204", "where the environment names a proxy the doctor asks that one for the servers of this computer, and finds none of them. It says of itself that "
-        "it asks nobody else, and `defcon-player` leaves the proxy out")
 def test_a_server_on_this_computer_is_not_asked_through_a_proxy(computer: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("http_proxy", "HTTP_PROXY", "all_proxy"):
         monkeypatch.setenv(name, "http://127.0.0.1:9")
@@ -261,7 +256,6 @@ def test_a_server_on_this_computer_is_not_asked_through_a_proxy(computer: Path, 
         assert doctor.models_at(server.url) == ["qwen3.5:4b"]
 
 
-@defect("doctor.py:247-249", "a client that was found counts, also if it did not start a moment ago: the report ends with commands that the doctor has just seen fail")
 def test_no_match_is_recommended_where_no_client_starts(computer: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def start(**_: Any) -> None:
         raise LaunchFailure("The client ended at once with code 1. It said: nothing")
@@ -270,8 +264,6 @@ def test_no_match_is_recommended_where_no_client_starts(computer: Path, monkeypa
     assert [line for line in doctor.suggestions(doctor.examine()) if " client start" in line or " host " in line] == []
 
 
-@defect("doctor.py:122-124, 282-284", "DEFCON_DATA is taken as it is written. With ~, which the launcher understands, the data is said to be missing where everything works. "
-        "A path that begins in the current folder goes into the entry for Claude Desktop, which starts the server in another one")
 @pytest.mark.parametrize("written", ["~/DEFCON", "DEFCON"])
 def test_the_folder_of_the_game_may_be_written_short(computer: Path, monkeypatch: pytest.MonkeyPatch, written: str) -> None:
     for name in ("HOME", "USERPROFILE"):
