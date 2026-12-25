@@ -21,12 +21,13 @@ from defcon_testkit.world import Clock
 from defcon_ai import album as command
 from defcon_ai import cinema, darkroom, launcher, photographer
 from defcon_ai.album import main
-from defcon_ai.cinema import CinemaError, Deed
+from defcon_ai.cinema import Deed
+from defcon_ai.client import GameClient
 from defcon_ai.darkroom import Chronicle, Print, Scene
 from defcon_ai.doctrine import Doctrine
 from defcon_ai.models import Event, State, Status
 from defcon_ai.storybook import Album, Moment, Shot, Side, Voice
-from defcon_ai.tape import Recording, Tape
+from defcon_ai.tape import CinemaError, Recording, Tape
 
 PLAYERS = ("Player 0", "Player 1", "Player 2")          # As the stage calls them
 EVENING = datetime(2026, 12, 25, 18, 0, tzinfo=timezone.utc).timestamp()
@@ -179,7 +180,7 @@ def started(monkeypatch: pytest.MonkeyPatch) -> Callable[..., SimpleNamespace]:
 def follow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., tuple[int, Album]]:
     """`defcon-album follow` beside somebody who plays in this client."""
     def run(client: Client, *words: str) -> tuple[int, Album]:
-        monkeypatch.setattr(command.GameClient, "from_environment", lambda address=None, **_: client)
+        monkeypatch.setattr(GameClient, "from_environment", lambda address=None, **_: client)
         return main(["follow", "--out", str(tmp_path / "album"), "-q", *words]), Album.load(tmp_path / "album")
 
     return run
@@ -265,12 +266,12 @@ def test_a_match_that_is_over_is_photographed_as_it_has_ended(follow: Callable[.
     assert kinds(album) == ["end"] and album.result["dead"] == 9000000
 
 
-@defect("album.py:213, 328", "the name of the player becomes a part of the path as it is. AC/DC gets an album in a folder in a folder, and on Windows a name with a bar, a star or a "
+@defect("album.py:213, 328", "the name of the player becomes a part of the path as it is. Tester 1/2 gets an album in a folder in a folder, and on Windows a name with a bar, a star or a "
                              "question mark, which clans like, ends the command in a traceback before the first picture", raises=(AssertionError, OSError))
 def test_every_name_of_a_player_makes_a_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     client = Client(end=100)
-    client.name = "|AC/DC| *Tester*?"
-    monkeypatch.setattr(command.GameClient, "from_environment", lambda address=None, **_: client)
+    client.name = "|TT| *Tester* 1/2?"
+    monkeypatch.setattr(GameClient, "from_environment", lambda address=None, **_: client)
     assert main(["follow", "-q"]) == 0
     [folder] = (tmp_path / "albums").iterdir()
     assert (folder / "album.html").is_file() and not set(folder.name) & set('<>:"/\\|?*')
@@ -504,7 +505,7 @@ def test_what_cannot_be_written_is_said_in_one_line(case: str, printer: SimpleNa
     words = {"a file has that name": ["print", str(file), "--out", str(file)], "the recording is there already": ["print", str(file), "--out", str(tmp_path)],
              "the disk is full": ["follow", "--out", "album"]}[case]
     client = Client(end=900)
-    monkeypatch.setattr(command.GameClient, "from_environment", lambda address=None, **_: client)
+    monkeypatch.setattr(GameClient, "from_environment", lambda address=None, **_: client)
     if case == "the disk is full":
         full(client, monkeypatch)
     code = main([*words, "-q"])
@@ -524,7 +525,7 @@ def test_two_matches_of_the_same_minute_have_two_albums(tmp_path: Path, monkeypa
 
     clients = iter([First(end=100), second])
     monkeypatch.setattr(clock, "strftime", lambda form: time.strftime(form, time.gmtime(EVENING)), raising=False)
-    monkeypatch.setattr(command.GameClient, "from_environment", lambda address=None, **_: next(clients))
+    monkeypatch.setattr(GameClient, "from_environment", lambda address=None, **_: next(clients))
     assert main(["follow", "-q"]) == 0
     assert len(list((tmp_path / "albums").iterdir())) == 2
 
