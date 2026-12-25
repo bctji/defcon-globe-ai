@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import socket
 import threading
-from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any, Callable
 
 import pytest
@@ -13,7 +13,6 @@ import pytest
 from defcon_ai import client as client_module
 from defcon_ai.client import GameClient
 from defcon_ai.errors import ApiError, ConnectionLost, NotReachable, RequestTimeout
-from defcon_testkit import defect
 from defcon_testkit.server import TapeServer, Trouble
 from defcon_testkit.tape import tape
 from defcon_testkit.world import Answer, Clock
@@ -285,8 +284,6 @@ UNREADABLE = b'{"id": null, "error": {"code": "bad_request", "message": "The lin
 FULL = b'{"id": null, "error": {"code": "not_permitted", "message": "There are too many connections."}}\n'
 
 
-@defect("client.py:153-157", "the game answers a line that it cannot read without the number of the request, and that answer is dropped. "
-        "Who asked waits until his time is over, and hears that the game did not answer", raises=RequestTimeout, at="naming.result(")
 def test_a_request_that_the_game_cannot_read_is_refused_with_its_reason(server: Serve, connect: Connect) -> None:
     """Half of a letter is enough. That is what is left of an emoji that a language model did not finish, or of an umlaut from a terminal with another encoding."""
     game = server()
@@ -302,8 +299,6 @@ def test_a_request_that_the_game_cannot_read_is_refused_with_its_reason(server: 
     assert refused.value.code == "bad_request"
 
 
-@defect("client.py:153-157", "the game tells the seventeenth program that connects why it is turned away, without the number of a request, and that answer is dropped. "
-        "The person reads that the game closed the connection", raises=ConnectionLost, at="connecting.result(")
 def test_who_finds_no_place_at_the_game_is_told_so() -> None:
     with socket.create_server(("127.0.0.1", 0)) as listener, ThreadPoolExecutor(1) as pool:
         connecting = pool.submit(GameClient(port=listener.getsockname()[1], timeout=5.0).connect)
@@ -316,16 +311,12 @@ def test_who_finds_no_place_at_the_game_is_told_so() -> None:
     assert refused.value.code == "not_permitted"
 
 
-@defect("client.py:66-70", "what can be no name of a computer (two dots in a row, a dot in front, more than 63 letters without one) raises a UnicodeError, "
-        "which is no OSError. `defcon --api` answers with a remark about a codec, and the MCP server tells the model of a mistake in defcon-mcp", raises=UnicodeError)
 @pytest.mark.parametrize("host", ["laptop..local", ".local", "x" * 64])
 def test_nobody_is_there_under_a_name_that_no_computer_can_have(host: str) -> None:
     with pytest.raises(NotReachable, match="No DEFCON client answers at"):
         GameClient(host, 5040).connect()
 
 
-@defect("client.py:223-227", "`close` needs the lock of the thread that connects again. That one looks between two tries whether the client was closed, "
-        "but not while it waits for the greeting: with a game that hangs `defcon watch` ends ten seconds after Ctrl+C", raises=TimeoutError, at="closing.result(")
 def test_closing_does_not_wait_for_a_greeting(server: Serve, connect: Connect) -> None:
     """The system takes connections for a program that hangs, and then nothing comes."""
     game = server()
@@ -345,18 +336,48 @@ def test_closing_does_not_wait_for_a_greeting(server: Serve, connect: Connect) -
             game.cut()                                  # Which is what ends both today
 
 
-@defect("client.py:404-405", "the stream ends when the client is closed, but not while it looks for a game that is away. "
-        "Whoever listens on a thread of his own then gets an error for closing", raises=ConnectionLost)
-def test_the_stream_ends_when_the_client_is_closed_while_the_game_is_away(server: Serve, connect: Connect, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_closing_in_the_moment_of_connecting_does_not_wait_either(server: Serve, connect: Connect, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The connection stands, and nobody knows of it yet but the thread that has just opened it."""
+    game, dial = server(), socket.create_connection
+    client = connect(game, timeout=60.0)
+    game.trouble("hello", Trouble.SILENCE)
+    with ThreadPoolExecutor(2) as pool:
+        closing: list[Future[None]] = []
+
+        def somebody_closes(*arguments: Any, **options: Any) -> socket.socket:
+            line = dial(*arguments, **options)
+            closing.append(pool.submit(client.close))
+            while not client._closed:
+                pass
+            return line
+
+        monkeypatch.setattr(socket, "create_connection", somebody_closes)
+        asking = pool.submit(client.status)
+        try:
+            with pytest.raises(ConnectionLost, match="closed"):
+                asking.result(timeout=2.0)
+            closing[0].result(timeout=2.0)
+        finally:
+            game.cut()
+
+
+@pytest.mark.parametrize("stream", [True, False], ids=["the stream", "one event"])
+def test_whoever_listens_hears_of_no_error_when_the_client_is_closed_while_the_game_is_away(server: Serve, connect: Connect, monkeypatch: pytest.MonkeyPatch, stream: bool) -> None:
     game = server()
     client = connect(game, reconnect_for=60.0)
-    client.status()
+    monkeypatch.setattr(client, "_link_lost", lambda link: None)            # Which looks for the game on a thread of its own
+    client.subscribe()
 
     def dial(*_: Any, **__: Any) -> None:
         client.close()                                  # Somebody does, just now
         raise ConnectionRefusedError
 
-    monkeypatch.setattr(client, "next_event", lambda timeout: None)         # A second without news, which nobody has to wait for here
+    if stream:
+        monkeypatch.setattr(client, "next_event", lambda timeout: None)     # A second without news, which nobody has to wait for here
+    else:
+        monkeypatch.setattr(client._news, "wait", lambda timeout: False)
     monkeypatch.setattr(socket, "create_connection", dial)
     game.cut()
-    assert list(client.iter_events()) == []
+    while client.connected:
+        pass
+    assert (list(client.iter_events()) if stream else client.next_event()) in ([], None)

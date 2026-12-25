@@ -65,9 +65,9 @@ class _Link:
                  on_lost: Callable[["_Link"], None]) -> None:
         try:
             self._socket = socket.create_connection((host, port), timeout=connect_timeout)
-        except OSError as error:
-            raise NotReachable(f"No DEFCON client answers at {host}:{port} ({error.strerror or error}). "
-                               "Start one with: defcon client start") from error
+        except (OSError, UnicodeError) as error:        # Two dots in a row, or 64 letters without one: Python does not even ask for such a name
+            why = "no computer can have that name" if isinstance(error, UnicodeError) else error.strerror or error
+            raise NotReachable(f"No DEFCON client answers at {host}:{port} ({why}). Start one with: defcon client start") from error
         self._socket.settimeout(None)
         self._socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self._on_event = on_event
@@ -152,6 +152,8 @@ class _Link:
             return
         number = message.get("id")
         with self._lock:
+            if number is None and message.get("error") is not None:
+                number = min(self._pending, default=None)       # The game could not read a request, or has no room for one more program. It answers in turn, so this is for whoever waits longest
             reply = self._pending.pop(number, None) if isinstance(number, int) else None
         if reply is None:                               # The answer to a request that timed out
             return
@@ -180,6 +182,7 @@ class GameClient:
         self._token = token
         self._lock = threading.RLock()
         self._link: _Link | None = None
+        self._opening: _Link | None = None      # One that waits for the greeting of the game, with the lock in hand
         self._was_connected = False
         self._closed = False
         self._waiter: GameClient | None = None
@@ -222,6 +225,9 @@ class GameClient:
 
     def close(self) -> None:
         self._closed = True             # First, so that a thread that is busy connecting again lets go of the lock
+        opening = self._opening
+        if opening:
+            opening.close()
         with self._lock:
             link, self._link = self._link, None
             waiter, self._waiter = self._waiter, None
@@ -253,8 +259,10 @@ class GameClient:
                     pause = min(pause * 2, 2.0)
 
     def _open(self) -> _Link:
-        link = _Link(self.host, self.port, self.connect_timeout, self._take_event, self._link_lost)
+        link = self._opening = _Link(self.host, self.port, self.connect_timeout, self._take_event, self._link_lost)
         try:
+            if self._closed:                    # Looked at after `_opening` is set, and set before `close` looks at that: one of the two sees the other
+                raise ConnectionLost("This client was closed.")
             params = {"client": self.name}
             if self._token:
                 params["token"] = self._token
@@ -269,6 +277,8 @@ class GameClient:
         except DefconError:
             link.close()
             raise
+        finally:
+            self._opening = None
         return link
 
     def _link_lost(self, link: _Link) -> None:
@@ -391,7 +401,7 @@ class GameClient:
                 if self._closed:
                     return None
             if until is None and not self.connected:
-                self._ready_link()
+                self._listen_again()
 
     def iter_events(self) -> Iterator[Event]:
         """Events for ever. Ends when this client is closed, raises when the game is gone for good."""
@@ -402,7 +412,15 @@ class GameClient:
             elif self._closed:
                 return
             elif not self.connected:
-                self._ready_link()
+                self._listen_again()
+
+    def _listen_again(self) -> None:
+        """Looks for a game that is away. That somebody closes this client meanwhile is no error for whoever listens."""
+        try:
+            self._ready_link()
+        except DefconError:
+            if not self._closed:
+                raise
 
     def log(self, since: int = 0, limit: int = 100) -> Log:
         """What happened after event number `since`. The game remembers 2,000 events, also of earlier matches."""
