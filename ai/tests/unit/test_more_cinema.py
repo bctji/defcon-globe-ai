@@ -203,7 +203,6 @@ def test_the_studio_follows_the_maps_of_the_game(file: str, before: str | None, 
     assert (copy.read_text() if copy.is_file() else None) == after
 
 
-@defect("cinema.py:160-185", "what cannot be copied or written (a full disk, a folder that cannot be made) ends in a traceback instead of a message", raises=OSError, at="--quiet")
 def test_a_studio_that_cannot_be_made_is_said_in_one_line(home: Path, installation: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                           capsys: pytest.CaptureFixture[str]) -> None:
     (tmp_path / "a file").write_text("and no folder")

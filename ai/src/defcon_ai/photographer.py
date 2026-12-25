@@ -19,7 +19,7 @@ from .cinema import SHOOTERS, face, slug, whereabouts
 from .client import GameClient
 from .errors import DefconError
 from .eyes import SIZES, Eyes
-from .models import BUILDINGS, SHIPS, SPEEDS, City, Event, State
+from .models import BUILDINGS, SHIPS, City, Event, State, Status
 from .report import clock, plural
 from .storybook import KEEP, LABELS, Album, AlbumError, Moment, Shot, Side, blow, counted, listing, people, wreck, wreckage
 
@@ -37,6 +37,7 @@ SOON = 20.0                             # Game seconds
 SILO_REACH = 25.0                       # Degrees within which a silo shoots at missiles, roughly
 LAUNCHERS = {"silo": 1.5, "sub": 3.0, "bomber": 4.0}   # What fires missiles, and so many degrees away it can be when the news of the launch comes
 COMMON = ("hit", "sky")                 # What there is much of can wait for what comes once
+UNKNOWN = -1                            # The side of something of which nobody knows whose it was
 
 
 def inventory(count: Mapping[str, int], types: tuple[str, ...]) -> str:
@@ -98,34 +99,56 @@ class Onlooker(Board):
 
 
 class Brake:
-    """Lets the match stand still for a picture. Only where nobody minds: it must allow a pause, and no other person may play."""
+    """Lets the match stand still for a picture. Only where nobody minds: it must allow a pause, and no other person may play. Afterwards it runs as its player had it before.
 
-    def __init__(self, client: GameClient, speed: int = SPEEDS[-1], patience: float = 3.0) -> None:
-        self.client, self.speed, self.patience = client, speed, patience
+    `speed`: what the game was asked for just now, if it was. It says so itself only when it has heard of it, and until then it says what was before."""
+
+    def __init__(self, client: GameClient, speed: int | None = None, patience: float = 3.0) -> None:
+        self.client, self.speed, self.patience = client, speed or 0, patience
+        self._asked = -math.inf if speed is None else time.monotonic()       # When we have asked for a speed last
+        self._owes = False                          # We have asked for a pause, and have not seen the match run again since
 
     def stop(self) -> bool:
-        """True if the match stands still now."""
+        """True if the match stands still now. `go` has to follow in any case: a pause can also come when we do not wait for it any more."""
         try:
             status = self.client.status()
-            return status.phase == "playing" and 0 in status.speeds_allowed and not status.other_humans and self._ask(0)
+            # A client can be seconds behind its server, and is at the beginning of every match. Then a pause comes too late, and what it says of the speed is older than what we asked for
+            behind = status.connection.latency_real if status.connection else 0.0
+            if status.phase != "playing" or 0 not in status.speeds_allowed or status.other_humans or behind > min(self.patience, time.monotonic() - self._asked):
+                return False
+            if not self._owes:
+                self.speed = _wish(status)
+            if not self.speed:                      # Its player has stopped it himself
+                return True
+            self._owes = True
+            return self._ask(0)
         except DefconError:
             return False
 
     def go(self) -> None:
+        """Takes the pause back, if there is one: the match runs as before, or as its player has asked for meanwhile."""
+        if not self._owes:
+            return
         try:
-            self._ask(self.speed)
-        except DefconError:
+            self.speed = _wish(self.client.status()) or self.speed
+            self._owes = not self._ask(self.speed)
+        except DefconError:                         # Perhaps it stands still and nobody has heard us, so whoever looks next tries it again
             pass
 
     def _ask(self, speed: int) -> bool:
         self.client.set_speed(speed)
-        give_up = time.monotonic() + self.patience
-        while time.monotonic() < give_up:
+        self._asked = time.monotonic()
+        while time.monotonic() < self._asked + self.patience:
             status = self.client.status()
             if status.phase != "playing" or (status.speed > 0) == (speed > 0):
                 return True
             time.sleep(0.03)
         return False
+
+
+def _wish(status: Status) -> int:
+    """The speed that this seat asks for. At the beginning of a match its client runs faster than that, to catch up with the server."""
+    return int(status.speed_requests.get(str(status.team), status.speed))
 
 
 class Photographer:
@@ -160,6 +183,8 @@ class Photographer:
         """One look at the match. Returns what was photographed."""
         if self.board.status.phase not in ("playing", "finished"):
             return None
+        if self.brake:
+            self.brake.go()                         # In case that the game has not heard us after the last picture
         if not self.album.sides:
             self._meet()
         self._listen()
@@ -177,12 +202,14 @@ class Photographer:
         if not self.album.title:
             self.album.title = f"The war between {listing([side.title for side in self.album.sides])}" if len(self.album.sides) < 5 else "A world war"
 
-    def _title(self, team: Any) -> str:
+    def _title(self, team: Any, nobody: str = "somebody") -> str:
         side = self.album.side(team)
-        return side.title if side else "somebody"
+        return side.title if side else nobody
 
     def _listen(self) -> None:
         """Turns events into chances for a picture."""
+        if any(missile.mine for missile in self.board.state.nukes):
+            self._fired.add(self.board.me)          # The game reports only the launches of others
         fresh = [event for event in self.board.events if event.seq > self._seen]
         if fresh:
             self._seen = fresh[-1].seq
@@ -190,15 +217,16 @@ class Photographer:
         for event in fresh:
             data, now = event.data, event.time
             lon, lat = float(data.get("lon") or 0.0), float(data.get("lat") or 0.0)
+            team = UNKNOWN if data.get("team") is None else int(data["team"])
             if event.event == "defcon" and data.get("level") in RULES:
                 level = data["level"]
                 self._chances.append(Chance("defcon", str(level), 10.0 - level, now, now + FRESH, f"DEFCON {level} came at {clock(now)}", facts={"at": now}))
             elif event.event == "launch":
-                self._note_launch(int(data.get("team", -1)), now, lon, lat)
+                self._note_launch(team, now, lon, lat)
             elif event.event == "city_hit":
                 self._note_hit(event)
             elif event.event in ("destroyed", "lost"):
-                victim = int(data.get("team", self.board.me)) if event.event == "destroyed" else self.board.me
+                victim = team if event.event == "destroyed" else self.board.me
                 if data.get("type") in SHIPS:
                     self._sunk.append((now, lon, lat, str(data["type"]), victim))
                     self._note_fight(now)
@@ -212,7 +240,7 @@ class Photographer:
                 self._chances.append(Chance("timer", "timer", 1.0, now, now + 300, f"the victory timer started at {clock(now)}", facts={"seconds": data.get("seconds")}))
 
     def _note_launch(self, team: int, now: float, lon: float, lat: float) -> None:
-        if team in self._fired:
+        if team in self._fired or team == UNKNOWN and self._fired:         # Then it may be of a side that has begun already
             return
         self._fired.add(team)
         first = len(self._fired) == 1
@@ -283,7 +311,7 @@ class Photographer:
             placed = not left and now > 30 and bool(board.units(*BUILDINGS)) if state.me else now > 300
             if placed or state.defcon == 4:
                 self._ready = True
-                self._chances.append(Chance("deployment", "deployment", 1.0, now, now + 600, "everything was placed"))
+                self._chances.append(Chance("deployment", "deployment", 1.0, now, now + 600, "everything was placed" if placed and state.me else "there was time to place everything"))
         # Status and state are read one after the other. Around the change of a level they do not agree for a moment
         left_until = status.next_defcon_in or 0.0
         if "countdown" not in known and state.defcon == status.defcon == 2 and 4 < left_until <= COUNTDOWN:
@@ -321,14 +349,14 @@ class Photographer:
     @contextmanager
     def _still(self) -> Iterator[None]:
         """The match stands still meanwhile, if it may."""
-        held = self.brake.stop() if self.brake else False
         try:
+            held = self.brake.stop() if self.brake else False
             give_up = time.monotonic() + 2.0
             while held and self.board.refresh().speed and time.monotonic() < give_up:
                 time.sleep(0.05)                    # A spectator hears of it a moment later
             yield
         finally:
-            if held and self.brake:
+            if self.brake:
                 self.brake.go()
 
     def _take(self, chance: Chance) -> Moment:
@@ -440,12 +468,21 @@ class Photographer:
         _, a, b = min(pairs)
         return geo.middle([a[:2], b[:2]])
 
+    def _placed(self) -> Counter[str]:
+        """What stands on the map so far: what is ours, or of everybody if we only watch."""
+        state = self.board.state
+        units: Sequence[Any] = state.units if self.board.me >= 0 else state.enemies
+        return Counter(unit.type for unit in units)
+
     def _air(self) -> str:
         """Whose missiles are in the air."""
-        count = Counter(missile.team for missile in self.board.state.nukes)
-        if not count:
-            return "No missile is in the air."
-        text = f"{plural(sum(count.values()), 'missile')} are in the air" + (" as far as the radar can tell" if self.board.me >= 0 else "")
+        count, seat = Counter(missile.team for missile in self.board.state.nukes), self.board.me >= 0
+        number, known = sum(count.values()), " as far as the radar can tell" if seat else ""
+        if not count:                                   # A seat hears of every launch, and sees only what is on its radar
+            return f"The radar of {self._title(self.board.me)} shows no missile." if seat else "No missile is in the air."
+        if number == 1:
+            return f"One missile of {self._title(next(iter(count)))} is in the air{known}."
+        text = f"{number} missiles are in the air{known}"
         if len(count) == 1:
             return f"{text}, all of {self._title(next(iter(count)))}."
         return f"{text}: {listing([f'{number} of {self._title(team)}' for team, number in count.most_common()])}."
@@ -458,7 +495,8 @@ class Photographer:
         cities = self.board.state.cities
         everybody = sum(city.population for city in cities)
         cast = listing([f"{side.title} ({side.colour})" if side.colour else side.title for side in self.album.sides])
-        caption = f"{plural(len(self.album.sides), 'side')}, {len(cities)} cities, {people(everybody)} people: {cast}. Nothing is placed yet."
+        placed = inventory(self._placed(), (*BUILDINGS, *SHIPS))
+        caption = f"{plural(len(self.album.sides), 'side')}, {len(cities)} cities, {people(everybody)} people: {cast}. {f'Placed so far: {placed}' if placed else 'Nothing is placed yet'}."
         return self._moment(chance, "The world before the war", caption, lon, lat, people=everybody, cities=len(cities)), [
             View("world", kind="map", says="A line runs where day meets night, and where it is night the cities are lit." if self._earth() else ""),
             View("lands", kind="map", layers=("territory",), names=False, says="Who holds which land, and which waters."),
@@ -466,19 +504,20 @@ class Photographer:
             View("globe", lon, lat, 1.15, layers=("territory",), names=False)]
 
     def _frame_deployment(self, chance: Chance) -> Frame:
-        state, (lon, lat) = self.board.state, self.home()
-        if self.board.me < 0:
-            kinds = Counter(unit.type for unit in state.enemies)
-            caption = f"Everybody has placed what he has: {inventory(kinds, (*BUILDINGS, *SHIPS))}."
+        state, (lon, lat), kinds = self.board.state, self.home(), self._placed()
+        if self.board.me < 0:                           # Nobody tells us who has something left to place
+            caption = f"Placed so far, on all sides: {inventory(kinds, (*BUILDINGS, *SHIPS)) or 'nothing'}."
             return self._moment(chance, "The armies are in place", caption, lon, lat, units=dict(kinds)), [View("world", kind="map"), View("globe", lon, lat, 1.6)]
-        kinds = Counter(unit.type for unit in state.units)
-        who = self._title(self.board.me)
-        caption = f"{who} has placed everything: {inventory(kinds, BUILDINGS)} on land, {inventory(kinds, SHIPS)} in {plural(len(state.fleets), 'fleet')} at sea."
-        sea = geo.middle([(fleet.lon, fleet.lat) for fleet in state.fleets]) if state.fleets else (lon, lat)
-        return self._moment(chance, f"{who} is ready", caption, lon, lat, units=dict(kinds), fleets=len(state.fleets)), [
-            View("home", lon, lat, 3.2),
-            View("radar", lon, lat, 1.6, layers=("radar",), names=False, says="The light area is what the radar covers. What happens outside of it stays unseen."),
-            View("sea", *sea, 2.2, names=False, says="The ships at sea.")]
+        who, left = self._title(self.board.me), inventory(state.me.units_left if state.me else {}, (*BUILDINGS, *SHIPS))
+        land, ships = inventory(kinds, BUILDINGS), inventory(kinds, SHIPS)
+        placed = ", ".join(filter(None, [land and f"{land} on land", ships and f"{ships} in {plural(len(state.fleets), 'fleet')} at sea"]))
+        ready = bool(placed) and not left               # Units can be placed until DEFCON 3
+        caption = f"{who} has placed {'everything: ' if ready else ''}{placed or 'nothing yet'}." + (f" Still to be placed: {left}." if left else "")
+        views = [View("home", lon, lat, 3.2),
+                 View("radar", lon, lat, 1.6, layers=("radar",), names=False, says="The light area is what the radar covers. What happens outside of it stays unseen.")]
+        if state.fleets:
+            views.append(View("sea", *geo.middle([(fleet.lon, fleet.lat) for fleet in state.fleets]), 2.2, names=False, says="The ships at sea."))
+        return self._moment(chance, f"{who} is {'' if ready else 'not '}ready{'' if ready else ' yet'}", caption, lon, lat, units=dict(kinds), fleets=len(state.fleets)), views
 
     def _frame_defcon(self, chance: Chance) -> Frame:
         level = int(chance.subject)
@@ -509,14 +548,14 @@ class Photographer:
         losses: dict[int, list[str]] = {}
         for team, type, number in chance.facts["losses"]:
             losses.setdefault(team, []).append(counted(number, type))
-        caption = " ".join([f"Ships fight in {where}.", *(f"{self._title(team)} loses {listing(lost)}." for team, lost in losses.items())])
+        caption = " ".join([f"Ships fight in {where}.", *(f"{self._title(team, 'Somebody')} loses {listing(lost)}." for team, lost in losses.items())])
         return self._moment(chance, f"The fight in {where}", caption), [View("globe", chance.lon, chance.lat, 4.5)]
 
     def _frame_launch(self, chance: Chance) -> Frame:
-        who, first, at = self._title(chance.facts["team"]), chance.facts["first"], clock(chance.facts["at"])
+        who, first, at = self._title(chance.facts["team"], ""), chance.facts["first"], clock(chance.facts["at"])
         where, by = whereabouts(chance.lon, chance.lat, chance.facts["by"] or None), SHOOTERS.get(chance.facts["by"])
         caption = f"The first missile of {'the war' if first else who} rises at {at}"
-        caption += f": {by.format(where)} has fired{f' for {who}' if first else ''}." if by else f" over {where}.{f' {who} has fired it.' if first else ''}"
+        caption += f": {by.format(where)} has fired{f' for {who}' if first else ''}." if by else f" over {where}.{f' {who} has fired it.' if first and who else ''}"
         return self._moment(chance, "The first launch" if first else f"{who} opens fire", f"{caption} {self._air()}"), [View("globe", chance.lon, chance.lat, 2.2)]
 
     def _frame_sky(self, chance: Chance) -> Frame:
@@ -600,7 +639,9 @@ class Photographer:
         try:
             self.board.refresh()
             status = self.board.status
-            if self.album.sides and status.phase in ("playing", "finished"):
+            if status.phase in ("playing", "finished"):
+                if not self.album.sides:                # It was over when we came
+                    self._meet()
                 self.album.result = {"finished": status.phase == "finished", "winner": status.winner, "draw": status.draw, "time": round(self.board.time, 1),
                                      "scores": {str(seat.id): seat.score for seat in status.teams}, "dead": 0}
                 if self._earth():

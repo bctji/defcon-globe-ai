@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from defcon_testkit import defect
 from defcon_testkit.album_stage import Stage, hit
 from defcon_testkit.world import Clock
 
@@ -87,8 +86,6 @@ def test_a_caption_counts_what_the_picture_shows(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("speed", [5, 0], ids=["it got too fast", "somebody was at the door"])
-@defect("photographer.py:103-118", "`go` asks for the speed that it was given when the command began, whatever the match had before the picture. Whoever plays more slowly when the "
-                                   "missiles come is back at the old speed after each picture, and a match that its player has paused runs on without him")
 def test_the_match_is_left_as_its_player_wanted_it(speed: int, tmp_path: Path) -> None:
     stage = Stage([])
     photographer = beside(stage, tmp_path, brake=Brake(stage, 20))      # type: ignore[arg-type]
@@ -98,9 +95,6 @@ def test_the_match_is_left_as_its_player_wanted_it(speed: int, tmp_path: Path) -
 
 
 @pytest.mark.parametrize("trouble", ["it needs four seconds", "it does not answer"])
-@defect("photographer.py:106-128, 324-332", "when the game does not show within three seconds that it stands still, or does not answer, `stop` says that it does not stand, and nobody "
-                                            "lets it go on when it does. At the start of a match clients were seen to be 6 and 81 seconds behind their server. The match stands still "
-                                            "for ever, and the command waits for its end", at="shoot(")
 def test_a_match_that_stops_late_goes_on_too(trouble: str, tmp_path: Path, clock: Clock) -> None:
     class Late(Stage):
         looks, takes_effect, wish = 0, 0.0, 20
@@ -157,8 +151,6 @@ def test_the_armies_are_in_place_when_nothing_is_left_to_place(tmp_path: Path) -
     assert the(shoot(Stage([], end=300), tmp_path), "deployment").time > 60
 
 
-@defect("photographer.py:245, storybook.py:233-237", "hits are told apart by the name of the city, and the game's list has 52 names twice. When the second Hyderabad is hit, it takes the "
-                                                     "place of the first, on another continent and ten minutes earlier, and the pictures of that one are deleted")
 def test_two_cities_of_one_name_are_two_cities(tmp_path: Path) -> None:
     class Namesakes(Stage):
         def state(self, *sections: str) -> State:
@@ -171,8 +163,6 @@ def test_two_cities_of_one_name_are_two_cities(tmp_path: Path) -> None:
     assert [moment.lon for moment in album.moments if moment.kind == "hit"] == [37.6, -74.0]
 
 
-@defect("photographer.py:214-221, 514-520", "the game reports only the launches of others. If our own missiles have been in the air for half a minute, the caption says all the same that "
-                                            "the first missile of the war rises now and is theirs, and goes on to count ours")
 def test_whoever_fires_after_us_has_not_fired_the_first_missile(tmp_path: Path) -> None:
     class WeBegin(Stage):
         def state(self, *sections: str) -> State:
@@ -183,8 +173,6 @@ def test_whoever_fires_after_us_has_not_fired_the_first_missile(tmp_path: Path) 
     assert "Russia opens fire" in [moment.title for moment in album.moments]
 
 
-@defect("photographer.py:279-280, 461", "the caption of the opening says that nothing is placed yet, and the picture is taken in the first two minutes. On the tape of a match 53 "
-                                        "units stand after 1:45, and the rules of `defcon-album war` place six silos before the photographer has looked for the first time")
 def test_the_first_caption_sees_what_is_placed(tmp_path: Path) -> None:
     photographer = beside(Stage([]), tmp_path)
     photographer.board.refresh()
@@ -193,8 +181,6 @@ def test_the_first_caption_sees_what_is_placed(tmp_path: Path) -> None:
     assert "Nothing is placed yet" not in opening.caption
 
 
-@defect("photographer.py:281-286, 468-476", "at DEFCON 4 the caption says that everything is placed, although units can be placed until DEFCON 3. Whoever takes his time reads that he is "
-                                            "ready with half of his ships, or with nothing at all")
 def test_nobody_has_placed_everything_who_has_something_left(tmp_path: Path) -> None:
     class Slow(Stage):
         def state(self, *sections: str) -> State:
@@ -269,8 +255,6 @@ def test_what_is_left(tmp_path: Path) -> None:
         "96 megatonnes of soot let 47 percent of the sunlight through, and it is 6 degrees colder.")
 
 
-@defect("photographer.py:443-451", "a seat hears of every launch, and sees only what is on its radar. Where it sees nothing `_air` does not say so, but that there is no missile: "
-                                   "`The first missile of the war rises at 00:30:10 [...] No missile is in the air.`")
 def test_a_missile_out_of_sight_is_in_the_air_all_the_same(tmp_path: Path) -> None:
     launch = the(shoot(Stage([(1810, "launch", {"team": 1, "lon": -51.2, "lat": 34.2})], end=1900), tmp_path), "launch")
     assert launch.caption.startswith("The first missile of the war rises at 00:30:10") and "No missile is in the air" not in launch.caption
@@ -306,8 +290,6 @@ def test_a_match_without_a_hit_ends_for_a_spectator_too(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("kind", ["launch", "destroyed"])
-@defect("photographer.py:197, 201", "a team can be null where nobody knows whose it was. `int(None)` ends the album of a match in a traceback, while the board and the reports "
-                                    "take it as it comes", raises=TypeError, at="shoot(")
 def test_an_event_without_a_team_is_no_reason_to_stop(kind: str, tmp_path: Path) -> None:
     album = shoot(Stage([(100, kind, {"team": None, "type": "carrier", "lon": 4.0, "lat": 5.0, "by": None})], end=300), tmp_path)
     assert the(album, "end")
@@ -356,8 +338,6 @@ def test_an_album_has_its_pages_although_the_game_is_gone(tmp_path: Path) -> Non
     assert "DEFCON 4" in (tmp_path / "album.html").read_text(encoding="utf-8")
 
 
-@defect("photographer.py:334-346, album.py:53-60", "leaving is the usual end of an album, but not while a picture is taken, which goes on for a second every few seconds. The refusal "
-                                                   "of the game then ends the command with an error, and the recording is not copied", raises=ApiError)
 def test_the_player_may_leave_while_a_picture_is_taken(tmp_path: Path) -> None:
     class Leaves(Stage):
         left = False

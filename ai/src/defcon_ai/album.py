@@ -17,23 +17,26 @@ on everything (photographer.py). The film camera works afterwards, sees all side
 from __future__ import annotations
 
 import argparse
+import contextlib
 import getpass
+import itertools
 import json
 import os
 import re
 import shutil
 import sys
+import tempfile
 import time
 from datetime import datetime
-from pathlib import Path
-from typing import Any, Callable, NoReturn, Sequence
+from pathlib import Path, PureWindowsPath
+from typing import Any, Callable, Collection, Mapping, NoReturn, Sequence
 
 from . import __version__, cinema, darkroom, dispatches, launcher, logbook, session
 from .autopilot import Autopilot, Reflexes
 from .board import Board
 from .client import GameClient
-from .doctrine import Doctrine
-from .errors import DefconError, NotReachable
+from .doctrine import Doctrine, schema
+from .errors import ApiError, DefconError, NotReachable
 from .logbook import Logbook
 from .models import SPEEDS, Status
 from .photographer import COLOURS, Brake, Onlooker, Photographer, people
@@ -41,6 +44,7 @@ from .report import clock, plural
 from .storybook import LANDS, Album, AlbumError, Moment, Shot, Side, Voice
 from .tape import DEFCON_AT, RECORDING, Recording, Tape
 from .toolbox import Toolbox
+from .tooling import check
 
 LOGBOOK = "logbook.jsonl"               # In the folder of the album: what was ordered in the seat, and what the rules did
 JOURNAL = "journal.jsonl"               # And every time that a model was asked, if one has commanded
@@ -53,16 +57,23 @@ SEEN = "seen"                           # The pictures that it was shown
 def follow(photographer: Photographer, others: Callable[[], None] | None = None, interval: float = 0.4) -> None:
     """Photographs until the match is over. `others`: what else has to be done at every step, such as playing."""
     board = photographer.board
-    while board.refresh().phase == "playing":
-        if others:
-            others()
-        photographer.step()
+    while True:
+        try:
+            if board.refresh().phase != "playing":
+                return
+            if others:
+                others()
+            photographer.step()
+        except ApiError:                                # Most albums end because the player leaves, and he does not wait until a picture is taken
+            if board.refresh().phase == "playing":
+                raise
+            return
         time.sleep(interval if board.status.speed >= 10 else 2.5 * interval)            # In a slow match nothing is missed by looking less often
 
 
-def _pilot(seat: Board, fierceness: float, shared: bool, orders: Doctrine | None = None, book: Logbook | None = None) -> Callable[[], None]:
+def _pilot(seat: Board, fierceness: float, shared: bool, orders: Doctrine | None = None, book: Logbook | None = None, named: Collection[str] = ()) -> Callable[[], None]:
     """The built-in rules on a seat, under standing orders if there are any. `shared`: the photographer looks at the same board, so it is fresh already. `book`: where the
-    orders and what the rules do are written down."""
+    orders and what the rules do are written down. `named`: which orders were given, also those that the rules would follow anyway."""
     tools = Toolbox(seat)
     reflexes, autopilot = Reflexes(tools), Autopilot(tools, fierceness)
     held = autopilot.doctrine
@@ -70,30 +81,38 @@ def _pilot(seat: Board, fierceness: float, shared: bool, orders: Doctrine | None
         autopilot.doctrine = orders
 
     def play() -> None:
-        nonlocal held
+        nonlocal held, named
         if not shared:
             seat.refresh()
         if seat.status.phase != "playing" or not seat.status.speed:
             return
         done = [*reflexes.run(), *autopilot.step()]
-        if book and autopilot.doctrine != held:         # Our orders at first. Later only the dead hand changes them
-            changed = {name: value for name, value in autopilot.doctrine.to_dict().items() if value != getattr(held, name)}
+        if book and (named or autopilot.doctrine != held):                              # Our orders at first. Later only the dead hand changes them
+            changed = {name: value for name, value in autopilot.doctrine.to_dict().items() if name in named or value != getattr(held, name)}
             book.order(seat, changed, autopilot.doctrine, "dead hand" if autopilot.dead_hand_fired is not None else "commander")
-            held = autopilot.doctrine
+            held, named = autopilot.doctrine, ()
         if book:
             book.acts(seat, done, held)
 
     return play
 
 
+def _copy(source: Path, target: Path) -> None:
+    """A file for an album. It may lie in its place already."""
+    with contextlib.suppress(shutil.SameFileError):
+        shutil.copyfile(source, target)
+
+
 def keep_recording(album: Album, names: Sequence[str], since: float, patience: float = 5.0) -> bool:
-    """Copies the game's recording of the match into the album. The game may still be writing its last lines."""
+    """Copies the game's recording of the match into the album, and writes that down: whatever comes next can go wrong, and prints can be made later. The game may still be writing its
+    last lines."""
     give_up = time.monotonic() + patience
     while True:
         found = cinema.recording_of(names, since)
         if found and (found.finished or time.monotonic() > give_up):
-            shutil.copyfile(found.file, album.folder / "match.dcrec")
+            _copy(found.file, album.folder / "match.dcrec")
             album.recording = "match.dcrec"
+            album.save()
             return True
         if time.monotonic() > give_up:
             return False
@@ -107,7 +126,6 @@ def _speaker(side: Side) -> str:
 
 def develop(album: Album, arguments: argparse.Namespace, say: Callable[[str], None]) -> None:
     """Prints from the recording of an album, instead of those of an earlier time. What the recording and the logbook of a seat tell besides becomes part of the story."""
-    album.take_out(lambda shot: shot.camera == "film")
     recording, work = album.folder / album.recording, launcher.home() / "darkroom" / cinema.slug(album.folder.name)
     titles = {side.id: side.title for side in album.sides if side.lands}
     chronicle = darkroom.examine(recording, work, titles, album.diary, {side.id: side.lands[0] for side in album.sides if len(side.lands) == 1}, say)
@@ -127,7 +145,12 @@ def develop(album: Album, arguments: argparse.Namespace, say: Callable[[str], No
     album.curve = album.curve or chronicle.curve()
     width, height = arguments.size
     scenes = darkroom.plan(chronicle, arguments.scenes, dispatches.scenes(chronicle, lines))
-    for entry in darkroom.develop(recording, scenes, album.folder, work, (width, height), arguments.sky or album.sky or None, arguments.style, say):
+    old = {id(shot) for shot in album.shots() if shot.camera == "film"}
+    with tempfile.TemporaryDirectory(prefix="prints-", dir=album.folder) as new:                    # Until all of them are there, the album keeps those that it has
+        prints = darkroom.develop(recording, scenes, Path(new), work, (width, height), arguments.sky or album.sky or None, arguments.style, say)
+        for file in list(Path(new).iterdir()):
+            os.replace(file, album.folder / file.name)
+    for entry in prints:
         scene, take = entry.scene, entry.take
         level = _level(scene.time)
         trigger = f"the darkroom chose this scene ({scene.kind})"
@@ -135,6 +158,10 @@ def develop(album: Album, arguments: argparse.Namespace, say: Callable[[str], No
                     ["radiation"] if scene.fallout else [], trigger=trigger, caption=scene.caption, take=take.line())
         subject = scene.subject or scene.title
         album.hang(Moment(f"film-{scene.kind}", scene.title, scene.caption, shot.time, level, shot.lon, shot.lat, subject, 0.0, trigger, dict(scene.facts), [shot]))
+    try:
+        album.take_out(lambda shot: id(shot) in old)
+    finally:
+        album.finish()                                  # Not only when the series is there: that takes minutes, and can fail
     if not album.rhythm and not arguments.no_series:
         album.rhythm = _steady(album, chronicle, arguments, say)
 
@@ -221,10 +248,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _new_album(arguments: argparse.Namespace, name: str) -> Album:
-    folder = Path(arguments.out).expanduser() if arguments.out else Path.cwd() / "albums" / f"{time.strftime('%Y-%m-%d %H%M')} {name}"
-    if (folder / Album.FILE).exists():
-        raise AlbumError(f"There is an album in {folder} already. Give another folder with --out.")
-    folder.mkdir(parents=True, exist_ok=True)
+    """`name`: what the folder is called after, if nobody has named one. A player can have a name that no folder can have, on Windows or anywhere."""
+    if arguments.out:
+        folder = Path(arguments.out).expanduser()
+        if (folder / Album.FILE).exists():
+            raise AlbumError(f"There is an album in {folder} already. Give another folder with --out.")
+        folder.mkdir(parents=True, exist_ok=True)
+    else:
+        plain = " ".join(re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", name).split()).rstrip(". ") or "match"
+        albums, stem = Path.cwd() / "albums", f"{time.strftime('%Y-%m-%d %H%M')} {plain}"
+        albums.mkdir(exist_ok=True)
+        for number in itertools.count(1):
+            folder = albums / (stem if number == 1 else f"{stem} ({number})")
+            with contextlib.suppress(FileExistsError):  # Another match has begun in the same minute, perhaps in this very moment
+                folder.mkdir()
+                break
     return Album(folder, getattr(arguments, "title", None) or "", time.strftime("%Y-%m-%d %H:%M"), sky=getattr(arguments, "sky", None) or "")
 
 
@@ -249,7 +287,8 @@ def _photographer(arguments: argparse.Namespace, board: Board, album: Album, bra
 
 def _war(arguments: argparse.Namespace, say: Callable[[str], None]) -> Album:
     """Everything in one go: the clients, the match, the pictures, the prints."""
-    orders = Doctrine.of_fierceness(arguments.fierceness).changed(_pairs(arguments.order, "--order")) if arguments.order else None
+    given = _pairs(arguments.order, "--order")
+    orders = Doctrine.of_fierceness(arguments.fierceness).changed(given) if given else None
     options, territory = {"SlowestSpeed": 0, **_options(arguments.option)}, session.territory_name(arguments.territory)
     album = _new_album(arguments, f"{arguments.territory} against {arguments.ai}")
     token = os.environ.get("DEFCON_API_TOKEN")
@@ -281,7 +320,7 @@ def _war(arguments: argparse.Namespace, say: Callable[[str], None]) -> Album:
         seat = Board(player)
         photographer = _photographer(arguments, seat if camera is player else Onlooker(camera), album, Brake(player, arguments.speed), say)
         try:
-            follow(photographer, _pilot(seat, arguments.fierceness, camera is player, orders, Logbook(album.folder / LOGBOOK) if orders else None))
+            follow(photographer, _pilot(seat, arguments.fierceness, camera is player, orders, Logbook(album.folder / LOGBOOK) if orders else None, check(given, schema())))
         finally:
             photographer.finish()
         names = [side.name for side in album.sides]
@@ -336,11 +375,11 @@ def _follow(arguments: argparse.Namespace, say: Callable[[str], None]) -> Album:
             raise AlbumError(f"The game client is not in a match, its phase is {status.phase}.")
         if status.can_see is False:
             raise AlbumError("This game client runs without graphics. An album needs one that can draw: defcon client start --eyes")
-        album = _new_album(arguments, status.name or "match")
+        album = _new_album(arguments, status.name)
         if status.phase == "lobby":
             say("Waiting for the match to begin.")
             client.wait_for_phase("playing", timeout=3600.0)
-        brake = Brake(client, int(status.speed) or SPEEDS[-1]) if arguments.freeze else None
+        brake = Brake(client) if arguments.freeze else None
         photographer = _photographer(arguments, Onlooker(client), album, brake, say)
         try:
             follow(photographer)
@@ -375,23 +414,65 @@ def keep_journal(album: Album, file: Path) -> None:
     (album.folder / SEEN).mkdir(exist_ok=True)
     for line in lines:
         for picture in line.get("pictures") or []:
-            shown = Path(str(picture.get("file") or ""))
-            source = next((place for place in (shown, file.parent / shown.name, file.parent / f"{file.stem}-pictures" / shown.name) if shown.name and place.is_file()), None)
+            shown = str(picture.get("file") or "")
+            name = PureWindowsPath(shown).name          # Also on a computer that writes its paths in the other way
+            places = (Path(shown), file.parent / shown, file.parent / name, file.parent / f"{file.stem}-pictures" / name)       # In the journal of an album: from its folder on
+            source = next((place for place in places if name and place.is_file()), None)
             if source:
-                shutil.copyfile(source, album.folder / SEEN / shown.name)
-            picture["file"] = f"{SEEN}/{shown.name}" if source else ""
+                _copy(source, album.folder / SEEN / name)
+            picture["file"] = f"{SEEN}/{name}" if source else ""
     (album.folder / JOURNAL).write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines), encoding="utf-8")
 
 
-def _sides(recording: Recording, arguments: argparse.Namespace) -> list[Side]:
+def _sides(recording: Recording, lines: Sequence[Mapping[str, Any]], land: Sequence[str]) -> list[Side]:
     """Who has played. A recording says which land a player has chosen, but not which one a computer player was given: that has to come from --land or from the logbook."""
     lands = Tape.read(recording).lands
-    lines = dispatches.load(Path(arguments.log).expanduser()) if arguments.log else []
     given = {team: list(names) for line in lines if line.get("kind") == "match" for team, names in (line.get("lands") or {}).items()}
-    for team, names in _pairs(arguments.land, "--land").items():
-        given[team] = [session.territory_name(name) for name in names.split(",")]
     lands |= {int(team[1:]): names for team, names in given.items() if re.fullmatch(r"t\d+", team)}
+    for team, names in _pairs(land, "--land").items():
+        side = next((side for side in recording.teams if team.lower() in (f"t{side.id}", str(side.id))), None)
+        if side is None:
+            raise AlbumError(f"--land {team}={names}: there is no {team} in this match, only {', '.join(f't{side.id} {side.name}' for side in recording.teams)}.")
+        lands[side.id] = [session.territory_name(name) for name in names.split(",")]
     return [Side(team.id, team.name, lands.get(team.id, []), COLOURS[team.id % len(COLOURS)], "cpu" if team.computer else "human") for team in recording.teams]
+
+
+def _begun(match: Mapping[str, Any]) -> float:
+    """When the first line about a match was written into a logbook, in seconds since 1970. 0 if it does not say."""
+    try:
+        return datetime.fromisoformat(str(match.get("at")).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _ended(recording: Recording) -> float:
+    """When a recording ends, in seconds since 1970. Its file was written then, unless it is a copy. The date in it is that of the beginning, in local time and without seconds."""
+    written = recording.file.stat().st_mtime
+    try:
+        began = datetime.strptime(recording.date, "%Y-%m-%d %H:%M").timestamp()
+    except ValueError:
+        return written
+    return min(written, began + 60 + (recording.ticks - recording.start_tick) / cinema.TICKS_PER_SECOND)
+
+
+def _orders(recording: Recording, log: str | None, say: Callable[[str], None]) -> list[dict[str, Any]]:
+    """What a logbook says about the match of a recording. A seat writes all its matches into one file, one after the other: it is the last one of these players that had begun when the
+    recording ended."""
+    if not log:
+        return []
+    matches: list[list[dict[str, Any]]] = []
+    for line in logbook.read(Path(log).expanduser()):
+        if line.get("kind") == "match" or not matches:
+            matches.append([])
+        matches[-1].append(line)
+    if not matches:
+        raise AlbumError(f"{log} is no logbook, or there is nothing in it.")
+    players, end = sorted(team.name for team in recording.teams), _ended(recording)
+    alike = [match for match in matches if sorted(map(str, (match[0].get("teams") or {}).values())) == players]
+    begun = [match for match in alike if _begun(match[0]) <= end]
+    if not begun and len(matches) > 1:
+        say(f"{log} has {len(matches)} matches in it, and by its players and its time this is none of them. The orders are those of the last one.")
+    return (begun or alike or matches)[-1]
 
 
 def _recording_of(log: Path) -> Path:
@@ -399,12 +480,8 @@ def _recording_of(log: Path) -> Path:
     match = next((line for line in dispatches.load(log) if line.get("kind") == "match"), None)
     if match is None:
         raise AlbumError(f"{log} is no logbook, or there is nothing in it.")
-    try:
-        began = datetime.fromisoformat(str(match.get("at")).replace("Z", "+00:00")).timestamp()
-    except ValueError:
-        began = 0.0
     folders = [Path(str(match["replays"]))] if match.get("replays") else None
-    found = cinema.recording_of(list((match.get("teams") or {}).values()), began, folders)
+    found = cinema.recording_of(list((match.get("teams") or {}).values()), _begun(match), folders)
     if found is None:
         raise AlbumError(f"I do not find the recording of this match. Name it, and the logbook with it: defcon-album print FILE.dcrec --log {log}")
     return found.file
@@ -420,10 +497,11 @@ def _print(arguments: argparse.Namespace, say: Callable[[str], None]) -> Album:
         say(f"The recording is {target}")
     if target.suffix == RECORDING:
         recording = Recording.read(target)
+        lines = _orders(recording, arguments.log, say)
+        sides = _sides(recording, lines, arguments.land)
         album = _new_album(arguments, target.stem)
-        shutil.copyfile(target, album.folder / "match.dcrec")
-        album.recording, album.seat = "match.dcrec", "spectator"
-        album.sides = _sides(recording, arguments)
+        _copy(target, album.folder / "match.dcrec")
+        album.recording, album.seat, album.sides = "match.dcrec", "spectator", sides
         album.result = {"finished": recording.finished, "winner": recording.winner, "time": recording.game_time, "dead": recording.dead,
                         "scores": {str(team.id): team.score for team in recording.teams}}
         album.title = album.title or f"The war of {recording.date}"
@@ -431,10 +509,8 @@ def _print(arguments: argparse.Namespace, say: Callable[[str], None]) -> Album:
         album = Album.load(target)
         if not album.recording or not (album.folder / album.recording).is_file():
             raise AlbumError(f"The album in {album.folder} has no recording, so there is nothing to print from.")
-    if arguments.log:
-        lines = dispatches.load(Path(arguments.log).expanduser())
-        if not lines:
-            raise AlbumError(f"{arguments.log} is no logbook, or there is nothing in it.")
+        lines = _orders(Recording.read(album.folder / album.recording), arguments.log, say)
+    if lines:
         (album.folder / LOGBOOK).write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines), encoding="utf-8")
     if arguments.journal:
         keep_journal(album, Path(arguments.journal).expanduser())
@@ -481,6 +557,9 @@ def main(words: Sequence[str] | None = None) -> int:
         return 3
     except DefconError as error:
         print(f"defcon-album: {error.message}", file=sys.stderr)
+        return 1
+    except OSError as error:                            # The disk is full, a folder is a file, or we may not write there
+        print(f"defcon-album: {f'{error.filename}: ' if error.filename else ''}{error.strerror or error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("\ndefcon-album: stopped. The album has what was taken until now.", file=sys.stderr)

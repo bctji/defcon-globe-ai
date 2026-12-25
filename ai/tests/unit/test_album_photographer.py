@@ -213,7 +213,7 @@ def test_a_spectator_sees_all_sides_and_owns_nothing(tmp_path: Path) -> None:
     album, photographer = shoot(Stage(WAR, me=-1), tmp_path)
     assert album.seat == "spectator" and "contact" not in kinds(album)
     armies = next(moment for moment in album.moments if moment.kind == "deployment")
-    assert armies.caption == "Everybody has placed what he has: a battleship."
+    assert armies.caption == "Placed so far, on all sides: a battleship.", "nobody tells a spectator who has something left"
 
 
 def test_a_client_that_cannot_draw_is_no_use(tmp_path: Path) -> None:

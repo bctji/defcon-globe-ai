@@ -34,6 +34,7 @@ ONE_STORY = {"hit": (18.0, 200.0), "fight": (16.0, 600.0), "shield": (20.0, 900.
 # Which prints show the same event as the pictures of a moment: its kinds, and how close in place and time. A city is often hit several times, and a picture of the last
 # hit is none of the first
 SAME_EVENT = {"film-hit": (("first", "hit"), 0.0, 240.0), "film-launch": (("launch",), 0.0, 240.0), "film-fight": (("fight",), 10.0, 150.0)}
+CITIES = ("first", "hit", "wreck")      # Moments whose subject is a city
 LOSERS = 3                              # Of so many sides the losses are told in full
 LANDS = {"north_america": "North America", "south_america": "South America", "europe": "Europe", "russia": "Russia", "south_asia": "South Asia", "africa": "Africa"}
 CHAPTERS = {5: ("DEFCON 5", "Peace"), 4: ("DEFCON 4", "The ships put to sea"), 3: ("DEFCON 3", "War at sea and in the air"), 2: ("DEFCON 2", "The last quiet minutes"),
@@ -235,7 +236,7 @@ class Album:
         """Moments that tell the same story: the same subject, or close to it in place and time."""
         reach, span = ONE_STORY.get(kind, (0.0, 0.0))
         return [other for other in self.moments if other.kind == kind and (
-            other.subject == subject or abs(other.time - time) <= span and (reach >= 180 or geo.distance(lon, lat, other.lon, other.lat) <= reach))]
+            _alike(other, subject, lon, lat) or abs(other.time - time) <= span and (reach >= 180 or geo.distance(lon, lat, other.lon, other.lat) <= reach))]
 
     def add(self, moment: Moment, keep: Mapping[str, int] = KEEP) -> list[Moment]:
         """Puts a moment in, and takes out what it replaces: the same story told before, and the weakest of its kind if there are too many."""
@@ -252,7 +253,7 @@ class Album:
         """Puts a print of the film camera where it belongs: with the pictures that show the same event, the nearest in time if there are several, or by itself."""
         kinds, reach, span = SAME_EVENT.get(moment.kind, ((), 0.0, 0.0))
         for other in sorted(self.moments, key=lambda entry: abs(entry.time - moment.time)):
-            near = other.subject == moment.subject or geo.distance(other.lon, other.lat, moment.lon, moment.lat) < reach
+            near = _alike(other, moment.subject, moment.lon, moment.lat) or geo.distance(other.lon, other.lat, moment.lon, moment.lat) < reach
             if other.kind in kinds and near and abs(other.time - moment.time) < span:
                 other.shots += moment.shots
                 return
@@ -262,7 +263,7 @@ class Album:
         """Deletes pictures, and moments that have no other."""
         for moment in self.moments:
             gone = [shot for shot in moment.shots if unwanted(shot)]
-            moment.shots = [shot for shot in moment.shots if shot not in gone]
+            moment.shots = [shot for shot in moment.shots if not unwanted(shot)]           # Not `not in gone`: the print of today can be equal to the one that it replaces
             self.throw_away(gone)
         self.moments = [moment for moment in self.moments if moment.shots]
 
@@ -280,7 +281,10 @@ class Album:
             moment.shots = [shot for shot in moment.shots if (self.folder / shot.file).is_file()]
         self.moments = [moment for moment in self.moments if moment.shots]
         self.rhythm = [shot for shot in self.rhythm if (self.folder / shot.file).is_file()]
-        return before - sum(1 for _ in self.shots())
+        blind = [voice for voice in self.voices if voice.picture and not (self.folder / voice.picture).is_file()]
+        for voice in blind:                             # What a model has answered stays, also without the picture that it was shown
+            voice.picture = ""
+        return before - sum(1 for _ in self.shots()) + len(blind)
 
     def save(self) -> None:
         """Writes album.json, in one step, so that a match that breaks off leaves a whole one."""
@@ -325,6 +329,11 @@ class Album:
             with contextlib.suppress(ValueError, TypeError, AttributeError):       # Half a line, from a match that broke off, costs only that line
                 album.diary.append(Event.read(json.loads(line)))
         return album
+
+
+def _alike(moment: Moment, subject: str, lon: float, lat: float) -> bool:
+    """Whether a moment is about this side, this sea or this city. The game's list has 52 names twice, so a city has to be at the same place, too."""
+    return moment.subject == subject and (moment.kind not in CITIES or geo.distance(moment.lon, moment.lat, lon, lat) < 2.0)
 
 
 def _known(kind: type[T], data: Mapping[str, Any]) -> T:

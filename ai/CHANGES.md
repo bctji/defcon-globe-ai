@@ -169,7 +169,8 @@ the files named.
 - **A sixth album**: "Two commanders" (87 pages): the same chair twice, a small model at home and a large one at
   the tool server, with what a commander has to know and no text had told it.
 - **What the hunt for gaps in the tests found, and what is mended of it** (`client.py`, `launcher.py`, `session.py`,
-  `places.py`, `pace.py`, `arena.py`, `storybook.py`; the full list with what is still open: `dev/mutations/RESULTS.md`).
+  `places.py`, `pace.py`, `arena.py` and the modules of the album; the full list with what is still open:
+  `dev/mutations/RESULTS.md`).
   *In the lobby:* whoever asks for a territory that somebody else has keeps his own, a second territory stays where a
   team can have two, and a match that opens too late is left again. *Clients:* a start that is broken off with Ctrl+C
   leaves no client behind; our own command `defcon` is not taken for the game that has the same name; `~` works in
@@ -180,7 +181,10 @@ the files named.
   of it, one more order leaves a calm player calm, a guest that leaves is told of, results after a line that was cut off
   are kept, `--like` takes over the speed, players of one match have logs of their own, and what a player has started
   ends with its match. *Albums:* orders are in force from when they were given, what somebody said stands in the chapter
-  of its time, and beside the answer of a model stands what the rules made of it.
+  of its time, and beside the answer of a model stands what the rules made of it. Old prints stay until there are new
+  ones, no picture is taken of a moment after the end, the match runs on as fast as its player wanted it after a
+  picture, `--log` takes the orders of the match that is printed and not of all in the file, and two matches of the
+  same minute have two albums.
 
 NOT in this zip: a dead hand that outlives the program of its commander (half built: `dev/in-flight/keeper.patch`);
 see `dev/in-flight/README.md` for what else was in flight.
