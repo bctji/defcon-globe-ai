@@ -25,3 +25,10 @@ qwen/perimeter/events-until-the-hand.json
 qwen/perimeter/replays/*.dcrec
 arena/TABLE*.md
 arena/REPORT.md
+table1/STAGE.md
+table1/STORY.md
+table1/TRANSCRIPT.md
+table1/TABLE.md
+table1/FINDINGS.md
+table1/seat*/notes.md
+tools/after/sides.txt

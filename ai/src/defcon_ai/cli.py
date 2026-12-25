@@ -66,7 +66,12 @@ class Printer:
         if self.as_json:
             self.data(value)
         else:
-            print(text, flush=True)
+            self.say(text)
+
+    def say(self, text: str) -> None:
+        """A line for a person. The commands that it advises are named the way they have to be typed on this computer: on Windows, in the folder of
+        the game, the bare word `defcon` starts the game."""
+        print(launcher.as_typed(text), flush=True)
 
     def table(self, rows: Sequence[Sequence[str]], header: Sequence[str]) -> None:
         widths = [max(len(_bare(row[column])) for row in [header, *rows]) for column in range(len(header))]
@@ -104,7 +109,8 @@ class Commands:
     @property
     def client(self) -> GameClient:
         if self._client is None:
-            self._client = GameClient.from_environment(self._address(), name="defcon command line", timeout=self.arguments.timeout)
+            timeout = 10.0 if self.arguments.timeout is None else self.arguments.timeout
+            self._client = GameClient.from_environment(self._address(), name="defcon command line", timeout=timeout)
             self._client.connect()
         return self._client
 
@@ -215,7 +221,7 @@ class Commands:
         if self.out.as_json:
             self.out.data({"games": games})
         elif not games:
-            print("No match on the local network. Matches in a VPN do not show up here, join them by address: defcon join ADDRESS")
+            self.out.say("No match on the local network. Matches in a VPN do not show up here, join them by address: defcon join ADDRESS")
         else:
             self.out.table([[game.name, f"{game.host}:{game.port}", f"{game.teams}/{game.max_teams}", "running" if game.in_progress else "lobby", "password" if game.password else "",
                              game.version] for game in games], ["name", "address", "teams", "phase", "", "version"])
@@ -310,7 +316,7 @@ class Commands:
                              "on radar" if enemy.visible else f"{enemy.seen_ago:.0f} s ago", f"{region_name(enemy.lon, enemy.lat, enemy.type)} {geo.format_position(enemy.lon, enemy.lat)}"]
                             for enemy in enemies], ["id", "type", "team", "state", "seen", "where"])
         else:
-            print("Nothing found yet. Send fighters to look: defcon order u70 attack --state fighters --to Moscow")
+            self.out.say("Nothing found yet. Send fighters to look: defcon order u70 attack --state fighters --to Moscow")
         return 0
 
     def cities(self) -> int:
@@ -461,9 +467,9 @@ class Commands:
         shown = orders                                      # What the file says, as far as we know: what we wrote into it or read from it last
         alive = self._seat_file("autopilot", "alive")
         if not self.out.as_json:
-            print(self.out.dim("The autopilot plays. Ctrl+C takes the controls back. Its orders change with: defcon orders NAME=VALUE"))
+            print(self.out.dim(launcher.as_typed("The autopilot plays. Ctrl+C takes the controls back. Its orders change with: defcon orders NAME=VALUE")))
             if earlier:
-                print(self.out.dim("The orders that were given earlier in this match hold. `defcon orders --clear` takes them back."))
+                print(self.out.dim(launcher.as_typed("The orders that were given earlier in this match hold. `defcon orders --clear` takes them back.")))
             print(self.out.dim(orders.describe(lambda short: name_of(board, short))))
         if book is not None and given is not None:
             book.order(board, {key: value for key, value in given.to_dict().items() if value != getattr(Doctrine(), key)}, given, "person")
@@ -531,7 +537,8 @@ class Commands:
         except OSError as error:
             if not getattr(self, "_told_of_file", False):
                 self._told_of_file = True
-                print(self.out.dim(f"The orders cannot be written to {file} ({error.strerror or error}). The autopilot plays by them all the same; `defcon orders` will not show them."), file=sys.stderr)
+                print(self.out.dim(launcher.as_typed(f"The orders cannot be written to {file} ({error.strerror or error}). The autopilot plays by them all the same; "
+                                                     "`defcon orders` will not show them.")), file=sys.stderr)
             return stamp
 
     def _orders(self) -> Doctrine | None:
@@ -615,6 +622,37 @@ class Commands:
         self.out.result([{"mark": finding.mark, "what": finding.what, "advice": finding.advice, **finding.data} for finding in findings], doctor.report(findings))
         return 1 if any(finding.mark == "bad" for finding in findings) else 0
 
+    def replays(self) -> int:
+        """The matches that were recorded, and whether a recording still plays the same war. Needs no game client that runs."""
+        from . import replays
+
+        a, out = self.arguments, self.out
+        if a.action == "verify":
+            try:
+                verdict = replays.verify(replays.which(a.file, a.folder), a.program, a.data, a.timeout)
+            except (replays.NoVerdict, replays.CinemaError) as error:       # 1 would say that the recording is bad
+                text = out.paint(error.message, "31") if sys.stderr.isatty() else error.message
+                print(json.dumps({"error": {"code": error.code, "message": error.message}}) if out.as_json else text, file=sys.stderr)
+                return 2
+            out.result(verdict, verdict.text)
+            return verdict.code
+        places = replays.folders(a.folder)
+        found, trouble = replays.find(places)
+        others = replays.elsewhere(places)
+        if out.as_json:
+            out.data({"folders": [str(folder) for folder in places], "replays": [replays.facts(recording) for recording in found], "unreadable": trouble,
+                      "elsewhere": others})
+            return 0
+        width = _terminal_width() - 1 if sys.stdout.isatty() else None      # In a file, or for another program, every match is one line
+        for number, folder in enumerate(dict.fromkeys(recording.file.parent for recording in found)):
+            print(("\n" if number else "") + out.bold(str(folder)))
+            out.table(replays.rows([recording for recording in found if recording.file.parent == folder], width), replays.COLUMNS)
+        if not found:
+            print(replays.nothing(places, trouble, bool(a.folder)))
+        for note in [*(entry.why for entry in trouble), *(map(str, others) if not a.folder else ())]:
+            print(out.dim(note))
+        return 0
+
     # -- The headless client
 
     def client_command(self) -> int:
@@ -623,6 +661,9 @@ class Commands:
             record = None if a.record is None else a.record or str(launcher.home() / "replays")
             extra = ["--port", str(a.match_port)] if a.match_port else []
             info = launcher.start(a.name, a.port, a.program, a.data, extra, eyes=a.eyes, record=record)
+            if info.replays:
+                from . import replays
+                replays.remember(info.replays)
             with GameClient(port=info.port, timeout=5, token=os.environ.get("DEFCON_API_TOKEN")) as client:
                 sees = bool(client.status().can_see)
             out.result({**plain(info), "can_see": sees}, f"The client runs, its API is on 127.0.0.1:{info.port} (process {info.pid}, log {info.log}). "
@@ -661,12 +702,12 @@ class Commands:
             with GameClient(port=info.port, timeout=5, token=os.environ.get("DEFCON_API_TOKEN")) as client:
                 rows.append((info, client.status()))
         if out.as_json:
-            out.data({"clients": [{**plain(info), "phase": status.phase} for info, status in rows]})
+            out.data({"clients": [{**plain(info), "phase": status.phase, "played_by": plain(launcher.sitter(info.port))} for info, status in rows]})
         elif rows:
-            out.table([[str(info.port), str(info.pid), status.phase, status.connection.host if status.connection else "", info.log] for info, status in rows],
-                      ["port", "process", "phase", "match", "log"])
+            out.table([[str(info.port), str(info.pid), status.phase, status.connection.host if status.connection else "", str(launcher.sitter(info.port) or "nobody"),
+                        info.log] for info, status in rows], ["port", "process", "phase", "match", "played by", "log"])
         else:
-            print("No client is running that was started here. Start one with: defcon client start")
+            out.say("No client is running that was started here. Start one with: defcon client start")
         return 0
 
 
@@ -843,7 +884,7 @@ def build_parser() -> argparse.ArgumentParser:
     group = common.add_argument_group("for all commands")
     group.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print JSON for programs")
     group.add_argument("--api", metavar="HOST:PORT", default=argparse.SUPPRESS, help="game client to talk to (default: DEFCON_API, or 127.0.0.1:5030)")
-    group.add_argument("--timeout", type=float, metavar="S", default=argparse.SUPPRESS, help="seconds to wait for an answer (default 10)")
+    group.add_argument("--timeout", type=float, metavar="S", default=argparse.SUPPRESS, help="seconds to wait for an answer (default 10, and for `replays verify` as long as the match needs)")
     group.add_argument("--colour", "--color", choices=("auto", "always", "never"), default=argparse.SUPPRESS, help=argparse.SUPPRESS)
 
     parser = _Parser(prog="defcon", description="Play DEFCON from a shell. Start with: defcon client start. If something does not work: defcon doctor", parents=[common],
@@ -984,6 +1025,31 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--clear", action="store_true", help="back to what the rules think best, before the changes that are named")
     c.add_argument("--words", action="store_true", help="list the orders that there are and what each word makes the autopilot do")
     c.add_argument("--file", metavar="FILE", help="the file with the orders (default: the one of this seat, which `defcon autopilot` follows)")
+    c = add("replays", "list the matches that were recorded, or play a recording again and compare", Commands.replays)
+    own = r" (%APPDATA%\Defcon Globe\replays)" if os.name == "nt" else ""
+    where = "\n".join(["", "",
+                       "A game client that can take pictures records every match that it plays, the",
+                       "headless one only after: defcon client start --record",
+                       "The files are in",
+                       f"    {launcher.home() / 'replays'}",
+                       "or in the folder that --record DIR has named, or DEFCON_REPLAYS for a client",
+                       "that can take pictures. The list looks into all of them.",
+                       f"What you play yourself, in the window of the game, is in its own war archive{own}.",
+                       "If there are matches in it, the list says so at its end. --folder shows them."])
+    c.description, c.formatter_class = f"{c.description}{where}", argparse.RawDescriptionHelpFormatter
+    c.add_argument("--folder", metavar="DIR", help="look only into this folder")        # The list is what it shows when nothing else is said
+    actions = c.add_subparsers(dest="action", metavar="ACTION")
+    c.set_defaults(action="list")
+    c = actions.add_parser("list", parents=[common], help="every recorded match with its date, players, scores, winner and file, the latest first (default)",
+                           description=f"List the matches that were recorded, the latest first.{where}", formatter_class=argparse.RawDescriptionHelpFormatter)
+    c.add_argument("--folder", metavar="DIR", default=argparse.SUPPRESS, help="look only into this folder")
+    c = actions.add_parser("verify", parents=[common], help="whether a recording is whole and still plays the same war in this version of the game",
+                           description="Has defcon-headless play a recorded match again. Exit codes: 0 it is the same war to the last tick, 1 it is damaged, stops on "
+                                       "the way or becomes another war, 2 that cannot be found out, and the text says why, 3 there is no defcon-headless. "
+                                       "The program gets a minute, and a second for every 20 ticks of the match, or as long as --timeout says.")
+    c.add_argument("file", metavar="FILE", help="a recording of the game (.dcrec): its path, or only its name if `defcon replays list` shows it")
+    c.add_argument("--program", metavar="PATH", help="defcon-headless to use (or set DEFCON_HEADLESS)")
+    c.add_argument("--data", metavar="DIR", help="folder of the game, with its data folder in it (or set DEFCON_DATA)")
     c = add("api", "call any method of the agent API", Commands.api)
     c.add_argument("method")
     c.add_argument("params", nargs="*", metavar="NAME=JSON")
@@ -999,7 +1065,7 @@ def main(words: Sequence[str] | None = None) -> int:
     launcher.take_every_letter()
     parser = build_parser()
     arguments = parser.parse_args(_protect_positions(sys.argv[1:] if words is None else words))
-    for name, default in (("json", False), ("api", None), ("timeout", 10.0), ("colour", "auto")):
+    for name, default in (("json", False), ("api", None), ("timeout", None), ("colour", "auto")):
         if not hasattr(arguments, name):
             setattr(arguments, name, default)
     printer = Printer(arguments.json, arguments.colour)
@@ -1011,7 +1077,8 @@ def main(words: Sequence[str] | None = None) -> int:
         if printer.as_json:
             print(json.dumps({"error": {"code": error.code, "message": error.message}}), file=sys.stderr)
         else:
-            print(printer.paint(error.message, "31") if sys.stderr.isatty() else error.message, file=sys.stderr)
+            message = launcher.as_typed(error.message)
+            print(printer.paint(message, "31") if sys.stderr.isatty() else message, file=sys.stderr)
             if isinstance(error, ApiError) and error.code == "unauthorised":
                 print("Set DEFCON_API_TOKEN to the token of the client.", file=sys.stderr)
         return code

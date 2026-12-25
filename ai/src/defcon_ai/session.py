@@ -126,13 +126,17 @@ def describe_lobby(status: Status) -> str:
     """Who is there, and what they have chosen."""
     lines = []
     for seat in status.teams:
-        kind = {"me": "you", "cpu": "computer", "human": "human"}.get(seat.kind, seat.kind)
+        kind = {"me": "you", "cpu": "computer", "human": "player"}.get(seat.kind, seat.kind)
         lands = ", ".join(seat.territories) or "no territory yet"
         lines.append(f'  t{seat.id} "{seat.name}" ({kind}): {lands}, alliance {seat.alliance}, {"ready" if seat.ready else "not ready"}')
     taken = {name for seat in status.teams for name in seat.territories}
     free = [name for name in TERRITORIES if name not in taken]
     if free:
         lines.append(f"  free: {', '.join(free)}")
+    if status.spectators:
+        lines.append(f"  only watching: {', '.join(status.spectators)}")
+    if any(seat.kind == "human" for seat in status.teams):
+        lines.append("  Players can talk, persons and language models: the game does not say which they are. The computer players are scripts and never answer.")
     return "\n".join(lines)
 
 

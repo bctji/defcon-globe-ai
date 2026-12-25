@@ -19,9 +19,13 @@ _WORDS = {"submarine": "sub", "plane": "aircraft", "jet": "fighter", "base": "ai
 _GROUP = re.compile(r"(?:(all|every|any|\d+)\s+)?(?:(?:my|our|the)\s+)?(idle|free|defending|launching|armed)?\s*"
                     r"(silo|radar|airbase|battleship|carrier|sub(?:marine)?|fighter|bomber|aircraft|plane|jet|ship|fleet|unit)s?"
                     r"(?:\s+in\s+(\w+)(?:\s+mode)?)?")
-_KINDS = {"cities": "city", "silos": "silo", "airbases": "airbase", "bases": "airbase", "radars": "radar", "radar stations": "radar"}
+_KINDS = {"cities": "city", "silos": "silo", "airbases": "airbase", "bases": "airbase", "radars": "radar", "radar stations": "radar", "subs": "sub", "submarines": "sub"}
 _OF_A_TEAM = re.compile(rf"(?:all\s+)?(?:the\s+)?(?:({'|'.join(_KINDS)})\s+(?:of|in)\s+)?(?:the\s+)?(.+?)(?:'s?)?(?:\s+({'|'.join(_KINDS)}))?")
 _HITS = re.compile(r"(.+?)(?:\s*[*\u00d7]\s*|\s+x\s*|(?<=\d)x)(\d+)")           # "c31*5", "Moscow x 5"
+
+
+class Gone(ToolFailure):
+    """What somebody named is not there any more. Others that he named may be."""
 
 
 @dataclass(frozen=True)
@@ -65,14 +69,23 @@ class Resolver:
     def __init__(self, board: Board) -> None:
         self.board = board
 
-    def units(self, selectors: Sequence[str]) -> list[Unit]:
-        """Our units, each once, in the order in which they were named."""
+    def units(self, selectors: Sequence[str], gone: list[str] | None = None) -> list[Unit]:
+        """Our units, each once, in the order in which they were named. `gone` takes the names of those that are not there any more, as long as others are: without it, or if nobody is left,
+        they are an error."""
         found: dict[int, Unit] = {}
+        missing: dict[str, Gone] = {}
         for selector in selectors:
             for part in re.split(r"[,;]| and ", selector):
                 if part.strip():
-                    for unit in self._select(part.strip().lower()):
-                        found.setdefault(unit.id, unit)
+                    try:
+                        for unit in self._select(part.strip().lower()):
+                            found.setdefault(unit.id, unit)
+                    except Gone as error:
+                        missing[part.strip()] = error
+        if missing and (gone is None or not found):
+            raise ToolFailure(" ".join(dict.fromkeys(error.message for error in missing.values())))
+        if gone is not None:
+            gone += missing
         if not found:
             raise ToolFailure('Say which units, for example ["u57", "f3"] or ["all silos"].')
         return list(found.values())
@@ -89,7 +102,9 @@ class Resolver:
             fleet = self.board.fleet(id) if kind == "" else None
             if fleet:
                 return self.fleet_units(fleet)
-            raise ToolFailure(f"You have no unit {text}. It may have been destroyed." if kind in ("", "u") else f"{text} is not one of your units.")
+            if kind in ("", "u"):
+                raise Gone(f"You have no unit {text}. It may have been destroyed.")
+            raise ToolFailure(f"{text} is not one of your units.")
         match = _GROUP.fullmatch(text)
         if not match:
             raise ToolFailure(f'I do not understand the units "{text}". Use names from the report such as u57 or f3, or "all silos".')
@@ -103,7 +118,7 @@ class Resolver:
         if wanted:
             units = [unit for unit in units if unit.state == wanted]
         if not units:
-            raise ToolFailure(f'You have no "{text}" at the moment.')
+            raise Gone(f'You have no "{text}" at the moment.')
         return units[:int(number)] if number and number.isdigit() else units
 
     def fleet(self, text: str) -> Fleet:
@@ -111,7 +126,7 @@ class Resolver:
         fleet = self.board.fleet(reference[1]) if reference else None
         if fleet is None:
             known = ", ".join(ref("f", fleet.id) for fleet in self.board.state.fleets) or "none"
-            raise ToolFailure(f"You have no fleet {text}. Your fleets: {known}.")
+            raise Gone(f"You have no fleet {text}. Your fleets: {known}.")
         return fleet
 
     def fleet_units(self, fleet: Fleet) -> list[Unit]:
@@ -204,7 +219,12 @@ class Resolver:
         if position is None:
             return None
         lon, lat = position                         # The same place gets the same number
-        return Aim(-1 - round((lat + 90) * 100) * 40000 - round((lon + 180) * 100), None, "place", lon, lat, geo.format_position(lon, lat))
+        return self.at(lon, lat, geo.format_position(lon, lat))
+
+    @staticmethod
+    def at(lon: float, lat: float, label: str) -> Aim:
+        """A bare position as a target, with a number of its own."""
+        return Aim(-1 - round((lat + 90) * 100) * 40000 - round((lon + 180) * 100), None, "place", lon, lat, label)
 
     def _team(self, text: str, surely: bool) -> int | None:
         """The team that is meant, by its short name, its name or its land. None if it can be something else, too, or nothing. `surely`: a team has to be meant."""

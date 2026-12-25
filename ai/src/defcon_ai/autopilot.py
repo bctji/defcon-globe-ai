@@ -265,6 +265,11 @@ class Autopilot:
             self._failed[error.message] += 1
             return None
 
+    @property
+    def in_hand(self) -> dict[int, float]:
+        """Units that somebody else has ordered and that we leave alone, with the game time at which we take them back at the latest."""
+        return {id: when + HANDS_OFF for id, when in self._taken.items() if self.board.unit(id)}
+
     def _free(self, *types: str) -> list[Unit]:
         """Our units of these types, without those that somebody else has in his hands."""
         return [unit for unit in self.board.units(*types) if unit.id not in self._taken]

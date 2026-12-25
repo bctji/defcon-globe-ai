@@ -243,7 +243,7 @@ def test_no_nuclear_launch_before_defcon_1(seat: Seat) -> None:
     here = seat("match", "defcon3_scouting")
     ordered_nothing(here, lambda: here.tools.strike(["c30"]), "Nuclear weapons need DEFCON 1, it is DEFCON 3. Next change in ")
     for unit, state in (("all silos", "launch"), ("all silos", "doomsday"), ("all subs", "launch"), ("all subs", "mirv")):
-        ordered_nothing(here, lambda: here.tools.order([unit], "set_state", state), "No nuclear weapons before DEFCON 1, and it is DEFCON 3.")       # noqa: B023
+        ordered_nothing(here, lambda: here.tools.order([unit], "set_state", state=state), "No nuclear weapons before DEFCON 1, and it is DEFCON 3.")       # noqa: B023
 
 
 def test_nobody_shoots_at_himself_or_at_friends(seat: Seat) -> None:
@@ -269,7 +269,8 @@ def test_a_dead_city_is_no_target(seat: Seat) -> None:
     dead = here.board.enemy_cities()[:3]
     for city in dead:
         here.world.suppose(city.id, population=0)
-    ordered_nothing(here, lambda: here.tools.strike([city_ref(city.id) for city in dead]), "has nobody left and was skipped")
+    text = here.tools.strike([city_ref(city.id) for city in dead]).text
+    assert text.startswith("Nothing was fired. Skipped, because nobody is left there: ") and all(city.name in text for city in dead) and here.world.orders() == []
 
 
 @pytest.mark.parametrize("action, refusal", [("set_state", "Say which state."), ("attack", "Say what to attack with `target`, or where to send aircraft with `to`."), ("move", "Say where to go with `to`."),
@@ -281,7 +282,7 @@ def test_orders_that_lack_something(seat: Seat, action: Any, refusal: str) -> No
 
 def test_a_state_that_a_unit_does_not_have(seat: Seat) -> None:
     here = seat("match", "defcon3_scouting")
-    ordered_nothing(here, lambda: here.tools.order(["all subs"], "set_state", "defend"), "A sub has the states passive, active, launch, mirv.")
+    ordered_nothing(here, lambda: here.tools.order(["all subs"], "set_state", state="defend"), "A sub has the states passive, active, launch, mirv.")
 
 
 def test_diplomacy_needs_somebody_else(seat: Seat) -> None:

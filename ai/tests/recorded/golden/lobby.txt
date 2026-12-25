@@ -1,6 +1,7 @@
 In the lobby:
   t0 "Tester" (you): europe, alliance 0, not ready
-  t1 "Zoe" (human): south_asia, alliance 1, not ready
+  t1 "Zoe" (player): south_asia, alliance 1, not ready
   t2 "Player 2" (computer): no territory yet, alliance 2, not ready
   free: north_america, south_america, russia, africa
+  Players can talk, persons and language models: the game does not say which they are. The computer players are scripts and never answer.
 The match starts when every player is ready. Say lobby(ready=true) when all are there, then call wait().

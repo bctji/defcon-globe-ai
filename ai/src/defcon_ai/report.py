@@ -95,6 +95,7 @@ class Reporter:
         self._told: dict[str, str] = {}             # Line key: gist
         self._unplaced: dict[str, int] = {}         # What was still to be placed in the last report, by type
         self._last_seq = 0
+        self.chat_read = 0                      # Number of the last line of the chat that the reader has had some other way (mcp_server.py)
 
     # -----------------------------------------------------------------------------------------------------------------
     # What does not change
@@ -525,7 +526,7 @@ class Reporter:
     def _chat(self) -> Section:
         """Words of other players. They are quoted, so that nobody can pass them off as part of the report."""
         section = Section("CHAT, said by other players", volatile=True)
-        for index, event in enumerate([event for event in self.board.events if event.seq > self._last_seq and event.event == "chat"][-8:]):
+        for index, event in enumerate([event for event in self.board.events if event.seq > max(self._last_seq, self.chat_read) and event.event == "chat"][-8:]):
             who, to, text = read_chat(event)
             name = event.data.get("name")           # Of a spectator, who has no team. The game itself has neither
             about_us = who < 0 and not name and bool(self.board.status.name) and text.startswith(f"{self.board.status.name} has ")

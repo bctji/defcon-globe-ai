@@ -34,6 +34,17 @@ the engine changes. `docs/AGENT_API_OBSERVED.md` has the whole API as it was see
 - **A ceasefire that we offer destroys our own missiles that are already in flight towards that team.** Nothing in
   the answer says so, and we get no event for them; the others get `destroyed` with `by: null`
   (`tests/live/test_contract_war.py`).
+- **Whoever keeps a ceasefire has no defence against the one who breaks it.** It holds back everything that we have, not
+  only what attacks: silos in air defence let the missiles of that team through, and ships do not fire at ships that
+  are sinking them. Tried with two clients (Europe with the ceasefire, Russia without), twice each way: Russia fired 8
+  missiles at one silo beside five others in `defend`, and 0 of 8 were shot down, both times; without the ceasefire 5
+  and 6 of 8. Then two fleets of three battleships and two carriers each, side by side when DEFCON 3 began: Europe lost
+  all five ships and destroyed nothing, both times; without the ceasefire it destroyed 10 and 5 ships and aircraft.
+  Bombers, and fighters from airbases, were not tried. Nobody can know it: the window says "ceasefire", the answer of
+  `ceasefire` has no warning, and the one who profits is not told that the other has one. In a match of four language
+  models all of them set ceasefires with each other on the advice of one, and every one planned to break his at DEFCON
+  1. **The question: is this intended?** A ceasefire that ends by itself when that team fires at us, or one that binds
+  only what attacks, would be what the word promises. The tools say it now where a ceasefire is set, and in the rules.
 - **A MIRV does not ask whom it may hit.** It splits at exactly half of its way; one warhead goes on to the target and
   nine start anew to cities near it, of everybody except the team that fires and its allies. A team that the firing
   side has a ceasefire with is hit, and so is a third team that happens to have cities there. Cities in which nobody
@@ -137,6 +148,13 @@ the engine changes. `docs/AGENT_API_OBSERVED.md` has the whole API as it was see
   model that plays could choose where to stand before it looks, and the picture books could be made while a match is
   played and not only afterwards. The tools would pass the words through as they are (`look` has `at`, `zoom`,
   `view` and `layers` today).
+  What it costs without that, measured on 25 December: a running match of ours can be filmed, because its recording
+  is written anew every 30 seconds of real time, and with `eyes N` the picture shows no more than the seat sees
+  (`cinema.glance`). But the game cannot enter a recording in the middle and reads the file once, at the start. So for
+  every look it plays the match again from its beginning, ten steps for each second of real time that was played: 6
+  seconds of a processor in the 34th minute of a match with three sides at speed 5, 17 in the 62nd, 44 in the 37th
+  minute of one with six sides that had long run at speed 1. The camera's words for the live `screenshot` would make a
+  look free, at once and exact.
 
 - **A wish: the game's own computer player for a seat that a program holds.** The game has played seats by itself
   since its first version, and a program that plays through the agent API cannot use that: `add_ai` and `remove_ai`

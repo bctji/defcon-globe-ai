@@ -70,6 +70,19 @@ def test_the_recording_of_a_match_is_found_by_its_players(tmp_path: Path) -> Non
     assert cinema.recording_of(["Player 1", "Europe"], 1e12, [tmp_path]) is None        # Written to before the match began
 
 
+def test_the_recordings_of_our_own_clients_are_found(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The launcher has them recorded in a folder of ours when nobody says where."""
+    monkeypatch.delenv("DEFCON_REPLAYS", raising=False)
+    monkeypatch.setenv("DEFCON_AI_HOME", str(tmp_path / "home"))
+    ours = tmp_path / "home" / "replays"
+    assert ours not in cinema.archives(), "It is not there yet"
+    ours.mkdir(parents=True)
+    (ours / "a.dcrec").write_bytes(recording())
+    assert ours in cinema.archives()
+    found = cinema.recording_of(["Player 1", "Europe"], 0.0)
+    assert found and found.file == ours / "a.dcrec"
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Scripts
 
