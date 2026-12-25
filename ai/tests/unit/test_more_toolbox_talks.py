@@ -87,7 +87,7 @@ def test_radar_is_shared_until_it_is_taken_back() -> None:
 
 
 @pytest.mark.parametrize("action, team", [("leave_alliance", None), ("propose_kick", "t3")])
-@defect("toolbox.py:1421-1423, 1447-1450", "whoever leaves needs nobody's consent, and to throw out the only ally neither: a second later the "
+@defect("toolbox.py:1606-1608, 1632-1635", "whoever leaves needs nobody's consent, and to throw out the only ally neither: a second later the "
                                            "alliance is over, he may fire at us, and his radar is gone. The answer says that we asked for it, "
                                            "and of the ally that others were asked, so that a model waits for an answer that nobody gives")
 def test_what_nobody_else_decides_is_not_said_to_be_asked(action: Any, team: str | None) -> None:
@@ -114,7 +114,7 @@ def test_a_missile_that_flies_at_him_is_worth_a_question_whatever_it_hits(target
     assert seat(game).diplomacy("ceasefire", "t2").text.startswith("Your units hold their fire at t2 Player 2"), "it does not fly at him"
 
 
-@defect("toolbox.py:1430-1433", "the question is forgotten after 300 seconds of the game, which are 15 seconds at speed 20. Whoever needs longer for a turn, as a model "
+@defect("toolbox.py:1615-1618", "the question is forgotten after 300 seconds of the game, which are 15 seconds at speed 20. Whoever needs longer for a turn, as a model "
                                 "at home does, is asked the same again every time, and gets no ceasefire as long as a missile of his is in the air", raises=ToolFailure, at='tools.diplomacy("ceasefire", "t1")')
 def test_whoever_thinks_for_twenty_seconds_gets_his_ceasefire_all_the_same() -> None:
     game = Table()
@@ -159,9 +159,8 @@ def test_a_whisper_whose_address_has_the_wrong_name_is_not_read_by_everybody(nam
     assert [order["to"] for _, order in game.orders] in ([], [1])
 
 
-@pytest.mark.parametrize("to, channel", [("everybody", "public"), ("Everyone", "public"), ("the allies", "alliance")])
-@defect("toolbox.py:1467-1471", "any other word for all and for the allies is taken for the name of a team, and the refusal lists the teams "
-                                "and not the two words that there are: There is no other team everybody. Teams: t1 Red, t2 Player 2, t3 Friend", at="in error.message")
+@pytest.mark.parametrize("to, channel", [("everybody", "public"), *(pytest.param(*words, marks=defect("toolbox.py:1655", "any other word for all and for the allies is taken for the name of a team, and the refusal lists the teams "
+    "and not the two words that there are: There is no other team everybody. Teams: t1 Red, t2 Player 2, t3 Friend", at="in error.message")) for words in (("Everyone", "public"), ("the allies", "alliance")))])
 def test_whoever_wants_to_speak_to_everybody_hears_how(to: str, channel: str) -> None:
     game = Table()
     try:
@@ -172,7 +171,7 @@ def test_whoever_wants_to_speak_to_everybody_hears_how(to: str, channel: str) ->
 
 
 @pytest.mark.parametrize("name", ["t1 Red", "t3 Friend"])
-@defect("resolver.py:267-277", "every answer and every report calls a team `t1 Red`. Whoever takes the name from there hears: There is no "
+@defect("resolver.py:287-297", "every answer and every report calls a team `t1 Red`. Whoever takes the name from there hears: There is no "
                                "other team t1 Red. Teams: t1 Red, t2 Player 2, t3 Friend. The same goes for the chat", raises=ToolFailure, at='tools.diplomacy("ceasefire", name)')
 def test_a_team_can_be_called_as_the_tools_call_it(name: str) -> None:
     game = Table()
@@ -183,16 +182,15 @@ def test_a_team_can_be_called_as_the_tools_call_it(name: str) -> None:
     assert game.orders[-1] == ("chat", {"text": "Good evening", "to": int(name[1])})
 
 
-@defect("toolbox.py:1467-1477", "the game takes words for the allies also from somebody who has none, and nobody hears them. The answer is the same as always: Said to allies")
 def test_whoever_has_no_allies_hears_that_nobody_has_heard_him() -> None:
     game = Table()
-    assert seat(game).chat("Fire at Red now", "allies").text == "Said to allies: Fire at Red now"
+    assert "nobody reads" not in seat(game).chat("Fire at Red now", "allies").text
     game.friend = False
     try:
         text = seat(game).chat("Fire at Red now", "allies").text
     except ToolFailure as error:
         text = error.message
-    assert text != "Said to allies: Fire at Red now"
+    assert "You have no allies, so nobody reads that." in text
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -215,7 +213,7 @@ def test_a_long_sentence_breaks_at_its_comma() -> None:
     pytest.param("5\u00bd minutes", "512 minutes", id="a half"), pytest.param("10\u201120 minutes", "1020 minutes", id="a hyphen that does not break"),
     pytest.param("10\u00b2 is 100", "102 is 100", id="a square"), pytest.param("\u22125 degrees", "5 degrees", id="a minus"),
     pytest.param("\u20ac5 million", "5 million", id="a currency")])
-@defect("toolbox.py:1498-1499", "signs that the game cannot show are taken apart (one half into 1 and 2) or left out, and what stands beside them moves together: "
+@defect("toolbox.py:1723-1724", "signs that the game cannot show are taken apart (one half into 1 and 2) or left out, and what stands beside them moves together: "
                                 "5\u00bd minutes become 512, 10-20 with the hyphen that some models write become 1020. Of \u20ac5 the game itself would have made EUR5")
 def test_what_is_said_in_numbers_arrives_as_the_same_numbers(text: str, wrong: str) -> None:
     said = tidy_chat(text)
@@ -224,7 +222,7 @@ def test_what_is_said_in_numbers_arrives_as_the_same_numbers(text: str, wrong: s
 
 
 @pytest.mark.parametrize("text, plain", [("B\u0119dzie pok\u00f3j", "Bedzie pokoj"), ("Dvo\u0159\u00e1k", "Dvorak"), ("\u0130stanbul", "Istanbul")])
-@defect("toolbox.py:1499", "letters with an accent beyond the first 256 are left out, and not only their accents: B\u0119dzie pok\u00f3j arrives as Bdzie "
+@defect("toolbox.py:1724", "letters with an accent beyond the first 256 are left out, and not only their accents: B\u0119dzie pok\u00f3j arrives as Bdzie "
                            "pok\u00f3j. Whoever plays in Polish, Czech or Turkish cannot be understood. The game itself makes plain letters of those that it knows")
 def test_a_letter_loses_its_accent_and_not_itself(text: str, plain: str) -> None:
     said = tidy_chat(text)
@@ -232,7 +230,7 @@ def test_a_letter_loses_its_accent_and_not_itself(text: str, plain: str) -> None
     assert "".join(letter for letter in unicodedata.normalize("NFKD", said[0]) if not unicodedata.combining(letter)) == plain
 
 
-@defect("toolbox.py:1506-1509", "the first two lines end where a sentence or a part of it does, however short they are then, and what the "
+@defect("toolbox.py:1731-1734", "the first two lines end where a sentence or a part of it does, however short they are then, and what the "
                                 "third has no room for is dropped. Of a message of 288 letters the end is lost, here the condition of a "
                                 "promise, although three lines hold 360 and the description says that only what does not fit is dropped")
 def test_what_fits_into_three_lines_arrives_whole() -> None:

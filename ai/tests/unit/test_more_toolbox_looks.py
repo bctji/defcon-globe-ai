@@ -205,7 +205,7 @@ def test_what_the_game_warns_of_is_passed_on(sit: Sit) -> None:
     """It takes the order, so nobody would hear of it otherwise. Three missiles are no reason to say it three times."""
     game = Front()
     game.warning = "You have a cease fire with this team. Your order breaks it."
-    assert said(sit(game), "strike", targets=["Cairo"], missiles_each=3, weapons="subs").count(game.warning) == 1
+    assert said(sit(game), "strike", targets=["Cairo"], missiles_each=3, weapons="subs").count("You have a ceasefire with this team. The order is carried out all the same") == 1
 
 
 def test_two_strikes_in_a_row_never_give_a_missile_away_twice(sit: Sit) -> None:
@@ -282,7 +282,7 @@ def test_who_holds_the_match_up_is_named(sit: Sit) -> None:
 # Defects
 
 
-@defect("toolbox.py:235-237, 311, 351", "units count as ordered by hand although their order was refused, and the rules leave them alone for ten minutes. A commander who asks"
+@defect("toolbox.py:250-252, 345, 386", "units count as ordered by hand although their order was refused, and the rules leave them alone for ten minutes. A commander who asks"
                                         " for state launch a minute too early keeps all his silos and submarines out of the first nine minutes of the nuclear war")
 def test_an_order_that_was_refused_takes_nobody_away_from_the_rules(sit: Sit) -> None:
     def opening(too_early: bool) -> set[int]:
@@ -303,7 +303,7 @@ def test_an_order_that_was_refused_takes_nobody_away_from_the_rules(sit: Sit) ->
     assert opening(too_early=True) == opening(too_early=False)
 
 
-@defect("toolbox.py:107-110", "whom a refusal is about is only told when it is about several. Where the reason does not name the unit either, nobody knows which one it is: "
+@defect("toolbox.py:120-123", "whom a refusal is about is only told when it is about several. Where the reason does not name the unit either, nobody knows which one it is: "
                               "here a fighter that will fall into the sea, in the same way a fleet that stays where it is, or a silo that does not switch")
 def test_a_single_unit_that_is_refused_is_named_as_well(sit: Sit) -> None:
     game = Front()
@@ -314,7 +314,7 @@ def test_a_single_unit_that_is_refused_is_named_as_well(sit: Sit) -> None:
     assert "u43" in text
 
 
-@defect("toolbox.py:354-356", "what waits is looked up among the orders that were given with these tools. The rules give theirs to the game directly (autopilot.py:757), so "
+@defect("toolbox.py:389-391", "what waits is looked up among the orders that were given with these tools. The rules give theirs to the game directly (autopilot.py:762), so "
                               "that afterwards old targets are told for the new orders, and a strike takes warheads for granted that nobody has ordered")
 def test_what_the_rules_have_ordered_is_not_told_with_the_targets_of_an_earlier_strike(sit: Sit) -> None:
     game = Front()
@@ -333,7 +333,7 @@ def test_what_the_rules_have_ordered_is_not_told_with_the_targets_of_an_earlier_
     assert "Cairo" not in waiting[1]
 
 
-@defect("toolbox.py:1033-1037", "`cancel` does not wait until the game shows it, as the other orders do. Whoever cancels and strikes in one message hears that there are no "
+@defect("toolbox.py:1166-1168", "`cancel` does not wait until the game shows it, as the other orders do. Whoever cancels and strikes in one message hears that there are no "
                                 "missiles left, because the orders that were just taken back still claim them all")
 def test_orders_that_were_taken_back_are_gone_when_the_tool_says_so(sit: Sit) -> None:
     """What an order changes shows 0.1 to 0.2 seconds later (docs/AGENT_API_OBSERVED.md, section 7)."""
@@ -344,7 +344,7 @@ def test_orders_that_were_taken_back_are_gone_when_the_tool_says_so(sit: Sit) ->
     assert said(tools, "strike", targets=["Moscow"], missiles_each=5, units=["u1"], weapons="silos").startswith("5 missiles ordered from u1: ")
 
 
-@defect("toolbox.py:456-458", "that teams are left out because of a ceasefire is only told while there are other targets. Who has one with everybody reads `No targets in "
+@defect("toolbox.py:494-496", "that teams are left out because of a ceasefire is only told while there are other targets. Who has one with everybody reads `No targets in "
                               "state launch.` and not why, although every city of the world is within his reach")
 def test_no_targets_because_of_a_ceasefire_are_explained(sit: Sit) -> None:
     game = Front()
@@ -355,8 +355,6 @@ def test_no_targets_because_of_a_ceasefire_are_explained(sit: Sit) -> None:
     assert "ceasefire" in text
 
 
-@defect("toolbox.py:244-250", "only cities and buildings are asked about. A missile at a bare position where our own fleet lies is fired without a word, although `one missile"
-                              " hits all ships and buildings within 2 degrees` (texts/rules.md)")
 def test_a_missile_at_a_place_where_our_own_fleet_lies_is_not_fired_in_silence(sit: Sit) -> None:
     game = Front()
     text = said(sit(game), "strike", targets=["20,57"], weapons="silos")
@@ -364,7 +362,7 @@ def test_a_missile_at_a_place_where_our_own_fleet_lies_is_not_fired_in_silence(s
     assert "f1" in text or "u11" in text, "two submarines lie one degree north of there"
 
 
-@defect("toolbox.py:1485-1487", "the speed is looked at once, 0.2 s after it was asked for, and not until the game shows it, as with every other order. In a match on another "
+@defect("toolbox.py:1692-1694", "the speed is looked at once, 0.2 s after it was asked for, and not until the game shows it, as with every other order. In a match on another "
                                 "computer the server answers later than that: the model reads that the match runs at 5x, and nobody is named who wants it so")
 def test_a_new_speed_is_told_as_soon_as_it_is_there(sit: Sit) -> None:
     game = Front(late=0.4, humans=True)
@@ -375,9 +373,6 @@ def test_a_new_speed_is_told_as_soon_as_it_is_there(sit: Sit) -> None:
     assert text == "You asked for 20x. The match runs at 20x."
 
 
-@defect("gunnery.py:151-163, toolbox.py:455, 780", "MIRVs are not aimed where a warhead would hit somebody with whom we have a ceasefire. If that leaves no target at all, as "
-                                                   "for every strike with a number of `missiles` at the team of the ceasefire, `max` fails: the model hears of a ValueError "
-                                                   "and of a mistake in defcon-mcp. It is the very call that `options` advises", raises=ValueError, at='weapons="mirv"')
 def test_a_strike_that_breaks_a_ceasefire_is_carried_out_or_refused_in_words(sit: Sit) -> None:
     for truce in (False, True):
         game = Front()

@@ -27,7 +27,7 @@ def suggested(type: str, count: int, near: dict[str, float] | None = None) -> li
 
 
 @knows("tools")
-@defect("toolbox.py:596-598, 634-640", "for a building \"towards\" somebody the first suggestion of the game is taken, and those are not in the order of the "
+@defect("toolbox.py:641-645, 683-689", "for a building \"towards\" somebody the first suggestion of the game is taken, and those are not in the order of the "
                                        "distance. For fleets the nearest one is chosen (toolbox.py:706)")
 def test_a_building_towards_a_place_is_as_near_to_it_as_it_may_be(seat: Seat) -> None:
     """Of the places for an airbase near Poland the first was 7.9 degrees from there, and the fourth 4.8."""
@@ -41,7 +41,7 @@ def test_a_building_towards_a_place_is_as_near_to_it_as_it_may_be(seat: Seat) ->
     assert geo.distance(base.lon, base.lat, *poland.values()) == pytest.approx(min(ways), abs=0.01)
 
 
-@defect("toolbox.py:548-557, 584-585, 672-673", "somebody without a team has nothing left to place, and that is told as if he had placed it. Whoever joins a match "
+@defect("toolbox.py:586-595, 627-628, 736-737", "somebody without a team has nothing left to place, and that is told as if he had placed it. Whoever joins a match "
                                                 "that is running only watches it, and is told so in the briefing alone")
 @pytest.mark.parametrize("what, ships", [("silo", None), ("fleet", ["sub"])])
 def test_somebody_who_only_watches_does_not_hear_that_everything_is_placed(seat: Seat, what: Any, ships: Any) -> None:
@@ -53,7 +53,7 @@ def test_somebody_who_only_watches_does_not_hear_that_everything_is_placed(seat:
 
 
 @knows("tools")
-@defect("toolbox.py:707-710", "the game puts the places with the most room first, and what is told is the room at the last of them")
+@defect("toolbox.py:781-783", "the game puts the places with the most room first, and what is told is the room at the last of them")
 def test_a_fleet_that_is_too_large_hears_how_large_it_may_be(seat: Seat) -> None:
     """The waters of Europe were full of our fleets, and carriers could still start in fours. "There is only room for 2 ships together", says the tool."""
     here, places = seat("match", "defcon5_empty", obliging=True), suggested("carrier", 12)
@@ -65,7 +65,7 @@ def test_a_fleet_that_is_too_large_hears_how_large_it_may_be(seat: Seat) -> None
 
 
 @knows("match")
-@defect("toolbox.py:1166-1168", "less than a degree from its old goal a fleet is moving and has no goal any more, and that counts as sailing to the new one, wherever "
+@defect("toolbox.py:1311-1313", "less than a degree from its old goal a fleet is moving and has no goal any more, and that counts as sailing to the new one, wherever "
                                 "it is. So an order that comes just before a fleet arrives, for which the tool looks whether it was heard, is not given again when it "
                                 "was not, and the answer is that the fleet sails")
 def test_an_order_that_is_forgotten_when_a_fleet_arrives_is_given_again(seat: Seat) -> None:
@@ -80,7 +80,7 @@ def test_an_order_that_is_forgotten_when_a_fleet_arrives_is_given_again(seat: Se
 
 
 @knows("match")
-@defect("toolbox.py:1102-1109", "a fleet that lies less than nine degrees from the next place of its way counts as arrived, also when it was stopped there because "
+@defect("toolbox.py:1247-1254", "a fleet that lies less than nine degrees from the next place of its way counts as arrived, also when it was stopped there because "
                                 "its submarines have come up to fire. It is sent on at the next look, the submarines dive, and the strike that somebody has just "
                                 "ordered from them is off")
 def test_submarines_that_have_come_up_to_fire_are_not_sent_on(seat: Seat, world_at: Callable[..., World]) -> None:
@@ -98,7 +98,7 @@ def test_submarines_that_have_come_up_to_fire_are_not_sent_on(seat: Seat, world_
 
 
 @knows("match")
-@defect("toolbox.py:1077-1079", "only the first of several places is looked at when the order is given. Whoever names one behind it that no ship can enter is "
+@defect("toolbox.py:1221-1223", "only the first of several places is looked at when the order is given. Whoever names one behind it that no ship can enter is "
                                 "promised that the fleet goes there by itself, and hears that it does not when it has reached the first one")
 def test_a_way_to_a_closed_sea_is_not_promised(seat: Seat) -> None:
     here = seat("match", "defcon4_sailing", obliging=True)
@@ -109,7 +109,7 @@ def test_a_way_to_a_closed_sea_is_not_promised(seat: Seat) -> None:
 
 
 @knows("match")
-@defect("toolbox.py:1077-1079, cli.py:362-367", "nobody looks whether there is anybody to send the fleet on. A command at a shell is over when it has printed its "
+@defect("toolbox.py:1221-1223, cli.py:368-373", "nobody looks whether there is anybody to send the fleet on. A command at a shell is over when it has printed its "
                                                 "answer, and its toolbox with the way is gone: the fleet stays at the first place. The same holds for a seat in mode "
                                                 "`off` (cockpit.py:449)")
 def test_a_command_at_a_shell_does_not_promise_that_a_fleet_sails_on(server: Callable[..., TapeServer], clock: object, capsys: pytest.CaptureFixture[str]) -> None:

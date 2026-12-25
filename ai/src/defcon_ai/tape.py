@@ -27,12 +27,18 @@ HEAD = 4096
 DEFCON_AT = {5: 0.0, 4: 360.0, 3: 720.0, 2: 1200.0, 1: 1800.0}              # Game time of the levels in a usual match
 LANDS = ("north_america", "south_america", "europe", "russia", "south_asia", "africa")                # By their numbers in a letter
 EVERYBODY = 100                         # The channel of a chat message to all
+BEGINS = 5.0                            # The speed that every person's seat asks for until he says otherwise. No letter says it: 471 ticks without a wish were 234 seconds
+TEAMS = 100                             # More than any match has. The head of a damaged file can speak of two billion
 
 
 class CinemaError(DefconError):
     """Something is wrong with a recording, a film or the game that has to make it."""
 
     code = "cinema"
+
+
+class Damaged(CinemaError):
+    """A file that is a recording, and whose head cannot be believed."""
 
 
 @dataclass
@@ -65,7 +71,7 @@ class Recording:
 
     @classmethod
     def read(cls, file: Path) -> "Recording":
-        """Raises a CinemaError if the file is not a recording."""
+        """Raises a CinemaError if the file is not a recording: `Damaged` if it is one whose head makes no sense. One that breaks off in its head tells what is there."""
         try:
             with open(file, "rb") as stream:
                 head = stream.read(64 * 1024)
@@ -73,12 +79,17 @@ class Recording:
             raise CinemaError(f"Cannot read {file}: {error.strerror or error}") from error
         if head[:8] != b"DEFCONRC" or len(head) < 20:
             raise CinemaError(f"{file} is not a recorded match.")
-        facts = directory(head[16:16 + struct.unpack("<I", head[12:16])[0]])[0]
-        winner = int(facts.get("Winner", -1))
-        teams = [RecordedTeam(int(facts.get(f"Team{n}Id", n)), str(facts.get(f"Team{n}Name", "")), bool(facts.get(f"Team{n}AI")), int(facts.get(f"Team{n}Score", 0)),
-                              int(facts.get(f"Team{n}Dead", 0)), int(facts.get(f"Team{n}Kills", 0))) for n in range(int(facts.get("Teams", 0)))]
-        return cls(Path(file), str(facts.get("Date", "")), str(facts.get("Version", "")), int(facts.get("StartTick", 0)), int(facts.get("Ticks", 0)),
-                   float(facts.get("GameTime", 0)), bool(facts.get("Finished")), winner if any(team.id == winner for team in teams) else None, int(facts.get("Dead", 0)), teams)
+        try:                                                    # One wrong byte is enough for a text where a number should be, or for two billion teams of two
+            facts = directory(head[16:16 + struct.unpack("<I", head[12:16])[0]])[0]
+            winner, count = int(facts.get("Winner", -1)), int(facts.get("Teams", 0))
+            if not 0 <= count < TEAMS:
+                raise ValueError(f"{count} teams")              # A list of two billion takes all the memory of the computer
+            teams = [RecordedTeam(int(facts.get(f"Team{n}Id", n)), str(facts.get(f"Team{n}Name", "")), bool(facts.get(f"Team{n}AI")), int(facts.get(f"Team{n}Score", 0)),
+                                  int(facts.get(f"Team{n}Dead", 0)), int(facts.get(f"Team{n}Kills", 0))) for n in range(count)]
+            return cls(Path(file), str(facts.get("Date", "")), str(facts.get("Version", "")), int(facts.get("StartTick", 0)), int(facts.get("Ticks", 0)),
+                       float(facts.get("GameTime", 0)), bool(facts.get("Finished")), winner if any(team.id == winner for team in teams) else None, int(facts.get("Dead", 0)), teams)
+        except (ValueError, OverflowError, RecursionError) as error:
+            raise Damaged(f"{file} is damaged: its head makes no sense.") from error
 
 
 def directory(data: bytes, at: int = 0) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
@@ -172,11 +183,11 @@ class Tape:
     def read(cls, recording: Recording) -> "Tape":
         """An empty one if there is nothing to be found."""
         tape = cls()
-        wishes: dict[int, float] = {}
+        wishes = {team.id: BEGINS for team in recording.teams if not team.computer}
         try:
             for tick, letter in letters(recording.file):
                 what, team = letter.get("c"), letter.get("db")
-                if what == "cp" and isinstance(team, int) and "do" in letter:           # The slowest wish counts
+                if what == "cp" and isinstance(team, int) and "do" in letter:           # The slowest wish counts, also of those who have not said a word
                     wishes[team] = float(letter["do"])
                     if not tape.speeds or tape.speeds[-1][1] != min(wishes.values()):
                         tape.speeds.append((max(tick, recording.start_tick), min(wishes.values())))
@@ -197,7 +208,7 @@ class Tape:
 
     def run(self, start: int) -> list[tuple[int, float, float]]:
         """Pieces of even speed: from which tick on, at how many game seconds, and how many of them go by with a tick."""
-        found = [(start, 0.0, 0.1)]
+        found = [(start, 0.0, BEGINS / 10)]
         for tick, speed in self.speeds:
             last, seconds, pace = found[-1]
             found.append((max(tick, last), seconds + pace * max(0, tick - last), speed / 10))
@@ -206,7 +217,8 @@ class Tape:
 
 class Clock:
     """Which tick of a recording is which moment of the match. With a tape it is right to within two seconds: compared with 288 hits in a match that stood still 42 times,
-    and with 30 orders in one that never did. Without a tape the way from one known moment to the next is taken as straight: `known` has ticks with their game time."""
+    with 30 orders in one that never did, and with the game's own clock in one with four people, who did not ask for a speed at once. Without a tape the way from one known
+    moment to the next is taken as straight: `known` has ticks with their game time."""
 
     def __init__(self, known: Iterable[tuple[int, float]] = (), tape: Tape | None = None, start: int = 0) -> None:
         self._run = tape.run(start) if tape and tape.speeds else [(0, 0.0, 0.1)]

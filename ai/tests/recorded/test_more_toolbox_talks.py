@@ -11,15 +11,12 @@ from defcon_ai import cli
 from defcon_ai import client as client_module
 from defcon_ai.board import Board
 from defcon_ai.toolbox import Toolbox
-from defcon_ai.tooling import ToolFailure
 from defcon_testkit import defect, knows
 from defcon_testkit.record import command
 from defcon_testkit.server import TapeServer
 from defcon_testkit.world import Clock, RecordedClient, World
 
 
-@defect("toolbox.py:1469-1471", "the board is only read again if it says that a match is running, and one that has never been read does not say so. A program that has just sat "
-                                "down in a running match, as the MCP server after a new start, hears that there is no other team, however often it tries", raises=ToolFailure, at="You may join us")
 def test_a_private_word_can_be_the_first_thing_that_somebody_does_in_a_match(clock: Clock) -> None:
     client = RecordedClient(World.at("seats", "open_vote", obliging=True))
     tools = Toolbox(Board(client))
@@ -29,7 +26,7 @@ def test_a_private_word_can_be_the_first_thing_that_somebody_does_in_a_match(clo
 
 
 @knows("match")
-@defect("toolbox.py:1430-1433", "the toolbox remembers that it has asked, and at a shell every command has a toolbox of its own. `Call this again if you want that`, says "
+@defect("toolbox.py:1615-1618", "the toolbox remembers that it has asked, and at a shell every command has a toolbox of its own. `Call this again if you want that`, says "
                                 "the answer, and the next call gets the same answer: whoever plays from a shell has no ceasefire as long as a missile of his is in the air")
 def test_a_ceasefire_can_be_had_from_a_shell(server: Callable[..., TapeServer], clock: Clock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
                                              tmp_path: Path) -> None:

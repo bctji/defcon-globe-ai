@@ -43,7 +43,7 @@ def test_what_is_not_possible_yet_begins_when_the_tool_says(seat: Seat, name: st
 def test_nothing_nuclear_is_ordered_in_the_last_minutes_before_defcon_1(seat: Seat, units: str, state: str) -> None:
     here = seat("match", "defcon2_waiting", obliging=True)
     with pytest.raises(ToolFailure, match="No nuclear weapons before DEFCON 1, and it is DEFCON 2."):
-        here.tools.order([units], "set_state", state)
+        here.tools.order([units], "set_state", state=state)
     assert here.world.orders() == []
 
 
@@ -125,7 +125,7 @@ def test_the_map_of_our_own_land_has_all_our_cities_on_it(seat: Seat, name: str,
 
 
 @knows("worlds")
-@defect("toolbox.py:504-508", "how far to zoom in is worked out from the width of the map alone, which is 360 degrees at zoom 1. It is only 145 degrees high (eyes.py:85). "
+@defect("toolbox.py:542-546", "how far to zoom in is worked out from the width of the map alone, which is 360 degrees at zoom 1. It is only 145 degrees high (eyes.py:85). "
                               "Whoever holds Africa and asks for his own land gets a map without Cape Town, Durban, Casablanca and Algiers, and without what stands there")
 def test_the_map_of_a_land_that_is_higher_than_wide_has_all_our_cities_on_it(seat: Seat) -> None:
     here = seat("worlds", "six_teams")
@@ -134,7 +134,7 @@ def test_the_map_of_a_land_that_is_higher_than_wide_has_all_our_cities_on_it(sea
 
 
 @knows("russia")
-@defect("toolbox.py:452", "that a target is out of reach is only told of ships. For the fighters of an airbase the game lists what is up to 65 degrees away, and they fall "
+@defect("toolbox.py:488", "that a target is out of reach is only told of ships. For the fighters of an airbase the game lists what is up to 65 degrees away, and they fall "
                           "into the sea after 45: here the two best targets are 57 and 56 degrees away, nothing is said about it, and the tool `order` then refuses them")
 def test_what_no_fighter_reaches_is_not_among_the_best_targets_as_if_one_did(seat: Seat) -> None:
     text = seat("russia", "defcon3_fighting").tools.options("airbase", "fighters").text
@@ -144,7 +144,7 @@ def test_what_no_fighter_reaches_is_not_among_the_best_targets_as_if_one_did(sea
 
 
 @knows("seats")
-@defect("toolbox.py:455", "the advice how to share out MIRVs names t1, whoever that is: here our ally, and for the first guest of a match himself. If it is somebody with whom"
+@defect("toolbox.py:493", "the advice how to share out MIRVs names t1, whoever that is: here our ally, and for the first guest of a match himself. If it is somebody with whom"
                           " we have a ceasefire, the next line says that he is left out")
 def test_the_advice_for_mirvs_names_somebody_who_may_be_hit(seat: Seat) -> None:
     here = seat("seats", "allies")
@@ -154,7 +154,7 @@ def test_the_advice_for_mirvs_names_somebody_who_may_be_hit(seat: Seat) -> None:
 
 
 @knows("seats")
-@defect("toolbox.py:447-449, 456-458", "a MIRV does not know of a ceasefire, and nobody says so before it is ordered. Here the answer ends with `t2 is left out, because you "
+@defect("toolbox.py:483-485, 494-496", "a MIRV does not know of a ceasefire, and nobody says so before it is ordered. Here the answer ends with `t2 is left out, because you "
                                        "have a ceasefire there`, and the second target that it recommends is Khabarovsk: the nine other warheads all come down in cities of "
                                        "t2, from Tokyo to Beijing")
 def test_a_mirv_that_breaks_a_ceasefire_is_not_recommended_in_silence(seat: Seat) -> None:
@@ -165,7 +165,7 @@ def test_a_mirv_that_breaks_a_ceasefire_is_not_recommended_in_silence(seat: Seat
     assert not hit or re.search(r"t2.*(MIRV|warhead)|(MIRV|warhead).*t2", text)
 
 
-@defect("toolbox.py:414", "a state that none of the ships of a fleet has is dropped without a word, and the present ones are told instead. Asked about a single ship, the tool"
+@defect("toolbox.py:450", "a state that none of the ships of a fleet has is dropped without a word, and the present ones are told instead. Asked about a single ship, the tool"
                           " says that there is no such state, and which states there are")
 def test_a_state_that_no_ship_of_a_fleet_has_is_not_passed_over(seat: Seat) -> None:
     here = seat("match", "defcon3_fighting")

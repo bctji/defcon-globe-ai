@@ -241,7 +241,7 @@ def tool(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Lobby], Callable
         cockpit.close()
 
 
-@defect("mcp_server.py:298-312, session.py:98-101", "a model can name one territory, and with it gives back every other. In a match with two for each team it names "
+@defect("mcp_server.py:378-395, session.py:98-101", "a model can name one territory, and with it gives back every other. In a match with two for each team it names "
                                                     "Europe, then Africa, and has Africa alone, without a word about Europe. `europe, africa` is refused: there is no "
                                                     "such territory. So it never gets the land that it wants")
 def test_a_model_can_take_all_the_land_that_a_team_can_have(lobby: Open, tool: Callable[[Lobby], Callable[..., str]]) -> None:

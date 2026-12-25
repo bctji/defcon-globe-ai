@@ -57,7 +57,7 @@ def test_only_what_was_meant_is_stopped(clients: Clients, capsys: pytest.Capture
     assert (printed.out + printed.err).strip() == said
 
 
-@defect("cli.py:632-647", "when no client has the port that was named, the answer is that none runs at all, and the exit code says that all is well. The client that was meant "
+@defect("cli.py:673-688", "when no client has the port that was named, the answer is that none runs at all, and the exit code says that all is well. The client that was meant "
                           "runs on", at="5032")
 def test_a_port_that_no_client_has_is_not_stopped(clients: Clients, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["client", "stop", "--port", "5032"]) == 1
@@ -142,7 +142,7 @@ def test_nothing_is_ordered_at_a_shell_while_the_match_stands_still(monkeypatch:
 # Asked at the terminal
 
 
-@defect("cli.py:177-178", "the password is asked for once more after the match was opened, only to say in the invitation that there is one. Whoever gives up at this second "
+@defect("cli.py:183-184", "the password is asked for once more after the match was opened, only to say in the invitation that there is one. Whoever gives up at this second "
                           "question has an open match, and nothing of --name, --territory and --ready was done")
 def test_a_password_is_asked_for_once(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     asked: list[str] = []

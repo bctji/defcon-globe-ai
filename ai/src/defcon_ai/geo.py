@@ -120,6 +120,13 @@ def sailing_time(told: float, straight: float) -> tuple[float, str]:
     return told, f"up to {told:.0f} s, because it has to go a long way round"
 
 
+def drag(arc: float) -> float:
+    """Which part of its speed a fleet keeps when foreign warships are so many degrees away: the square of a tenth of that, and never less than a fifth. Battleships and carriers of anybody
+    else count, in peace, too. Fleets of nothing but submarines are not slowed, and do not slow others. Measured on the 5b engine from 16 down to 3.9 degrees: 0.74 of full speed at 8.5,
+    0.57 at 7.5, 0.43 at 6.5, 0.25 at 4.9, 0.20 from 4.4 on (runs/tools/after/drag.txt of the development folder)."""
+    return max(0.2, min(1.0, (arc / 10.0) ** 2))
+
+
 def nuke_time(arc: float) -> float:
     """Flight time of a missile in game seconds. It flies at speed/2 * (1 + f*f), where f is the part of the way done."""
     return arc / (NUKE_SPEED / 2) * math.atan(1.0)

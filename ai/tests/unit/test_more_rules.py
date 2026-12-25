@@ -186,7 +186,7 @@ def commanded(game: Front, **orders: Any) -> Cockpit:
     return cockpit
 
 
-@defect("autopilot.py:390-416, cockpit.py:376-401", "`back` looks at the board as it was before the last salvo was ordered, for nobody has read it since. Whoever calls a tool while the strike is being ordered, "
+@defect("autopilot.py:395-421, cockpit.py:376-401", "`back` looks at the board as it was before the last salvo was ordered, for nobody has read it since. Whoever calls a tool while the strike is being ordered, "
                                                     "which takes seconds, comes in just then. While many missiles come in only the submarines fire, and he reads that their missiles `have left since then and cannot be "
                                                     "called back`, and that `nothing waited to be fired`. They all wait, are not taken back then or later, and fly although his order is release=hold")
 def test_a_commander_who_is_back_at_once_has_the_strike_stopped() -> None:
@@ -208,7 +208,7 @@ def test_a_commander_who_is_back_at_once_has_the_strike_stopped() -> None:
     assert waiting(game) == {}
 
 
-@defect("autopilot.py:408-409", "a match that stands still takes no orders, so nothing can be taken back, and that passes for nothing to take back. It is the usual case for a commander at home against computer "
+@defect("autopilot.py:413-414", "a match that stands still takes no orders, so nothing can be taken back, and that passes for nothing to take back. It is the usual case for a commander at home against computer "
                                 "players: the match waits while he thinks, and he is heard before it goes on. He reads `The dead hand's strike is stopped, and nothing waited to be fired` while 90 missiles wait")
 def test_what_waits_while_the_match_stands_still_is_not_said_to_be_nothing() -> None:
     game = Front()
@@ -221,7 +221,7 @@ def test_what_waits_while_the_match_stands_still_is_not_said_to_be_nothing() -> 
     assert "nothing waited to be fired" not in stopped
 
 
-@defect("autopilot.py:290-311, 237-255", "`back` sends the silos home between two steps, and the next step finds that they had an order which was none of its own. So they belong to the commander, who has never touched "
+@defect("autopilot.py:295-316, 237-255", "`back` sends the silos home between two steps, and the next step finds that they had an order which was none of its own. So they belong to the commander, who has never touched "
                                          "them, for ten minutes. `release=at_once lets the strike go on` says the answer, and the silos do not take part")
 def test_silos_that_the_rules_have_sent_home_are_still_theirs() -> None:
     game = Front()
@@ -239,7 +239,7 @@ def test_silos_that_the_rules_have_sent_home_are_still_theirs() -> None:
 
 
 @pytest.mark.parametrize("case", ["two silos burn", "he had ordered some himself", "bombers have fired"])
-@defect("autopilot.py:395-401", "what has left is reckoned as what the rules have ordered less what waits. Missiles that burn in their silos count as gone (40 missiles that `cannot be called back` when none has left), "
+@defect("autopilot.py:400-406", "what has left is reckoned as what the rules have ordered less what waits. Missiles that burn in their silos count as gone (40 missiles that `cannot be called back` when none has left), "
                                 "those that the commander had ordered before and that still wait are taken off, and the missiles of bombers are not known at all: then `No missile has left`")
 def test_who_is_back_hears_how_many_missiles_have_left(case: str) -> None:
     game = Front()
@@ -278,7 +278,7 @@ def test_who_is_back_hears_how_many_missiles_have_left(case: str) -> None:
 
 @pytest.mark.parametrize("unit, action, state, orders", [("u1", "set_state", "defend", {"silos": "all_out"}), ("u11", "cancel", None, {}), ("u11", "set_state", "passive", {})],
                          ids=["a silo shall defend", "a submarine shall forget its orders", "a submarine shall hide"])
-@defect("autopilot.py:237, 271-284", "a unit that was once seen at work for the commander counts as done with whatever he orders next, unless that puts something into its queue. He fires with a silo, then tells it to "
+@defect("autopilot.py:237, 276-289", "a unit that was once seen at work for the commander counts as done with whatever he orders next, unless that puts something into its queue. He fires with a silo, then tells it to "
                                      "defend, and twenty seconds later the rules fire with it. The same with a submarine whose orders he takes back, or that he tells to hide. `The rules leave those units alone for ten "
                                      "minutes`, says the tool `command`, and without the first order they do")
 def test_the_last_order_of_a_commander_counts_and_not_only_the_first(unit: str, action: Any, state: str | None, orders: dict[str, Any]) -> None:
@@ -410,7 +410,7 @@ def test_an_order_that_forbids_it_takes_back_what_waits(before: dict[str, str], 
 
 
 @pytest.mark.parametrize("where", ["in the base", "in the air"])
-@defect("autopilot.py:290-294", "bombers are only called back when nothing at all may be fired. Whoever is spared from now on is still hit by those that wait in the bases for their turn, one every two minutes, and by those "
+@defect("autopilot.py:295-299", "bombers are only called back when nothing at all may be fired. Whoever is spared from now on is still hit by those that wait in the bases for their turn, one every two minutes, and by those "
                                 "that are on their way: the next five minutes bring four missiles down on somebody with whom there is a truce")
 def test_bombers_do_not_go_on_to_whoever_is_spared_from_now_on(where: str) -> None:
     game = Front()
@@ -427,7 +427,7 @@ def test_bombers_do_not_go_on_to_whoever_is_spared_from_now_on(where: str) -> No
     assert (BASE if where == "in the base" else 31) in called
 
 
-@defect("autopilot.py:295-311", "if one of the units has burnt since the last look, the order to forget is refused for it and taken by all others. The next step finds nothing that waits: nobody is told that anything was "
+@defect("autopilot.py:300-316", "if one of the units has burnt since the last look, the order to forget is refused for it and taken by all others. The next step finds nothing that waits: nobody is told that anything was "
                                 "taken back, and the missiles count as on their way for as long as they would have been, which for twenty in each silo is a quarter of an hour. Until then their targets get no others")
 def test_missiles_that_were_taken_back_do_not_count_although_a_submarine_has_just_burnt() -> None:
     game = Front()
@@ -447,7 +447,7 @@ def test_missiles_that_were_taken_back_do_not_count_although_a_submarine_has_jus
     assert aims(game) == [MOSCOW] * 5
 
 
-@defect("autopilot.py:308-310, 762", "what was aimed at the places where silos probably stand counts for good, also when it was taken back and has never left. After hold and at_once the likeliest places of all are left out "
+@defect("autopilot.py:313-315, 767", "what was aimed at the places where silos probably stand counts for good, also when it was taken back and has never left. After hold and at_once the likeliest places of all are left out "
                                      "for the rest of the match, although `what may still be fired is planned anew`")
 def test_a_place_was_not_fired_at_as_long_as_the_missile_has_not_left() -> None:
     def places() -> list[tuple[float, float]]:
@@ -486,7 +486,7 @@ def test_a_hit_that_may_have_been_a_wreck_does_not_start_the_clock(by: int | Non
     assert pilot.dead_hand_at == (1900.0 + 300.0 if counts else None)
 
 
-@defect("autopilot.py:366-371", "that all who have hit us are our allies by now is taken for not knowing who it was, and then it goes at everybody. t2 has hit us and joined us, t1 has never fired at us, and all 90 missiles "
+@defect("autopilot.py:371-376", "that all who have hit us are our allies by now is taken for not knowing who it was, and then it goes at everybody. t2 has hit us and joined us, t1 has never fired at us, and all 90 missiles "
                                 "go at t1. The same when a missile of an ally went astray and nothing else has come down")
 def test_whoever_has_done_us_nothing_is_left_alone_when_the_guilty_one_is_our_ally_by_now() -> None:
     game = Front()
@@ -500,7 +500,7 @@ def test_whoever_has_done_us_nothing_is_left_alone_when_the_guilty_one_is_our_al
     assert not set(aims(game)) & RED
 
 
-@defect("autopilot.py:376-381", "the ceasefire is ended in the game, but the board is not read again. The first salvo, which is that of the submarines, still knows of no enemy but the one who has done us least harm. `Everything "
+@defect("autopilot.py:381-386", "the ceasefire is ended in the game, but the board is not read again. The first salvo, which is that of the submarines, still knows of no enemy but the one who has done us least harm. `Everything "
                                 "goes at t2 Blue, then t1 Red`, says the line above it")
 def test_the_first_salvo_goes_at_who_killed_most_also_when_we_had_a_ceasefire_with_him() -> None:
     game = Front()
@@ -512,7 +512,7 @@ def test_the_first_salvo_goes_at_who_killed_most_also_when_we_had_a_ceasefire_wi
     assert aims(game)[0] in BLUE
 
 
-@defect("autopilot.py:601-608, 775-786", "carriers that listen for submarines keep their aircraft, also when everything is to be fired: with fleets=home two nuclear bombers on each of twelve carriers never start, neither for the "
+@defect("autopilot.py:606-613, 780-791", "carriers that listen for submarines keep their aircraft, also when everything is to be fired: with fleets=home two nuclear bombers on each of twelve carriers never start, neither for the "
                                          "dead hand, which says `Everything goes at t1 Red`, nor at the end")
 def test_the_bombers_of_carriers_that_listen_take_part_when_everything_goes() -> None:
     game = Front()
@@ -655,7 +655,7 @@ def test_missiles_that_were_refused_are_not_on_their_way() -> None:
 # What is said about it
 
 
-@defect("autopilot.py:772", "what the game has refused is taken off the magazines all the same: of ten missiles five were ordered and five are still there, and the line says that none is left")
+@defect("autopilot.py:777", "what the game has refused is taken off the magazines all the same: of ten missiles five were ordered and five are still there, and the line says that none is left")
 def test_missiles_that_the_game_has_refused_are_left() -> None:
     game = Front()
     game.refused = {("attack", 12)}
@@ -663,7 +663,7 @@ def test_missiles_that_the_game_has_refused_are_left() -> None:
 
 
 @pytest.mark.parametrize("gone", ["the airbase", "a ship of the enemy"])
-@defect("autopilot.py:682-715, 651-666", "the lines about what was ordered are put together at the end, and a refusal on the way there loses them. The airbase burns while ten missiles of the submarines are being ordered, or "
+@defect("autopilot.py:687-720, 656-671", "the lines about what was ordered are put together at the end, and a refusal on the way there loses them. The airbase burns while ten missiles of the submarines are being ordered, or "
                                          "one of the ships has just sunk that shall get a bomber: neither the notes of the seat nor its logbook have a word about what was fired, and the other ships get no bomber")
 def test_what_was_ordered_is_told_although_something_has_burnt_meanwhile(gone: str) -> None:
     game, attack = Front(), Front.attack
@@ -719,7 +719,7 @@ def test_bombers_are_sent_at_ships_that_we_see_from_the_nearest_base_that_has_on
 
 @pytest.mark.parametrize("orders", [{"bombers": "ships"}, {"fighters": "guard"}], ids=["ships", "bombers"])
 @pytest.mark.parametrize("how", ["spare", "ceasefire"])
-@defect("autopilot.py:636-666", "nobody asks whose the ships and the bombers are. A commander who spares t2 (`Do not fire at: t2 Blue`), or has a ceasefire with him, sinks his ships and shoots down his aircraft, and "
+@defect("autopilot.py:641-671", "nobody asks whose the ships and the bombers are. A commander who spares t2 (`Do not fire at: t2 Blue`), or has a ceasefire with him, sinks his ships and shoots down his aircraft, and "
                                 "the game takes that for the end of the ceasefire: `You have a cease fire with this team. Your order breaks it`")
 def test_nothing_is_sent_at_ships_and_aircraft_of_whoever_is_spared(orders: dict[str, str], how: str) -> None:
     game = Front(defcon=2, time=1300.0)
@@ -732,7 +732,7 @@ def test_nothing_is_sent_at_ships_and_aircraft_of_whoever_is_spared(orders: dict
     assert aims(game) == []
 
 
-@defect("autopilot.py:821-827, 694", "a hit on a radar station is worth less than what counts as enough from the beginning. So its place in `first` never counts: the submarines do not fire at it at all, and the silos only when "
+@defect("autopilot.py:826-832, 699", "a hit on a radar station is worth less than what counts as enough from the beginning. So its place in `first` never counts: the submarines do not fire at it at all, and the silos only when "
                                      "everything else has had its share. `Teams (t1), cities (c31) or buildings (e210) to hit before all others`, says the order")
 def test_a_radar_station_that_is_named_first_is_hit_first() -> None:
     game = Front()
@@ -802,7 +802,7 @@ def test_after_their_silos_waits_until_half_of_them_fire(firing: int, fires: boo
 
 
 @pytest.mark.parametrize("how", ["spare", "ceasefire"])
-@defect("autopilot.py:731-733", "the silos of everybody count, also of those at whom we do not fire. t1 is spared or has a ceasefire, and all his silos fire: that is half of all that we know, so our missiles go at t2, whose silos "
+@defect("autopilot.py:736-738", "the silos of everybody count, also of those at whom we do not fire. t1 is spared or has a ceasefire, and all his silos fire: that is half of all that we know, so our missiles go at t2, whose silos "
                                 "all defend. `after_their_silos` is there to prevent just that")
 def test_only_the_silos_of_those_at_whom_we_fire_count(how: str) -> None:
     game = Front()
@@ -813,7 +813,7 @@ def test_only_the_silos_of_those_at_whom_we_fire_count(how: str) -> None:
     assert aims(game) == []
 
 
-@defect("autopilot.py:651-666", "that a ship has its bomber is known by the time at which it got it, which is compared with the time now, and every order takes the game a moment. In a real match that is another time after the first "
+@defect("autopilot.py:656-671", "that a ship has its bomber is known by the time at which it got it, which is compared with the time now, and every order takes the game a moment. In a real match that is another time after the first "
                                 "one, so each ship gets a bomber from every base in reach, and six are the most: with three bases four ships get 1, 2, 1 and 2")
 def test_every_ship_gets_one_bomber_also_when_orders_take_their_time() -> None:
     game = Front(defcon=2, time=1300.0)
@@ -824,7 +824,7 @@ def test_every_ship_gets_one_bomber_also_when_orders_take_their_time() -> None:
     assert sorted(aims(game)) == [230, 231, 232, 233]
 
 
-@defect("autopilot.py:775-786, 828-831", "at what bombers were sent is noted nowhere, and a missile of theirs is seen when it leaves the bomber, four minutes later at the earliest. Until then every minute sends the next ones at the "
+@defect("autopilot.py:780-791, 833-836", "at what bombers were sent is noted nowhere, and a missile of theirs is seen when it leaves the bomber, four minutes later at the earliest. Until then every minute sends the next ones at the "
                                          "same four targets. Of sixteen each gets four, the last of which kill a few hundred thousand, and the two other cities with their five million people none")
 def test_bombers_do_not_follow_each_other_to_the_same_cities() -> None:
     game = Front()

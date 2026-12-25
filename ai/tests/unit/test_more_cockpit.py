@@ -326,6 +326,7 @@ def test_a_match_is_handed_over_with_the_orders_that_were_given_before(sit: Sit,
     tools = MatchTools(cockpit)
     tools.command(**orders)
     tools.autopilot("full")
+    game.speed = 20.0                                                       # It stood still while the model was thinking, and nobody can give orders then
     cockpit.tick()
     assert bool(game.missiles()) is fires
 

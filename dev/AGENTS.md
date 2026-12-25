@@ -167,3 +167,9 @@ The machine (4 processors, 16 GB, no swap) was restarted once in the middle of t
 - One heavy job at a time per agent: a suite run, or a batch of matches, or a Windows Python, not two of them.
 - Nothing over 1 GB. Never read all of `runs/` into memory.
 - `/home/user/work/runs/main/watch/machine.log` says every 15 seconds what the machine is doing.
+
+## The scratchpad is shared
+
+All agents of this session see the same scratchpad folder. A file `open.sh` or `numbers.py` of yours there is somebody else's, too: one agent's
+script was run by another's shell in the middle of a match, and a module of that name broke a third one's import. Keep what you write there in a
+folder of your own (your branch's name), never in its top level, and never put a folder of yours on a path where Python or a shell looks for names.

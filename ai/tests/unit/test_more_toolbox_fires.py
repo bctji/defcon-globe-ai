@@ -195,9 +195,7 @@ def test_a_building_gets_what_destroys_it_and_not_a_second_time() -> None:
     war.enemies = [building(201, "silo", 60.0), building(202, "airbase", 70.0), building(203, "radar", 80.0)]
     assert war.after("e201", "e202", "e203") == {"e201": 5, "e202": 2, "e203": 1}
     for name, type, enough in (("e201", "silo", 5), ("e202", "airbase", 2), ("e203", "radar", 1)):
-        refusal = rf'^{name} {type} has {enough} of your warheads on the way, so it was skipped\. "{name}\*{enough}" fires all the same\.$'
-        with pytest.raises(ToolFailure, match=refusal):
-            war.strike(name)
+        assert war.strike(name).startswith(f"Nothing was fired. Skipped, because enough of your warheads are on the way: {name} {type} ({enough} warhead")
     assert war.after("e201*5") == {"e201": 10, "e202": 2, "e203": 1}
 
 
@@ -214,16 +212,14 @@ def test_orders_that_wait_count_whoever_has_them(weapons: str) -> None:
     war = War(sub(11), silo(1), silo(2))
     war.enemies = [building(201, "silo", 60.0)]
     assert war.after("e201", weapons=weapons)["e201"] == 5
-    with pytest.raises(ToolFailure, match="e201 silo has 5 of your warheads on the way"):
-        war.strike("e201")
+    assert "enough of your warheads are on the way: e201 silo (5 warheads)" in war.strike("e201") and war.fired()["e201"] == 5
 
 
 def test_a_whole_team_is_hit_where_its_people_are_and_only_once() -> None:
     """Two hits for a city of the usual size, two more for one with four times as many people, and none for one with a quarter of them."""
     war = War(sub(11), sub(12), people=(16, 4, 4, 1))
     assert war.after("t1", weapons="subs") == {"c1": 4, "c2": 2, "c3": 2}
-    with pytest.raises(ToolFailure, match="^Everything there that is worth a missile has enough on the way"):
-        war.strike("t1", weapons="subs")
+    assert war.strike("t1", weapons="subs").startswith("Nothing was fired. Everything there that is worth a missile has enough on the way.")
     assert war.after("t1", missiles_each=3, weapons="subs") == {"c1": 5, "c2": 3, "c3": 3, "c4": 1}
 
 
@@ -231,8 +227,7 @@ def test_the_warheads_of_a_mirv_in_the_air_count_before_it_splits() -> None:
     """It flies to one city, and three of its other nine warheads will come down on each of the three that there are."""
     war = War(sub(11))
     war.flying = [Missile.read({"id": 900, "team": 0, "mine": True, "mirv": True, "target": {"id": 100001, "type": "city", "lon": 46.0, "lat": 0.0}})]
-    with pytest.raises(ToolFailure, match="has enough on the way"):
-        war.strike("t1")
+    assert "has enough on the way" in war.strike("t1") and war.fired() == {}
     assert war.after("t1", missiles_each=4, weapons="subs") == {"c2": 1, "c3": 1}
 
 
@@ -394,7 +389,7 @@ def test_a_new_state_is_told_with_the_time_that_each_unit_needs() -> None:
 
 
 @pytest.mark.parametrize("ask", [{"targets": ["t1"], "missiles_each": 5}, pytest.param({"targets": ["t1*5"]}, marks=defect(
-    "toolbox.py:811", 'the number behind a whole team is dropped without a word. "t1*5" gives every city two hits, as "t1" does'))], ids=str)
+    "toolbox.py:894", 'the number behind a whole team is dropped without a word. "t1*5" gives every city two hits, as "t1" does'))], ids=str)
 def test_the_hits_for_a_whole_team_can_be_asked_for_in_both_ways(ask: dict[str, Any]) -> None:
     war = War(sub(11), sub(12))
     war.use("strike", weapons="subs", **ask)
@@ -402,7 +397,7 @@ def test_the_hits_for_a_whole_team_can_be_asked_for_in_both_ways(ask: dict[str, 
 
 
 @pytest.mark.parametrize("enemy", [RED, pytest.param(0, marks=defect(
-    "toolbox.py:811, 823, 826, 829", "whether a whole team is meant is asked with `if group.team`, and the host of a match is team 0. For every guest `t0` is no team "
+    "toolbox.py:894, 910, 913, 916", "whether a whole team is meant is asked with `if group.team`, and the host of a match is team 0. For every guest `t0` is no team "
     'then: small cities get as many missiles as large ones, and "silos of t0" get all of theirs again although they are on the way'))])
 def test_a_guest_strikes_at_the_team_of_the_host_as_at_any_other(enemy: int) -> None:
     war = War(sub(11), sub(12), people=(16, 4, 4, 1, 0), me=3, enemy=enemy)
@@ -410,7 +405,7 @@ def test_a_guest_strikes_at_the_team_of_the_host_as_at_any_other(enemy: int) -> 
     assert war.fired() == {"c1": 4, "c2": 2, "c3": 2} and "nobody left" not in heard, "that a town is dead is no news to whoever fires at all of them"
 
 
-@defect("toolbox.py:841-843", "the dead cities count when the usual size of a city is worked out. Once more than half of a team is dead that size is one single person, "
+@defect("toolbox.py:956-958", "the dead cities count when the usual size of a city is worked out. Once more than half of a team is dead that size is one single person, "
                               "and each city that is left gets the most that there is, ten hits, where two are the average that is promised")
 def test_the_last_cities_of_a_team_do_not_get_ten_missiles_each() -> None:
     war = War(sub(11), sub(12), people=(0.3, 0.2, 0, 0, 0))
@@ -419,10 +414,7 @@ def test_the_last_cities_of_a_team_do_not_get_ten_missiles_each() -> None:
     assert max(war.fired().values()) <= 3
 
 
-@pytest.mark.parametrize("number", [{"missiles_each": 3}, pytest.param({"missiles": 3}, marks=defect(
-    "toolbox.py:780, gunnery.py:162", "with a number of missiles, whatever lies beside a team with which we have a ceasefire is taken off the list for every weapon, and "
-    "not only for the MIRVs that would hit it. When nothing is left on it, `max` fails: the model reads of a ValueError and a mistake in "
-    "defcon-mcp", raises=ValueError))], ids=str)
+@pytest.mark.parametrize("number", [{"missiles_each": 3}, {"missiles": 3}], ids=str)
 def test_a_city_beside_a_ceasefire_is_hit_with_single_missiles(number: dict[str, int]) -> None:
     assert border().after("c13", **number) == {"c13": 3}
 
@@ -437,7 +429,7 @@ def test_no_target_of_a_salvo_is_left_out_without_a_word() -> None:
     assert [name for name in BESIDE_BLUE if name not in war.fired() and name not in text] == []
 
 
-@defect("toolbox.py:948-949", "`fill` is made for single missiles. Of a MIRV it counts the warhead for the target alone, so beside a ceasefire, where `cover` may not "
+@defect("toolbox.py:1079-1080", "`fill` is made for single missiles. Of a MIRV it counts the warhead for the target alone, so beside a ceasefire, where `cover` may not "
                               "fire, every hit that is wanted gets a MIRV of its own: eight where two do, and the team with which we have the ceasefire is hit four "
                               "times as hard")
 def test_a_ceasefire_does_not_make_more_mirvs_necessary() -> None:
@@ -448,7 +440,7 @@ def test_a_ceasefire_does_not_make_more_mirvs_necessary() -> None:
     assert sum(at_peace.fired("mirv").values()) == 2
 
 
-@defect("toolbox.py:779, gunnery.py:162", "when a MIRV and an ordinary missile would kill as many of those that were named, the MIRV is taken. The description of "
+@defect("toolbox.py:854, gunnery.py:162", "when a MIRV and an ordinary missile would kill as many of those that were named, the MIRV is taken. The description of "
                                           "`weapons` promises it where one covers several targets: here three are spent on one city, and their other warheads fall on "
                                           "Blue, whom nobody has named")
 def test_a_number_of_missiles_for_one_city_takes_no_mirvs() -> None:
@@ -459,7 +451,7 @@ def test_a_number_of_missiles_for_one_city_takes_no_mirvs() -> None:
 
 
 @pytest.mark.parametrize("where", ["on the ground", "in the air"])
-@defect("toolbox.py:865", "only the orders of silos and submarines count as missiles on the way. Those of an airbase, which starts one bomber every two minutes, and the "
+@defect("toolbox.py:980", "only the orders of silos and submarines count as missiles on the way. Those of an airbase, which starts one bomber every two minutes, and the "
                           "bombers that are in the air with a missile are not looked at, so the next salvo falls on the same cities")
 def test_the_targets_of_bombers_are_not_hit_a_second_time(where: str) -> None:
     war = War(sub(11), people=(10, 9, 8, 7))
@@ -477,10 +469,7 @@ def test_the_targets_of_bombers_are_not_hit_a_second_time(where: str) -> None:
 # What is wrong still: who fires
 
 
-@pytest.mark.parametrize("units", [None, pytest.param([], marks=defect(
-    "toolbox.py:896", "an empty list of units counts as units that were named, and whoever names them needs no all_out. All six silos leave their defence, for six "
-    "minutes at the least"))],
-    ids=["null", "an empty list"])
+@pytest.mark.parametrize("units", [None, []], ids=["null", "an empty list"])
 def test_whoever_names_no_units_keeps_half_of_the_silos_in_defence(units: list[str] | None) -> None:
     """Small models fill in every parameter that there is."""
     war = War(*[silo(id) for id in range(1, 7)])
@@ -489,21 +478,21 @@ def test_whoever_names_no_units_keeps_half_of_the_silos_in_defence(units: list[s
 
 
 @pytest.mark.parametrize("weapons", ["bombers", pytest.param("auto", marks=defect(
-    "toolbox.py:779", "a number of missiles is shared out over MIRVs, submarines and silos, never over bombers, although `_launchers` lets those fly that are named. The "
-    "answer is that none of these units reaches a target. The same strike with hits per target is flown", raises=ToolFailure))])
+    "toolbox.py:854", "a number of missiles is shared out over MIRVs, submarines and silos, never over bombers, although `_launchers` lets those fly that are named. The "
+    "answer is that one more missile would hit hardly anybody. The same strike with hits per target is flown"))])
 def test_airbases_that_are_named_fire_a_number_of_missiles(weapons: str) -> None:
     assert War(base(21), base(22)).after("t1", missiles=3, units=["all airbases"], weapons=weapons) == {"c1": 1, "c2": 1, "c3": 1}
 
 
 @pytest.mark.parametrize("word", ["mirv", *(pytest.param(word, marks=defect(
-    "toolbox.py:1011, 1041", "a state is taken letter by letter, because the schema has no list of words that `tooling` could hold it against. The order is refused with "
+    "toolbox.py:1143, 1187", "a state is taken letter by letter, because the schema has no list of words that `tooling` could hold it against. The order is refused with "
     "a list that has the very word in it", raises=ToolFailure)) for word in ("MIRV", "mirvs"))])
 def test_a_state_is_understood_in_other_clothes(word: str) -> None:
     """As `weapons="MIRVs"` is."""
     assert War(sub(11)).use("order", units=["u11"], action="set_state", state=word).startswith("In state mirv: u11 ready in 10 s.")
 
 
-@defect("toolbox.py:1027-1030", "`target`, `to` and `count` are dropped when the action is set_state. The silo opens, nobody is fired at, and the answer does not "
+@defect("toolbox.py:1160-1162", "`target`, `to` and `count` are dropped when the action is set_state. The silo opens, nobody is fired at, and the answer does not "
                                 "mention the target: a model that has taken one action for the other waits for its missiles")
 def test_a_target_that_comes_with_a_new_state_is_not_dropped_without_a_word() -> None:
     war = War(silo(1))
@@ -516,16 +505,13 @@ def test_a_target_that_comes_with_a_new_state_is_not_dropped_without_a_word() ->
 # What is wrong still: what the answer says
 
 
-@defect("toolbox.py:814-815, 977-983", "only for a bare position somebody looks whether something of ours stands beside it. For a city or a building nobody does, and "
-                                       "the answer names the buildings of the enemy that are hit as well, but not our own. On the tape `seats` an airbase of ours stands "
-                                       "1.4 degrees from Rostov: the usual two missiles destroy it")
 def test_a_strike_that_hits_something_of_ours_says_so() -> None:
     war = War(sub(11), Unit(id=31, type="radar", lon=46.0, lat=1.4, state="scan"))
     assert "is beside your own radar u31, and a missile hits everything within two degrees." in war.heard("46.1,0")
     assert "u31" in war.heard("c1")
 
 
-@defect("toolbox.py:893, 907-922", "`_launchers` leaves out whoever has orders waiting in another state, and `_nobody_fires` does not know of that reason. The model "
+@defect("toolbox.py:893, 1038-1051", "`_launchers` leaves out whoever has orders waiting in another state, and `_nobody_fires` does not know of that reason. The model "
                                    "reads that there are no missiles left of that kind, in the same breath how many there are, and not that it can name the unit")
 @pytest.mark.parametrize("unit, state, weapons", [
     (sub(11, "launch", queue=4), "mirv", "mirv"), (sub(11, "mirv", queue=4), "launch", "subs"), (silo(1, "launch", queue=4), "doomsday", "doomsday"),
@@ -536,7 +522,7 @@ def test_missiles_behind_other_orders_are_not_said_to_be_gone(unit: Unit, state:
     assert "no missiles left of that kind" not in war.heard("c1", weapons=weapons, all_out=True)
 
 
-@defect("toolbox.py:915", "that a silo has no MIRVs, a submarine no doomsday missiles and so on is told as if they had been fired")
+@defect("toolbox.py:1044", "that a silo has no MIRVs, a submarine no doomsday missiles and so on is told as if they had been fired")
 @pytest.mark.parametrize("unit, weapons", [(silo(1), "mirv"), (sub(11), "doomsday"), (sub(11), "bombers"), (base(21), "silos")],
                          ids=["silo, mirv", "sub, doomsday", "sub, bombers", "airbase, silos"])
 def test_missiles_that_a_unit_never_has_are_not_said_to_be_gone(unit: Unit, weapons: str) -> None:
@@ -545,7 +531,7 @@ def test_missiles_that_a_unit_never_has_are_not_said_to_be_gone(unit: Unit, weap
     assert "no missiles left of that kind" not in text
 
 
-@defect("toolbox.py:796-798", "every hit that is missing is told as a lack of missiles. The second city is out of reach here, and three bombers stand there with their "
+@defect("toolbox.py:874-876", "every hit that is missing is told as a lack of missiles. The second city is out of reach here, and three bombers stand there with their "
                               "missiles: whoever reads that waits for missiles, or asks again for the same")
 def test_a_target_that_is_out_of_reach_is_told_as_such() -> None:
     war = War(base(21), people=(8,))
@@ -557,7 +543,7 @@ def test_a_target_that_is_out_of_reach_is_told_as_such() -> None:
 
 @pytest.mark.parametrize("nukes, second, helps", [(0, {1: 10, 2: 10}, True), (20, {1: 10, 2: 0}, False)],
                          ids=["silos that have fired their ordinary missiles", "a silo without doomsday missiles"])
-@defect("toolbox.py:797", "whether a silo in defence could bring what is missing is asked of its ordinary missiles alone. A silo that has fired those defends again and "
+@defect("toolbox.py:875", "whether a silo in defence could bring what is missing is asked of its ordinary missiles alone. A silo that has fired those defends again and "
                           "still has its ten doomsday missiles: nobody says that all_out would let them go. The other way round all_out is recommended where it brings "
                           "nothing")
 def test_all_out_is_recommended_where_it_helps(nukes: int, second: dict[int, int], helps: bool) -> None:
@@ -568,15 +554,12 @@ def test_all_out_is_recommended_where_it_helps(nukes: int, second: dict[int, int
     assert ("all_out=true would" in text) is helps
 
 
-@defect("gunnery.py:110-115, toolbox.py:784-785", "a number of missiles goes where it kills most, and a position in numbers is worth nothing there. No missile is fired, "
-                                                  "and the answer is that none of these units reaches a target, for a submarine that reaches "
-                                                  "everything", raises=ToolFailure)
+@defect("gunnery.py:110-115, toolbox.py:862", "a number of missiles goes where it kills most, and a position in numbers is worth nothing there. No missile is fired, "
+                                                  "and the answer is that one more would hit hardly anybody there")
 def test_a_number_of_missiles_can_be_fired_at_a_position() -> None:
     assert War(sub(11)).after("46,20", missiles=3) == {"46,20": 3}
 
 
-@defect("toolbox.py:784-785", "a salvo that is not worth a missile is told as one that is out of reach. For the silo that is what the advice of the tool itself leads "
-                              'to: `"e201*10" fires all the same`')
 @pytest.mark.parametrize("target", ["c1", "e201*10"], ids=["a city with 80,000 people", "a silo with five on the way"])
 def test_a_salvo_that_would_hit_nobody_is_not_said_to_be_out_of_reach(target: str) -> None:
     war = War(sub(11), people=(0.08,))
@@ -585,9 +568,8 @@ def test_a_salvo_that_would_hit_nobody_is_not_said_to_be_out_of_reach(target: st
     assert "None of these units reaches a target" not in war.heard(target, missiles=3, weapons="subs")
 
 
-@defect("toolbox.py:775, 835", "whatever the reason is that there is no target left, the answer is that everything has enough on the way, with the advice to name "
-                               "cities. Those are refused then, because nobody is left in them")
-@pytest.mark.parametrize("target", ["t1", ""], ids=["a team of which nobody is left", "an empty name"])
+@pytest.mark.parametrize("target", ["t1", pytest.param("", marks=defect("toolbox.py:850", "whoever names nothing, with an empty text, reads that everything there has enough on the way"))],
+                         ids=["a team of which nobody is left", "an empty name"])
 def test_a_strike_without_a_target_is_not_said_to_be_on_its_way(target: str) -> None:
     war = War(sub(11), people=(0, 0, 0))
     text = war.heard(target)
@@ -595,7 +577,7 @@ def test_a_strike_without_a_target_is_not_said_to_be_on_its_way(target: str) -> 
     assert "enough on the way" not in text
 
 
-@defect("toolbox.py:790-791", "fewer missiles than were wanted always means that more would hit hardly anybody. A submarine has gone down while the strike was being "
+@defect("toolbox.py:868-869", "fewer missiles than were wanted always means that more would hit hardly anybody. A submarine has gone down while the strike was being "
                               "ordered, the other one has missiles left, and the 24 million people are all there")
 def test_missiles_that_were_refused_are_not_said_to_be_useless() -> None:
     war = War(sub(11), sub(12))
@@ -605,7 +587,7 @@ def test_missiles_that_were_refused_are_not_said_to_be_useless() -> None:
     assert "would hit hardly anybody" not in text
 
 
-@defect("toolbox.py:1035-1037", "whoever takes the order is counted, whether it had any orders or not. Somebody who names the wrong submarine reads that its orders are "
+@defect("toolbox.py:1167-1168", "whoever takes the order is counted, whether it had any orders or not. Somebody who names the wrong submarine reads that its orders are "
                                 "forgotten, and the missiles of the other one fly")
 def test_nobody_forgets_orders_that_he_did_not_have() -> None:
     war = War(sub(11), sub(12))
@@ -616,7 +598,7 @@ def test_nobody_forgets_orders_that_he_did_not_have() -> None:
 
 
 @pytest.mark.parametrize("other", [sub(12, nukes=0), silo(5)], ids=["it has fired all of them", "it has none of that kind"])
-@defect("toolbox.py:792-795, 895", "whoever was named and has nothing to do is told of, but only if he could fire. A submarine without a missile left, or a silo where "
+@defect("toolbox.py:870-873, 1010", "whoever was named and has nothing to do is told of, but only if he could fire. A submarine without a missile left, or a silo where "
                                    "the missiles of submarines were asked for, is left out before that, and a model that has named it takes it for one that fires")
 def test_whoever_was_named_and_cannot_fire_is_told_as_such(other: Unit) -> None:
     war = War(sub(11), copy.deepcopy(other))
@@ -625,7 +607,7 @@ def test_whoever_was_named_and_cannot_fire_is_told_as_such(other: Unit) -> None:
     assert f"u{other.id}" in text
 
 
-@defect("toolbox.py:793-795", "a unit whose missiles the game has refused is told as one that is not needed, because the others bring everything sooner. They do not: "
+@defect("toolbox.py:871-873", "a unit whose missiles the game has refused is told as one that is not needed, because the others bring everything sooner. They do not: "
                               "five of the ten hits are missing")
 def test_a_unit_that_was_refused_is_not_said_to_have_nothing_to_do() -> None:
     war = War(sub(11), sub(12))

@@ -84,9 +84,8 @@ def test_a_recording_may_break_off_anywhere(tmp_path: Path) -> None:
     assert found == {(False, 0, 0), (True, 0, 0), (True, 1, 0), (True, 1, 1), (True, 1, 2), (True, 1, 3)}
 
 
-@pytest.mark.parametrize("case", ["the time is a text", "the winner is a text", "a speed is a text"])
-@defect("tape.py:76-81, 180", "numbers are taken for numbers without a look. If a newer version writes a text there, or a single byte is wrong, that is a ValueError, and nobody expects "
-                              "one: such a head in the archive ends `defcon-album list`, and after every match the search for its recording", raises=ValueError, at="recordings([tmp_path])")
+@pytest.mark.parametrize("case", ["the time is a text", "the winner is a text", pytest.param("a speed is a text", marks=defect("tape.py:76-81, 191", "numbers are taken for numbers without a look. If a newer version writes a text there, or a single byte is wrong, that is a ValueError, and nobody expects "
+    "one: such a head in the archive ends `defcon-album list`, and after every match the search for its recording", raises=ValueError, at="recordings([tmp_path])"))])
 def test_a_strange_recording_is_no_trouble_for_the_others(case: str, tmp_path: Path) -> None:
     facts = {"the time is a text": {"GameTime": "01:40:00"}, "the winner is a text": {"Winner": "nobody"}}.get(case, {})
     speed: Any = "full" if case == "a speed is a text" else 20
@@ -119,7 +118,7 @@ def test_who_has_chosen_which_land(tmp_path: Path) -> None:
         0: ["north_america"], 1: ["south_america"], 2: ["europe"], 3: ["russia"], 4: ["south_asia"], 5: ["africa"]}
 
 
-@defect("tape.py:198-204, 220-229", "a recording goes on for a while when the match is over, and so does this clock, at the last speed, although that of the game stands still. `Well "
+@defect("tape.py:209-215, 232-241", "a recording goes on for a while when the match is over, and so does this clock, at the last speed, although that of the game stands still. `Well "
                                     "played.`, said a minute after the end, stands in the album 20 minutes later")
 def test_the_clock_stands_still_when_the_match_is_over(tmp_path: Path) -> None:
     recorded = Recording.read(written(tmp_path, letter(16, c="cp", db=0, do=20), said(3616, 0, "Well played.")))

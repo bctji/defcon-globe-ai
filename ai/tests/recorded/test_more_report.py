@@ -43,7 +43,7 @@ def test_whoever_stays_where_he_was_has_not_joined_an_alliance(seat: Seat) -> No
     assert summarise_events([Event.read(parted)], here.board) == ["t1 is allied with nobody now"]
 
 
-@defect("report.py:322-331", "from DEFCON 1 on, whoever only watches is told that he is out of nuclear weapons")
+@defect("report.py:323-332", "from DEFCON 1 on, whoever only watches is told that he is out of nuclear weapons")
 def test_who_only_watches_is_not_told_of_weapons_of_his_own(seat: Seat) -> None:
     here = seat("spectator", "watching")
     here.board.state.defcon = here.board.status.defcon = 1
@@ -51,7 +51,7 @@ def test_who_only_watches_is_not_told_of_weapons_of_his_own(seat: Seat) -> None:
 
 
 @knows("match")
-@defect("report.py:171-172", "the end of a match is an event, and events are told once. Whoever asks for the full report after that reads `DEFCON 1 | speed paused` and what has not been fired "
+@defect("report.py:172-173", "the end of a match is an event, and events are told once. Whoever asks for the full report after that reads `DEFCON 1 | speed paused` and what has not been fired "
                              "yet, as if the match only stood still")
 def test_a_match_that_is_over_is_over_in_every_full_report(seat: Seat) -> None:
     reporter = seat("match", "finished").reporter

@@ -192,7 +192,7 @@ def test_an_open_vote_is_told_with_who_wants_what() -> None:
     assert "  open vote 4: t2 proposes to kick t3" in lines and "  open vote 5: t3 proposes to join alliance 2" in lines
 
 
-@defect("report.py:113, 178, 533, 616", "names of players go into the report as they are. A name can have 47 letters, quotation marks too, and that is enough for a sentence that the "
+@defect("report.py:114, 179, 534, 617", "names of players go into the report as they are. A name can have 47 letters, quotation marks too, and that is enough for a sentence that the "
                                         "report seems to say itself")
 def test_a_name_cannot_pass_for_a_part_of_the_report() -> None:
     """What somebody says in the chat has its quotation marks taken away for this reason."""

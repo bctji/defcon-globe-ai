@@ -43,7 +43,7 @@ def test_who_comes_too_late_hears_that_he_can_only_watch(hear: Hear) -> None:
     assert back == "You joined a match that is running already. Call situation(full=true) to see where you stand."
 
 
-@defect("toolbox.py:72-83, mcp_server.py:623", "what the game says is put into the words of the tools, but not this: Call host to open one, or join to enter one. The tools are called "
+@defect("toolbox.py:77-96, mcp_server.py:846", "what the game says is put into the words of the tools, but not this: Call host to open one, or join to enter one. The tools are called "
         "host_match and join_match, and a small model does as it is told: There is no tool host")
 def test_who_is_in_no_match_hears_of_tools_that_there_are(hear: Hear) -> None:
     assert "Use host_match or join_match" in hear("lobby", "idle", "wait")

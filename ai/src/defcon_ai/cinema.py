@@ -13,6 +13,9 @@ the orders in it. When the variable DEFCON_FILM names a film script, the game pl
 The camera can stand on the ground, ride behind a missile or look at the whole planet. It sees all sides at once, unless `eyes 0` makes it see what team
 0 saw. `Take` is one shot, `film` lets the game shoot some, and `survey` sends a tiny film through the whole match to find out what happened, when and where.
 
+`glance` shows the last moment of a match that is still being played, for somebody who plays it: from wherever he wants to stand (`Vantage`), and with
+nothing in it that his own radar does not see.
+
 `studio` is a copy of the game's data folder with settings of its own, for `--data`: with city lights and the night side in the pictures that programs
 take, and under a sky of your choice. The installation of the game and its preferences stay as they are.
 """
@@ -27,15 +30,19 @@ import re
 import shutil
 import struct
 import subprocess
+import tempfile
+import time
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Iterable, Mapping, NamedTuple, Sequence
+from typing import Callable, Iterable, Mapping, NamedTuple, Sequence
 
 from . import geo, launcher
 from .errors import DefconError
-from .places import LANDS, region_name
+from .models import Missile
+from .places import CLOSED_SEAS, LANDS, SEAS, region_name
 from .tape import DEFCON_AT, RECORDING, CinemaError, Clock, Recording, Tape
+from .worldmap import is_land
 
 CAMERAS: dict[str, str] = {
     "planet": "the whole earth, from far away",
@@ -59,10 +66,12 @@ FORGIVEN = 0.8                          # Degrees between a hit and the city tha
 
 
 def archives() -> list[Path]:
-    """Folders in which the game may have kept recordings, those that exist: DEFCON_REPLAYS, our studios, next to the game, and the user's own."""
+    """Folders in which the game may have kept recordings, those that exist: DEFCON_REPLAYS, where the launcher has the matches of our own clients recorded, our studios,
+    next to the game, and the user's own."""
     folders: list[Path] = []
     if os.environ.get("DEFCON_REPLAYS"):
         folders.append(Path(os.environ["DEFCON_REPLAYS"]))
+    folders.append(launcher.home() / "replays")
     folders += sorted(launcher.home().glob("studio*/replays"))
     try:
         folders.append(game_folder() / "replays")
@@ -202,6 +211,7 @@ class Take:
     lat: float | None = None
     camera: dict[str, float | str] = field(default_factory=dict)
     seconds: float = 1.0
+    seat: int | None = None             # Only what the radar of this team sees. None: everything
 
     def line(self) -> str:
         if self.kind not in CAMERAS:
@@ -212,6 +222,7 @@ class Take:
             parts += ["lon", f"{self.lon:.3f}", "lat", f"{self.lat:.3f}"]
         for name, value in self.camera.items():
             parts += [name, _quoted(value) if isinstance(value, str) else f"{value:g}"]
+        parts += [] if self.seat is None else ["eyes", str(self.seat)]
         return " ".join(parts)
 
 
@@ -288,6 +299,337 @@ def film(recording: Path, takes: Sequence[Take], folder: Path, size: tuple[int, 
         last += length
         chosen.append(found[last - 1])
     return chosen
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Standing somewhere, while the match goes on
+
+EARTH_KM = geo.EARTH_RADIUS_M / 1000
+HEIGHTS = {"low": 100.0, "aircraft": 250.0, "high": 650.0, "satellite": 2000.0, "space": 10000.0}         # Kilometres
+LENS = 895 / 720                        # The camera "city": how far away a picture is that is 1 high, so 43.8 degrees from top to bottom. Measured, to the pixel
+WRITTEN_EVERY = 30.0                    # Real seconds. So often the game writes the recording of a running match anew
+PLAIN = {"RecordMatches": 0, "EffectsLevel": 1, "RenderCountryNames": 1}       # For somebody who reads the picture: lands with their names, explosions that hide nothing
+_Vector = tuple[float, float, float]
+
+
+def _vector(lon: float, lat: float, far: float = 1.0) -> _Vector:
+    a, b = math.radians(lon), math.radians(lat)
+    return far * math.cos(b) * math.cos(a), far * math.cos(b) * math.sin(a), far * math.sin(b)
+
+
+def _dot(a: _Vector, b: _Vector) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+@dataclass(frozen=True)
+class Vantage:
+    """Where somebody stands and which way he looks: over a place, so many kilometres high, in a direction (0 is north, 90 east), and so many degrees `down` from
+    the horizontal, where 90 is straight down. It cannot look higher than the horizon, which is in the middle of the picture then."""
+
+    lon: float
+    lat: float
+    km: float = HEIGHTS["aircraft"]
+    heading: float = 0.0
+    down: float = 90.0
+    place: str = ""                     # What it stands over, in the words of whoever has chosen it
+    goal: tuple[str, float, float] | None = None        # What it looks at, for the description
+
+    @classmethod
+    def over(cls, lon: float, lat: float, km: float = HEIGHTS["space"]) -> "Vantage":
+        """Straight down, north is up."""
+        return cls(lon, lat, km)
+
+    @classmethod
+    def pole(cls, lon: float, south: bool = False, km: float = HEIGHTS["space"]) -> "Vantage":
+        """From above a pole, with the lands of this longitude at the bottom: the only place from which one sees who fires at whom across the Arctic."""
+        return cls(lon, -90.0 if south else 90.0, km, 180.0 if south else 0.0)
+
+    @classmethod
+    def towards(cls, lon: float, lat: float, to_lon: float, to_lat: float, km: float = HEIGHTS["aircraft"]) -> "Vantage":
+        """From one place in the direction of another. What is near enough is in the middle of the picture. Behind the horizon nothing can be seen: what lies there is
+        where the missiles come up."""
+        start = cls(lon, lat, km, geo.bearing(lon, lat, to_lon, to_lat), goal=("", to_lon, to_lat))
+        arc = geo.distance(lon, lat, to_lon, to_lat)
+        return replace(start, down=max(start.horizon + 4.0, start._down_to(arc)) if arc < start.horizon else start.horizon + 4.0)
+
+    @classmethod
+    def out_to_sea(cls, lon: float, lat: float, km: float = HEIGHTS["aircraft"]) -> "Vantage":
+        """From a coast to where the sea is widest."""
+        water = [sum(not is_land(*geo.destination(lon, lat, way, arc)) for arc in range(1, 26)) for way in range(0, 360, 10)]
+        best = max(range(36), key=lambda at: sum(water[(at + turn) % 36] for turn in range(-4, 5)))
+        start = cls(lon, lat, km, best * 10.0)
+        return replace(start, down=start.horizon + 4.0)
+
+    @classmethod
+    def behind(cls, lon: float, lat: float, metres: float, course: float) -> "Vantage":
+        """Behind something that flies, and a little above it, looking where it flies. See `behind` for a missile of a match that goes on."""
+        back = geo.destination(lon, lat, course + 180.0, 6.0)
+        for above in range(200, 1000, 100):
+            start = cls(*back, metres / 1000 + above, geo.bearing(*back, lon, lat))
+            aim = start._down_to(6.0, metres / 1000)
+            if start.horizon - aim < 12.0:      # It cannot look higher than the horizon, so it stands high enough to have both in the picture
+                break
+        return replace(start, down=max(start.horizon, (aim + start.horizon) / 2))
+
+    def moved(self, right: float = 0.0, up: float = 0.0, closer: float = 1.0, ahead: float = 0.0) -> "Vantage":
+        """The same camera turned (`right`, `up`, in degrees), nearer to the ground (`closer` 2 is half as high), or so many degrees of the earth further on."""
+        lon, lat = geo.destination(self.lon, self.lat, self.heading, ahead)
+        heading = (geo.bearing(lon, lat, self.lon, self.lat) + (180.0 if ahead > 0 else 0.0) if ahead else self.heading) + right
+        km = max(20.0, min(40000.0, self.km / max(closer, 0.01)))
+        there = Vantage(lon, lat, km, heading % 360.0, place="" if ahead else self.place)
+        return replace(there, down=max(there.horizon, min(90.0, self.down - self.horizon + there.horizon - up if self.down < 90.0 or up else 90.0)))
+
+    def step(self, words: str) -> "Vantage":
+        """The same in words, as somebody would press the arrow keys: "right 30, closer", "back 5; up 10". Without a number a turn is 30 degrees, a step 5."""
+        view = self
+        found = re.findall(r"(left|right|up|down|closer|nearer|farther|further|higher|lower|forward|ahead|back)\s*(?:by\s*)?(\d+(?:\.\d+)?)?", words.lower())
+        if not found:
+            raise CinemaError(f'I do not know how to move the camera "{words}". {STEPS}')
+        for way, number in found:
+            much = float(number) if number else 0.0
+            if way in ("left", "right"):
+                view = view.moved(right=(much or 30.0) * (1 if way == "right" else -1))
+            elif way in ("up", "down"):
+                view = view.moved(up=(much or 10.0) * (1 if way == "up" else -1))
+            elif way in ("closer", "nearer", "lower"):
+                view = view.moved(closer=max(1.0, much) if much else 2.0)
+            elif way in ("farther", "further", "higher"):
+                view = view.moved(closer=1 / (max(1.0, much) if much else 2.0))
+            else:
+                view = view.moved(ahead=(much or 5.0) * (-1 if way == "back" else 1))
+        return view
+
+    @property
+    def horizon(self) -> float:
+        """How many degrees below the horizontal the edge of the earth is, which is as many as it is away."""
+        return math.degrees(math.acos(1 / (1 + max(self.km, 1.0) / EARTH_KM)))
+
+    def _down_to(self, arc: float, km: float = 0.0) -> float:
+        """How many degrees below the horizontal something is that is `arc` degrees away and `km` high."""
+        there, angle = 1 + km / EARTH_KM, math.radians(arc)
+        return math.degrees(math.atan2(1 + self.km / EARTH_KM - there * math.cos(angle), there * math.sin(angle)))
+
+    def _aim(self) -> tuple[float, float, float, float, float]:
+        """The same for the film camera: longitude and latitude of the middle of the picture, and from there the direction in which the camera stands, how many degrees
+        above the horizon, and how far away in radii of the earth."""
+        high = 1 + max(self.km, 1.0) / EARTH_KM
+        steep = math.radians(90.0 - max(self.horizon + 0.05, min(90.0, self.down)))                 # From the straight down
+        arc = math.asin(min(1.0, high * math.sin(steep))) - steep
+        lat = max(-89.9, min(89.9, self.lat))                                                       # At a pole itself no direction means anything
+        lon, lat2 = geo.destination(self.lon, lat, self.heading, math.degrees(arc))
+        back = geo.bearing(lon, lat2, self.lon, lat) if arc > 1e-4 else self.heading + 180.0
+        far = math.sin(arc) / math.sin(steep) if arc > 1e-4 else high - 1
+        return lon, lat2, back % 360.0, math.degrees(math.pi / 2 - steep - arc), far
+
+    def take(self, tick: int, seat: int | None = None) -> Take:
+        """The shot for a film script. `seat`: with the eyes of this team."""
+        lon, lat, azimuth, elevation, distance = self._aim()
+        return Take("city", f"tick {tick}", lon=lon, lat=lat, seat=seat,
+                    camera={"azimuth": azimuth, "elevation": max(0.0, elevation), "distance": distance, "speed": 0.001})
+
+    def sees(self, lon: float, lat: float, metres: float = 0.0, wide: float = 16 / 9) -> tuple[float, float] | None:
+        """Where in the picture something is: from the left and from the top, as parts of its width and of its height. None: it is outside, or the earth is before it."""
+        to_lon, to_lat, azimuth, elevation, distance = self._aim()
+        up, a, e = _vector(to_lon, to_lat), math.radians(azimuth), math.radians(elevation)
+        east = -math.sin(math.radians(to_lon)), math.cos(math.radians(to_lon)), 0.0
+        north = up[1] * east[2] - up[2] * east[1], up[2] * east[0] - up[0] * east[2], up[0] * east[1] - up[1] * east[0]
+        back = tuple(math.cos(a) * n + math.sin(a) * o for n, o in zip(north, east))                # Level, from what it looks at to below the camera
+        away = tuple(math.cos(e) * b + math.sin(e) * u for b, u in zip(back, up))
+        camera = tuple(u + distance * w for u, w in zip(up, away))
+        thing = _vector(lon, lat, 1 + metres / geo.EARTH_RADIUS_M)
+        way = tuple(t - c for t, c in zip(thing, camera))
+        right = tuple(math.sin(a) * n - math.cos(a) * o for n, o in zip(north, east))
+        top = tuple(math.cos(e) * u - math.sin(e) * b for b, u in zip(back, up))
+        deep = -sum(x * y for x, y in zip(way, away))
+        if deep <= 0:
+            return None
+        nearest_to_centre = max(0.0, min(1.0, -sum(c * w for c, w in zip(camera, way)) / sum(w * w for w in way)))
+        if sum((c + nearest_to_centre * w) ** 2 for c, w in zip(camera, way)) < 0.998:              # The line of sight goes through the earth
+            return None
+        x = 0.5 + LENS * sum(r * w for r, w in zip(right, way)) / deep / wide
+        y = 0.5 - LENS * sum(t * w for t, w in zip(top, way)) / deep
+        return (x, y) if 0 <= x <= 1 and 0 <= y <= 1 else None
+
+    def says(self) -> str:
+        """Where it stands and where it looks, in words."""
+        if abs(self.lat) > 88.0:
+            where = f"above the {'North' if self.lat > 0 else 'South'} Pole"
+        else:
+            where = f"above {_called(self.place) or whereabouts(self.lon, self.lat)}"
+        look = "looking straight down" if self.down > 85.0 else f"looking {COMPASS_WORDS[geo.compass(self.heading)]}"
+        if self.goal and self.goal[0] and self.down <= 85.0:
+            name, lon, lat = self.goal
+            away = geo.distance(self.lon, self.lat, lon, lat)
+            look += f" towards {_called(name)}" + (f", which is {away - self.horizon:.0f} degrees behind the horizon" if away > self.horizon + 1 else "")
+        return f"{self.km:,.0f} km {where}, {look}"
+
+
+COMPASS_WORDS = {"N": "north", "NNE": "north-north-east", "NE": "north-east", "ENE": "east-north-east", "E": "east", "ESE": "east-south-east", "SE": "south-east",
+                 "SSE": "south-south-east", "S": "south", "SSW": "south-south-west", "SW": "south-west", "WSW": "west-south-west", "W": "west", "WNW": "west-north-west",
+                 "NW": "north-west", "NNW": "north-north-west"}
+WAYS = {word.replace("-", ""): 22.5 * at for at, word in enumerate(COMPASS_WORDS.values())}
+STEPS = 'Say for example "right 30", "left", "up 10", "down", "closer", "farther", "forward 5" or "back", also several at once.'
+VIEWS = ('Say where to stand and what to look at: stand "Paris" and at "New York", at "west" or at "sea". Stand "pole" is above the North Pole. Without a place to stand '
+         f'the camera looks straight down at what you name. Heights: {", ".join(HEIGHTS)}, or a number of kilometres.')
+
+
+def vantage(find: Callable[[str], tuple[str, float, float]], at: str = "", stand: str = "", height: str | float | None = None) -> Vantage:
+    """A view in the words of somebody who plays. `stand`: a place by its name, "pole" or "south pole". `at`: a place, a direction such as "west", "sea" for where the sea
+    is widest, or "down". `height`: a word of HEIGHTS, or kilometres. `find` knows the name and the position of a place, as `Resolver.place` does."""
+    at, stand = " ".join(at.split()), " ".join(stand.split())
+    km = None if height in (None, "") else _kilometres(height)
+    if not stand and not at:
+        raise CinemaError(VIEWS)
+    pole = re.fullmatch(r"(?:the |above the |over the )?(?:(north|south)\w* )?pole", stand.lower())
+    if pole:
+        lon = find(at)[1] if at and at.lower() != "down" else 0.0
+        return Vantage.pole(lon, pole[1] == "south", km or HEIGHTS["space"])
+    if not stand:
+        name, lon, lat = find(at)
+        return replace(Vantage.over(lon, lat, km or HEIGHTS["satellite"]), place=name)
+    name, lon, lat = find(stand)
+    way = re.sub(r"[^a-z]", "", re.sub(r"^(to )?(the )?", "", at.lower()))
+    if way in ("", "down", "straightdown", "below"):
+        return replace(Vantage.over(lon, lat, km or HEIGHTS["satellite"]), place=name)
+    km = km or HEIGHTS["aircraft"]
+    if way in ("sea", "opensea", "outtosea", "ocean"):
+        return replace(Vantage.out_to_sea(lon, lat, km), place=name)
+    if way in WAYS:
+        return replace(Vantage.towards(lon, lat, *geo.destination(lon, lat, WAYS[way], 60.0), km), place=name, goal=None)
+    goal = find(at)
+    if geo.distance(lon, lat, goal[1], goal[2]) < 0.3:
+        return replace(Vantage.over(lon, lat, km), place=name)
+    return replace(Vantage.towards(lon, lat, goal[1], goal[2], km), place=name, goal=goal)
+
+
+def behind(missile: Missile, now: float) -> Callable[[float], Vantage]:
+    """The place behind a missile that the board sees at the time `now`, for `glance`: its picture is some moments older, so the missile is put back on its way by as much."""
+    def view(moment: float) -> Vantage:
+        if missile.fraction is None or missile.impact_in is None or missile.heading is None:
+            raise CinemaError("Of this missile nobody here knows enough to fly behind it.")
+        half, done = geo.NUKE_SPEED / 2, min(0.999, missile.fraction)
+        arc = missile.impact_in * half / (math.atan(1.0) - math.atan(done))         # The same arithmetic as geo.nuke_time_left
+        passed = arc / half * math.atan(done) - (now - moment)
+        if passed <= 0:
+            raise CinemaError(f"This missile was fired {-passed:.0f} seconds of the match after the newest picture that can be had. Try again in a moment.")
+        then = min(1.0, math.tan(passed * half / arc))
+        lon, lat = geo.destination(missile.lon, missile.lat, missile.heading + 180.0, arc * (done - then))
+        course = geo.bearing(lon, lat, missile.lon, missile.lat) if done - then > 0.001 else missile.heading
+        metres = geo.altitude(arc, then)
+        if missile.altitude and missile.altitude - geo.altitude(arc, done) > 100_000:           # A warhead that a MIRV has let go high up
+            metres = missile.altitude
+        return replace(Vantage.behind(lon, lat, metres, course), goal=("", *geo.destination(lon, lat, course, arc * (1.0 - then))))
+
+    return view
+
+
+def _kilometres(height: str | float) -> float:
+    if isinstance(height, str) and height.strip().lower() in HEIGHTS:
+        return HEIGHTS[height.strip().lower()]
+    number = re.fullmatch(r"([\d.,]+)\s*(?:km|kilomet\w+)?", str(height).strip().lower())
+    try:
+        km = float(number[1].replace(",", "")) if number else 0.0
+    except ValueError:
+        km = 0.0
+    if km <= 0:
+        raise CinemaError(f'"{height}" is not a height. {VIEWS}')
+    return max(20.0, min(40000.0, km))
+
+
+class Glance(NamedTuple):
+    image: bytes                        # PNG
+    time: float                         # The moment of the match that it shows
+    text: str                           # What it shows
+    seconds: float                      # Real ones, what it took: all views of one call together
+
+
+Named = tuple[str, float, float, float]                 # A name, a longitude, a latitude, and how much it matters
+Wanted = Vantage | Callable[[float], Vantage]
+
+
+def glance(recording: Path, seat: int | None, views: Sequence[Wanted], size: tuple[int, int] = (1280, 720), known: Iterable[Named] | None = None,
+           wait: float = 8.0, data: Path | None = None, timeout: float = 180.0) -> list[Glance]:
+    """Pictures of the newest moment that a recording holds, from wherever `views` stand, with the eyes of a team (`seat`, None: everything). Also of a match that is
+    still being played: the game writes its recording anew every half minute of real time. If the next one is due within `wait` seconds, we wait for it. In a match that
+    stands still the picture shows the present, otherwise a moment up to half a minute ago, and `time` says which. A view that depends on the moment, such as one behind
+    a missile, is given as a function of the time.
+
+    To get to that moment, the game has to play the match again from its beginning, without pictures: `glance_cost` says what that takes. Several views at once cost
+    hardly more than one. `known`: what the text may name, the larger ones first. The cities of the world, if nothing is given."""
+    if not views:
+        return []
+    began = time.monotonic()
+    folder = Path(tempfile.mkdtemp(prefix="glance-", dir=_made(launcher.home())))
+    try:
+        copy, tick, moment = _newest(recording, folder, wait)
+        data = data or studio(launcher.home() / f"studio-glance-{'all' if seat is None else seat}", living=False, settings=PLAIN)
+        chosen = [view if isinstance(view, Vantage) else view(moment) for view in views]
+        pictures = film(copy, [view.take(tick, seat) for view in chosen], folder, size, data, timeout)
+        named = list(known) if known is not None else [(city.name, city.lon, city.lat, city.people) for city in cities(data)]
+        images = [picture.read_bytes() for picture in pictures]
+        took = time.monotonic() - began
+        return [Glance(image, moment, describe(view, named, moment, seat, size), took) for view, image in zip(chosen, images)]
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def glance_cost(recording: Recording) -> float:
+    """About how many seconds of a processor a glance takes. It does not go by the clock of the match but by the real time that has been played, ten steps a second, and by
+    the number of sides: measured were 6 seconds for 4,500 steps with three sides, 17 for 7,500, and with six sides 11 for 3,700, 37 for 7,300 and 44 for 10,800."""
+    return 1.0 + 0.0006 * max(0, recording.ticks - recording.start_tick) * max(2, len(recording.teams))
+
+
+def _made(folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _newest(recording: Path, folder: Path, wait: float) -> tuple[Path, int, float]:
+    """A copy of a recording that may be written anew at any moment, its last tick, and which moment of the match that is."""
+    try:
+        written = recording.stat().st_mtime
+        due = written + WRITTEN_EVERY - time.time()
+        until = time.monotonic() + min(wait, due + 2.0) if 0 < due <= wait else 0.0
+        while time.monotonic() < until and recording.stat().st_mtime == written:
+            time.sleep(0.25)
+    except OSError as error:
+        raise CinemaError(f"There is no recording {recording}: {error.strerror or error}") from error
+    for attempt in range(5):
+        try:
+            copy = Path(shutil.copyfile(recording, folder / f"match{RECORDING}"))
+            head = Recording.read(copy)
+            if head.ticks > head.start_tick:
+                last = head.ticks - 1
+                # While a match goes on, the head of its recording says how late it is. When it is over, that is the time of the end, and the recording may have gone on
+                return copy, last, Clock.of(head, Tape.read(head)).time(last) if head.finished or not head.game_time else head.game_time
+        except (OSError, CinemaError):                      # We came while the game was writing it
+            if attempt == 4:
+                raise
+        time.sleep(0.3)
+    raise CinemaError("The recording of this match is still empty. The game writes it every half minute.")
+
+
+def describe(view: Vantage, known: Iterable[Named], moment: float, seat: int | None = None, size: tuple[int, int] = (1280, 720), most: int = 7) -> str:
+    """What a picture shows: the moment, where the camera stands, and which of the known places are where in the picture. Of those close together only the largest."""
+    seen: list[tuple[str, float, float, bool]] = []
+    for name, lon, lat, _ in sorted(known, key=lambda thing: -thing[3]):
+        at = view.sees(lon, lat, 0.0, size[0] / size[1])
+        if at and all(math.hypot(at[0] - x, (at[1] - y) / 2) > 0.1 for _, x, y, _ in seen):
+            seen.append((name, *at, view.down < 85 and geo.distance(view.lon, view.lat, lon, lat) > 0.8 * view.horizon))
+            if len(seen) == most:
+                break
+    hours, rest = divmod(int(moment), 3600)
+    text = f"{hours:02}:{rest // 60:02}:{rest % 60:02}, {'everything' if seat is None else 'what your own side sees'}, from {view.says()}."
+    if not seen:
+        return text + " No place with a name is in the picture."
+    return text + " From left to right: " + ", ".join(f"{name} ({_part(x, y, far)})" for name, x, y, far in sorted(seen, key=lambda thing: thing[1])) + "."
+
+
+def _part(x: float, y: float, far: bool) -> str:
+    """A place in a picture in words. `far`: near the horizon."""
+    side = "left" if x < 0.36 else "right" if x > 0.64 else "middle"
+    level = "at the horizon" if far else "top" if y < 0.36 else "bottom" if y > 0.64 else ""
+    return f"{side} at the horizon" if far else side if not level else level if side == "middle" else f"{level} {side}"
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -457,10 +799,18 @@ def nearest(places: Sequence[Place], lon: float, lat: float, within: float = FOR
 
 def whereabouts(lon: float, lat: float, of: str | None = None) -> str:
     """The region as it stands in a sentence: the North Sea, the Alps, the waters off Japan, Germany. `of`: what is there, as for `places.region_name`."""
-    name = region_name(lon, lat, of)
+    return _in_a_sentence(region_name(lon, lat, of))
+
+
+def _in_a_sentence(name: str) -> str:
     if name.startswith("Waters"):
         return f"the w{name[1:]}"
     return f"the {name}" if name in WITH_ARTICLE or name.startswith("US ") or all(name != land.name for land in LANDS) and name not in ("Baffin Bay", "Hudson Bay") else name
+
+
+def _called(name: str) -> str:
+    """A name that somebody has given, in a sentence: a region may need an article, a city never does."""
+    return _in_a_sentence(name) if any(name == region.name for region in (*SEAS, *CLOSED_SEAS, *LANDS)) else name
 
 
 def slug(text: str) -> str:

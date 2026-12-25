@@ -124,7 +124,7 @@ def test_a_recording_belongs_to_all_who_have_played(tmp_path: Path) -> None:
     assert found is not None and found.file.name == "ours.dcrec"
 
 
-@defect("cinema.py:91-101", "of several matches with the same players the latest is taken, so that the orders in a logbook stand beside the film of another match")
+@defect("cinema.py:100-110", "of several matches with the same players the latest is taken, so that the orders in a logbook stand beside the film of another match")
 def test_a_logbook_gets_the_recording_of_its_own_match(home: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     first = archived(tmp_path / "archive" / "2026-12-25_120000.dcrec", date="2026-12-25 12:00", written=NOON + 0.5 * HOUR)
     archived(tmp_path / "archive" / "2026-12-25_140000.dcrec", date="2026-12-25 14:00", written=NOON + 2.5 * HOUR)
@@ -136,8 +136,6 @@ def test_a_logbook_gets_the_recording_of_its_own_match(home: Path, tmp_path: Pat
     assert (tmp_path / "album" / "match.dcrec").read_bytes() == first.read_bytes()
 
 
-@defect("cinema.py:61-76", "every client without a window that we start keeps its matches in the folder `replays` of our own one (launcher.py:554-558), which is not looked "
-                           "into. `defcon-album war` finds no recording of the match that it has led itself, so there are no prints, and `defcon-album list` does not know it")
 def test_what_our_own_clients_have_recorded_is_found(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     told: list[dict[str, str]] = []
 
@@ -187,7 +185,7 @@ def test_a_film_has_the_map_of_its_match_and_the_settings_that_it_asks_for(insta
         assert "RenderRadiation = 1" in lines and [line for line in lines if line.startswith("RenderWater")] == ["RenderWater = 0"], file
 
 
-@defect("cinema.py:146-160", "whether the copy is still right is told by the latest date in the data folder alone. A main.dat that comes or goes, which lies beside that folder, "
+@defect("cinema.py:155-169", "whether the copy is still right is told by the latest date in the data folder alone. A main.dat that comes or goes, which lies beside that folder, "
                              "or a file that is replaced by an older one is not noticed, and the match is played again on another map than its own")
 @pytest.mark.parametrize("file, before, after", [("main.dat", None, "the original map"), ("main.dat", "the original map", None),
                                                  ("data/earth/europe.bmp", "a map", "an older map")])
@@ -205,7 +203,7 @@ def test_the_studio_follows_the_maps_of_the_game(file: str, before: str | None, 
     assert (copy.read_text() if copy.is_file() else None) == after
 
 
-@defect("cinema.py:151-176", "what cannot be copied or written (a full disk, a folder that cannot be made) ends in a traceback instead of a message", raises=OSError, at="--quiet")
+@defect("cinema.py:160-185", "what cannot be copied or written (a full disk, a folder that cannot be made) ends in a traceback instead of a message", raises=OSError, at="--quiet")
 def test_a_studio_that_cannot_be_made_is_said_in_one_line(home: Path, installation: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                           capsys: pytest.CaptureFixture[str]) -> None:
     (tmp_path / "a file").write_text("and no folder")
@@ -215,7 +213,7 @@ def test_a_studio_that_cannot_be_made_is_said_in_one_line(home: Path, installati
     assert capsys.readouterr().err.startswith("defcon-album: ")
 
 
-@defect("cinema.py:182-185", "only the number of the numbers is looked at. 26.9.1983, as many write it, is a day of the year 26, and goes to the game as it is: the match begins under "
+@defect("cinema.py:191-194", "only the number of the numbers is looked at. 26.9.1983, as many write it, is a day of the year 26, and goes to the game as it is: the match begins under "
                              "another sky than the one that was meant, and nobody hears of it", raises=pytest.fail.Exception)
 @pytest.mark.parametrize("words", ["2026-13-01", "1983-09-31 00:15", "1983-09-26 25:70"])
 def test_a_moment_that_never_was_is_refused(words: str, installation: Path, tmp_path: Path) -> None:
@@ -223,7 +221,7 @@ def test_a_moment_that_never_was_is_refused(words: str, installation: Path, tmp_
         cinema.studio(tmp_path / "studio", sky=words, source=installation)
 
 
-@defect("cinema.py:141-155", "with DEFCON_DATA on the studio, so that all clients draw the night, the studio is its own source: it is deleted, and there is nothing to copy",
+@defect("cinema.py:150-164", "with DEFCON_DATA on the studio, so that all clients draw the night, the studio is its own source: it is deleted, and there is nothing to copy",
         raises=OSError, at="cinema.studio()")
 def test_a_studio_that_is_its_own_source_is_not_deleted(home: Path, installation: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     folder = cinema.studio(source=installation)
@@ -281,7 +279,7 @@ def test_a_film_that_breaks_off_has_no_pictures(camera: Camera, tmp_path: Path) 
         cinema.film(tmp_path / "war.dcrec", takes, tmp_path / "prints", (320, 180), tmp_path)
 
 
-@defect("cinema.py:254-258, 355-357", "the game is started in the folder of the studio. If DEFCON_AI_HOME is a path from where we are, so are those of its script and of that "
+@defect("cinema.py:265-269, 697-699", "the game is started in the folder of the studio. If DEFCON_AI_HOME is a path from where we are, so are those of its script and of that "
                                       "folder, and the game finds neither (launcher.py:543 makes such paths whole)", raises=CinemaError, at="cinema.film(")
 def test_our_folder_may_be_named_from_where_we_are(camera: Camera, installation: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
@@ -306,7 +304,7 @@ def test_a_survey_sees_the_whole_match(camera: Camera, tmp_path: Path) -> None:
     assert not list((tmp_path / "work").glob("frame_*.png")), "1,500 pictures of the empty sea are nothing to keep"
 
 
-@defect("cinema.py:381", "the deeds go through a set, whose order is another one in every run. Of the missiles that rise in the same picture any can be told as the first of "
+@defect("cinema.py:723", "the deeds go through a set, whose order is another one in every run. Of the missiles that rise in the same picture any can be told as the first of "
                          "the war, and the next print of the same match names another")
 def test_what_is_in_one_picture_of_a_survey_keeps_its_order(camera: Camera, tmp_path: Path) -> None:
     camera.happened = [(5000, "marker", "launch", float(lon), 50.0, 0.0) for lon in range(-120, 120, 10)]
@@ -314,7 +312,7 @@ def test_what_is_in_one_picture_of_a_survey_keeps_its_order(camera: Camera, tmp_
     assert [deed.lon for deed in war.deeds] == [float(lon) for lon in range(-120, 120, 10)]
 
 
-@defect("cinema.py:381", "the set makes one of all deeds that are alike. A silo fires its ten doomsday missiles within ten seconds, all from one place, and a picture of the "
+@defect("cinema.py:723", "the set makes one of all deeds that are alike. A silo fires its ten doomsday missiles within ten seconds, all from one place, and a picture of the "
                          "survey holds eight of them: an album tells of 12 missiles in the air where 60 were launched")
 def test_every_missile_of_a_silo_counts(camera: Camera, tmp_path: Path) -> None:
     camera.happened = [(1000 + second // 2, "marker", "launch", 10.5, 50.8, 0.0) for second in range(10)]
@@ -378,7 +376,7 @@ def test_a_picture_with_few_colours_is_unpacked_as_it_was() -> None:
     assert body == b"".join(bytes(colours[x, y]) for y in range(20) for x in range(30))
 
 
-@defect("cinema.py:488-502", "only the first eight bytes are looked at before the picture is unpacked. One that breaks off (the disk was full) ends the album in a traceback",
+@defect("cinema.py:838-852", "only the first eight bytes are looked at before the picture is unpacked. One that breaks off (the disk was full) ends the album in a traceback",
         raises=(zlib.error, struct.error))
 @pytest.mark.parametrize("there", [20, 100])
 def test_a_damaged_picture_is_said_in_one_line(there: int) -> None:

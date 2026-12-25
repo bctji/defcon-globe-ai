@@ -313,7 +313,7 @@ def test_the_commander_counts_points_as_the_rules_do() -> None:
 
 
 @pytest.mark.parametrize("until, event, data, wakes", [
-    (None, "city_hit", {"team": 0}, True), (None, "city_hit", {"team": 2}, False),
+    (None, "city_hit", {"team": 0, "by": 2}, True), (None, "city_hit", {"team": 2, "by": 0}, False),
     (None, "launch", {"team": 2}, True), (None, "launch", {"team": 1}, False),              # t1 is an ally
     (None, "defcon", {"level": 1}, True), (None, "arrived", {"fleet": 1}, False),
     (["arrived"], "arrived", {"fleet": 1}, True), (["arrived"], "launch", {"team": 2}, False),
@@ -476,7 +476,7 @@ def test_a_match_that_stands_still_for_the_model_goes_on_when_it_has_spoken(tabl
     assert [asked.game for asked in thinking] == sorted({asked.game for asked in thinking})
 
 
-@defect("pace.py:49-55, player/brain.py:494-495", "`go` forgets that the match stands still before it asks for the usual speed, and nobody cares whether that has "
+@defect("pace.py:56-68, player/brain.py:494-495", "`go` forgets that the match stands still before it asks for the usual speed, and nobody cares whether that has "
                                                   "arrived. If the connection breaks just then, the match stands still for good: we have stopped it, no time passes, "
                                                   "so nothing can happen that ends the pause, and the player waits for ever")
 def test_a_match_goes_on_although_the_word_for_it_got_lost(table: Sit) -> None:

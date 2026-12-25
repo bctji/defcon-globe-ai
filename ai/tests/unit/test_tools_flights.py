@@ -10,7 +10,7 @@ from defcon_ai import geo
 from defcon_ai.autopilot import Reflexes
 from defcon_ai.board import Board
 from defcon_ai.models import City, Enemy, Me, State, Status, Team, Unit, UnitDetails, UnitState
-from defcon_ai.toolbox import FUEL, Toolbox
+from defcon_ai.toolbox import FUEL, Toolbox, plain
 from defcon_ai.tooling import ToolFailure
 
 STATES = {"airbase": [UnitState(name="fighters", left=5, range=65.0, prepare=18, reload=20), UnitState(name="bombers", left=5, range=140.0, prepare=120, reload=120)]}
@@ -217,7 +217,7 @@ def test_places_for_which_nobody_is_left(seat: tuple[Toolbox, Game]) -> None:
     tools, game = seat
     text = tools.order(["u1"], "attack", state="fighters", to="City 10; City 20; City 30", count=2).text
     assert "Fighters to City 10: 1 from u1" in text and "Fighters to City 20: 1 from u1" in text
-    assert "Refused: Nobody is left for City 30. Name more units, or a higher count." in text and len(game.attacks) == 2
+    assert "Nobody was left for City 30: several targets are shared out among the units. Name more units, or a higher count." in text and len(game.attacks) == 2
 
 
 def test_a_place_that_no_base_reaches_among_others(seat: tuple[Toolbox, Game]) -> None:
@@ -293,3 +293,38 @@ def test_aircraft_land_at_the_nearest_of_the_bases_that_were_named(seat: tuple[T
     assert game.landed == [(100, 2), (101, 1)]
     with pytest.raises(ToolFailure, match="all fighters is neither an airbase nor a carrier"):
         tools.order(["u100"], "land", to="all fighters")
+
+
+def test_an_order_is_carried_out_by_those_who_are_left(seat: tuple[Toolbox, Game]) -> None:
+    """Two players lost a volley each in the middle of a battle, because one of the units that they had named had been destroyed a moment before."""
+    tools, game = seat
+    text = tools.order(["u77", "u1", "f9"], "attack", state="fighters", to="City 20").text
+    assert text == "Fighters to City 20: 1 from u1 (20 degrees, 100 s). Not there any more: u77, f9."
+    with pytest.raises(ToolFailure, match=r"You have no unit u77\. It may have been destroyed\. You have no fleet f9"):
+        tools.order(["u77", "f9"], "attack", state="fighters", to="City 20")
+    with pytest.raises(ToolFailure, match="I do not understand the units"):
+        tools.order(["u1", "the brave ones"], "attack", state="fighters", to="City 20")
+
+
+def test_a_goal_that_nobody_is_left_for_is_no_refusal(seat: tuple[Toolbox, Game]) -> None:
+    """Somebody had meant a list: first this one, then that one. "Refused" alarmed him, although everything he wanted for now was done."""
+    tools, game = seat
+    game.units.append(Unit(id=60, type="battleship", state="attack", lon=30.0, lat=0.0, fleet=3))
+    game.enemies.append(Enemy(id=8, type="battleship", team=1, lon=36.0, lat=0.0))
+    text = tools.order(["u60"], "attack", target="e9, e8").text
+    assert "Refused" not in text and "Nobody was left for e" in text and "a fleet attacks one at a time" in text
+
+
+def test_when_a_bomber_can_be_sent_is_worked_out() -> None:
+    told = plain("Bombers can drop nukes from DEFCON 1 on, and that is in 506 seconds. This one would arrive in 74 seconds and turn back.")
+    assert told.endswith("This one would arrive in 74 seconds and turn back. Send it in 432 s.")
+
+
+def test_who_hunts_a_submarine_that_is_out_of_sight() -> None:
+    """Fourteen orders to attack a submarine that shows itself for less than a second at a time were refused, and nobody said that others hunt it without being told."""
+    assert "attack it by themselves" in plain("You do not see that sub any more, for 1 seconds now.") and "by themselves" not in plain("You do not see that carrier any more, for 1 seconds now.")
+
+
+def test_a_ceasefire_is_not_broken_by_an_order() -> None:
+    """The game says that it is, eight times in one match, and the missile flies and the ceasefire stays."""
+    assert plain("You have a cease fire with this team. Your order breaks it.").startswith("You have a ceasefire with this team. The order is carried out all the same, and the ceasefire stays")

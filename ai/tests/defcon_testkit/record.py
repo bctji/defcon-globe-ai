@@ -305,7 +305,7 @@ def record_match(studio: Studio, territory: str = "europe", stages: Sequence[Sta
             launched = True
             cities = sorted(board.enemy_cities(), key=lambda city: -city.population)[:20]
             targets = [ref("e", enemy.id) for enemy in board.state.enemies if enemy.type == "silo"] + [city_ref(city.id) for city in cities]
-            done.append(tools.strike(targets, 6, "silos", all_out=True).text)
+            done.append(tools.strike(targets, 6, weapons="silos", all_out=True).text)
         for text in done:
             studio.say(f"{board.time:.0f} {text[:140]}")
 
@@ -450,6 +450,8 @@ def record_tools(studio: Studio) -> None:
     use("order", units=[fleets[0]], action="move", to="Norwegian Sea")
     use("order", units=[fleets[1], fleets[2]], action="move", to="Moscow")
     use("order", units=[fleets[1]], action="move", to="-30,45")
+    use("order", units=[fleets[1], "u9999"], action="cancel")
+    use("order", units=[fleets[1]], action="move", to="-30,45")
     use("order", units=["f77"], action="move", to="North Sea")
     use("order", units=["all silos"], action="move", to="North Sea")
     use("order", units=[fleets[1]], action="move")
@@ -553,6 +555,9 @@ def record_tools(studio: Studio) -> None:
     use("options", unit="silo", state="nonsense")
     use("order", units=["all silos in launch"], action="cancel")
     use("strike", targets=["silos of t1"])
+    use("strike", targets=["t1"], missiles=30)
+    use("strike", targets=["t1"], missiles=300, weapons="subs")
+    use("strike", targets=["t1"], missiles=300, weapons="subs")
     use("strike", targets=["t2"])
     use("strike", targets=[city_ref(city.id) for city in cities[:8]], missiles_each=10, all_out=True)
     use("strike", targets=[city_ref(cities[0].id)], missiles_each=1)
@@ -667,6 +672,11 @@ def record_commands(studio: Studio) -> None:
     run("api", "nonsense")
     run("api", "unit", "id=999999")
     run("--json", "api", "unit", "id=999999")
+    while game.status().defcon > 1:                 # Once no strike from a shell worked for a day, and nobody saw it: all that were recorded came too early
+        game.wait(until=["defcon"], timeout_real=20)
+    change_speed(game, 1)
+    run("strike", "t1", "--missiles", "12", "--weapons", "mirv")
+    run("strike", "silos of t1", "--weapons", "doomsday", "--count", "2", "--all-out")
     run("leave")
     run("status")
     run("leave")
