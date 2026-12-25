@@ -215,6 +215,14 @@ def test_a_studio_that_cannot_be_made_is_said_in_one_line(home: Path, installati
     assert capsys.readouterr().err.startswith("defcon-album: ")
 
 
+@defect("cinema.py:183-186", "only the number of the numbers is looked at. 26.9.1983, as many write it, is a day of the year 26, and goes to the game as it is: the match begins under "
+                             "another sky than the one that was meant, and nobody hears of it")
+@pytest.mark.parametrize("words", ["2026-13-01", "1983-09-31 00:15", "1983-09-26 25:70"])
+def test_a_moment_that_never_was_is_refused(words: str, installation: Path, tmp_path: Path) -> None:
+    with pytest.raises(CinemaError, match="is not a moment"):
+        cinema.studio(tmp_path / "studio", sky=words, source=installation)
+
+
 @defect("cinema.py:142-156", "with DEFCON_DATA on the studio, so that all clients draw the night, the studio is its own source: it is deleted, and there is nothing to copy",
         raises=OSError)
 def test_a_studio_that_is_its_own_source_is_not_deleted(home: Path, installation: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -243,6 +251,17 @@ def test_a_game_that_hangs_or_does_not_start_is_said_in_one_line(trouble: Except
     monkeypatch.setattr(cinema.subprocess, "run", run)
     with pytest.raises(CinemaError, match=words):
         cinema.film(tmp_path / "war.dcrec", [Take("planet", "end")], tmp_path / "prints", (320, 180), tmp_path, timeout=90.0)
+
+
+def test_a_game_that_leaves_nothing_behind_is_said_in_one_line(camera: Camera, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Where it cannot open a window it ends without a word."""
+    recording = Recording(tmp_path / "war.dcrec", start_tick=16, ticks=3016)
+    monkeypatch.setattr(cinema.subprocess, "run", lambda *_, **__: SimpleNamespace(stdout=b"", returncode=1))
+    with pytest.raises(CinemaError, match="The game left no notes about the film"):
+        cinema.survey(recording, tmp_path / "work", tmp_path)
+    monkeypatch.setattr(launcher, "find_game", lambda explicit=None: None)
+    with pytest.raises(CinemaError, match="I cannot find the game itself"):
+        cinema.survey(recording, tmp_path / "work", tmp_path)
 
 
 def test_pictures_of_an_earlier_film_do_not_count(camera: Camera, tmp_path: Path) -> None:
