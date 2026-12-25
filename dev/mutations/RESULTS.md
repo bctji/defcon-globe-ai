@@ -20,7 +20,8 @@ How to read the tables:
 | module | changes | noticed | of these by a golden text only | survived | share that survived | noticed now | open | new tests | defects |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | doctrine | 32 | 24 | 4 | 8 | 25% | 8 | 0 | 7 | 0 |
-| **all** | 32 | 24 | 4 | 8 | 25% | 8 | 0 | 7 | 0 |
+| arsenal | 19 | 15 | 0 | 4 | 21% | 4 | 0 | 4 | 0 |
+| **all** | 51 | 39 | 4 | 12 | 24% | 12 | 0 | 11 | 0 |
 
 ## doctrine
 
@@ -60,3 +61,29 @@ How to read the tables:
 | 30 | doctrine.py:238 | `people = [f"we {board.state.me.population / 1e6:.0f}M"]` → `people = [f"we {board.state.me.population_start / 1e6:.0f}M"]` | our people at the start are told as those who are left | test_orders_in_force: test_what_a_moment_says_of_the_first_exchange_is_true |  |
 | 31 | doctrine.py:220 | `{left * geo.SUB_SPEED:.0f} degrees and a ship {left * geo.SHIP_SPEED:.0f}` → `{left * geo.SHIP_SPEED:.0f} degrees and a ship {left * geo.SUB_SPEED:.0f}` | how far submarines and ships come is swapped | test_doctrine: test_how_far_ships_come_is_worked_out_for_the_time_that_is_left |  |
 | 32 | doctrine.py:213 | `tatus.next_defcon_in is not None and status.next_defcon_in <= LAST_WORD:` → `tatus.next_defcon_in is not None and status.next_defcon_in < 0:` | nobody is asked before DEFCON 1 | test_doctrine: test_a_moment_asks_only_for_orders_that_there_are |  |
+
+## arsenal
+
+`arsenal.py`: 19 changes, 15 noticed, 4 survived, 4 of these are noticed now.
+
+| # | where | the change | what goes wrong then | noticed before by | now by |
+|--:|---|---|---|---|---|
+| 1 | arsenal.py:23 | `HITS_NEEDED = {"silo": 5,` → `HITS_NEEDED = {"silo": 4,` | four missiles are thought to be enough for a silo, which stands five | test_board_questions: test_damaged_buildings_are_told_with_the_hits_that_they_still_stand |  |
+| 2 | arsenal.py:23 | `"airbase": 2, "radar": 1}` → `"airbase": 1, "radar": 1}` | one missile is thought to be enough for an airbase, which stands two | test_board_questions: test_damaged_buildings_are_told_with_the_hits_that_they_still_stand |  |
+| 3 | arsenal.py:21 | `WARHEADS = 10` → `WARHEADS = 9` | a MIRV is counted with nine warheads | test_tools_arsenal: test_the_warheads_go_where_the_game_sent_them |  |
+| 4 | arsenal.py:43 | `if unit.id in self._extra and unit.state != EXTRA.get(unit.type)}` → `if unit.id in self._extra}` | a submarine that fires its MIRVs is still told with all ten | **nobody** | test_what_was_fired_is_gone_when_the_submarine_hides_again |
+| 5 | arsenal.py:43 | `if unit.id in self._extra and unit.state != EXTRA.get(unit.type)}` → `if unit.id in self._extra and unit.state == EXTRA.get(unit.type)}` | the game is asked about every silo and submarine at every look | test_tools_arsenal: test_the_game_is_asked_again_only_when_something_may_have_changed |  |
+| 6 | arsenal.py:50 | `waiting = unit.queue if unit.state == "launch" else 0` → `waiting = unit.queue` | orders for MIRVs are taken off the ordinary missiles | test_tools_arsenal: test_two_magazines_and_what_waits_in_them |  |
+| 7 | arsenal.py:50 | `waiting = unit.queue if unit.state == "launch" else 0` → `waiting = 0` | missiles that have orders already are counted as free | test_tools_arsenal: test_two_magazines_and_what_waits_in_them |  |
+| 8 | arsenal.py:51 | `launch = max(0, (unit.nukes or 0) - waiting)` → `launch = (unit.nukes or 0) - waiting` | a unit with more orders than missiles has less than none, and takes them off the others in the sum | **nobody** | test_a_silo_has_never_less_than_nothing |
+| 9 | arsenal.py:52 | `if unit.state != extra and unit.id in self._extra:` → `if unit.id in self._extra:` | a silo that has just begun with its doomsday missiles is told with what it had before | **nobody** | test_a_silo_that_has_begun_with_its_doomsday_missiles_is_asked_at_once |
+| 10 | arsenal.py:57 | `return Magazine()` → `return Magazine(launch, 0)` | a submarine that has just been sunk still has its missiles | test_tools_arsenal: test_an_old_game_has_no_second_magazine_and_a_dead_unit_has_nothing |  |
+| 11 | arsenal.py:58 | `left = max(0, state.left) if state else 0` → `left = max(0, state.left - unit.queue) if state else 0` | orders are taken off the second magazine twice | test_tools_arsenal: test_two_magazines_and_what_waits_in_them |  |
+| 12 | arsenal.py:59 | `if unit.state != extra:` → `if unit.state == extra:` | the game is asked anew each time, and what is being fired is remembered | test_tools_arsenal: test_the_game_is_asked_again_only_when_something_may_have_changed |  |
+| 13 | arsenal.py:72 | `for city in sorted(cities, key=lambda city: city.id):` → `for city in cities:` | where a MIRV comes down depends on the order in which the cities are given | **nobody** | test_the_order_of_the_cities_makes_no_difference |
+| 14 | arsenal.py:74 | `if far < row[index + 1][0]), max(0, len(row) - 1))` → `if far < row[index][0]), len(row))` | the nine nearest cities are taken, which is not quite what the game does | test_tools_arsenal: test_the_warheads_go_where_the_game_sent_them |  |
+| 15 | arsenal.py:77 | `for index in range(WARHEADS - 1)] if first` → `for index in range(WARHEADS)] if first` | a MIRV is told to hit eleven places | test_tools_arsenal: test_a_mirv_always_has_nine_more_warheads |  |
+| 16 | arsenal.py:77 | `return [first[index % len(first)] for index in range(WARHEADS - 1)] if first else []` → `return first` | with few cities, those that get two warheads of a MIRV are told with one | test_tools_arsenal: test_a_mirv_always_has_nine_more_warheads |  |
+| 17 | arsenal.py:85 | `return [geo.nuke_time(arc), *(split +` → `return [split, *(split +` | the warhead for the target is told to come down when the MIRV splits | test_tools_arsenal: test_and_when |  |
+| 18 | arsenal.py:85 | `*(split + geo.nuke_time(` → `*(geo.nuke_time(` | the nine others are told to come down before they can, by the first half of the way | test_tools_arsenal: test_and_when |  |
+| 19 | arsenal.py:84 | `middle = geo.between(*start, *target, SPLIT_AT)` → `middle = start` | the nine others are thought to start where the submarine is | test_tools_arsenal: test_and_when |  |
