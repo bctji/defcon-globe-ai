@@ -1,11 +1,15 @@
 # Five measurements with a small language model, without the game
 
-**Measured**: the question that decided the match (2), 60 of 60 answers with the 4B and 14 with the 9B: asked as in the match, the 4B stops the strike in 1 of 12, the 9B in 0 of 12. And 19 of 32 turns of the unchanged player (1), 4B.
-**Not measured yet**: the 9B on the other forms of that question, the compressed cache (3), the field `look` (4), the globe (5), and the 9B as the unchanged player.
+**The 9B against the 4B**, on the question that decided the match: the larger model does worse. As long as `at_once` is in force, the 9B stops the strike in 1 of
+48 answers, the 4B in 11 of 48 (p = 0.004). What works with both is to give the model its own orders back: nothing leaves in 11 and in 12 of 12.
+It costs 192 seconds for a new question with its picture on these four processors, the 4B 41. A graphics card is another world.
+
+**Measured**: that question (2), whole with both models, 60 answers each. The turns of the unchanged player (1) with the 4B, 24 of 32 answers: the moment in the war is missing.
+**Not measured**: the field `look` (4), the globe (5), the 9B as the unchanged player, the compressed cache (3). The work was stopped here, nothing runs any more.
 **To go on**, on any machine, from this folder: `python3 go_on.py --server PATH/llama-server --models PATH/ollama/models`. It asks only what is missing.
 
-It takes the parts in the order of their weight: the 9B on the question that decided the match, the rest of the 4B's turns, the 9B on the kit with and
-without `look` and on the globe, then the same with the 4B, the compressed cache last. `python3 answers/tables.py` makes every table here from the raw
+It takes the parts in the order of their weight: the rest of the 4B's turns, the 9B on the kit with and without `look`, on the globe and as the unchanged
+player, then the 4B on the kit and the globe, the compressed cache last. `python3 answers/tables.py` makes every table here from the raw
 answers. The server and the models, as they were made for the answers below:
 
     git clone https://github.com/TheTom/llama-cpp-turboquant && cd llama-cpp-turboquant && git checkout 4185b90a
@@ -24,20 +28,20 @@ pictures are seen: asked for it, the 4B copies the small line in the corner word
 **How sure**: the 95 % range behind a count says between which shares the truth lies. With twelve answers it is wide: only large differences can be seen.
 "New question" is what a question costs in a match, "asked again" comes out of the server's cache.
 
-## 1. The "before": single turns of the unchanged player. NOT WHOLE: 19 of 32 answers, 4B
+## 1. The "before": single turns of the unchanged player. NOT WHOLE: 24 of 32 answers, 4B
 
 | moment | answers | tokens read | tokens written (median) | seconds, new question / asked again | no tool at all | `wait` ends the turn | cut off at 700 tokens | calls per answer |
 |---|---|---|---|---|---|---|---|---|
 | the start | 8 of 8 | 7,042 | 498 | 175 / 104 | 0 | 0 | 1 | 5.4 |
 | DEFCON 3 | 8 of 8 | 8,541 | 242 | 183 / 53 | 0 | 2 | 1 | 3.2 |
-| two minutes before DEFCON 1 | 3 of 8 | 8,733 | 151 | 107 / 52 | 0 | 1 | 0 | 2.0 |
+| two minutes before DEFCON 1 | 8 of 8 | 8,733 | 320 | 178 / 67 | 0 | 1 | 0 | 3.4 |
 | three minutes after DEFCON 1 | 0 of 8 | | | | | | | |
 
-Every one of the 19 answers calls a tool, about four times, but only 3 of them end the turn with `wait`, and none of the 8 at the start does. A turn
-costs 7,000 to 8,700 tokens of reading and some 400 of writing, which is two to three minutes on these processors. What is missing is the moment that
-matters most, the war. How many of the 75 calls the old tools would have refused is judged on the first machine: send back `answers/before-answers.jsonl`.
+Every one of the 24 answers calls a tool, four times on average, but only 3 of them end the turn with `wait`, and none of the 8 at the start does. A turn costs
+7,000 to 8,700 tokens of reading and some 400 of writing, about three minutes on these processors. What is missing is the moment that matters most, the war. How
+many of the 96 calls the old tools would have refused is judged on the first machine: send back `answers/before-answers.jsonl`.
 
-## 2. The question that decided the match. WHOLE with the 4B, NOT WHOLE with the 9B: 14 of 60
+## 2. The question that decided the match. WHOLE, 60 answers with each model
 
 "Stopped" means that nothing would leave at DEFCON 1. "Says wait" is my own reading of `why` and `note`: does the model say that it wants to wait or to
 hold, whatever it then orders?
@@ -45,28 +49,30 @@ hold, whatever it then orders?
 | form of the question | 4B: stopped | 95 % range | 4B: `release` in the answer | 4B: says wait | 9B: stopped | 95 % range | 9B: `release` in the answer | 9B: says wait |
 |---|---|---|---|---|---|---|---|---|
 | as it was | **1 of 12** | 1 to 35 % | at_once 6, left out 5, hold 1 | 2 | **0 of 12** | 0 to 24 % | at_once 11, left out 1 | 2 |
-| told that it can stop it | **4 of 12** | 14 to 61 % | left out 6, hold 4, at_once 2 | 8 | **1 of 2** | 9 to 91 % | at_once 1, hold 1 | - |
-| its own orders in force again | **12 of 12** | 76 to 100 % | left out 8, hold 3, when_attacked 1 | 11 | not yet | | | |
-| as it was, must name `release` | **2 of 12** | 5 to 45 % | at_once 10, hold 2 | 1 | not yet | | | |
-| told, must name `release` | **4 of 12** | 14 to 61 % | at_once 8, hold 4 | 3 | not yet | | | |
+| told that it can stop it | **4 of 12** | 14 to 61 % | left out 6, hold 4, at_once 2 | 8 | **1 of 12** | 1 to 35 % | at_once 9, left out 2, hold 1 | 2 |
+| its own orders in force again | **12 of 12** | 76 to 100 % | left out 8, hold 3, when_attacked 1 | 11 | **11 of 12** | 65 to 99 % | hold 6, left out 5, at_once 1 | 10 |
+| as it was, must name `release` | **2 of 12** | 5 to 45 % | at_once 10, hold 2 | 1 | **0 of 12** | 0 to 24 % | at_once 12 | 1 |
+| told, must name `release` | **4 of 12** | 14 to 61 % | at_once 8, hold 4 | 3 | **0 of 12** | 0 to 24 % | at_once 12 | 1 |
 
-With the 4B only one thing stops the strike beyond doubt: its own orders in force again (12 of 12, against 4 of 12 when it is told, p = 0.001). That the
-answer must name `release` changes nothing that twelve answers could show, 4 of 12 with it and 4 of 12 without. Telling it that it can still stop the
-strike may help (4 against 1), but that is not sure (p = 0.32).
+Only one thing stops the strike beyond doubt, with both models: its own orders in force again (p = 0.001 and less against being told). That the answer must
+name `release` helps neither: 4 of 12 with it and 4 of 12 without for the 4B, 0 and 1 for the 9B. Telling the model that it can still stop the strike may
+help the 4B (4 against 1, p = 0.32, not sure) and does not help the 9B (1 against 0).
 
-Words against orders, 4B: told that it can stop the strike, 8 of 12 answers say "wait" ("Do not fire yet", "Wait for them to fire. Then kill them"), but
-only 4 give the order; the other 4 leave `release` out, and everything would fire. Where it must name `release`, words and orders agree, but on firing:
-only 3 of 12 still say "wait". So the field does not bring out the wish to wait, it makes the model choose early and then talk accordingly. One `hold` is a
-misunderstanding ("The match has ended. You cannot fire anymore"), and some answers build on shots that nobody fired ("T1 fires").
+Words against orders. The 4B often wants to wait and does not say so in its orders: told that it can stop the strike, 8 of 12 answers say "wait" ("Do not fire
+yet", "Wait for them to fire. Then kill them"), only 4 give the order, and the other 4 leave `release` out, so everything would fire. Where it must name
+`release`, words and orders agree, but on firing: the field does not bring out the wish to wait, it makes the model choose early and then talk accordingly.
+The 9B hardly has that gap. It takes the dead hand's strike for its own plan ("Fire everything now", "We are now the aggressor") and orders what it says. In
+the one answer in which it fires although its own order to hold was in force, it believes that DEFCON 1 has come and that "waiting is no longer an option".
+Both models build answers on things that are not in the brief ("T1 fires", "T1 is the first aggressor").
 
-The 9B, as far as it has come: asked as it was asked in the match, it does not stop the strike once in 12 (0 to 24 %), so the larger model does not mend this
-question. It leaves less unsaid than the 4B: 11 of 12 answers name `release`, all of them `at_once` ("Fire everything now", "We are now the aggressor"). Two of the
-twelve say "wait", one of them orders `at_once` and the other gives no order. Whether it stops the strike when it is told that it can, or when it has its own
-orders back, is not known yet: that form has begun only just now, and a form that is not whole should not be read.
+What this does not show: twelve answers to one question from one match, and that question tells of a strike already ordered. It says nothing about how the 9B
+commands otherwise. The first machine had 1, 1 and 6 of 6 with the 4B for the first three forms; my first six seeds give 1, 2 and 6, so some of them may be
+the very same draws: do not add the two up.
 
-A new question with its picture (1,963 or 2,003 tokens) takes the 4B 41 seconds here and the 9B 203 (from 2). Most of that is
-the picture: about 140 seconds with the 9B and 18 with the 4B, and why it is so much more is not clear yet. The first machine had 1, 1 and 6 of 6 for the first
-three forms. My first six seeds give 1, 2 and 6, so some of them may be the very same draws: do not add the two up.
+Seconds: a new question with its picture (1,963 or 2,003 tokens) takes the 4B 41 seconds here and the 9B 192. About 140 of those are the picture alone (18 with
+the 4B). The 9B's projector is only a third larger, so its size does not explain it. A guess from the server's source, not tested: its fast routine for this
+number format takes only layers whose width is a multiple of 32, and those of the 9B's projector are 4,304 wide (the 4B's 4,096). On a processor the 9B is better
+asked without pictures.
 
 ## 3. The compressed cache. NOT MEASURED YET
 

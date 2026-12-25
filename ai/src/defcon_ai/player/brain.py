@@ -863,6 +863,9 @@ class Player:
                 self.cockpit.board.refresh()
             except DefconError:                             # The host has gone, and the game with him
                 return
+            status = self.cockpit.board.status
+            if not (status.other_humans or status.spectators):                      # Everybody has left, and nobody would hear it
+                return
             if not voice.beside:
                 voice.step()
             time.sleep(0.25)

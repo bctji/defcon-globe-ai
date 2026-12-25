@@ -121,7 +121,7 @@ def what(model: str = "") -> str:
 
 def seats(status: Status, knows: Mapping[str, str] | None = None) -> str:
     """Who sits at the table, a line for each, and what each of them is. The game tells only its own scripted players from everybody else, so what other programs are has to
-    be known from elsewhere: `knows` has it by their names in the match ("Vera": "a language model (gpt-5)")."""
+    be known from elsewhere: `knows` has it by their names in the match ("Vera": "a language model (gpt-6.2-sol)")."""
     known = {name.strip().lower(): words for name, words in (knows or {}).items()}
 
     def kind(seat: Seat) -> str:

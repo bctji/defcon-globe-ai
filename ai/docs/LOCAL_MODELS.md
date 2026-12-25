@@ -240,7 +240,7 @@ a short question about the talk alone, without a picture: by the same arithmetic
 says whether its orders have to change because of it, in which case it is asked for them right after.
 
 As long as the server works on a line the model counts as there, so its dead hand keeps still. What it says to you alone it does not repeat before everybody, and
-it notes who has promised what, and how far it believes him. ([How to spend an evening with several of them.](AT_ONE_TABLE.md))
+it notes who has promised what, and how far it believes him. ([How to spend an evening with several of them.](TABLE.md))
 
 ### When the server stops in the middle of a match
 
