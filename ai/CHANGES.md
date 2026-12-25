@@ -12,6 +12,14 @@ Lines marked **engine** are in [ENGINE_NOTES.md](ENGINE_NOTES.md): things that o
 Whoever took the first zip over needs only this section. Everything in it is also in its place further down or in
 the files named.
 
+- **Every Python from 3.10 to 3.15, once more with the newest code** (`dev/pythons/RESULTS.md`): the offline suite
+  passes on each of them on Linux. With the Pythons for Windows nine tests of `tests/recorded/test_tools.py` end in
+  `NotRecorded`: two fleets tie at exactly 4 degrees, and the last digit of a sine differs between Linux and
+  Windows. It does no harm in a match; the mend (`>= gap - 1e-6` in two lines of `toolbox.py`) needs the tape
+  recorded anew and is described there. Tests that failed on 3.10 and 3.11, in the background of a script and on
+  Windows are mended. `texts/table.md` holds the whole game for the context of a model with a large window (how
+  deals work in this engine, who reads which line, the clock, the dead hand), and there is a character `loyal`,
+  which keeps its word.
 - **Models of other companies behind a key** (`player/chat_completions.py`, `player/responses.py`, `player/services.py`,
   `player/table.py`; the page is [docs/TABLE.md](docs/TABLE.md)). Written from the services' documentation of December
   and tried against strict stand-ins only, never with a key: OpenAI's newer models take tools together with
@@ -172,7 +180,7 @@ the files named.
   `python -m defcon_testkit.record all` on an unchanged engine, 1,029 pass and none fails (27 failed before). A
   test that knows one match by heart says so (`@knows("match")`) and is skipped then. The stand-ins forget events
   as the game does (it keeps 2,000). Golden texts are written anew with `python -m defcon_testkit.golden --write`,
-  which also works in the shells of Windows. The whole offline suite: 4,761 passed.
+  which also works in the shells of Windows. The whole offline suite: 4,827 passed.
 - **Engine notes** (`ENGINE_NOTES.md`): a wish for a call that lets the game's own computer player hold a seat
   that a program has, and take it back.
 - **A sixth album**: "Two commanders" (87 pages): the same chair twice, a small model at home and a large one at

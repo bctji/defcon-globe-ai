@@ -471,5 +471,14 @@ def test_the_kit_leaves_no_threads_behind(game: TapeServer, connect: Connect) ->
         time.sleep(0.01)
     assert threading.active_count() <= before, [thread.name for thread in threading.enumerate()]
     with pytest.raises(OSError), socket.create_connection(("127.0.0.1", game.port), timeout=0.5):
-        game.close()
+        game.refuse()
         socket.create_connection(("127.0.0.1", game.port), timeout=0.5)
+
+
+def test_nobody_else_gets_the_port_of_a_game_that_is_away_for_a_while(game: TapeServer, connect: Connect) -> None:
+    """Where these tests run several times at once, the game could not come back otherwise, or that of another run would answer in its place."""
+    game.refuse()
+    with pytest.raises(OSError), socket.socket() as other:
+        other.bind(("127.0.0.1", game.port))
+    game.open()
+    assert connect(game).status().phase == game.world.answer("status", {})["result"]["phase"]

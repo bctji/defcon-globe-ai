@@ -62,7 +62,9 @@ class Terminal:
 
     def __init__(self, words: list[str], environment: dict[str, str]) -> None:
         self.lines: list[str] = []
+        before = signal.signal(signal.SIGINT, signal.default_int_handler)       # Tests that a script starts in the background ignore Ctrl+C, and the program would inherit that
         self.process = subprocess.Popen([sys.executable, "-m", "defcon_ai.player.table", *words], env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        signal.signal(signal.SIGINT, before)
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self) -> None:
