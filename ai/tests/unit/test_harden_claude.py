@@ -370,7 +370,7 @@ def test_the_service_is_not_asked_before_its_time(talk: Any) -> None:
     mind, service = talk(Refusal(429, "rate_limit_error", {"retry-after-ms": "400"}), Answer())
     fails(mind)
     again = fails(mind)
-    assert again.kind == "away" and 0 < told(again, "retry_after") <= 0.4 and len(service.requests) == 1
+    assert again.kind == "away" and 0 < told(again, "retry_after") < 0.401 and len(service.requests) == 1       # A hair above 0.4 where the clock has not moved between the two
     time.sleep(0.45)
     assert mind.send(HELLO, 20.0).text == "Yes." and len(service.requests) == 2
 
