@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any, Sequence
 
 import pytest
-from defcon_testkit import defect
 
 from defcon_ai import storybook
 from defcon_ai.album import main
@@ -99,8 +98,6 @@ def test_the_front_page_says_who_has_won_and_what_it_has_cost(seat: str, sky: st
     assert front(album, "figures") == ["270 million people died", "3 hits on 2 cities", sky]
 
 
-@defect("storybook.py:605-606", "the dead are counted in whole millions, and hits always in the plural. A match that was left after its first hit, which can kill as "
-                                "few as 200,000, shows `0 million people died` and `1 hits on 1 cities`")
 def test_a_small_war_has_small_numbers(tmp_path: Path) -> None:
     album = album_of(tmp_path, result={"time": 1100.0, "dead": 200000}, diary=[hit("Lisbon", 1024.6, 200000)])
     assert front(album, "figures") == ["200,000 people died", "1 hit on 1 city"]
@@ -143,8 +140,6 @@ def told(album: Album) -> list[str]:
     return [entry.title for passage in storybook.story(album) if (entry := passage.chapter or passage.voice or passage.moment)]
 
 
-@defect("storybook.py:424-432", "a new chapter begins before anything is told that was said since the last picture. An order of 00:16:40 stands under the heading of "
-                                "DEFCON 2, which came at 00:20:00")
 def test_an_order_stands_in_the_chapter_of_its_time(tmp_path: Path) -> None:
     strike = Voice(2038.0, "Everything goes.", "", "strike", "Nobody gave this order")
     album = album_of(tmp_path, moment("film-before", 2034.0), moment("film-strike", 2062.0), parts=[[0.0, "Silence"], [2037.0, "The dead hand"]], voices=[strike])
@@ -172,8 +167,6 @@ def test_what_came_of_an_order_is_told_however_many_there_are(number: int, tmp_p
     assert re.findall(r"<li>(00:.*?)</li>", page) == [act for voice in voices for act in voice.acts]
 
 
-@defect("storybook.py:687-692", "the page shows what a model was asked, what it answered and what it ordered, but not what the rules made of that. It stands in "
-                                "album.md alone: the consultation takes the place of the order (dispatches.py:130-134), and the deeds are lost with it")
 def test_what_came_of_the_orders_of_a_model_is_told_too(tmp_path: Path) -> None:
     deed = "00:12:30 32 missiles ordered."
     album = album_of(tmp_path, moment("hit", 1900.0), voices=[answer(700.0, FIRE, orders=[FIRE], acts=[deed])])
@@ -181,8 +174,6 @@ def test_what_came_of_the_orders_of_a_model_is_told_too(tmp_path: Path) -> None:
     assert deed in storybook.page(album)
 
 
-@defect("storybook.py:429-432", "the orders of a model count from the moment at which it was asked, although `answered` says when it gave them. Under the pictures of "
-                                "the minutes in between stand orders that nobody had given yet, and those that held are not told")
 def test_an_order_is_in_force_from_when_it_was_given(tmp_path: Path) -> None:
     album = album_of(tmp_path, moment("defcon", 1801.0), moment("hit", 1950.0), moment("hit", 2300.0), voices=[answer(9.0, HOLD), answer(1684.0, FIRE, passed=300.0)])
     assert [passage.force for passage in storybook.story(album) if passage.moment] == [[HOLD], [HOLD], [FIRE]]
@@ -201,10 +192,8 @@ def test_a_model_has_cost_no_time_while_the_match_stood_still(tmp_path: Path) ->
     assert took(tmp_path, 42.0, passed=840.0) == "42 seconds of thought. Meanwhile 14 minutes of the match went by"
 
 
-@defect("storybook.py:444, 540-541", "less than half a minute is told as a whole one. A model that needs 12 seconds in a match at speed 1 is said to have let a minute "
-                                     "of it go by")
 def test_a_few_seconds_are_no_minute(tmp_path: Path) -> None:
-    assert "minute" not in took(tmp_path, 12.0, passed=12.0)
+    assert "minute" not in took(tmp_path, 12.0, passed=12.0) and "Meanwhile 12 seconds of the match went by" in took(tmp_path, 12.0, passed=12.0)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -255,8 +244,6 @@ def test_what_others_have_written_stays_in_its_place_in_the_storyboard(tmp_path:
     assert storybook.markdown(written(bad, tmp_path)).replace(tidy, "Good evening.") == storybook.markdown(written("Good evening.", tmp_path))
 
 
-@defect("storybook.py:750-752", "the parts are put into the page one after the other, each into the whole of it. Whoever writes @@DATA@@ in the chat gets the numbers "
-                                "of the charts into his message")
 def test_a_message_is_printed_as_it_was_written(tmp_path: Path) -> None:
     album = album_of(tmp_path, moment("hit", 1900.0), voices=[Voice(700.0, "I like @@DATA@@.", "Guest, to everybody")])
     assert "I like @@DATA@@." in storybook.page(album)
@@ -359,14 +346,10 @@ def test_half_a_line_in_the_diary_is_no_reason_to_give_up_the_album(cut_off: Pat
     assert [entry.kind for entry in Album.load(cut_off).moments] == ["hit"]
 
 
-@defect("storybook.py:312-315", "the diary is read as a whole or not at all. With one broken line all of it is dropped without a word, and the pages tell a war in "
-                                "which no city was hit and no ship was lost, while a logbook (logbook.py:146-164) loses only that line")
 def test_half_a_line_in_the_diary_costs_only_that_line(cut_off: Path) -> None:
     assert [event.data["city"] for event in Album.load(cut_off).diary] == ["Moscow", "Paris"]
 
 
-@defect("storybook.py:303-311", "a comma too many is told in one line, and a misspelt field ends in a traceback. The subtitle and the afterword have no option of their "
-                                "own, so that whoever wants them has to edit album.json", raises=TypeError, at="main([")
 def test_a_slip_in_an_album_that_somebody_has_edited_is_told_in_one_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     album_of(tmp_path, moment("hit", 1900.0)).save()
     text, title = (tmp_path / Album.FILE).read_text(encoding="utf-8"), '"title": "hit at 1900"'
@@ -377,8 +360,6 @@ def test_a_slip_in_an_album_that_somebody_has_edited_is_told_in_one_line(tmp_pat
         assert said.startswith("defcon-album: ")
 
 
-@defect("storybook.py:253-257", "a print goes to the first moment that fits, not to the nearest. If the second hit on the first city is the heavier one, its print "
-                                "stands beside the picture of the first, minutes away, although there is a picture of the same hit")
 def test_a_print_hangs_with_the_picture_of_its_own_hit(tmp_path: Path) -> None:
     first, second = moment("first", 1940.0, 1, shot("first.png"), subject="Moscow"), moment("hit", 2100.0, 1, shot("second.png"), subject="Moscow")
     album_of(tmp_path, first, second).hang(moment("film-hit", 2095.0, 1, shot("film.png", camera="film"), subject="Moscow"))
@@ -458,8 +439,6 @@ def test_the_button_for_names_goes_there_and_back(tmp_path: Path) -> None:
     assert seen == [["moscow.png", "paris.png"], ["moscow-names.png", "paris.png"], ["moscow.png", "paris.png"]], "each moment has a button of its own"
 
 
-@defect("storybook.py:743", "the charts end where the result says, and there is none if the game was gone before the match was over. The axis goes from 0:00 to 0:00 "
-                            "then, and the lines run a million pixels out of the picture")
 def test_the_charts_of_a_match_that_broke_off_go_as_far_as_their_lines(tmp_path: Path) -> None:
     data = data_of(album_of(tmp_path, curve=alive(1e8, 1e8, 5.5e7, 2e7)))
     assert data["end"] >= data["charts"][0]["points"][-1][0] == 3600

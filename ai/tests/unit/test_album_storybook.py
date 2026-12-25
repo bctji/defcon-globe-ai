@@ -173,14 +173,14 @@ def test_a_print_hangs_with_the_pictures_of_the_same_event(album: Album) -> None
 
 
 def test_a_model_that_commands(album: Album) -> None:
-    """What it was shown stands beside what it answered, on a page of its own, and its orders are in force from then on."""
+    """What it was shown stands beside what it answered, on a page of its own, and its orders are in force from the answer on: not yet in the fight, while it was thinking."""
     armed = "Dead hand: armed."
     album.voices = [Voice(700.0, "A silo <found>.", "Perimeter", "consult", "Consultation 2", [armed], picture="seen/0002.png", asked="Ships may fight.", seconds=303.1, orders=[armed],
                           note="Subs to coast.", answered=1000.0), Voice(2300.0, "No answer.", "Perimeter", "consult", "Consultation 3", [armed])]
     text, page = storybook.markdown(album), storybook.page(album)
     assert "![What the model was shown](seen/0002.png)" in text and "> Asked because: Ships may fight." in text and "> Orders: Dead hand: armed." in text
     assert "Took: 303 seconds of thought. Meanwhile 5 minutes of the match went by" in text
-    assert page.count("voice consult leaf") == 2 and page.count("In force: Dead hand: armed.") == 4 and "A silo &lt;found>" not in page and "A silo &lt;found&gt;." in page
+    assert page.count("voice consult leaf") == 2 and page.count("In force: Dead hand: armed.") == 3 and "A silo &lt;found>" not in page and "A silo &lt;found&gt;." in page
     asked = page[page.index("Consultation 2"):page.index("<h3>The fight")]
     assert all(words in asked for words in ("Asked because", "303 seconds of thought", "Subs to coast.")) and 'src="seen/0002.png"' in page
 

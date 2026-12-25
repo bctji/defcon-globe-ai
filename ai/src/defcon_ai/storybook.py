@@ -9,6 +9,7 @@ The page for the browser is one file and needs nothing from the network. Printed
 
 from __future__ import annotations
 
+import contextlib
 import html
 import json
 import os
@@ -248,9 +249,9 @@ class Album:
         return [*same, *surplus]
 
     def hang(self, moment: Moment) -> None:
-        """Puts a print of the film camera where it belongs: with the pictures that show the same event, or by itself."""
+        """Puts a print of the film camera where it belongs: with the pictures that show the same event, the nearest in time if there are several, or by itself."""
         kinds, reach, span = SAME_EVENT.get(moment.kind, ((), 0.0, 0.0))
-        for other in self.moments:
+        for other in sorted(self.moments, key=lambda entry: abs(entry.time - moment.time)):
             near = other.subject == moment.subject or geo.distance(other.lon, other.lat, moment.lon, moment.lat) < reach
             if other.kind in kinds and near and abs(other.time - moment.time) < span:
                 other.shots += moment.shots
@@ -304,15 +305,25 @@ class Album:
             data = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             raise AlbumError(f"There is no album in {folder}: {error}") from error
+        try:
+            return cls._made_of(file, data)
+        except (AttributeError, KeyError, TypeError, ValueError) as error:         # Somebody has edited it, to give it a subtitle, and a field is misspelt
+            raise AlbumError(f"{file} has something in it that does not belong there, or lacks something: {error}") from error
+
+    @classmethod
+    def _made_of(cls, file: Path, data: Mapping[str, Any]) -> "Album":
         album = cls(file.parent, **{name: data[name] for name in ("title", "made", "seat", "sky", "result", "recording", "curve", "parts", "subtitle", "afterword") if name in data})
         album.sides = [_known(Side, entry) for entry in data.get("sides") or []]
         album.moments = [_known(Moment, {**entry, "shots": [_known(Shot, shot) for shot in entry.get("shots") or []]}) for entry in data.get("moments") or []]
         album.rhythm = [_known(Shot, entry) for entry in data.get("rhythm") or []]
         album.voices = [_known(Voice, entry) for entry in data.get("voices") or []]
         try:
-            album.diary = [Event.read(json.loads(line)) for line in (file.parent / cls.EVENTS).read_text(encoding="utf-8").splitlines() if line.strip()]
-        except (OSError, ValueError):
-            pass
+            lines = (file.parent / cls.EVENTS).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            with contextlib.suppress(ValueError, TypeError, AttributeError):       # Half a line, from a match that broke off, costs only that line
+                album.diary.append(Event.read(json.loads(line)))
         return album
 
 
@@ -419,22 +430,24 @@ def story(album: Album) -> Iterator[Passage]:
     """The album from its beginning to its end, the way both pages tell it."""
     told = chapters(album)
     waiting = sorted(album.voices, key=lambda voice: voice.time)
-    force: list[str] = []
+    # Which orders were in force from when on: from the answer of a model, and not from when it was asked. A dead hand asks no order
+    given = sorted(((voice.time if voice.answered is None else voice.answered, [] if voice.kind == "strike" else voice.force)
+                    for voice in album.voices if voice.kind in ("order", "consult", "strike")), key=lambda entry: entry[0])
     last = 0.0
     for index, chapter in enumerate(told):
+        while index and waiting and waiting[0].time < chapter.begins:               # What was said before this chapter began stands in the one before it
+            yield Passage(voice=waiting.pop(0))
         until = told[index + 1].begins if index + 1 < len(told) else chapter.ends
         words = meanwhile(album, chapter.begins, until) if chapter.level else ""
         yield Passage(chapter, chapter.words if chapter.words is not None else f"{length(until - chapter.begins)}. {words}" if words else "")
         for moment in chapter.moments:
             while waiting and waiting[0].time <= moment.time:
-                voice = waiting.pop(0)
-                force = voice.force if voice.kind in ("order", "consult") else [] if voice.kind == "strike" else force      # A dead hand asks no order
-                yield Passage(voice=voice)
+                yield Passage(voice=waiting.pop(0))
             between = meanwhile(album, last, moment.time) if moment.time - last > QUIET and moment is not chapter.moments[0] and moment.kind != "strip" else ""
             if between:
                 yield Passage(words=between, start=last, end=moment.time)
             last = moment.time
-            yield Passage(moment=moment, force=force)
+            yield Passage(moment=moment, force=next((force for since, force in reversed(given) if since <= moment.time), []))
     for voice in waiting:
         yield Passage(voice=voice)
 
@@ -537,8 +550,9 @@ def _heading(voice: Voice) -> str:
 def _consulted(voice: Voice) -> list[tuple[str, str]]:
     """What there is to say about an answer besides the answer."""
     waited = f"{plural(round(voice.seconds), 'second')} of thought" if voice.seconds else ""
-    if voice.answered is not None and voice.answered - voice.time > 5:
-        waited = f"{waited}. Meanwhile {length(voice.answered - voice.time)} of the match went by".lstrip(". ")
+    passed = 0.0 if voice.answered is None else voice.answered - voice.time
+    if passed > 5:
+        waited = f"{waited}. Meanwhile {length(passed) if passed >= 60 else plural(round(passed), 'second')} of the match went by".lstrip(". ")
     return [(name, said) for name, said in (("Asked because", voice.asked), ("Took", waited), ("Orders", " ".join(voice.orders)), ("Note to itself", voice.note)) if said]
 
 
@@ -599,11 +613,12 @@ def _note(album: Album) -> str:
 def _figures(album: Album) -> list[tuple[str, str]]:
     """The numbers of the match that stand on their own."""
     hits = [event for event in album.diary if event.event == "city_hit"]
+    cities, dead = len({event.data.get("city") for event in hits}), float(album.result.get("dead") or 0)
     earth = album.result.get("earth") or {}
     flying = max([0, *(int(entry.get("flying") or 0) for entry in album.curve), *(int(moment.facts.get("flying") or 0) for moment in album.moments)])
     found = [
-        (f"{(album.result.get('dead') or 0) / 1e6:.0f} million", "people died", album.result.get("dead")),
-        (str(len(hits)), f"hits on {len({event.data.get('city') for event in hits})} cities", hits),
+        (f"{dead / 1e6:.0f} million" if dead >= 995000 else people(dead), "people died", dead),
+        (str(len(hits)), f"{'hit' if len(hits) == 1 else 'hits'} on {'1 city' if cities == 1 else f'{cities} cities'}", hits),
         (str(flying), "missiles in the air at once" if album.seat == "spectator" else "missiles seen in the air at once", flying),
         (f"{earth.get('lights') or 0:,} of {earth.get('lights_start') or 0:,}", "cities still have light", earth.get("lights_start")),
         (f"{100 * float(earth.get('sunlight') or 0):.0f}%", f"of the sunlight is left under {earth.get('soot') or 0:.0f} megatonnes of soot", earth.get("soot")),
@@ -684,13 +699,13 @@ def _chapter(chapter: Chapter, text: str) -> str:
 def _voice(voice: Voice, behind: Shot | None = None) -> str:
     """What somebody said or ordered. With a picture behind it, it is a page of the printed book. A model that was asked has its own: the picture that it was shown, and below
     it why it was asked, what it answered, and what it ordered."""
+    acts = f"<ul>{''.join(f'<li>{html.escape(act)}</li>' for act in voice.acts)}</ul>" if voice.acts else ""           # What the rules have made of it
     if voice.kind == "consult":
         more = "".join(f"<div><h4>{name}</h4><p>{html.escape(said)}</p></div>" for name, said in _consulted(voice))
         file = html.escape(voice.picture)
         seen = f'<a class="shot" href="{file}" title="What the model was shown"><img loading="lazy" src="{file}" alt="What the model was shown"></a>' if file else ""
         return (f'<section class="voice consult leaf">{seen}<div class="answer"><p class="who"><time>{clock(voice.time)}</time> {html.escape(_heading(voice).rstrip(":"))}</p>'
-                f'<p class="said">{html.escape(voice.text)}</p><div class="besides">{more}</div></div></section>')
-    acts = f"<ul>{''.join(f'<li>{html.escape(act)}</li>' for act in voice.acts)}</ul>" if voice.acts else ""
+                f'<p class="said">{html.escape(voice.text)}</p><div class="besides">{more}</div>{acts}</div></section>')
     return (f'<section class="voice {html.escape(voice.kind)}{" leaf" if behind else ""}">{_veil(behind)}<div><p class="who"><time>{clock(voice.time)}</time> '
             f'{html.escape(_heading(voice).rstrip(":"))}</p><p class="said">{html.escape(voice.text)}</p>{acts}</div></section>')
 
@@ -740,17 +755,15 @@ def page(album: Album) -> str:
         else:
             before += f'<p class="between"><time>{clock(passage.start)} to {clock(passage.end)}</time> {html.escape(passage.words)}</p>'
     body.append(before)
-    data = {"charts": _charts(album), "end": round(album.result.get("time") or 0), "film": [[shot.file, shot.clock, shot.defcon] for shot in album.rhythm]}
+    end = album.result.get("time") or max((entry["time"] for entry in album.curve), default=0)        # There is no result if the game was gone before the match was over
+    data = {"charts": _charts(album), "end": round(end), "film": [[shot.file, shot.clock, shot.defcon] for shot in album.rhythm]}
     parts = {
         "TITLE": html.escape(album.title), "SUBTITLE": html.escape(subtitle(album)), "COVER": html.escape(_cover(album)),
         "SIDES": "".join(_side(album, side) for side in album.sides),
         "FIGURES": "".join(f"<li><b>{html.escape(value)}</b>{html.escape(what)}</li>" for value, what in _figures(album)), "STORY": "\n".join(body),
         "NOTE": html.escape(_note(album)), "SERIES": _series(album), "AFTERWORD": _afterword(album), "MADE": html.escape(f"{album.made}. {CREDITS}"),
         "DATA": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")}
-    text = _PAGE
-    for name, value in parts.items():
-        text = text.replace(f"@@{name}@@", value)
-    return text
+    return re.sub(r"@@([A-Z]+)@@", lambda found: parts[found[1]], _PAGE)             # In one go: somebody may have written @@DATA@@ in the chat
 
 
 def write(album: Album) -> None:
@@ -907,6 +920,7 @@ dialog::backdrop { background: #000 }
   .voice.leaf .answer { padding: 5mm 18mm 8mm }
   .voice.leaf .answer .who { font-size: 10pt }
   .voice.leaf .answer .said { font-size: 16pt; margin-top: 1mm; max-width: none }
+  .voice.leaf .answer ul { font-size: 8.5pt; margin-top: 3mm; line-height: 1.35 }
   .voice.leaf .besides { grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; gap: 8mm; margin-top: 3mm }
   .besides h4 { font-size: 8.5pt }
   .besides p { font-size: 8.5pt; line-height: 1.35 }
