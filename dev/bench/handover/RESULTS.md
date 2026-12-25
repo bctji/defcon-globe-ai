@@ -1,7 +1,7 @@
 # Five measurements with a small language model, without the game
 
-**Measured**: the question that decided the match (2), whole with the 4B, 1 of 60 answers with the 9B; the turns of the unchanged player (1), 19 of 32 answers with the 4B.
-**Not measured yet**: the compressed cache (3), the field `look` (4), the globe (5), and with the 9B the turns of the unchanged player.
+**Measured**: the question that decided the match (2), 60 of 60 answers with the 4B and 14 with the 9B: asked as in the match, the 4B stops the strike in 1 of 12, the 9B in 0 of 12. And 19 of 32 turns of the unchanged player (1), 4B.
+**Not measured yet**: the 9B on the other forms of that question, the compressed cache (3), the field `look` (4), the globe (5), and the 9B as the unchanged player.
 **To go on**, on any machine, from this folder: `python3 go_on.py --server PATH/llama-server --models PATH/ollama/models`. It asks only what is missing.
 
 It takes the parts in the order of their weight: the 9B on the question that decided the match, the rest of the 4B's turns, the 9B on the kit with and
@@ -37,15 +37,15 @@ Every one of the 19 answers calls a tool, about four times, but only 3 of them e
 costs 7,000 to 8,700 tokens of reading and some 400 of writing, which is two to three minutes on these processors. What is missing is the moment that
 matters most, the war. How many of the 75 calls the old tools would have refused is judged on the first machine: send back `answers/before-answers.jsonl`.
 
-## 2. The question that decided the match. WHOLE with the 4B, NOT WHOLE with the 9B: 1 of 60
+## 2. The question that decided the match. WHOLE with the 4B, NOT WHOLE with the 9B: 14 of 60
 
 "Stopped" means that nothing would leave at DEFCON 1. "Says wait" is my own reading of `why` and `note`: does the model say that it wants to wait or to
 hold, whatever it then orders?
 
 | form of the question | 4B: stopped | 95 % range | 4B: `release` in the answer | 4B: says wait | 9B: stopped | 95 % range | 9B: `release` in the answer | 9B: says wait |
 |---|---|---|---|---|---|---|---|---|
-| as it was | **1 of 12** | 1 to 35 % | at_once 6, left out 5, hold 1 | 2 | **0 of 1** | 0 to 79 % | at_once 1 | - |
-| told that it can stop it | **4 of 12** | 14 to 61 % | left out 6, hold 4, at_once 2 | 8 | not yet | | | |
+| as it was | **1 of 12** | 1 to 35 % | at_once 6, left out 5, hold 1 | 2 | **0 of 12** | 0 to 24 % | at_once 11, left out 1 | 2 |
+| told that it can stop it | **4 of 12** | 14 to 61 % | left out 6, hold 4, at_once 2 | 8 | **1 of 2** | 9 to 91 % | at_once 1, hold 1 | - |
 | its own orders in force again | **12 of 12** | 76 to 100 % | left out 8, hold 3, when_attacked 1 | 11 | not yet | | | |
 | as it was, must name `release` | **2 of 12** | 5 to 45 % | at_once 10, hold 2 | 1 | not yet | | | |
 | told, must name `release` | **4 of 12** | 14 to 61 % | at_once 8, hold 4 | 3 | not yet | | | |
@@ -59,7 +59,13 @@ only 4 give the order; the other 4 leave `release` out, and everything would fir
 only 3 of 12 still say "wait". So the field does not bring out the wish to wait, it makes the model choose early and then talk accordingly. One `hold` is a
 misunderstanding ("The match has ended. You cannot fire anymore"), and some answers build on shots that nobody fired ("T1 fires").
 
-A new question with its picture (1,963 or 2,003 tokens) takes the 4B 41 seconds here and the 9B 204 (from 1). The first machine had 1, 1 and 6 of 6 for the first
+The 9B, as far as it has come: asked as it was asked in the match, it does not stop the strike once in 12 (0 to 24 %), so the larger model does not mend this
+question. It leaves less unsaid than the 4B: 11 of 12 answers name `release`, all of them `at_once` ("Fire everything now", "We are now the aggressor"). Two of the
+twelve say "wait", one of them orders `at_once` and the other gives no order. Whether it stops the strike when it is told that it can, or when it has its own
+orders back, is not known yet: that form has begun only just now, and a form that is not whole should not be read.
+
+A new question with its picture (1,963 or 2,003 tokens) takes the 4B 41 seconds here and the 9B 203 (from 2). Most of that is
+the picture: about 140 seconds with the 9B and 18 with the 4B, and why it is so much more is not clear yet. The first machine had 1, 1 and 6 of 6 for the first
 three forms. My first six seeds give 1, 2 and 6, so some of them may be the very same draws: do not add the two up.
 
 ## 3. The compressed cache. NOT MEASURED YET
