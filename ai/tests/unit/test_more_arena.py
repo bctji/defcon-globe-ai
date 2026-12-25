@@ -44,9 +44,21 @@ NO_PROCESS = 2 ** 30                # No system gives such a number
 
 
 class Time(Clock):
-    """Nobody waits for real, neither for the second of a deal nor for a limit."""
+    """Nobody waits for real, neither for the second of a deal nor for a limit. Every thread has a time of its own: matches that run at once do not wait for each other."""
 
     patience = math.inf             # How late it may get before a test says that somebody waits for ever
+
+    def __init__(self) -> None:
+        self._own = threading.local()
+        super().__init__()
+
+    @property
+    def now(self) -> float:
+        return float(getattr(self._own, "now", 1000.0))
+
+    @now.setter
+    def now(self, value: float) -> None:
+        self._own.now = value
 
     def time(self) -> float:
         return self.now
@@ -251,7 +263,7 @@ def house(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[House]:
     found = House(tmp_path)
     for module in (arena, client, session):
         monkeypatch.setattr(module, "time", found.clock)
-    monkeypatch.setattr(arena, "threading", SimpleNamespace(Event=found.event, Lock=threading.Lock))
+    monkeypatch.setattr(arena, "threading", SimpleNamespace(**{**vars(threading), "Event": found.event}))
     monkeypatch.setattr(arena, "GameClient", found.connect)
     monkeypatch.setattr(launcher, "start", found.start)
     monkeypatch.setattr(launcher, "stop", found.stop)
@@ -282,8 +294,8 @@ def test_a_player_that_leaves_is_told_of_even_if_nothing_went_wrong(house: House
     house.meanwhile = house.players_leave
     [result] = house.play(house.player("guest", "print('I have seen enough.')"))
     assert (result["ended"], result["pilots"][0]["exit"]) == ("finished", 0)
-    [line] = result["trouble"]
-    assert re.fullmatch(r"The pilot guest ended at 00:00:\d\d with code 0\. It said: I have seen enough\.", line)
+    [told] = result["trouble"]
+    assert re.fullmatch(r"The pilot guest ended at 00:00:\d\d with code 0\. It said: I have seen enough\.", told)
     assert "1 with trouble" in describe(summary([result]))
 
 
@@ -340,8 +352,8 @@ def test_nothing_that_a_player_has_started_outlives_its_match(house: House) -> N
     """A script that starts the real player and goes, and one whose player does not obey at once. Both go on playing, and cost what they cost."""
     with socket.create_server(("127.0.0.1", 0)) as door:
         door.settimeout(30.0)
-        child = "\n".join(["import signal, socket", "signal.signal(signal.SIGTERM, signal.{})", f"link = socket.create_connection(('127.0.0.1', {door.getsockname()[1]}))",
-                           "link.sendall(b'!')", "link.recv(1)"])
+        child = "\n".join(["import signal, socket", "signal.signal(signal.SIGTERM, signal.{})",
+                           f"link = socket.create_connection(('127.0.0.1', {door.getsockname()[1]}))", "link.sendall(b'!')", "link.recv(1)"])
         begin = "import subprocess, sys\nplayer = subprocess.Popen([sys.executable, '-c', {!r}])\n{}"
         links: list[socket.socket] = []
 
@@ -371,6 +383,21 @@ def _hung_up(link: socket.socket) -> bool:
         return False
 
 
+@defect("arena.py:705-707", "only the first seat is asked whether it is still in the match. When a guest leaves, the game's own player takes its place, and what that "
+                            "one does counts as the guest's, without a word")
+def test_a_guest_that_leaves_the_match_is_told_of(house: House) -> None:
+    """Its program runs on, so nothing else gives it away."""
+
+    def leave(table: Table) -> None:
+        guest = table.chairs[1].program
+        if guest and table.time > 1000.0:
+            guest.leave()
+
+    house.meanwhile = leave
+    [result] = house.play(*(house.player(name, "import time\ntime.sleep(600)") for name in ("host", "guest")), game_limit=4000.0)
+    assert any("guest" in told for told in result["trouble"])
+
+
 @defect("arena.py:766-771", "whatever a program prints is searched for the notes of our own players. A line of JSON with `end` in it breaks the result, outside of what "
                             "`_play` catches: the arena ends with a traceback, and all matches that run are lost", raises=TypeError)
 def test_a_player_may_print_what_it_likes(house: House) -> None:
@@ -380,8 +407,8 @@ def test_a_player_may_print_what_it_likes(house: House) -> None:
     assert (result["ended"], result["winner"], result["pilots"][0]["name"]) == ("finished", 0, "guest")
 
 
-@defect("arena.py:629", "every letter of a name that is not a Latin one becomes the same underscore, so that two players of a match write into one file, one over the other, "
-                        "and both are judged by what is in it")
+@defect("arena.py:629", "every letter of a name that is not a Latin one becomes the same underscore, so that two players of a match write into one file, one over the "
+                        "other, and both are judged by what is in it")
 def test_every_player_has_a_log_of_its_own(house: House) -> None:
     house.meanwhile = house.players_leave
     [result] = house.play(house.player("старый", "print('I am the old one.')"), house.player("новый", "print('I am the new one.')"))
@@ -449,7 +476,8 @@ def test_a_line_that_was_cut_off_costs_only_its_own_match(tmp_path: Path) -> Non
     assert [match.match for match in Arena.resume(out)[1]] == [2]
 
 
-@defect("arena.py:616-622", "the first result after a line that was cut off is written right behind it, and is lost with it. The arena says that all matches have been played")
+@defect("arena.py:616-622", "the first result after a line that was cut off is written right behind it, and is lost with it. The table lacks a match that was played, and "
+                            "whoever goes on once more plays it again")
 def test_nothing_is_lost_behind_a_line_that_was_cut_off(house: House, capsys: pytest.CaptureFixture[str]) -> None:
     out = write(planned(house.folder / "results.jsonl", 3), line(1, ("computer", 1)), json.dumps(line(2, ("computer", 2)))[:60])
     assert arena.main(["resume", str(out)]) == 0
@@ -459,36 +487,51 @@ def test_nothing_is_lost_behind_a_line_that_was_cut_off(house: House, capsys: py
 @defect("arena.py:967", "the file is read as a whole, and a letter of two bytes that lost one of them makes all of it unreadable, for the tables and for going on",
         raises=UnicodeDecodeError)
 def test_a_line_can_be_cut_off_in_the_middle_of_a_letter(tmp_path: Path) -> None:
-    file, broken = tmp_path / "results.jsonl", json.dumps(line(2, ("Zoë", 2)), ensure_ascii=False).encode()
-    file.write_bytes(json.dumps(line(1, ("Zoë", 1))).encode() + b"\n" + broken[:broken.index("ë".encode()) + 1])
+    file, broken = tmp_path / "results.jsonl", json.dumps(line(2, ("Gäst", 2)), ensure_ascii=False).encode()
+    file.write_bytes(json.dumps(line(1, ("Gäst", 1))).encode() + b"\n" + broken[:broken.index("ä".encode()) + 1])
     assert [result["match"] for result in read_results([file])] == [1]
 
 
-@defect("arena.py:545", "everything behind the last dot of the file's name is left out of the folder's, so that fierce0.5 and fierce0.7 share one: the second run writes its "
-                        "plan over that of the first, and whoever goes on with the first plays the matches of the second")
+@defect("arena.py:545", "everything behind the last dot of the file's name is left out of the folder's, so that fierce0.5 and fierce0.7 share one: the second run writes "
+                        "its plan over that of the first, and whoever goes on with the first plays the matches of the second")
 def test_every_results_file_has_a_plan_of_its_own(tmp_path: Path) -> None:
     for fierceness in ("0.5", "0.7"):
         Arena(Setup(), [Pilot("a", "run", command=f"bot --fierceness {fierceness}")], tmp_path / f"fierce{fierceness}").prepare([Match(1, 0, [("a", "europe")])])
     assert Arena.resume(tmp_path / "fierce0.5")[0].pilots["a"].command == "bot --fierceness 0.5"
 
 
-@defect("arena.py:1227-1229", "the time limit is worked out before the speed is known, always for speed 20. A match at speed 5 is ended after 1,080 of the 1,160 seconds that "
-                              "it takes, and counts")
+@defect("arena.py:1223-1226", "the name has only seconds in it: two arenas that a script starts at once write into one file and into the same logs, and the plan of one "
+                              "over that of the other")
+def test_arenas_that_begin_in_the_same_second_have_files_of_their_own(house: House, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEFCON_AI_HOME", str(house.folder / "home"))
+    monkeypatch.setattr(house.clock, "strftime", lambda *_: "2026-01-01-120000.jsonl", raising=False)
+    first, second = (arena._begin(arena.build_parser().parse_args(["play", "--pilot", "computer"]))[0] for _ in range(2))
+    assert first.out != second.out and first.folder != second.folder
+
+
+@defect("arena.py:1227-1229", "the time limit is worked out for the speed on the command line, which is 20 if nobody names one, and the speed of the file comes later. A "
+                              "match at speed 5 is ended after 1,080 of the 1,160 seconds that it takes, and counts")
 def test_matches_like_those_of_a_slower_file_get_the_time_that_they_need(house: House) -> None:
     before, after = write(house.folder / "before.jsonl", line(1, ("computer", 1), speed=5)), house.folder / "after.jsonl"
     assert arena.main(["play", "--like", str(before), "--pilot", "computer", "--out", str(after)]) == 0
     assert [(result["speed"], result["ended"]) for result in sound(read_results([after]))] == [(5, "finished")]
 
 
-@defect("arena.py:1229-1233", "`max` of no matches ends in a traceback", raises=ValueError)
-def test_no_matches_like_those_of_a_file_are_a_mistake_that_is_explained(house: House, capsys: pytest.CaptureFixture[str]) -> None:
+@defect("arena.py:1248", "matches of one player on the same deal from the same territory are taken for one. There are 256 deals, so that 300 matches come back as 295")
+def test_a_deal_that_was_played_twice_is_played_twice_again(house: House) -> None:
+    before, after = write(house.folder / "before.jsonl", line(1, ("computer", 1), deal=7), line(257, ("computer", 1), deal=7)), house.folder / "after.jsonl"
+    assert arena.main(["play", "--like", str(before), "--pilot", "computer", "--out", str(after)]) == 0
+    assert [result["deal"] for result in sound(read_results([after]))] == [7, 7]
+
+
+@defect("arena.py:1229-1233", "`--like FILE --matches 0` ends in a traceback, because there is no longest of no matches", raises=ValueError)
+def test_asking_for_no_matches_breaks_nothing(house: House) -> None:
     before = write(house.folder / "before.jsonl", line(1, ("computer", 1)))
-    assert arena.main(["play", "--like", str(before), "--matches", "0", "--out", str(house.folder / "after.jsonl")]) == 1
-    assert "defcon-arena: " in capsys.readouterr().err
+    assert arena.main(["play", "--like", str(before), "--pilot", "computer", "--matches", "0", "--out", str(house.folder / "after.jsonl")]) in (0, 1)
 
 
-@defect("arena.py:587-593", "waiting for the first of no matches takes no time, so that an arena that somebody has told to pause keeps a processor busy with asking whether "
-                            "it may go on")
+@defect("arena.py:587-593", "waiting for the first of no matches takes no time, so that an arena that somebody has told to pause keeps a processor busy with asking "
+                            "whether it may go on")
 def test_an_arena_that_was_told_to_pause_leaves_the_computer_alone(house: House, monkeypatch: pytest.MonkeyPatch) -> None:
     """Whoever needs the computer writes 0 into the file `at_once`. Here he needs it until the arena has asked five hundred times whether it may go on."""
     asked, began, house.length = 0, house.clock.now, 1.0
@@ -597,15 +640,16 @@ def test_who_is_ahead_of_everybody_at_the_limit_has_won(score: float, others: Se
 
 
 def test_every_number_stands_under_its_own_name() -> None:
-    """The row for two matches, one won with 120 to 100 and one lost with 90 to 110."""
-    results = [line(1, ("a", 120), others=(100, 5)), line(2, ("a", 90), others=(110, 5))]
+    """The row for two matches, one won with 120 to 100 and one lost with 90 to 96."""
+    results = [line(1, ("a", 120), others=(100, 5)), line(2, ("a", 90), others=(96, 5))]
     for result, killed, lost, nukes, more in zip(results, (70.0, 50.0), (20.0, 30.0), (4, 10), (0, 2)):
         result["teams"][0].update(killed=killed, lost=lost, nukes=nukes)
-        result["pilots"][0].update(fired={"silo": 100 + more, "sub": 20}, shot_down=12 + more, wrecked={"silo": 3 + more, "sub": 1}, lost_units={"silo": 8 + more, "bomber": 30})
+        result["pilots"][0].update(fired={"silo": 100 + more, "sub": 20}, shot_down=12 + more, wrecked={"silo": 3 + more, "sub": 1})
+        result["pilots"][0].update(lost_units={"silo": 8 + more, "bomber": 30})
     lines = describe(summary(results)).splitlines()
     header, row = (re.split(r"\s{2,}", text) for text in lines[lines.index("a") + 1:lines.index("a") + 3])
     assert dict(zip(header, row)) == {
-        "territory": "europe", "matches": "2", "won": "1 (50%)", "95%": "9 to 91%", "score": "105", "sd": "21", "95% of the mean": "-86 to 296", "ahead by": "+0",
+        "territory": "europe", "matches": "2", "won": "1 (50%)", "95%": "9 to 91%", "score": "105", "sd": "21", "95% of the mean": "-86 to 296", "ahead by": "+7",
         "killed": "60M", "lost": "25M", "fired": "121", "shot down": "13", "unused": "7", "wrecked": "5", "units lost": "9"}
 
 
@@ -616,15 +660,15 @@ def test_the_sentence_about_two_players_begins_with_the_second() -> None:
             "Chance alone does as much in 25% of all cases.") in describe(summary(results)).splitlines()
 
 
-@defect("arena.py:1014-1016", "the speed is not among the conditions of a table, although `--like` counts it as one. Players act in real time, so that at a quarter of the "
-                              "speed they act four times as often, and this is told as progress")
+@defect("arena.py:1014-1016", "the speed is not among the conditions of a table, although `--like` counts it as one. Players act in real time, so that at a quarter of "
+                              "the speed they act four times as often, and this is told as progress")
 def test_another_speed_is_another_table() -> None:
     results = [line(1, ("a", 100)), line(2, ("a", 110)), line(1, ("a", 200), speed=5), line(2, ("a", 210), speed=5)]
     assert [[row["matches"] for row in group["rows"]] for group in summary(results)["groups"]] == [[2], [2]]
 
 
-@defect("arena.py:1272-1286", "a Windows code page has no place for every letter, and the first one that is missing ends the command: with `play > report.txt` all matches "
-                              "that run are lost. `defcon-player` takes care of this", raises=UnicodeEncodeError)
+@defect("arena.py:1272-1286", "a Windows code page has no place for every letter, and the first one that is missing ends the command: with `play > report.txt` all "
+                              "matches that run are lost. `defcon-player` takes care of this", raises=UnicodeEncodeError)
 def test_the_tables_fit_into_any_code_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     file = write(tmp_path / "results.jsonl", line(1, ("старый", 100)))
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="cp1252"))

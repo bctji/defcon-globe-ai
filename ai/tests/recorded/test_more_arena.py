@@ -32,7 +32,8 @@ def status(params):
     ordered = looks = 0
     for method in (method for number, method, _ in game.seen if number in players):
         ordered, looks = ordered + is_order(method), 0 if is_order(method) else looks + (method == "state")
-    answer["result"]["phase"] = "lobby" if not game.asked("ready") else "finished" if players - set(game._links) or looks > (2 if ordered else 20) else "playing"
+    gone = players and game.connections < 2                     # Only the arena is there
+    answer["result"]["phase"] = "lobby" if not game.asked("ready") else "finished" if gone or looks > (2 if ordered else 20) else "playing"
     return answer
 
 game.answers["status"] = status
@@ -78,8 +79,8 @@ def test_a_built_in_player_plays_a_match_in_a_process_of_its_own(play: Play) -> 
     assert re.search(r"missiles \(launch\) ordered from \d silos", said), said
 
 
-@defect("arena.py:652-689", "the arena keeps the seat in every client that it starts (`launcher.sit`), and `defcon autopilot`, which the text of the module names first as a "
-                            "pilot, does not sit down where somebody sits. It ends at once, the match is played with an empty seat, and counts")
+@defect("arena.py:652-689", "the arena keeps the seat in every client that it starts (`launcher.sit`), and `defcon autopilot`, which the text of the module names first "
+                            "as a pilot, does not sit down where somebody sits. It ends at once, the match is played with an empty seat, and counts")
 def test_the_autopilot_of_the_command_line_gets_the_seat_that_it_was_started_for(play: Play) -> None:
     result, said = play(f"run:{sys.executable} -m defcon_ai autopilot")
     assert result["pilots"][0]["exit"] == 0 and "The autopilot plays." in said, said
