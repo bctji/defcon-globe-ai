@@ -31,13 +31,14 @@ How to read the tables:
 | player_brain | 30 | 9 | 0 | 21 | 70% | 21 | 0 | 29 | 12 |
 | player_commander | 36 | 12 | 0 | 24 | 67% | 23 | 1 | 30 | 10 |
 | player_claude | 28 | 16 | 0 | 12 | 43% | 12 | 0 | 16 | 5 |
-| arena | 35 | 21 | 0 | 14 | 40% | 14 | 0 | 29 | 15 |
+| player_chat_completions | 28 | 13 | 0 | 15 | 54% | 15 | 0 | 23 | 8 |
+| arena | 35 | 21 | 0 | 14 | 40% | 14 | 0 | 30 | 16 |
 | album | 28 | 3 | 0 | 25 | 89% | 25 | 0 | 27 | 12 |
 | cinema | 28 | 10 | 0 | 18 | 64% | 18 | 0 | 24 | 9 |
 | darkroom | 22 | 12 | 0 | 10 | 45% | 10 | 0 | 14 | 6 |
 | storybook | 34 | 8 | 0 | 26 | 76% | 26 | 0 | 30 | 11 |
 | eyes | 26 | 17 | 2 | 9 | 35% | 9 | 0 | 11 | 0 |
-| **all** | 542 | 248 | 27 | 294 | 54% | 292 | 2 | 372 | 114 |
+| **all** | 570 | 261 | 27 | 309 | 54% | 307 | 2 | 396 | 123 |
 
 ## doctrine
 
@@ -583,6 +584,52 @@ Defects found in player_claude, each held by a strict expected failure:
 - `player/claude.py:322-323`: every failure of the SDK that is no answer to the request itself counts as a missing key, also a service that is too busy to renew a sign-in (503). Then the autopilot plays the rest of the match, and the log says that there is no key (`test_a_sign_in_that_cannot_be_renewed_for_a_moment_is_not_lost` in `tests/unit/test_more_player_claude.py`)
 - `player/claude.py:180`: without retries the SDK cannot do the one that it needs: when another program has renewed the same sign-in, our token is no longer good, and the first 401 ends the match for the model, although the new token is there already (`test_a_sign_in_that_another_program_has_renewed_is_still_ours` in `tests/unit/test_more_player_claude.py`)
 
+## player_chat_completions
+
+`player/chat_completions.py`: 28 changes, 13 noticed, 15 survived, 15 of these are noticed now.
+
+| # | where | the change | what goes wrong then | noticed before by | now by |
+|--:|---|---|---|---|---|
+| 1 | player/chat_completions.py:59 | `"100.64.0.0/10"` → `"100.64.0.0/16"` | a model on another computer of the same private network (Tailscale) is taken for a stranger: no key without https, and nobody asks how much it holds | **nobody** | test_a_computer_of_our_own_may_have_the_key_as_it_is |
+| 2 | player/chat_completions.py:72 | `if _origin(newurl) != _origin(request.full_url):` → `if _origin(newurl)[1] != _origin(request.full_url)[1]:` | the key follows when a server sends us on to another program on the same computer, or to an address without encryption | **nobody** | test_the_key_does_not_follow_to_another_program_on_the_same_computer |
+| 3 | player/chat_completions.py:86 | `self.base_url = base_url.rstrip("/")` → `self.base_url = base_url` | an address that was typed with a slash at its end leads nowhere | **nobody** | test_a_slash_at_the_end_of_an_address_does_no_harm |
+| 4 | player/chat_completions.py:90 | `if key and parts.scheme == "http" and not is_private(parts.hostname)` → `if key and parts.scheme == "http" and is_private(parts.hostname)` | the key travels through the internet without encryption, and a server at home must not have one | test_player_endpoint: test_whoever_is_sent_elsewhere_hears_where |  |
+| 5 | player/chat_completions.py:132 | `answer.get("error") and not answer.get("choices")` → `answer.get("error") and answer.get("choices")` | an error that calls itself a success counts as a turn in which the model had nothing to say | test_local_endpoint: test_an_error_that_calls_itself_a_success |  |
+| 6 | player/chat_completions.py:141 | `seconds.", "away", slow=True) from None` → `seconds.", "away") from None` | a slow model gets no more time, although the match stands still for it: the autopilot plays | test_local_endpoint: test_a_server_that_takes_too_long |  |
+| 7 | player/chat_completions.py:144 | `answered with something that is not JSON.", "away")` → `answered with something that is not JSON.", "gone")` | after one garbled answer the autopilot plays the rest of the match | **nobody** (no test runs this line) | test_one_garbled_answer_is_no_reason_to_give_up |
+| 8 | player/chat_completions.py:151 | `if code in (400, 413, 422, 500) and _TOO_LONG.search(said)` → `if code in (400, 422, 500) and _TOO_LONG.search(said)` | a conversation that is too long is sent again in the same length to a server that says 413, and after the third time the autopilot plays the rest of the match | **nobody** | test_servers_have_many_ways_to_say_that_a_conversation_is_too_long |
+| 9 | player/chat_completions.py:155 | `about_us = code == 500 and (` → `about_us = code == 400 and (` | a request that llama.cpp's server cannot use looks as if the server was down, and is sent again and again as it is | test_local_endpoint: test_pictures_are_given_up_once_and_for_all |  |
+| 10 | player/chat_completions.py:157 | `code in (408, 409, 425, 429)` → `code in (408, 409, 425)` | too many requests count as a refusal: after the third time the autopilot plays the rest of the match | test_local_endpoint: test_an_error_that_calls_itself_a_success |  |
+| 11 | player/chat_completions.py:172 | `if failure.kind == "key" or "--base-url" in failure.message:` → `if failure.kind == "key" and "--base-url" in failure.message:` | a wrong key is noticed only in the match, which the autopilot then plays | test_player_endpoint: test_whoever_is_sent_elsewhere_hears_where |  |
+| 12 | player/chat_completions.py:176 | `self.sees = self.sees and self.server.sees is not False` → `self.sees = self.server.sees is not False` | --eyes off does nothing: the model gets pictures, and pays for them | **nobody** | test_whoever_wants_no_pictures_gets_none |
+| 13 | player/chat_completions.py:202 | `(self.server.asleep or not self.server.window)` → `(self.server.asleep and not self.server.window)` | a server that knows how much it holds only when the model is loaded is not asked again: conversations get longer than it can hold | **nobody** | test_what_a_server_holds_shows_when_the_model_is_loaded |
+| 14 | player/chat_completions.py:226 | `("ERROR: " if result.failed else "")` → `("ERROR: " if not result.failed else "")` | the model hears of orders that worked that they failed, and the other way round | **nobody** | test_the_model_hears_which_of_its_orders_failed |
+| 15 | player/chat_completions.py:243 | `(ANSWER_ROOM if self.effort == "none" else THINKING_ROOM)` → `(ANSWER_ROOM if self.effort != "none" else THINKING_ROOM)` | a model that thinks first gets a quarter of the room, and is cut off before it has answered | **nobody** | test_a_model_that_thinks_first_has_room_for_it and 1 more |
+| 16 | player/chat_completions.py:245 | `min(room, max(256, self.server.window` → `max(room, max(256, self.server.window` | a small model that repeats itself goes on for a quarter of an hour | test_local_endpoint: test_every_answer_has_a_limit_at_home |  |
+| 17 | player/chat_completions.py:249 | `{"enable_thinking": self.effort != "none"}` → `{"enable_thinking": self.effort == "none"}` | a model at home thinks for minutes about every move, and answers at once only when it was asked to think | test_local_endpoint: test_no_thinking_is_said_in_both_ways |  |
+| 18 | player/chat_completions.py:277 | `thoughts, text = text.replace("<think>", ""), ""` → `thoughts = text.replace("<think>", "")` | thoughts that never came to an end count as the answer, and stay in the conversation | **nobody** (no test runs this line) | test_a_thought_that_never_came_to_an_end_is_no_answer |
+| 19 | player/chat_completions.py:282 | `"length" if finish == "length" else` → `"length" if finish == "max_tokens" else` | an answer that was cut off counts as complete: half an order is carried out | **nobody** | test_half_an_order_is_not_carried_out |
+| 20 | player/chat_completions.py:287 | `"arguments": valid_arguments(call)}}` → `"arguments": json.dumps(call.arguments)}}` | one call with broken arguments, and the server refuses the conversation for good | test_local_endpoint: test_broken_arguments_do_not_poison_the_conversation |  |
+| 21 | player/chat_completions.py:300 | `if self._max_name == "max_tokens" and "max_completion_tokens"` → `if self._max_name == "max_completion_tokens" and "max_completion_tokens"` | models that want another name for the limit of an answer refuse every request | **nobody** | test_some_models_have_another_name_for_the_limit_of_an_answer |
+| 22 | player/chat_completions.py:308 | `self.effort = None` → (nothing) | a model that does not take --effort is asked for ever in the same way, without a pause, and the program hangs | **nobody** (no test runs this line) | test_a_model_that_does_not_take_effort_is_asked_without_it |
+| 23 | player/chat_completions.py:342 | `if usage.input >= self._context - 50 and usage.input >= written /` → `if usage.input >= self._context - 50 or usage.input >= written /` | nobody notices that the server drops the beginning of the conversation, and with it the rules of the game | test_local_endpoint: test_a_server_that_cuts_a_conversation_that_grew |  |
+| 24 | player/chat_completions.py:367 | `("arguments" in call or "parameters" in call)` → `("arguments" in call)` | orders that a model writes as text with the word parameters, as some do, are not carried out | test_local_endpoint: test_calls_that_arrive_as_text |  |
+| 25 | player/chat_completions.py:383 | `int(told.get("completion_tokens") or 0)` → `int(told.get("output_tokens") or 0)` | what the model writes is not counted, neither in the budget nor in the length of the conversation | test_local_endpoint: test_warming_up_loads_and_measures |  |
+| 26 | player/chat_completions.py:410 | `return raw, "The arguments were not valid JSON."` → `return {}, None` | a call whose arguments nobody can read is carried out without them, and the model hears nothing of it | test_local_endpoint: test_arguments_that_make_no_sense |  |
+| 27 | player/chat_completions.py:59 | `"100.64.0.0/10"` → `"100.0.0.0/8"` | every address that begins with 100 counts as one of our own, also those of strangers: the key goes there without encryption | **nobody** | test_strangers_get_the_key_only_through_a_line_that_nobody_can_read |
+| 28 | player/chat_completions.py:76 | `return super().redirect_request(request, fp, code, msg, headers, newurl)` → `return None` | a server that sends us on to another path of its own seems to refuse everything | **nobody** (no test runs this line) | test_a_server_may_send_us_on_to_another_path_of_its_own |
+
+Defects found in player_chat_completions, each held by a strict expected failure:
+
+- `player/chat_completions.py:323-348`: the thoughts of a model count in the length of the conversation, although they do not stay in it. When an answer had more of them than the next message has words, the next request looks shorter than it should be: the log says that the server has dropped the beginning, and a new conversation is begun. Where the window is not known, a much too small one is set, and from then on every turn begins a new conversation (`test_a_model_that_thinks_for_long_has_not_lost_the_beginning_of_the_conversation` in `tests/unit/test_more_player_chat_completions.py`)
+- `player/chat_completions.py:138`: what the web library calls an HTTPException is not caught: a line that breaks in the middle of an answer ends the program with a traceback, in the middle of the match (`test_a_line_that_breaks_in_the_middle_of_an_answer_can_come_back` in `tests/unit/test_more_player_chat_completions.py`)
+- `player/chat_completions.py:138`: the same before the match: a typing error in the port, or a port where something else listens, ends in a traceback instead of a sentence (`test_an_address_where_no_such_server_is` in `tests/unit/test_more_player_chat_completions.py`)
+- `player/chat_completions.py:129-130`: the time is that between two signs of life. Some services send an empty line now and then while the model thinks, and then an answer may take as long as it likes, whatever --turn-timeout says (`test_empty_lines_do_not_buy_an_answer_more_time` in `tests/unit/test_more_player_chat_completions.py`)
+- `player/chat_completions.py:315-317`: every refusal that does not speak of the form of the request counts as `does not take pictures`, also an empty account (402): the log says something wrong, and the model gets no more pictures when there is money again (`test_an_empty_account_does_not_make_a_model_blind` in `tests/unit/test_more_player_chat_completions.py`)
+- `player/chat_completions.py:229-232`: with a picture the text is never empty, so that `The picture:` is never said. Beside the picture that a model has asked for (`look`) it reads `Nothing new.` (`test_a_picture_that_was_asked_for_is_something_new` in `tests/unit/test_more_player_chat_completions.py`)
+- `player/chat_completions.py:365-368`: without tags around each of them only the first of several calls is read. The others are neither carried out nor kept as text, and the model hears nothing of it (`test_all_calls_that_arrive_as_text_are_carried_out` in `tests/unit/test_more_player_chat_completions.py`)
+- `player/chat_completions.py:377`: `rstrip` takes a set of letters, not a word: before a call that was written as text the last word loses every j, s, o and n at its end, in the log and in the conversation (`test_words_before_a_call_keep_their_last_letters` in `tests/unit/test_more_player_chat_completions.py`)
+
 ## arena
 
 `arena.py`: 35 changes, 21 noticed, 14 survived, 14 of these are noticed now.
@@ -636,6 +683,7 @@ Defects found in arena, each held by a strict expected failure:
 - `arena.py:545`: everything behind the last dot of the file's name is left out of the folder's, so that fierce0.5 and fierce0.7 share one: the second run writes its plan over that of the first, and whoever goes on with the first plays the matches of the second (`test_every_results_file_has_a_plan_of_its_own` in `tests/unit/test_more_arena.py`)
 - `arena.py:1223-1226`: the name has only seconds in it: two arenas that a script starts at once write into one file and into the same logs, and the plan of one over that of the other (`test_arenas_that_begin_in_the_same_second_have_files_of_their_own` in `tests/unit/test_more_arena.py`)
 - `arena.py:1227-1229`: the time limit is worked out for the speed on the command line, which is 20 if nobody names one, and the speed of the file comes later. A match at speed 5 is ended after 1,080 of the 1,160 seconds that it takes, and counts (`test_matches_like_those_of_a_slower_file_get_the_time_that_they_need` in `tests/unit/test_more_arena.py`)
+- `arena.py:1248`: matches of one player on the same deal from the same territory are taken for one. There are 256 deals, so that 300 matches come back as 295 (`test_a_deal_that_was_played_twice_is_played_twice_again` in `tests/unit/test_more_arena.py`)
 - `arena.py:1229-1233`: `--like FILE --matches 0` ends in a traceback, because there is no longest of no matches (`test_asking_for_no_matches_breaks_nothing` in `tests/unit/test_more_arena.py`)
 - `arena.py:587-593`: waiting for the first of no matches takes no time, so that an arena that somebody has told to pause keeps a processor busy with asking whether it may go on (`test_an_arena_that_was_told_to_pause_leaves_the_computer_alone` in `tests/unit/test_more_arena.py`)
 - `arena.py:119-132`: one standing order is made into a whole set of the usual ones, and fierceness counts for nothing any more. `defcon autopilot --fierceness 0 --order spare=t1` waits to be attacked, and the same words in the arena strike at once (`test_a_calm_player_stays_calm_with_an_order_more` in `tests/unit/test_more_arena.py`)
