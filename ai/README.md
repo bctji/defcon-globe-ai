@@ -1,13 +1,14 @@
 # defcon-ai: play DEFCON from a shell, from any MCP client, or let a language model play it
 
-Three commands around the game. All of them take an ordinary seat in an ordinary match: the other players see one more
+Four commands around the game. All of them take an ordinary seat in an ordinary match: the other players see one more
 player, who sees only what a human in that seat would see and can do only what a human could do.
 
 | command | what it is for |
 |---|---|
 | `defcon` | You play from a shell, or a script does. Every command takes `--json`. |
 | `defcon-mcp` | An MCP server. Claude Desktop, Claude Code or any other MCP client plays, or helps you play. |
-| `defcon-player` | A language model plays on its own, with your own key or on your own computer. |
+| `defcon-player` | A language model plays on its own, with your own key or on your own computer. You can talk with it in the chat of the game while it tries to beat you. |
+| `defcon-table` | Several language models and people at one table, each model with its own key: [docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md). |
 
 They talk to a **game client**: the game itself without a window, which can also take pictures for models that see,
 `defcon-headless` (no window, no sound, no graphics card: for servers), or the game with its window open. The contract
@@ -156,9 +157,30 @@ conversation is begun every 60,000 tokens (`--context-limit`), and a model that 
 when the model began to think. Without other humans in the match you can be kind to a slow model:
 `--speed 5 --think-speed 1` plays at speed 5 and drops to real time while the model thinks.
 
-**It is somebody to play against.** `--personality` takes `sporting`, `general`, `diplomat`, `machine`, `gambler`,
-`silent`, or a description in your own words. It talks in the game's chat, in character, and answers when spoken to.
-`--no-chat` keeps it quiet.
+**It knows what it is.** The model is told plainly that it is a large language model with a seat in this game, what it sees and with what it acts, who the
+others are as far as anybody knows, and that the game's old computer players follow a script and it does not. It may bluff about the war, but never claims to
+be a person. `--personality` takes `sporting`, `general`, `diplomat`, `machine`, `gambler`, `silent`, or a description in your own words, and
+`--system-prompt FILE` puts a text of yours before everything else that it is told.
+
+**It has a staff.** The built-in rules work for the model: they build, sail, scout, defend and fight every second, by standing orders that it gives with the tool
+`command`. What it orders by hand they leave alone. Nuclear weapons wait for its word, unless it falls silent while its land is hit. `--no-staff` gives it
+nothing but reflexes, and `--order release=when_attacked` says what the staff goes by at first.
+
+**You can talk with it.** A second line to the model listens to the chat and answers within seconds, while the first one plays: to all, to its allies, or to you
+alone. It bargains, makes and breaks agreements at once, remembers who promised what, and tells the playing side when something was said that matters.
+`--talk-model` takes another model for that, such as a faster one. `--no-voice` has it talk only when it is its turn, and `--no-chat` keeps it quiet. What is
+said in the chat goes to the service of every model that hears it.
+
+## Several of them, and you
+
+```
+defcon-table claude gpt-5@openai qwen3.5:9b@ollama      # opens a match, seats the three, and waits for you
+```
+
+Each has its own key, its own character and its own memory, and all of them can talk with you and with each other. People and models can be mixed as you like, up to six.
+[docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md) has the rest.
+
+## What a match leaves behind
 
 **The record.** Every match leaves a log that tells what the model saw, what it decided and why, and what came of it,
 and a transcript with the same as one JSON object per line (in `~/.local/state/defcon-ai/matches`, on Windows in
@@ -180,8 +202,9 @@ defcon-player --host --ai 2 --provider openai --base-url http://localhost:11434/
 | Ollama | `http://localhost:11434/v1` | none |
 | LM Studio | `http://localhost:1234/v1` | none |
 | vLLM, llama.cpp | `http://localhost:8000/v1`, `http://localhost:8080/v1` | none |
-| OpenRouter | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
-| OpenAI | `https://api.openai.com/v1` (the default) | `OPENAI_API_KEY` |
+| OpenRouter | `openrouter`, or `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
+| OpenAI | `openai`, or `https://api.openai.com/v1` (the default) | `OPENAI_API_KEY` |
+| Google, xAI, Mistral, DeepSeek, Groq | `google`, `xai`, `mistral`, `deepseek`, `groq` | `GEMINI_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `GROQ_API_KEY` |
 | anything else | its address | `--key-env NAME`, or `--ask-key` |
 
 Good to know for small models: `--effort none` keeps those that think first, like Qwen, from thinking for minutes about every
@@ -232,7 +255,8 @@ Its layout is always the same, and the system prompt (the rules, a strategy guid
 match, so that providers can cache what a model has read already.
 
 Sizes, measured in a whole match against two computer players in the real headless client (94 turns, 2 hours 12 minutes
-of game time, a turn about every 80 game seconds). Tokens are estimated at three characters each, because counting them
+of game time, a turn about every 80 game seconds), before the model had a staff and a voice: with them the system prompt has about 1,100 tokens more, the tools as many, and
+every answer in the chat reads 1,300 to 1,800 besides. Tokens are estimated at three characters each, because counting them
 exactly needs a key. A real model reports the exact numbers with every answer, and the log shows them.
 
 | what | characters | tokens, about |
@@ -300,5 +324,5 @@ ANTHROPIC_BASE_URL=http://127.0.0.1:8399 ANTHROPIC_API_KEY=not-a-key defcon-play
 | `eyes.py` | pictures, their cost, and the map of letters |
 | `cli.py`, `launcher.py`, `session.py` | `defcon`, starting the game client, getting into a match |
 | `mcp_server.py` | `defcon-mcp` |
-| `player/` | `defcon-player`: the loop, Claude, OpenAI-style endpoints, budget, keys, character, log and transcript |
+| `player/` | `defcon-player`: the loop, the voice in the chat, Claude, OpenAI-style endpoints, budget, keys, character, log and transcript. `defcon-table`: `player/table.py` |
 | `texts/` | the rules and the strategy guide that models read |

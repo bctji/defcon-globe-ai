@@ -47,7 +47,7 @@ llama-server.exe -m "MODEL.gguf" --mmproj "MMPROJ.gguf" -c 131072 -ngl 99 -fa on
   minutes for an answer (`--turn-timeout`), and a match against computer players stands still meanwhile, so nothing is lost.
 - **One conversation at a time.** Keep `-np 1` for the engine's own server. With several slots at work at once, this build of the engine
   (4185b90a) wrote empty or senseless answers with Qwen 3.5 in our tests on the processor: 14 of 15 answers, against none of the answers with one
-  slot. The player never sends two requests at once. hearth has `"slots": 4` by default. Whether it lets them work at the same time we do not know. If
+  slot. The player never sends two requests at once: the talk in the chat gets its turn whenever the war does not need the model. hearth has `"slots": 4` by default. Whether it lets them work at the same time we do not know. If
   answers look senseless while another program uses hearth too, try `"slots": 1`.
 - **Pictures** need the projector next to the model. Without it llama-server answers pictures with an error 500, and the player goes on with text.
 
@@ -92,8 +92,9 @@ not test LM Studio**: what is written here comes from its documentation as we re
 
 | | `--profile full` | `--profile commander` |
 |---|---|---|
-| what the model does | everything: it places, sails, scouts, aims and fires with ten tools | it gives standing orders: whom to hit first, when to release the missiles, what the silos do, whom to spare, and what to say |
-| who does the rest | reflexes only | the built-in rules, second by second, under the orders in force |
+| what the model does | what it likes with eleven tools: it places, sails, scouts, aims and fires by hand, and gives its staff standing orders for the rest | it gives standing orders: whom to hit first, when to release the missiles, what the silos do, and whom to spare |
+| who does the rest | the built-in rules, by the standing orders. With `--no-staff` only reflexes | the built-in rules, second by second, under the orders in force |
+| who talks in the chat | a small question of its own for every answer, as soon as the model is free | the same |
 | when it is asked | every one to two minutes of the war, and at every event | at the moments that matter: the start, DEFCON 3, two minutes before DEFCON 1, when enemy silos open fire, after the first exchange, after heavy losses, when somebody speaks to it, before the end, and otherwise every 5 to 15 minutes |
 | tokens per question | 7,000 at the start of a match, 10,000 in the war, then what is new | about 1,000, always, and 1,058 more for a picture (Qwen 3.5) |
 | window it needs | 16,384 or more | 4,096 |
@@ -113,6 +114,8 @@ a model that leaves the aiming to the rules has its head free for the war. Try b
 | `--turn-timeout` | 600 seconds. While the match stands still for the model, a late answer is asked for again at once, with three times as long | |
 | `--think-speed` | 0 with `--host`: against computer players the match stands still while the model thinks | `1`: the war goes on in real time meanwhile |
 | `--max-tokens` | no limit | |
+| `--talk-effort` | `none` | anything else lets it think before it answers somebody in the chat, which takes minutes on most computers |
+| `--no-voice` | | the commander writes a line for the chat with his orders, when he is asked, instead of answering at once |
 | `--personality` | `sporting` | `general`, `diplomat`, `machine`, `gambler`, `silent`, or your own words. This is what you notice most in the chat |
 | `--wait-for N` | 1 without `--ai`, otherwise 0 | how many friends must have joined before the match begins |
 

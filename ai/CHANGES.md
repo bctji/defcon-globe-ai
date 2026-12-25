@@ -42,7 +42,31 @@ Lines marked **engine** are in [ENGINE_NOTES.md](ENGINE_NOTES.md): things that o
   11,618 real switches recognised, none of 7,051 reloads mistaken), and named lost units without place or attacker.
 - **A launch counted as an attack for 400 s; missiles fly up to 1,414 s** (`autopilot.py`, `Reflexes.under_attack`).
 
+- **Whoever broke a truce with us was never answered** (`autopilot.py`, `player/brief.py`). Under `release=when_attacked` the rules looked only for launches of
+  an enemy who is not in a ceasefire with us. One who had a ceasefire could empty his silos at our cities, and ours stayed shut. A hit on our land counts as an
+  attack now, whoever it was, our side of that ceasefire is ended (unless the orders spare him by name), and the brief of a commander says who has killed how many although there is
+  a ceasefire. `tests/unit/test_doctrine.py`, `tests/unit/test_small_commander.py`.
+- **A commander could never take back an order for his bombers** (`player/commander.py`, `player/brief.py`). It was offered at DEFCON 3 only, where it is wise to hunt ships, and about 40 bombers
+  with a nuclear missile each hunted ships for the rest of the match. Every question from DEFCON 2 on carries the order now, as long as it is another one than to strike.
+- **A wreck that fell on a city started the dead hand** (`board.py`, `doctrine.py`, `autopilot.py`, `player/brief.py`). The game sends `city_hit` for other things too that come down on a city. On a
+  tape one fell on Lisbon at DEFCON 3 and killed 6% of its people, and the dead hand struck at DEFCON 2. Of 650 recorded hits three killed 6 to 11%, all others a quarter
+  or more: `board.nuclear_hit` tells them apart. `tests/recorded/test_events.py`.
+
 ## New
+
+- **A language model is somebody at the table: it knows what it is, talks with everybody while it plays, and commands the built-in rules** (`player/persona.py`, `player/voice.py`,
+  `player/brain.py`, `player/commander.py`, `player/main.py`, `player/claude.py`, `player/services.py`). The prompt called the model a player and left the rest to its imagination. Now it says
+  plainly that it is a large language model with a seat in this game, what it sees and with what it acts, who the others are as far as anybody knows, and that the game's own computer players follow a script
+  and it does not. It may bluff about the war and never claims to be a person. **The voice**: a second line to the model listens to the chat and answers within seconds, in private to whoever speaks in
+  private; before, a line in the chat waited for the model's next turn, a minute or more. It knows the war, the plan, the talk so far and its own notes on who promised what, makes and breaks
+  agreements at once, speaks up at the turns of the war, in the lobby and at the end, and wakes the playing side when something was said that matters. Two programs do not thank each other for ever, and
+  the talk gets two fifths of the budget at most. **The staff**: with all tools the model gave every order by hand and nothing but reflexes worked while it thought. Now the rules play every second by the
+  standing orders that it gives with the tool `command`, and leave alone what it orders by hand; nuclear weapons wait for its word, unless it falls silent under fire or never comes back.
+  Options: `--system-prompt`, `--knows`, `--no-staff`, `--no-voice`, `--talk-model`, `--talk-effort`, `--key-stdin`, `--order` for the full player too, short names for services with `--base-url`, and
+  `--profile commander` for Claude. `tests/unit/test_voice.py`, `tests/unit/test_talking_player.py`, `tests/unit/test_player_persona.py`, `tests/unit/test_harden_claude.py`. Not tried: a real key,
+  and the real game.
+- **`defcon-table`** (`player/table.py`, `defcon-table.bat`, one line in `pyproject.toml`): several language models and people in one match, each model with a key, a character and a memory of its
+  own: `defcon-table claude gpt-5@openai qwen3.5:9b@ollama`, or a file that says more. `docs/AT_ONE_TABLE.md`, `tests/unit/test_table.py`.
 
 - **Standing orders: somebody who thinks commands, and the rules fight** (`doctrine.py`, `autopilot.py`, `cockpit.py`,
   `logbook.py`, `arsenal.py`, `arena.py`, `cli.py`). Until now a model either gave every single order (381 and 417
