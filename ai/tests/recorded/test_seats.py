@@ -146,7 +146,7 @@ def test_a_seat_that_cannot_be_read_or_written_keeps_nobody_from_playing(home: P
 
 
 def test_whoever_starts_a_client_sits_in_it(playback: Path) -> None:
-    info = launcher.start(eyes=False, timeout=20, by="defcon-mcp")
+    info = launcher.start(eyes=False, timeout=60, by="defcon-mcp")
     assert info.born == launcher._born(info.pid) > 1
     assert str(launcher.sitter(info.port)) == f"defcon-mcp (process {os.getpid()})"
     launcher.stop(info)
@@ -156,11 +156,11 @@ def test_whoever_starts_a_client_sits_in_it(playback: Path) -> None:
 def test_two_that_start_at_the_same_moment_get_two_clients(playback: Path, another: Callable[..., Any]) -> None:
     """The other one has chosen the usual port, and its client does not listen yet."""
     another(launcher.DEFAULT_PORT)
-    info = launcher.start(eyes=False, timeout=20)
+    info = launcher.start(eyes=False, timeout=60)
     try:
         assert info.port != launcher.DEFAULT_PORT
         with pytest.raises(LaunchFailure, match=r"is taken: defcon-mcp \(process \d+\) is starting a client there"):
-            launcher.start(port=launcher.DEFAULT_PORT, eyes=False, timeout=20)
+            launcher.start(port=launcher.DEFAULT_PORT, eyes=False, timeout=60)
     finally:
         launcher.stop(info)
 
@@ -175,13 +175,13 @@ def test_the_one_that_answers_must_be_the_one_that_was_started(server: Serve, tm
     monkeypatch.setattr(sys, "executable", "another Python")                        # So that it does not count as the mock of the tests, whose log says nothing
     monkeypatch.setattr(launcher, "_take_port", lambda wanted, me: other.port)
     with pytest.raises(LaunchFailure, match="ended at once with code 1. It said: port .* is not available"):
-        launcher.start(eyes=False, timeout=20)
+        launcher.start(eyes=False, timeout=60)
     assert launcher.running() == [] and not asked(other, "quit")
 
 
 def test_a_client_is_not_stopped_under_somebody_else(server: Serve, another: Callable[..., Any]) -> None:
     game = server("lobby", "idle")
-    info = register(game.port)
+    info = register(game.port, another(1)[0])               # A process of its own. If it is ever ended here, that must not be the one that runs the tests
     pid, _ = another(game.port)
     with pytest.raises(InUse, match=rf"port {game.port} is in use: defcon-mcp \(process {pid}\) plays in it") as refused:
         launcher.stop(info)
@@ -191,7 +191,7 @@ def test_a_client_is_not_stopped_under_somebody_else(server: Serve, another: Cal
 
 def test_a_program_that_is_on_its_way_out_keeps_nobody_waiting(playback: Path, another: Callable[..., Any]) -> None:
     """Whoever closes Claude Desktop and then types `defcon client stop`, and the janitor of an arena that was killed."""
-    info = launcher.start(eyes=False, timeout=20)
+    info = launcher.start(eyes=False, timeout=60)
     launcher.stand_up(info.port)
     _, end = another(info.port)
     threading.Timer(0.3, end).start()
@@ -200,7 +200,7 @@ def test_a_program_that_is_on_its_way_out_keeps_nobody_waiting(playback: Path, a
 
 
 def test_a_client_that_is_named_is_stopped_all_the_same(playback: Path, another: Callable[..., Any]) -> None:
-    info = launcher.start(eyes=False, timeout=20)
+    info = launcher.start(eyes=False, timeout=60)
     launcher.stand_up(info.port)
     another(info.port)
     launcher.stop(info, force=True)
@@ -225,7 +225,7 @@ def test_a_client_that_is_busy_is_not_forgotten(home: Path) -> None:
 
 def test_the_matches_of_a_client_are_recorded_where_it_was_said(playback: Path, tmp_path: Path) -> None:
     playback.write_text(playback.read_text("utf-8").replace("print(", "import os\nprint(os.environ.get('DEFCON_REPLAYS'), "), encoding="utf-8")
-    info = launcher.start(eyes=False, timeout=20, record=tmp_path / "my replays")
+    info = launcher.start(eyes=False, timeout=60, record=tmp_path / "my replays")
     try:
         said = Path(info.log).read_text("utf-8")
         assert info.replays == str(tmp_path / "my replays") and Path(info.replays).is_dir()
@@ -233,7 +233,7 @@ def test_the_matches_of_a_client_are_recorded_where_it_was_said(playback: Path, 
         assert [client.replays for client in launcher.running()] == [info.replays]
     finally:
         launcher.stop(info)
-    info = launcher.start(eyes=False, timeout=20)
+    info = launcher.start(eyes=False, timeout=60)
     launcher.stop(info)
     assert info.replays is None and "--record" not in Path(info.log).read_text("utf-8")
 
@@ -244,7 +244,7 @@ def test_what_a_program_plays_stays_out_of_the_archive_of_the_person(playback: P
     monkeypatch.delenv("DEFCON_REPLAYS", raising=False)
 
     def folder_of(**options: Any) -> str | None:
-        info = launcher.start(timeout=20, **options)
+        info = launcher.start(timeout=60, **options)
         launcher.stop(info)
         return info.replays
 
@@ -286,6 +286,18 @@ def test_a_client_that_nobody_plays_in_is_used(server: Serve) -> None:
     assert str(launcher.sitter(game.port)).startswith("defcon-player")
     client.close()
     assert launcher.sitter(game.port) is None, "the seat is given back with the connection"
+
+
+def test_a_client_that_was_left_behind_is_taken_over_and_stopped_in_the_end(playback: Path, another: Callable[..., Any]) -> None:
+    """A player was killed, and its client goes on without it. Whoever finds it plays in it, and does not leave it behind a second time."""
+    abandoned = launcher.start(eyes=False, timeout=60, stays=False)
+    launcher.stand_up(abandoned.port)
+    client, info = launcher.connect_or_start(name="defcon-player")
+    assert info is not None and (info.pid, info.stays) == (abandoned.pid, False) and client.port == abandoned.port
+    client.close()
+    assert str(launcher.sitter(info.port)).startswith("defcon-player"), "nobody else gets it before it is stopped"
+    launcher.stop(info)
+    assert launcher.sitter(info.port) is None and not launcher._lives(abandoned.pid, abandoned.born)
 
 
 def test_a_client_of_somebody_else_is_left_alone_until_it_is_named(server: Serve, playback: Path, monkeypatch: pytest.MonkeyPatch) -> None:

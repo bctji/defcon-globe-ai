@@ -11,6 +11,9 @@ import pytest
 from defcon_ai import geo
 from defcon_ai.autopilot import SILO_POLICIES, Autopilot, Reflexes
 from defcon_ai.models import AIRCRAFT
+from defcon_testkit.tape import tape
+from defcon_ai.worldmap import is_land
+from defcon_testkit.world import NotRecorded
 
 Seat = Callable[..., SimpleNamespace]
 
@@ -103,7 +106,8 @@ def test_aircraft_go_home_while_they_still_can(seat: Seat) -> None:
 
 
 def test_nobody_is_sent_home_twice(seat: Seat) -> None:
-    here = seat("match", "defcon3_fighting", obliging=True)
+    flying = (here for name in ("match", "russia") for moment in tape(name).moments if moment.startswith("defcon3") if (here := seat(name, moment, obliging=True)).board.units("fighter"))
+    here = next(flying)
     for plane in here.board.units("fighter"):
         plane.fuel = geo.distance(plane.lon, plane.lat, (pad := here.tools.landing_pads(plane)[0]).lon, pad.lat) + 0.1
     reflexes = Reflexes(here.tools)
@@ -127,6 +131,16 @@ def test_fleets_sail_to_seas_that_they_can_reach(seat: Seat) -> None:
     here = seat("seas", "waiting", obliging=True)
     waiting = {fleet.id for fleet in here.board.state.fleets if not fleet.moving}
     assert len(waiting) == 7
+    on_the_tape = here.client.can_move_fleet
+
+    def can_move_fleet(id: int, lon: float, lat: float) -> dict[str, Any]:
+        """Submarines may go anywhere at sea, and the tape was only asked about places with a name."""
+        try:
+            return dict(on_the_tape(id, lon, lat))
+        except NotRecorded:
+            return {"ok": not is_land(lon, lat), "eta": 600.0}
+
+    here.client.can_move_fleet = can_move_fleet
     pilot = Autopilot(here.tools, seed=1)
     for _ in range(len(waiting)):
         here.board.status.speed = 20                    # The tape stands still, and then nobody can give orders
@@ -137,7 +151,7 @@ def test_fleets_sail_to_seas_that_they_can_reach(seat: Seat) -> None:
     assert {params["fleet"] for params in orders} <= waiting and len({params["fleet"] for params in orders}) == len(orders), "each fleet once, and none that sails already"
     assert len({(params["lon"], params["lat"]) for params in orders}) == len(orders), "every fleet gets a sea of its own"
     for params in orders:
-        assert here.world.result("can_move_fleet", **params)["ok"]
+        assert can_move_fleet(params["fleet"], params["lon"], params["lat"])["ok"]
 
 
 # What it fires, and at whom, is a matter of its orders: test_orders_in_force.py

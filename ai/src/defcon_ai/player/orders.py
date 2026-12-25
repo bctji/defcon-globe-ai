@@ -20,6 +20,7 @@ WHY_LIMIT = 260
 SAY_LIMIT = 200
 NOTE_LIMIT = 320
 NOTHING = ("", "none", "nothing", "no", "null", "-", "...", "n/a", "silence")
+UNSAID = tuple(word for word in NOTHING if word != "no")        # The same where a sentence is asked for. There "No." is an answer
 
 
 @dataclass(frozen=True)
@@ -94,8 +95,8 @@ def read(text: str, question: Question) -> tuple[dict[str, Any], list[str]]:
         value, remark = _value(part, given.get(part.name))
         if remark:
             remarks.append(remark)
-            if part.optional and part.choices and not part.many:
-                continue                    # Better no change than one that nobody asked for
+            if part.optional and part.choices and (not part.many or not value):
+                continue                    # Better no change than one that nobody asked for. A list of names that nobody knows is no empty list
         decision[part.name] = value
     return decision, remarks
 
@@ -118,14 +119,14 @@ def _value(part: Field, value: Any) -> tuple[Any, str]:
             return part.usual if part.usual is not None else part.low, f"{part.name} must be a number"
         return max(part.low, min(part.high or part.low, int(number[0]))), ""
     words = " ".join(str(value).split())
-    return ("" if words.lower().strip(".!\"' ") in NOTHING else words), ""
+    return ("" if words.lower().strip(".!\"' ") in UNSAID else words), ""
 
 
 def _choice(text: str, choices: Sequence[str]) -> str | None:
-    """The choice that was meant: "C25", "c25 Moscow" and "Moscow (c25)" are all c25."""
+    """The choice that was meant: "C25", "c25 Moscow" and "Moscow (c25)" are all c25, and "at once" is at_once."""
     wanted = text.strip().strip("\"'").lower()
     for choice in choices:
-        if wanted == choice.lower():
+        if choice.lower() in (wanted, re.sub(r"[\s-]+", "_", wanted)):
             return choice
     words = re.findall(r"[a-z]+\d+|[a-z_]+", wanted)
     found = [choice for choice in choices if choice.lower() in words]

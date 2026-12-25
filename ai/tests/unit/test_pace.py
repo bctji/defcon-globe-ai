@@ -11,7 +11,6 @@ from defcon_ai import pace
 from defcon_ai.errors import ApiError, ConnectionLost
 from defcon_ai.models import Seat, Status
 from defcon_ai.pace import FAST, PATIENCE, PAUSED, SLOW, Pace
-from defcon_testkit import defect
 
 
 class Game:
@@ -70,6 +69,7 @@ def test_thinking_twice_asks_once() -> None:
 
 def test_nothing_is_asked_for_when_nothing_stands_still() -> None:
     game = Game()
+    game.speed = FAST
     turn = paced(game)
     turn.act()
     turn.go()
@@ -123,7 +123,6 @@ def test_patience_has_an_end(slept: list[float]) -> None:
     assert PATIENCE <= sum(slept) < PATIENCE + 0.2
 
 
-@defect("pace.py:51-62", "when patience runs out, `think` answers True although the match runs on, and whoever has read `True if the match stands still` thinks at leisure")
 def test_a_match_that_never_stops_does_not_stand_still() -> None:
     game = Game(slowness=10**9)
     turn = paced(game)

@@ -5,14 +5,14 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from dataclasses import fields
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
 from defcon_ai import geo
-from defcon_ai.autopilot import Autopilot, Reflexes
 from defcon_ai.arsenal import WARHEADS
-from defcon_ai.board import Board, Track
+from defcon_ai.autopilot import Autopilot, Reflexes
+from defcon_ai.board import Board, Struck, Track
 from defcon_ai.models import Candidate, City, Estimate, Fleet, Impact, Missile, Record, ThreatenedPlace, Threats, Unit, Waypoint
 from defcon_ai.toolbox import Toolbox
 from defcon_testkit import DATA
@@ -179,6 +179,54 @@ def test_a_track_is_only_as_sure_as_the_game() -> None:
     scene.board = Board(scene)                      # type: ignore[arg-type]
     for _ in scene.looks():
         assert all(track.impact is None for track in scene.board.incoming())
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Hits that no event tells
+
+
+def test_whose_missile_hit_a_building_that_still_stands() -> None:
+    scene, seen = Scene("struck"), []
+    for _ in scene.looks():
+        seen.append(list(scene.board.struck))
+    airbase, silo = Struck(5230, 28, by=1), Struck(5350, 6, by=1)
+    assert seen == [[], [airbase], [airbase], [airbase, silo]]
+    assert {scene.truth[id]["target"] for id in (1130, 1133)} == {28, 6}
+    assert not [event for event in scene.board.events if event.event == "lost"]
+
+
+def struck(change: Callable[[dict[str, Any], Board], object]) -> list[Struck]:
+    """What the board makes of the second look at the airbase, if something else had happened between the two."""
+    scene = Scene("struck")
+    scene.frame = scene.frames[0]
+    scene.board.refresh()
+    scene.frame = scene.frames[1]
+    change(scene.frame, scene.board)
+    scene.board.refresh()
+    return scene.board.struck
+
+
+def test_nobody_is_blamed_for_a_hit_without_proof() -> None:
+    def two_at_once(frame: dict[str, Any], board: Board) -> None:
+        airbase, other = board.unit(28), board.tracks[1132]
+        assert airbase
+        other.impact, other.impact_at, other.visible = (airbase.lon, airbase.lat), 5228.0, True
+        frame["nukes"] = [missile for missile in frame["nukes"] if missile["id"] != 1132]
+
+    assert struck(two_at_once) == [Struck(5230, 28, None)], "two teams, and only one hit is certain"
+    assert struck(lambda frame, board: board.tracks.pop(1130)) == [Struck(5230, 28, None, nuclear=None)], "our radar had not seen it"
+    assert struck(lambda frame, board: setattr(board.tracks[1130], "impact_at", 5260.0)) == [Struck(5230, 28, None, nuclear=None)], "that one was shot down on its way"
+    assert struck(lambda frame, board: next(unit for unit in frame["units"] if unit["id"] == 28).update(life=18)) == [], "it was shot down just before it hit"
+
+
+def test_the_next_match_begins_unharmed() -> None:
+    """The game gives the numbers of our buildings to others then, and those have less life from the start."""
+    scene = Scene("struck")
+    scene.look_at()
+    scene.data["events"].append({"event": "phase", "seq": 99999, "time": 0.0, "data": {"phase": "idle"}})
+    next(unit for unit in scene.frame["units"] if unit["id"] == 27)["life"] = 1
+    scene.board.refresh()
+    assert scene.board.struck == []
 
 
 # ---------------------------------------------------------------------------------------------------------------------

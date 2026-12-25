@@ -146,13 +146,13 @@ def test_more_that_leaves_no_doubt(tool: str, arguments: Any, meaning: dict[str,
     ("strike", {"targets": ["c1"], "missiles_each": 12}, "missiles_each was 12, the most is 10: I used 10."),
     ("wait", {"seconds": 5}, "seconds was 5, the least is 10: I used 10."),
     ("place", {"what": "silo", "count": "all"}, 'count was "all": I used 40, which is the most.'),
-    ("place", {"what": "radar", "reason": "to see more"}, "There is no parameter reason, so I left it out. Parameters: what, count, near, ships."),
-    ("situation", {"x": 1, "y": 2}, "There is no parameter x, y, so I left them out. Parameters: full."),
-    ("strike", {"targets": ["c1"], "missiles_each": 99, "why": "revenge"}, "There is no parameter why, so I left it out. Parameters: targets, missiles_each, weapons, units, all_out. "
-                                                                          "missiles_each was 99, the most is 10: I used 10."),
+    ("place", {"what": "radar", "reason": "to see more"}, "There is no parameter reason, so I left it out. Parameters: {parameters}."),
+    ("situation", {"x": 1, "y": 2}, "There is no parameter x, y, so I left them out. Parameters: {parameters}."),
+    ("strike", {"targets": ["c1"], "missiles_each": 99, "why": "revenge"}, "There is no parameter why, so I left it out. Parameters: {parameters}. missiles_each was 99, the most is 10: "
+                                                                          "I used 10."),
 ])
 def test_what_is_not_done_as_it_was_written_is_told_first(tool: str, arguments: dict[str, Any], told: str) -> None:
-    assert heard(tool, arguments)[1] == told
+    assert heard(tool, arguments)[1] == told.format(parameters=", ".join(SCHEMAS[tool]["properties"]))
 
 
 def test_it_is_told_as_well_when_the_tool_fails() -> None:
@@ -163,18 +163,19 @@ def test_it_is_told_as_well_when_the_tool_fails() -> None:
     tool = Tool("place", "", SCHEMAS["place"], refuse)
     with pytest.raises(ApiError) as failed:
         tool.call({"what": "silo", "size": "big"})
-    assert failed.value.message == str(failed.value) == "There is no parameter size, so I left it out. Parameters: what, count, near, ships. The spot is taken."
+    parameters = ", ".join(SCHEMAS["place"]["properties"])
+    assert failed.value.message == str(failed.value) == f"There is no parameter size, so I left it out. Parameters: {parameters}. The spot is taken."
     assert failed.value.code == "invalid_position"
     with pytest.raises(ToolFailure) as failed_too:
         tool.call({"type": "silo"})
-    assert failed_too.value.message == "There is no parameter type, so I left it out. Parameters: what, count, near, ships. what is missing. It is one of: silo, radar, airbase, fleet."
+    assert failed_too.value.message == f"There is no parameter type, so I left it out. Parameters: {parameters}. what is missing. It is one of: silo, radar, airbase, fleet."
 
 
 def test_who_cannot_tell_must_refuse() -> None:
     """Without a list for the changes nobody would hear of them, so there are none."""
     schema = SCHEMAS["strike"]
     for arguments, text in (({"targets": ["c1"], "missiles_each": 12}, "missiles_each must be from 1 to 10."), ({"targets": ["c1"], "missiles_each": "all"}, 'missiles_each must be a whole number, not "all".'),
-                            ({"targets": ["c1"], "why": "x"}, "There is no parameter why. Parameters: targets, missiles_each, weapons, units, all_out.")):
+                            ({"targets": ["c1"], "why": "x"}, f"There is no parameter why. Parameters: {', '.join(schema['properties'])}.")):
         with pytest.raises(ToolFailure) as refused:
             check(arguments, schema)
         assert refused.value.message == text

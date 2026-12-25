@@ -71,11 +71,15 @@ class _StayHere(urllib.request.HTTPRedirectHandler):
     """Follows a redirect only within the address that the user gave. Python sends the key along to wherever a server points, and a key for one
     service must never get to another."""
 
+    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302          # Python 3.10 does not know this code yet, and would take it for an error
+
     def redirect_request(self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> urllib.request.Request | None:
         if _origin(newurl) != _origin(req.full_url):
             scheme, host, port = _origin(newurl)
             raise ModelFailure(f"{_origin(req.full_url)[1]} sends us on to {scheme}://{host}:{port}. We do not follow, because the key is not meant for that address. "
                                "If it is the right one, give it with --base-url.", "gone")
+        if code == 308 and req.get_method() == "GET":
+            code = 307                          # The same for a GET, and known to Python 3.10
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -285,7 +289,8 @@ class ChatCompletions:
         answer = answer if isinstance(answer, dict) else {}
         choice = (answer.get("choices") or [{}])[0]
         said = choice.get("message") or {}
-        text = str(said["content"]) if isinstance(said.get("content"), str) else ""
+        content = said.get("content")
+        text = content if isinstance(content, str) else ""
         thoughts = said.get("reasoning_content") or said.get("reasoning") or ""
         thoughts = thoughts if isinstance(thoughts, str) else ""
         if "</think>" in text:                          # The server did not know that these are thoughts

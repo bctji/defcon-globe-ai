@@ -20,7 +20,7 @@ The tests of `unit` and `recorded` never connect to the usual port 5030, even if
 
 ## Tapes
 
-A tape is everything that a program and a game client said to each other, word by word. `recorded/data` has ten, 0.6 MB together:
+A tape is everything that a program and a game client said to each other, word by word. `recorded/data` has twelve, 0.8 MB together:
 
 | tape | what is on it | to record |
 |---|---|---|
@@ -32,6 +32,8 @@ A tape is everything that a program and a game client said to each other, word b
 | `seats` | three programs: alliances, votes, whispers, a player who leaves | 1 min |
 | `spectator`, `worlds`, `pictures` | somebody who only watches; six teams, three territories each, no opponent; two small pictures | seconds |
 | `seas` | where fleets of one to six ships can go | 30 s |
+| `wreck` | a false alarm: before DEFCON 1 an aircraft that our own silos have shot down falls on a city of ours | 1 min |
+| `perimeter` | the events of the match in which such a wreck set off a dead hand, and with it the war that everybody had held back. No boards | never again |
 
 At a turning point ("moment") the match stood still and was asked everything that our code could want to know. `python -m
 defcon_testkit.tape match` tells what is on a tape. It and the other commands below are run in the folder `tests`.
@@ -57,6 +59,10 @@ def test_a_connection_that_breaks(server, connect):         # a real GameClient 
 The stand-ins make nothing up. A question that the tape has no answer to fails the test with `NotRecorded`, which says what the tape
 has instead. `world.py` and `server.py` in the kit begin with what they can do.
 
+No two matches are the same, and one day somebody records these anew. So a test takes times, names and who shot at whom from the tape
+(`tape("match").blows(0)` is every nuclear hit on our land), and says what it needs if a match may not have it:
+`here.world.suppose("sub", nukes=0)` empties the magazines. Where fleets can go stands only on the tape `seas`.
+
 ## When a test fails
 
 | it says | what to do |
@@ -65,7 +71,8 @@ has instead. `world.py` and `server.py` in the kit begin with what they can do.
 | the program orders ... but on the tape it was ... | A tool or a command gives other orders now. If that is meant to be, record the session again: `python -m defcon_testkit.record tools commands` |
 | the tape has no answer to ... | The code asks the game for something new. Add the question to `census` in `record.py`, and record again |
 | The game was not asked about ... | A sea in `places.py` has moved: `python -m defcon_testkit.record seas` |
-| XPASS(strict) | A known mistake is mended. Take the `@defect(...)` off the test, and it is an ordinary test |
+| XPASS(strict) | A known mistake is mended: see "When a test with a mark passes" |
+| This test is marked with a known mistake, and fails for another reason | The test broke before its claim. Mend what leads there, not the mark |
 | something in `test_physics.py` or `test_rules.py` after a new recording | The game itself has changed: a speed, a range, a price. The test names the constant or the sentence that has to follow |
 
 ## Known mistakes
@@ -73,18 +80,53 @@ has instead. `world.py` and `server.py` in the kit begin with what they can do.
 A test for a mistake that is still there says how it should be, and carries `@defect("file.py:lines", "what is wrong")`. It is
 expected to fail, and complains when it does not any more. `python -m pytest tests/unit tests/recorded -rx` lists them all.
 
-## New recordings
+Such a test has to fail at its last statement, which is its claim, and one that fails before that counts as failed: it would show
+nothing, and nobody would notice (`honest.py`). So what the claim takes for granted is checked in statements before it. If the mistake
+shows at another line, the mark names a piece of that line: `@defect(..., raises=ValueError, at="journal.write(")`.
+
+## When a test with a mark passes
+
+You have mended something, and a test fails that you never touched, with `[XPASS(strict)]`. That is good news: the test is about the
+mistake that you have mended, it was expected to fail, and now it passes. The last lines of the run list all of them:
 
 ```
-python -m defcon_testkit.record --list
-python -m defcon_testkit.record match russia                # needs a game client, found as `defcon client start` finds it
-DEFCON_TEST_UPDATE=1 python -m pytest ../tests/recorded     # the golden files follow the new match
+=== mended: 1 ===
+These tests are marked with a known mistake and pass now. Take the whole @defect(...) off: ...
+  tests/recorded/test_names.py::test_a_territory_is_a_place
+      places.py:119-161: five of the six territories are no places, ...
 ```
 
-After a new version of the engine, record all of them (20 minutes, and ten more if a match does not come to an end and has to be
-played again): what fails then is what has changed. No two matches are the same,
-because the computer players are not, so expect a large difference in the golden files, and read the ones for `tools` and
-`commands` first. `python -m defcon_testkit.golden` lists golden files that no test asks for any more.
+1. Read the test. Is what it says of the code really so now, or does it pass by accident? If it is so, delete the decorator `@defect(...)`, all lines of it, and nothing else. The test stays and guards
+   what you have mended. Take the import of `defect` away if nobody else in the file uses it.
+2. `partly mended` lists tests with several cases of which only some pass. The mark stays until all of them do. "still failing" says which are left.
+3. `marks that say something else` lists tests that fail before their claim or with another exception than the mark names. Your change has altered something on the way there. That is for you to mend: in the
+   code if it was not meant to change, in the test if it was. Never make a test pass by loosening the mark.
+4. Run the file once more. It has to end without `failed`.
+
+To see the mistakes that are left, with file, lines and what is wrong: `python -m pytest unit recorded -rx`. To see how one of them fails: `python -m pytest --runxfail unit/test_geo.py`.
+
+## All tapes anew, after a new version of the engine
+
+In this folder, with the game client where `defcon client start` finds it:
+
+```
+python -m defcon_testkit.record all                         # about 25 minutes. A match that takes another course is played again by itself
+DEFCON_TEST_UPDATE=1 python -m pytest recorded              # the golden texts follow the new matches. What fails here has to be read: see below
+python -m pytest unit recorded                              # and now everything has to pass
+```
+
+If the engine plays as before, nothing fails: the tests take times, names and places from the tapes. A few are skipped and say why, because
+the new match did not have what they are about. The golden texts all change, since no two matches are alike; read `git diff` of
+`golden/tools.txt` and `golden/commands.txt`, that is what a language model reads. What may fail, and what it means:
+
+- `test_physics.py`, `test_rules.py`, `test_threats_*.py`: the game itself has changed, a speed, a range, a price. The test names the constant or the sentence of the rules that has to follow.
+- `NotRecorded`: the game was not asked something that the code wants to know. That is for `census` in `record.py`.
+- `match ... never came to ...`, from the recorder: four matches in a row lacked a moment that the tests need. The old tape is still there. Try again.
+
+`python -m defcon_testkit.record --list` tells what there is, and `python -m defcon_testkit.record match russia` makes only those two. `python -m defcon_testkit.golden` lists golden
+files that no test asks for any more. `perimeter` cannot be made again: it is a piece of history.
+
+## Other recordings
 
 Any program can be recorded, also a language model that plays:
 

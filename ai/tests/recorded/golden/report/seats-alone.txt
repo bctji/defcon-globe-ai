@@ -5,15 +5,16 @@ t2 is "Third", the computer, holds Southern Asia (Middle East, India, China, Jap
 t3 is "Player 3", the computer, holds Russia: enemy.
 YOUR CITIES, millions of people at the start, position:
 c16 Istanbul 16.1 41N 29E; c15 Paris 11.9 49N 2E; c14 London 9.9 52N 0E; c13 Madrid 7.1 40N 4W; c17 Barcelona 6.0 41N 2E; c12 Rome 4.6 42N 12E; c11 Berlin 3.9 53N 13E; c10 Athens 3.5 38N 24E; c18 Milan 3.4 45N 9E; c8 Lisbon 3.2 39N 9W; c9 Kyiv 3.2 50N 31E; c19 Manchester 2.9 53N 2W; c6 Minsk 2.2 54N 28E; c7 Brussels 2.2 51N 4E; c5 Vienna 2.1 48N 16E; c4 Bucharest 2.0 44N 26E; c20 Hamburg 2.0 54N 10E; c3 Warsaw 1.9 52N 21E; c21 Lyon 1.8 46N 5E; c22 Glasgow 1.8 56N 4W; c2 Stockholm 1.7 59N 18E; c23 Marseille 1.7 43N 5E; c24 Munich 1.6 48N 12E; c1 Belgrade 1.5 45N 20E; c0 Copenhagen 1.4 56N 13E
-CITIES OF t1 (centre 47 degrees from yours: missiles take 369 s, bombers 938 s, ships 1564 s), millions of people at the start, position:
+CITIES OF t1 (centre 47 degrees from yours: missiles take 369 s, bombers 938 s, ships 1564 s, submarines 2346 s), millions of people at the start, position:
 c91 Cairo 15.4 30N 31E; c92 Lagos 10.3 6N 3E; c90 Kinshasa 10.1 4S 15E; c89 Luanda 6.0 9S 13E; c93 Dar Es Salaam 4.6 7S 39E; c88 Khartoum 4.2 16N 33E; c94 Johannesburg 4.2 26S 28E; c87 Abidjan 3.8 5N 4W; c84 Nairobi 3.4 1S 37E; c85 Addis Ababa 3.4 9N 39E; c86 Cape Town 3.4 34S 19E; c95 Kano 2.9 12N 9E; c83 Yaounde 2.8 4N 12E; c96 Casablanca 2.8 34N 8W; c97 Durban 2.4 30S 31E; c81 Kampala 2.3 0N 33E; c82 Antananarivo 2.3 19S 48E; c80 Abuja 2.2 9N 7E; c79 Algiers 2.1 37N 3E; c98 Port Harcourt 2.1 5N 7E; c75 Accra 1.9 6N 0E; c76 Bamako 1.9 13N 8W; c77 Lusaka 1.9 15S 28E; c78 Ouagadougou 1.9 12N 2W; c99 Mbuji-Mayi 1.8 6S 24E
-CITIES OF t2 (centre 67 degrees from yours: missiles take 523 s, bombers 1332 s, ships 2220 s), millions of people at the start, position:
+CITIES OF t2 (centre 67 degrees from yours: missiles take 523 s, bombers 1332 s, ships 2220 s, submarines 3330 s), millions of people at the start, position:
 c57 Tokyo 10.7 36N 140E; c56 Delhi 8.1 29N 77E; c58 Shanghai 7.3 31N 121E; c59 Mumbai 5.7 19N 73E; c54 Dhaka 5.6 24N 90E; c55 Beijing 5.6 40N 116E; c60 Osaka 5.5 35N 136E; c61 Karachi 4.4 25N 67E; c62 Chongqing 4.2 30N 107E; c63 Kolkata 4.2 23N 88E; c64 Lahore 3.4 32N 74E; c65 Bengaluru 3.3 13N 78E; c66 Chennai 3.0 13N 80E; c53 Bangkok 2.9 14N 101E; c52 Seoul 2.8 38N 127E; c67 Hyderabad 2.7 17N 78E; c51 Tehran 2.5 36N 51E; c68 Chengdu 2.5 31N 104E; c69 Nanjing 2.4 32N 119E; c70 Wuhan 2.3 31N 114E; c71 Ho Chi Minh City 2.3 11N 107E; c72 Ahmedabad 2.2 23N 73E; c50 Hong Kong 2.1 22N 114E; c73 Xi'An 2.1 34N 109E; c74 Shenyang 2.0 42N 123E
-CITIES OF t3 (centre 29 degrees from yours: missiles take 226 s, bombers 576 s, ships 960 s), millions of people at the start, position:
+CITIES OF t3 (centre 29 degrees from yours: missiles take 226 s, bombers 576 s, ships 960 s, submarines 1439 s), millions of people at the start, position:
 c25 Moscow 31.6 56N 38E; c26 Saint Petersburg 13.7 60N 30E; c27 Novosibirsk 4.2 55N 83E; c28 Yekaterinburg 3.8 57N 61E; c29 Nizhny Novgorod 3.2 56N 44E; c30 Kazan 3.2 56N 49E; c31 Omsk 3.0 55N 73E; c32 Samara 3.0 53N 50E; c33 Rostov-On-Don 2.9 47N 40E; c34 Ufa 2.9 55N 56E; c35 Krasnoyarsk 2.8 56N 93E; c36 Perm 2.7 58N 56E; c37 Voronezh 2.7 52N 39E; c38 Volgograd 2.6 49N 44E; c39 Krasnodar 2.3 45N 39E; c40 Saratov 2.2 52N 46E; c41 Tyumen 2.0 57N 66E; c42 Irkutsk 1.6 52N 104E; c43 Khabarovsk 1.6 48N 135E; c44 Yaroslavl 1.6 58N 40E; c45 Orenburg 1.4 52N 55E; c46 Novokuznetsk 1.4 54N 87E; c47 Astrakhan 1.4 46N 48E; c48 Kirov 1.3 59N 50E; c49 Stavropol 1.1 45N 42E
 
 SITUATION at 00:15:06 (906 s) DEFCON 3, DEFCON 2 in 294 s | speed paused
 SCORE you 0 (100M of 100M alive) | t1 Ally 0 (100M) | t2 Third 0 (100M) | t3 Player 3 0 (100M)
+FLEETS lying still: f0 f1 f2 f3 f4 f5 f6
 YOUR FORCES
   silos defending: u13 20, u14 20, u15 20, u16 20, u17 20, u18 20 missiles, and 10 doomsday missiles each
   radars: u34 u35 u36 u37 u38 u39 u40
@@ -21,45 +22,44 @@ YOUR FORCES
   u51 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Southern Russia
   u52 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Spain
   u53 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Sweden
-  f0 4 sub at Greenland Sea 73N 10E; subs u81 u82 u83 u84: 40 missiles and 40 MIRVs, passive
+  f0 4 sub at Greenland Sea 73N 10E; 9 degrees from e192, a carrier of t3; subs u81 u82 u83 u84: 40 missiles and 40 MIRVs, passive
   f1 4 sub at Norwegian Sea 66N 2W; subs u85 u86 u87 u88: 40 missiles and 40 MIRVs, passive
   f2 4 sub at Northeast Atlantic 58N 18W; subs u89 u90 u91 u92: 40 missiles and 40 MIRVs, passive
-  f3 3 battleship, 1 carrier at Northeast Atlantic 45N 16W; carriers u148 0 fighters 2 bombers 6 nukes, set to bombers
-  f4 3 battleship, 2 carrier at Mid-Atlantic 35N 29W; carriers u154 0 fighters 2 bombers 6 nukes, set to bombers, u156 0 fighters 2 bombers 6 nukes, set to bombers
-  f5 3 battleship, 3 carrier at Northeast Atlantic 51N 29W; carriers u160 0 fighters 2 bombers 6 nukes, set to bombers, u161 0 fighters 2 bombers 6 nukes, set to bombers, u162 0 fighters 2 bombers 6 nukes, set to bombers
-  f6 2 battleship, 2 carrier at Mid-Atlantic 43N 35W; carriers u166 0 fighters 2 bombers 6 nukes, set to bombers, u168 0 fighters 2 bombers 6 nukes, set to bombers
+  f3 3 battleship, 1 carrier at Northeast Atlantic 45N 16W; 9 degrees from e100, a battleship of t1; carriers u148 0 fighters 2 bombers 6 nukes, set to bombers
+  f4 3 battleship, 2 carrier at Mid-Atlantic 35N 29W; 5 degrees from e109, a battleship of t1; carriers u154 0 fighters 2 bombers 6 nukes, set to bombers, u156 0 fighters 2 bombers 6 nukes, set to bombers
+  f5 3 battleship, 3 carrier at Northeast Atlantic 51N 29W; 11 degrees from e109, a battleship of t1; carriers u160 0 fighters 2 bombers 6 nukes, set to bombers, u161 0 fighters 2 bombers 6 nukes, set to bombers, u162 0 fighters 2 bombers 6 nukes, set to bombers
+  f6 2 battleship, 2 carrier at Mid-Atlantic 43N 35W; 6 degrees from e109, a battleship of t1; carriers u166 0 fighters 2 bombers 6 nukes, set to bombers, u168 0 fighters 2 bombers 6 nukes, set to bombers
   fighters in the air: u335 over Mid-Atlantic, fuel 35; u366 over Mid-Atlantic, fuel 37; u226 over Mid-Atlantic, fuel 27; u231 over Mid-Atlantic, fuel 27; u233 over Northeast Atlantic, fuel 27; u235 over Mid-Atlantic, fuel 27; u352 over Waters off Portugal, fuel 35; u261 over Mid-Atlantic, fuel 29 and 33 more
 ENEMIES YOU KNOW OF
-  t1 airbase: e42 Chad, e43 Libya, e44 Congo, e45 Algeria
-  t1 battleship: e100 Waters off Portugal 36N 19W, e101 Mid-Atlantic 30N 19W, e102 Mid-Atlantic 31N 16W, e109 Mid-Atlantic 40N 28W
-  t1 fighter: e331 Mid-Atlantic 33N 25W, e286 Mid-Atlantic 33N 34W, e249 Northeast Atlantic 43N 23W, e251 Mid-Atlantic 40N 35W, e252 Waters off Portugal 39N 16W, e254 Northeast Atlantic 48N 18W, e356 Mid-Atlantic 31N 26W, e357 Northeast Atlantic 44N 27W
-  t1 radar: e20 Sudan, e21 Congo, e22 Somalia, e23 Algeria, e24 Namibia, e25 Ivory Coast, e26 Madagascar
-  t1 silo: e1 Congo defend, e2 Chad defend, e3 Nigeria defend, e4 Congo defend, e5 Egypt defend, e6 Zimbabwe defend
-  t2 airbase: e46 Tibet, e47 Manchuria, e48 Pakistan, e49 Sichuan
-  t2 radar: e27 Xinjiang, e28 Sichuan, e29 Arabia, e30 Manchuria, e31 Southern India, e32 Southern Russia, e33 Indochina
-  t2 silo: e7 North China defend, e8 Central India defend, e9 Tibet defend, e10 Japan defend, e11 Bengal defend, e12 South China defend
-  t3 airbase: e173 Kola, e174 Yakutia, e176 Yamal
-  t3 battleship: e189 Arctic Ocean 82N 45E, e190 Barents Sea 76N 45E, e191 Barents Sea 78N 48E
-  t3 carrier: e192 Barents Sea 78N 42E, e193 Arctic Ocean 81N 48E, e194 Arctic Ocean 81N 42E
-  t3 fighter: e328 Finland 67N 24E, e316 Norwegian Sea 69N 13E, e353 Norwegian Sea 70N 15E, e246 Sweden 62N 14E, e247 Northwest Russia 63N 38E, e248 Norwegian Sea 66N 1W, e315 Kola 67N 35E, e314 Kola 63N 41E, e282 Sweden 64N 14E, e283 Norwegian Sea 69N 1E, e284 Norwegian Sea 68N 3E, e329 Barents Sea 69N 41E, e330 Greenland Sea 74N 8W, e354 Greenland Sea 75N 6E, e355 Greenland Sea 73N 12E
-  t3 radar: e19 Northwest Russia, e41 Central Siberia, e59 Taymyr, e93 Baikal, e105 Central Siberia
-  t3 silo: e125 Moscow region defend, e149 West Siberia defend, e169 West Siberia defend, e170 Volga defend, e171 Volga defend, e172 Central Siberia defend
+  t1 airbase: e42 Chad 14N 22E; e43 Libya 32N 24E; e44 Congo 0N 22E; e45 Algeria 20N 7E
+  t1 battleship: e100 Waters off Portugal 36N 19W; e101 Mid-Atlantic 30N 19W; e102 Mid-Atlantic 31N 16W; e109 Mid-Atlantic 40N 28W
+  t1 fighter: 8, the nearest to you are e254 Northeast Atlantic 48N 18W; e251 Mid-Atlantic 40N 35W; e331 Mid-Atlantic 33N 25W; e286 Mid-Atlantic 33N 34W; e356 Mid-Atlantic 31N 26W; e252 Waters off Portugal 39N 16W
+  t1 radar: e20 Sudan 20N 34E; e21 Congo 4N 19E; e22 Somalia 2N 47E; e23 Algeria 26N 7E; e24 Namibia 22S 18E; e25 Ivory Coast 4N 7W; e26 Madagascar 24S 46E
+  t1 silo: e1 Congo 2S 15E defend; e2 Chad 10N 19E defend; e3 Nigeria 10N 4E defend; e4 Congo 8S 25E defend; e5 Egypt 28N 31E defend; e6 Zimbabwe 20S 28E defend
+  t2 airbase: e46 Tibet 32N 86E; e47 Manchuria 44N 116E; e48 Pakistan 28N 67E; e49 Sichuan 32N 106E
+  t2 radar: e27 Xinjiang 36N 74E; e28 Sichuan 32N 100E; e29 Arabia 20N 52E; e30 Manchuria 50N 121E; e31 Southern India 10N 78E; e32 Southern Russia 40N 47E; e33 Indochina 12N 109E
+  t2 silo: e7 North China 34N 118E defend; e8 Central India 24N 79E defend; e9 Tibet 26N 92E defend; e10 Japan 34N 132E defend; e11 Bengal 20N 86E defend; e12 South China 26N 108E defend
+  t3 airbase: e173 Kola 68N 34E; e174 Yakutia 72N 117E; e176 Yamal 69N 62E
+  t3 battleship: e189 Arctic Ocean 82N 45E; e190 Barents Sea 76N 45E; e191 Barents Sea 78N 48E
+  t3 carrier: e192 Barents Sea 78N 42E; e193 Arctic Ocean 81N 48E; e194 Arctic Ocean 81N 42E
+  t3 fighter: 15, the nearest to you are e355 Greenland Sea 73N 12E; e248 Norwegian Sea 66N 1W; e354 Greenland Sea 75N 6E; e353 Norwegian Sea 70N 15E; e284 Norwegian Sea 68N 3E; e246 Sweden 62N 14E
+  t3 radar: e19 Northwest Russia 61N 36E; e41 Central Siberia 57N 87E; e59 Taymyr 76N 106E; e93 Baikal 53N 109E; e105 Central Siberia 66N 85E
+  t3 silo: e125 Moscow region 53N 35E defend; e149 West Siberia 52N 80E defend; e169 West Siberia 61N 63E defend; e170 Volga 61N 47E defend; e171 Volga 49N 48E defend; e172 Central Siberia 52N 96E defend
 WHAT HAPPENED since the last report
   vote 0 (t2: join alliance 0) accepted
-  t2 joined alliance 1
+  t2 is allied with nobody now
   vote 1 (t0: kick t2) rejected
   vote 3 (t0: leave t0) accepted
-  you joined alliance 2
-  t1 joined alliance 0
+  you are allied with nobody now
+  t1 is allied with nobody now
   DEFCON 3 since 00:12:00
-  YOU LOST 3 carriers of f3 f4 near Northeast Atlantic 43N 21W by t1; 1 battleship and 1 carrier of f6 near Mid-Atlantic 40N 34W; 14 fighters, 10 of them by t1
-  destroyed: 6 carrier of t1, 11 fighter of t1, 2 battleship of t1
+  YOU LOST 3 carriers of f3 f4 near Northeast Atlantic 43N 21W by t1; 1 battleship and 1 carrier of f6 near Mid-Atlantic 40N 34W by the explosion of something that you shot down there; 14 fighters by t1 and the explosion of something that you shot down there
+  destroyed by you: carrier e103 of t1, carrier e104 of t1, carrier e110 of t1, carrier e111 of t1, carrier e106 of t1, carrier e112 of t1, battleship e108 of t1, battleship e107 of t1, 11 fighter of t1
   new on radar: 6 silo of t2, 7 radar of t2, 4 airbase of t2, 12 battleship of t2, 12 carrier of t2, 6 silo of t1, 7 radar of t1, 4 airbase of t1, 12 battleship of t1, 12 carrier of t1, 5 radar of t3, 6 silo of t3, 3 airbase of t3, 3 battleship of t3, 3 carrier of t3, 19 fighter of t1, 15 fighter of t3
 CHAT, said by other players
-  the game or a spectator to all: "Tester has joined the game"
-  the game or a spectator to all: "Ally has joined the game"
-  the game or a spectator to all: "Third has joined the game"
+  the game to all: "Ally has joined the game"
+  the game to all: "Third has joined the game"
   t1 Ally to the alliance: "I cover the south"
   t2 Third to you alone: "Tester, let me in and we finish them together"
   t2 Third to all: "Hello everybody"
-  the game or a spectator to all: "Third has Left the Game"
+  the game to all: "Third has Left the Game"

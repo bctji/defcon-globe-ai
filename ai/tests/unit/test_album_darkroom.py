@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Sequence
 
 import pytest
 from defcon_testkit.album_stage import HITS, PLACES, SIDES, png, war
 
-from defcon_ai import cinema, darkroom
-from defcon_ai.cinema import Deed, Recording, Take, War
+from defcon_ai import cinema, darkroom, geo
+from defcon_ai.cinema import Deed, Place, Recording, Take, War
 from defcon_ai.darkroom import Chronicle, clusters, plan
 from defcon_ai.models import Event
+from defcon_ai.tape import RecordedTeam, Tape
+
+
+class Maps:
+    def of(self, lon: float, lat: float) -> str:
+        return "russia" if lon > 30 and lat > 50 else "europe" if -30 < lon < 30 and lat > 36 else ""
+
 
 def test_every_war_gets_its_story() -> None:
     scenes = plan(Chronicle(war(HITS), PLACES), 18)
@@ -38,7 +46,21 @@ def test_two_cities_side_by_side_are_one_picture() -> None:
 
 def test_the_first_launch() -> None:
     first = next(scene for scene in plan(Chronicle(war(HITS), PLACES), 18) if scene.kind == "launch")
-    assert first.caption == f"The first missile of the war rises from a submarine in {cinema.whereabouts(-20.0, 60.0)}." and first.subject == "first"
+    assert first.caption == f"The first missile of the war comes from a submarine in {cinema.whereabouts(-20.0, 60.0)}." and first.subject == "first"
+
+
+@pytest.mark.parametrize("by, words", [("silo", "comes from a silo in Sudan"), ("bomber", "comes from a bomber over Sudan"), ("", "rises over Sudan")])
+def test_who_fired_first_is_known_and_not_guessed(by: str, words: str) -> None:
+    """A bomber over Sudan began the war, and the caption had made a silo of it, because a silo is what stands on land."""
+    match = war(HITS)
+    match.deeds.insert(0, Deed(920, "launch", 30.0, 15.0, by=by))
+    assert next(scene for scene in plan(Chronicle(match, PLACES), 18) if scene.kind == "launch").caption == f"The first missile of the war {words}."
+
+
+def test_a_salvo_of_bombers_is_none_of_silos() -> None:
+    match = war(HITS)
+    match.deeds = [deed._replace(by="bomber") if deed.by == "silo" else deed for deed in match.deeds]
+    assert [scene.title[:10] for scene in plan(Chronicle(match, PLACES), 18) if scene.kind == "salvo"] == ["Submarines"]
 
 
 def test_the_diary_counts_the_dead_of_the_worst_minute() -> None:
@@ -104,14 +126,32 @@ def test_the_war_at_sea_is_shown_before_the_missiles() -> None:
 
 
 def test_the_living_of_a_match_that_nobody_watched() -> None:
-    class Maps:
-        def of(self, lon: float, lat: float) -> str:
-            return "russia" if lon > 30 and lat > 50 else "europe" if -30 < lon < 30 and lat > 36 else ""
-
     curve = Chronicle(war(HITS), PLACES, lands=Maps(), holders={0: "europe", 1: "russia"}).curve()        # type: ignore[arg-type]
     alive = {entry["time"]: {side["id"]: side["people"] for side in entry["sides"]} for entry in curve}
     assert alive[0] == alive[1800] == {0: 10 ** 8, 1: 10 ** 8} and alive[2040] == {0: 100000000 - 5500000 - 4800000, 1: 100000000 - 22000000}
     assert max(alive) == 6000 and Chronicle(war(HITS), PLACES, holders={0: "europe"}).curve() == [], "without the maps of the game nobody knows whose they were"
+
+
+def test_at_the_end_the_game_has_counted_the_dead() -> None:
+    """Some die outside the cities that are hit. The head of a finished recording has them all."""
+    match = war(HITS)
+    match.recording = replace(match.recording, finished=True, teams=[RecordedTeam(0, dead=93_783_477), RecordedTeam(1, dead=99_999_937)])
+    curve = Chronicle(match, PLACES, lands=Maps(), holders={0: "europe", 1: "russia"}).curve()          # type: ignore[arg-type]
+    assert [side["people"] for side in curve[-1]["sides"]] == [6_216_523, 63] and curve[-2]["sides"][0]["people"] > 8e7
+
+
+def test_the_diary_names_the_city_of_a_warhead_that_the_film_has_put_beside_it() -> None:
+    """Half of New York had died of a warhead that the film noted at Boston, and the album had a burning Boston with more dead than people."""
+    match = war([(1000, "New York", 7.5e6)])
+    match.deeds = [deed._replace(lon=deed.lon + 2.9, lat=deed.lat + 1.6) if deed.what in ("hit", "impact") else deed for deed in match.deeds]
+    match.tape = Tape(speeds=[(match.recording.start_tick, 20.0)])
+    boston = Place("Boston", "USA", -71.1, 42.36, 4_700_000, False)
+    when = Chronicle(match, PLACES).clock.time(1000)
+    diary = [Event("city_hit", 1, when + 2, {"city": "New York", "team": 1, "deaths": 7_500_000, "left": 7e6, "by": 0})]
+    scene = next(scene for scene in plan(Chronicle(match, [*PLACES, boston], SIDES, diary), 18) if scene.kind == "hit")
+    assert scene.title == "New York burns" and "comes down on New York, and 7.5 million people die." in scene.caption
+    assert geo.distance(scene.lon, scene.lat, -74.0, 40.7) < 1 and "lon -7" in scene.takes[0].line(), "and the camera looks at New York"
+    assert next(scene for scene in plan(Chronicle(match, [*PLACES, boston], SIDES), 18) if scene.kind == "hit").title == "Boston burns", "without a diary the film is all there is"
 
 
 def test_the_film_fills_in_what_nobody_has_watched() -> None:

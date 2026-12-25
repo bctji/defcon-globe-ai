@@ -1,0 +1,248 @@
+The tests of cloud/tests (26600fb) on main 9068eeb, with the test kit of agent/testkit f66a244. 197 failed, 515 passed, 150 xfailed, 2 errors in 214.74s (0:03:34)
+
+1. MENDED ON MAIN ALREADY (28). These tests pass. Take the whole @defect(...) off.
+   tests/recorded/test_more_cli.py::test_a_foreign_letter_does_not_end_a_command
+   tests/recorded/test_more_cli.py::test_an_autopilot_that_was_stopped_follows_no_orders
+   tests/recorded/test_more_cli.py::test_an_order_that_is_typed_while_the_dead_hand_strikes_is_not_lost
+   tests/recorded/test_more_cli.py::test_a_name_that_nobody_has_is_refused_at_the_start_too
+   tests/recorded/test_more_cli.py::test_a_target_that_is_destroyed_does_not_stand_in_the_way_of_orders_from_a_shell
+   tests/recorded/test_more_cli.py::test_an_autopilot_that_is_started_again_goes_on_with_its_logbook
+   tests/recorded/test_more_cockpit.py::test_a_target_that_is_destroyed_does_not_stand_in_the_way_of_other_orders
+   tests/recorded/test_more_cockpit.py::test_a_match_that_is_not_ours_to_leave_is_still_watched
+   tests/recorded/test_more_player_brief.py::test_without_a_threat_board_only_what_may_be_for_us_is_counted
+   tests/recorded/test_more_player_brief.py::test_a_missile_at_our_fleet_does_not_end_the_match
+   tests/recorded/test_more_player_brief.py::test_the_missiles_of_the_second_magazine_are_not_forgotten
+   tests/recorded/test_more_player_brief.py::test_only_what_we_have_destroyed_ourselves_is_told_as_ours
+   tests/recorded/test_more_report.py::test_whoever_stays_where_he_was_has_not_joined_an_alliance
+   tests/unit/test_more_album.py::test_a_land_for_nobody_is_not_passed_over
+   tests/unit/test_more_arena.py::test_the_tables_fit_into_any_code_page
+   tests/unit/test_more_autopilot.py::test_a_fleet_is_sent_again_when_the_game_has_refused_it_once
+   tests/unit/test_more_autopilot.py::test_the_silos_defend_again_when_the_commander_is_back_and_says_so
+   tests/unit/test_more_cockpit.py::test_a_match_that_was_there_already_is_watched_too
+   tests/unit/test_more_dispatches.py::test_after_the_strike_the_orders_of_the_dead_hand_are_in_force
+   tests/unit/test_more_doctor.py::test_the_entry_leads_to_a_client_that_runs_through_wine
+   tests/unit/test_more_logbook.py::test_a_match_whose_first_line_could_not_be_written_gets_it_later
+   tests/unit/test_more_logbook.py::test_a_line_that_ends_in_the_middle_of_a_letter_is_left_out
+   tests/unit/test_more_player_brain.py::test_a_game_that_stalls_in_the_middle_of_a_turn_loses_no_answer
+   tests/unit/test_more_player_chat_completions.py::test_an_empty_account_does_not_make_a_model_blind
+   tests/unit/test_more_player_commander.py::test_who_wants_no_files_gets_none
+   tests/unit/test_more_player_commander.py::test_the_dead_hand_does_not_strike_beside_a_commander_who_answers_every_question
+   tests/unit/test_more_storybook.py::test_what_has_happened_is_told_in_one_chapter
+   tests/unit/test_more_storybook.py::test_a_chapter_of_its_own_begins_when_it_says
+   partly: tests/unit/test_more_darkroom.py::test_ships_and_submarines_are_at_sea
+
+2. THE RIGHT FAILURE AT ANOTHER LINE THAN THE LAST (25). A marked test has to fail at its last statement, or at a line that the mark names with at="a piece of the line" (several: a tuple).
+   Read each: if the failure is the mistake that the mark is about, name the line. If it is not, the test has never shown its mistake.
+   tests/recorded/test_more_client.py:301 test_a_request_that_the_game_cannot_read_is_refused_with_its_reason
+        fails at: naming.result(timeout=5.0)
+        with:     RequestTimeout: The game did not answer set_name within 1 seconds.
+   tests/recorded/test_more_client.py:315 test_who_finds_no_place_at_the_game_is_told_so
+        fails at: connecting.result(timeout=5.0)
+        with:     ConnectionLost: The game closed the connection.
+   tests/recorded/test_more_client.py:341 test_closing_does_not_wait_for_a_greeting
+        fails at: closing.result(timeout=2.0)
+        with:     TimeoutError: 
+   tests/recorded/test_more_launcher.py:290 test_a_start_that_is_broken_off_leaves_no_client_behind
+        fails at: pytest.fail("the client still runs")
+        with:     Failed: the client still runs
+   tests/recorded/test_more_launcher.py:356 test_a_client_of_ours_that_hangs_can_be_stopped
+        fails at: pytest.fail(f"It still runs, and the answer was: {capsys.readouterr().out.strip()}")
+        with:     Failed: It still runs, and the answer was: No client is running that was started here.
+   tests/unit/test_more_album.py:458 test_a_recording_is_told_with_the_orders_of_its_own_match
+        fails at: assert main(["print", str(file), "--log", "logbook-5030.jsonl", "--out", "album", "-q"]) == 0
+        with:     AssertionError: assert 1 == 0
+   tests/unit/test_more_album.py:469 test_the_journal_of_an_album_can_be_named_again
+        fails at: assert main(["print", str(recording(tmp_path / "war.dcrec")), "--journal", "journal.jsonl", "--out", "album", "-q"]) == 0
+        with:     AssertionError: assert 1 == 0
+   tests/unit/test_more_album.py:511 test_what_cannot_be_written_is_said_in_one_line
+        fails at: code = main([*words, "-q"])
+        with:     FileExistsError: [Errno 17] File exists: '/tmp/pytest-of-root/pytest-857/test_what_cannot_be_written_is0/match.dcrec'
+   tests/unit/test_more_arena.py:406 test_a_player_may_print_what_it_likes
+        fails at: [result] = house.play(house.player("guest", """print('{"start": 3.5, "end": 4.25}')"""))
+        with:     TypeError: 'float' object is not a mapping
+   tests/unit/test_more_board.py:165 test_scouts_that_wait_to_start_do_not_keep_the_bombers_on_the_ground
+        fails at: assert board.bombers_ready() == 4
+        with:     AssertionError: assert 1 == 4
+   tests/unit/test_more_cinema.py:214 test_a_studio_that_cannot_be_made_is_said_in_one_line
+        fails at: assert main(["print", str(archived(tmp_path / "war.dcrec")), "--out", str(tmp_path / "album"), "--quiet"]) == 1
+        with:     NotADirectoryError: [Errno 20] Not a directory: '/tmp/pytest-of-root/pytest-857/test_a_studio_that_cannot_be_m0/a file/home'
+   tests/unit/test_more_cinema.py:232 test_a_studio_that_is_its_own_source_is_not_deleted
+        fails at: cinema.studio()
+        with:     FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-root/pytest-857/test_a_studio_that_is_its_own_0/home/studio/data'
+   tests/unit/test_more_cinema.py:290 test_our_folder_may_be_named_from_where_we_are
+        fails at: assert len(cinema.film(tmp_path / "war.dcrec", [Take("planet", "end")], launcher.home() / "prints", (320, 180))) == 1
+        with:     CinemaError: The game made 0 pictures instead of 1. Its notes are in /tmp/pytest-of-root/pytest-857/test_our_folder_may_be_named_f0/files/prints.
+   tests/unit/test_more_cli.py:63 test_a_port_that_no_client_has_is_not_stopped
+        fails at: assert cli.main(["client", "stop", "--port", "5032"]) == 1
+        with:     AssertionError: assert 0 == 1
+   tests/unit/test_more_cli.py:138 test_nothing_is_ordered_at_a_shell_while_the_match_stands_still
+        fails at: assert commands.autopilot() == 0 and game.units_left == {"silo": 0}
+        with:     AssertionError: assert (0 == 0 and {'silo': 2} == {'silo': 0}
+   tests/unit/test_more_photographer.py:122 test_a_match_that_stops_late_goes_on_too
+        fails at: shoot(stage, tmp_path, brake=Brake(stage, 20))                      # type: ignore[arg-type]
+        with:     AssertionError: it stands still for ever
+   tests/unit/test_more_photographer.py:312 test_an_event_without_a_team_is_no_reason_to_stop
+        fails at: album = shoot(Stage([(100, kind, {"team": None, "type": "carrier", "lon": 4.0, "lat": 5.0, "by": None})], end=300), tmp_path)
+        with:     TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'
+   tests/unit/test_more_player_brain.py:533 test_a_host_who_leaves_while_the_player_waits_is_told_as_such
+        fails at: assert here.play().phase == "idle"
+        with:     ToolFailure: There is no match running, the phase is idle.
+   tests/unit/test_more_player_claude.py:177 test_a_page_is_no_model_that_is_ready
+        fails at: said = str(mind.check())
+        with:     JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+   tests/unit/test_more_player_commander.py:205 test_a_game_that_was_gone_for_a_moment_is_waited_for
+        fails at: match = play(game, NOTHING, until=2500.0, plan={2000.0: leave, 2050.0: come_back})
+        with:     DefconError: The game client is gone: The game closed the connection.
+   tests/unit/test_more_player_journal.py:80 test_a_full_disk_does_not_end_the_match
+        fails at: journal.close()
+        with:     OSError: [Errno 28] No space left on device
+   tests/unit/test_more_player_journal.py:112 test_whoever_types_no_key_hears_that_there_is_none
+        fails at: assert program.main(["--provider", "openai", "--base-url", "http://127.0.0.1:9/v1", "--model", "local", "--ask-key"]) in (1, 2)
+        with:     EOFError: 
+   tests/unit/test_more_player_main.py:345 test_a_transcript_that_is_not_there_is_told_in_a_sentence
+        fails at: evening = run(Client(), *TWO, "--provider", "replay", "--transcript", str(tmp_path / "match.jsonl"))
+        with:     FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-root/pytest-857/test_a_transcript_that_is_not_0/match.jsonl'
+   tests/unit/test_more_player_main.py:352 test_a_file_that_is_no_transcript_is_told_in_a_sentence
+        fails at: evening = run(Client(), "--replay", str(tmp_path / "match.dcrec"))
+        with:     UnicodeDecodeError: 'utf-8' codec can't decode byte 0x80 in position 128: invalid start byte
+   tests/unit/test_more_storybook.py:380 test_a_slip_in_an_album_that_somebody_has_edited_is_told_in_one_line
+        fails at: assert title in text and main(["page", str(tmp_path)]) == 1
+        with:     TypeError: Moment.__init__() missing 1 required positional argument: 'title'
+
+3. FAILS SINCE THE CODE HAS CHANGED (20), with an exception that the mark does not name. Bring the test up to today's interfaces, and then see whether the mistake is still there.
+   tests/recorded/test_more_board.py::test_what_was_heard_before_the_connection_broke_is_told_afterwards
+        defcon_ai.errors.ConnectionLost: The game closed the connection.
+   tests/recorded/test_more_report.py::test_all_our_missiles_in_the_air_are_accounted_for
+        StopIteration
+   tests/unit/test_more_album.py::test_prints_that_did_not_come_can_be_made_later
+        AttributeError: 'Client' object has no attribute 'timeout'
+   tests/unit/test_more_album.py::test_an_order_that_changes_nothing_is_told_all_the_same
+        AttributeError: 'Client' object has no attribute 'timeout'
+   tests/unit/test_more_arena.py::test_nothing_that_a_player_has_started_outlives_its_match
+        RuntimeError: match 1 crashed: ["AttributeError: 'Program' object has no attribute 'options'"]
+   tests/unit/test_more_arena.py::test_a_guest_that_leaves_the_match_is_told_of
+        RuntimeError: match 1 crashed: ["AttributeError: 'Program' object has no attribute 'options'"]
+   tests/unit/test_more_arena.py::test_every_player_has_a_log_of_its_own
+        RuntimeError: match 1 crashed: ["AttributeError: 'Program' object has no attribute 'options'"]
+   tests/unit/test_more_arena.py::test_matches_like_those_of_a_slower_file_get_the_time_that_they_need
+        RuntimeError: match 1 crashed: ["AttributeError: 'Program' object has no attribute 'options'"]
+   tests/unit/test_more_arena.py::test_a_deal_that_was_played_twice_is_played_twice_again
+        RuntimeError: match 1 crashed: ["AttributeError: 'Program' object has no attribute 'options'"]
+   tests/unit/test_more_arena.py::test_an_arena_that_was_told_to_pause_leaves_the_computer_alone
+        RuntimeError: match 1 crashed: ["AttributeError: 'Program' object has no attribute 'options'"]
+   tests/unit/test_more_arena.py::test_the_janitor_does_not_give_up_at_a_client_in_which_somebody_still_plays
+        ?
+   tests/unit/test_more_cockpit.py::test_a_match_that_somebody_opens_after_we_have_left_one_is_played_from_its_beginning
+        ?
+   tests/unit/test_more_cockpit.py::test_a_match_is_handed_over_with_the_fierceness_that_was_asked_for
+        TypeError: MatchTools.autopilot() got an unexpected keyword argument 'fierceness'
+   tests/unit/test_more_player_brain.py::test_a_match_that_is_played_again_from_its_beginning_does_not_lose_its_player
+        ?
+   tests/unit/test_more_player_brain.py::test_the_result_is_written_down_even_if_the_game_client_is_closed_by_then
+        ?
+   tests/unit/test_more_player_main.py::test_the_answers_of_a_commander_are_played_again_as_orders_or_not_at_all
+        TypeError: '>' not supported between instances of 'float' and 'function'
+   tests/unit/test_more_player_main.py::test_a_log_that_cannot_be_written_is_noticed_before_the_match
+        TypeError: '>' not supported between instances of 'float' and 'function'
+   tests/unit/test_more_player_main.py::test_being_told_to_end_in_the_middle_of_an_order_ends_it_too
+        TypeError: '>' not supported between instances of 'float' and 'function'
+   tests/unit/test_more_player_main.py::test_a_player_that_was_started_with_nohup_outlives_its_terminal
+        TypeError: '>' not supported between instances of 'float' and 'function'
+   tests/unit/test_more_tape.py::test_a_strange_recording_is_no_trouble_for_the_others
+        ?
+
+4. TESTS WITHOUT A MARK THAT FAIL ON MAIN (81), by what they say.
+    17 x TypeError: '>' not supported between instances of 'float' and 'function'
+         test_more_cockpit.py::test_a_private_match_is_private, test_more_player_main.py::test_a_key_in_a_variable_of_any_name_gets_into_no_file, test_more_player_main.py::test_a_match_of_our_own_waits_for_the_model, test_more_player_main.py::test_a_match_that_could_not_be_filled_is_not_left_behind, test_more_player_main.py::test_a_match_that_ends_before_its_time_was_not_played_to_the_end, test_more_player_main.py::test_a_match_with_a_password_is_opened_and_joined_with_it ...
+    10 x ?
+         test_more_autopilot.py::test_a_target_is_not_fired_at_again_before_the_missiles_are_down_and_is_after_that, test_more_autopilot.py::test_what_the_submarines_do_is_told_also_when_the_bombers_have_no_missiles, test_more_cockpit.py::test_every_match_that_we_enter_is_watched_and_played_from_its_beginning, test_more_cockpit.py::test_nobody_launches_before_defcon_1_unless_the_seat_was_told_that_it_may, test_more_eyes.py::test_a_closer_look_at_a_place_whose_longitude_or_latitude_is_zero, test_more_player_brain.py::test_after_a_long_thought_the_model_hears_first_what_has_changed ...
+     5 x AssertionError: assert N == N
+         test_more_album.py::test_a_logbook_is_enough_wherever_one_lives, test_more_album.py::test_a_print_hangs_where_it_belongs, test_more_album.py::test_new_prints_take_the_place_of_old_prints_and_of_nothing_else, test_more_album.py::test_who_has_played_and_what_it_has_cost, test_more_models.py::test_every_field_that_we_know_is_one_that_the_game_sends
+     3 x AttributeError: 'Client' object has no attribute 'timeout'
+         test_more_album.py::test_a_match_that_is_opened_at_another_speed_keeps_it, test_more_album.py::test_a_match_without_a_recording_has_an_album_too, test_more_album.py::test_whoever_photographs_from_outside_finds_all_seats_taken
+     2 x RuntimeError: match N crashed: ["AttributeError: 'Program' object has no attribute 'options'"]
+         test_more_arena.py::test_a_match_that_stands_still_is_given_up, test_more_arena.py::test_the_games_own_player_in_our_seat_has_its_own_numbers
+     2 x AssertionError: assert (N == N)
+         test_more_autopilot.py::test_more_of_a_kind_than_the_game_suggests_at_once_is_placed_in_two_goes, test_more_autopilot.py::test_what_nobody_has_placed_is_placed_just_before_defcon_3
+     2 x AssertionError: DEFCON N
+         test_more_autopilot.py::test_scouts_fly_from_defcon_3_on, test_more_autopilot.py::test_the_rules_build_as_long_as_the_game_lets_them
+     1 x AssertionError: {"time": N.N, "who": "reflexes", "text": "low on fuel: uN sent home"}
+         test_more_arena.py::test_a_built_in_player_plays_a_match_in_a_process_of_its_own
+     1 x assert N == N
+         test_more_cli.py::test_the_game_hears_what_was_typed
+     1 x AttributeError: 'Client' object has no attribute 'options'
+         test_more_album.py::test_whoever_only_wants_to_watch_takes_no_seat
+     1 x AssertionError: ["AttributeError: 'Program' object has no attribute 'options'"]
+         test_more_arena.py::test_a_long_plan_does_not_run_out_of_ports
+     1 x assert ('Go on later with: defcon-arena resume N in 'N matches, N at a time. Results: N
+         test_more_arena.py::test_what_was_interrupted_is_played_when_somebody_goes_on
+     1 x TypeError: test_the_janitor_stops_what_an_arena_has_left_and_nobody_elses_client.<locals>.<lambda>() got an unexpected k
+         test_more_arena.py::test_the_janitor_stops_what_an_arena_has_left_and_nobody_elses_client
+     1 x AssertionError: assert (['fN sails to...e next wait.'] == []
+         test_more_autopilot.py::test_submarines_do_not_set_out_for_seas_that_they_reach_too_late
+     1 x assert (N.N < N)
+         test_more_autopilot.py::test_the_second_fleet_goes_to_other_people_than_the_first
+     1 x assert (N.N < N.N)
+         test_more_autopilot.py::test_warships_turn_to_the_enemy_with_most_people_left
+     1 x AssertionError: ['russia', 'south_asia', 'north_america']
+         test_more_autopilot.py::test_whoever_has_three_territories_has_eighteen_silos
+     1 x assert [[], [], [], [], [], []] == [[(N.N, N.N...(N.N, N.N)]]
+         test_more_autopilot.py::test_scouts_fly_again_when_every_city_was_seen
+     1 x AssertionError: N.N north
+         test_more_autopilot.py::test_fighters_are_sent_only_at_bombers_that_they_can_reach
+     1 x AssertionError: -N.N north
+         test_more_autopilot.py::test_bombers_hunt_only_ships_from_which_they_come_back
+     1 x AssertionError: N.N s after DEFCON N
+         test_more_autopilot.py::test_the_end_comes_near_without_a_victory_timer_too
+     1 x AssertionError: assert ['N missiles...e next wait.'] == ['N missiles ...ts, N left.']
+         test_more_autopilot.py::test_all_ten_warheads_of_a_mirv_are_counted
+     1 x AssertionError: one submarine has no more
+         test_more_autopilot.py::test_a_missile_is_counted_once_whether_it_was_ordered_or_is_in_the_air
+     1 x AssertionError: assert 'what tN launched from Moscow region may be for you, in N to N s' in 'SITUATION at N:N:N (N s) DE
+         test_more_board.py::test_launches_that_no_radar_shows_are_told_in_the_second_match_as_well
+     1 x AssertionError: assert '  not on your radar and you have none left: what tN launched from Moscow region may be for you, 
+         test_more_board.py::test_what_is_launched_after_our_last_radar_is_gone_is_told
+     1 x defcon_ai.tooling.ToolFailure: Refused N times: The game gave no answer to this order.
+         test_more_board.py::test_a_silo_that_is_destroyed_while_we_plan_does_not_stop_the_strike
+     1 x AssertionError: assert (('hand', 'ord...e': 'launch'}) == ('hand', 'ord...e': 'launch'})
+         test_more_cockpit.py::test_the_logbook_has_what_was_done_by_hand_and_no_looks
+     1 x AssertionError: assert ['Peace', 'Th...e earth', ...] == ['Peace', 'Th...is full', ...]
+         test_more_darkroom.py::test_every_picture_shows_the_moment_that_its_caption_tells
+     1 x AssertionError: assert (N.N < N and False)
+         test_more_darkroom.py::test_the_full_sky_is_seen_from_where_the_missiles_are
+     1 x AssertionError: assert 'ok' == 'note'
+         test_more_doctor.py::test_defcon_mcp_runs_with_version_2_of_its_sdk_only
+     1 x ValueError: too many values to unpack (expected N)
+         test_more_eyes.py::test_the_line_below_the_map_says_what_its_letters_stand_for
+     1 x assert [(N, N)] == [(N, N)]
+         test_more_eyes.py::test_a_missile_stands_where_it_flies
+     1 x AssertionError: assert ['|', 'N', 'N...'|', 'N', ...] == ['o', ',']
+         test_more_eyes.py::test_a_city_is_as_large_as_the_number_of_people_who_are_left_in_it
+     1 x assert '".\\N == '"N
+         test_more_launcher.py::test_on_windows_our_commands_are_spelled_so_that_they_can_be_typed
+     1 x AssertionError: assert 'state launch: N left, reaches everywhere, ready N s after switching' in 'uN silo at Ivory Coast 
+         test_more_models.py::test_weapons_whose_range_is_not_told_reach_everything
+     1 x AssertionError: assert ['eN', 'eN...eN', 'eN'] == ['eN', 'eN']
+         test_more_player_brain.py::test_the_short_names_mean_in_the_prompt_what_they_mean_in_the_report
+     1 x assert [N.N, N.N] == [N.N, N.N]
+         test_more_player_brain.py::test_what_wakes_the_model
+     1 x assert (N >= N and N.N <= N.N and N.N < (N.N + N.N))
+         test_more_player_brain.py::test_in_a_war_the_model_is_not_asked_at_every_event
+     1 x assert ['YOU hold Eu...k N million.'] == ['YOU hold Eu...k N million.']
+         test_more_player_brief.py::test_everybody_is_told_for_what_he_is
+     1 x assert (N == N)
+         test_more_player_chat_completions.py::test_a_model_that_does_not_take_effort_is_asked_without_it
+     1 x AssertionError: assert ['tN', 'cN',...'cN', 'none'] == ['tN', 'cN', 'cN', 'cN']
+         test_more_player_commander.py::test_nobody_who_is_at_peace_with_us_can_be_named_as_a_target
+     1 x assert [N.N, N...N.N, N.N] == [N.N, N.N, N.N]
+         test_more_player_commander.py::test_an_answer_that_changes_nothing_holds_the_dead_hand_back
+     1 x assert (N == N and 'YOUR NOTE from last time: "Blue first, then Red."' in 'BRIEF at N:N, DEFCON N. Nuclear weapons are a
+         test_more_player_commander.py::test_an_answer_without_a_note_leaves_the_one_before
+     1 x TypeError: 'NoneType' object is not iterable
+         test_more_player_main.py::test_nobody_waits_for_a_match_whose_host_has_closed_it
+     1 x AssertionError: assert '  tN silo: eN Volga launch, eN Urals defend' in ['Only what changed. Anything that is not mentio
+         test_more_report.py::test_what_has_changed_is_told_once
+     1 x AssertionError: assert '  tN battleship: eN Barents Sea NN NE, eN Kara Sea NN NE, seen N s ago' in ['SITUATION at N:N:N 
+         test_more_report.py::test_how_old_a_sighting_is_stands_next_to_it
+     1 x AssertionError: assert ['destroyed b...ighter of tN'] == ['destroyed: ...ighter of tN']
+         test_more_report.py::test_what_was_destroyed_is_told_by_whose_it_was

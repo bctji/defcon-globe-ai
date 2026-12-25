@@ -16,3 +16,17 @@ wars are not history.
   five minutes later, with six cities hit and no answer, the rules fire everything that is left at the two who had
   hit. One camera that never moves shows Europe from the first minute to the last. Africa won 137 : 99 : 3: the
   strike was revenge, not a way to win.
+- **`black-saturday-second-edition.pdf`** (75 pages): the same war twice. Part one is the first edition, without a
+  Perimeter. In part two Russia has the dead hand armed and a small language model on its own computer as its
+  commander, with the order to hold its fire. Twenty minutes in, Russia's own defence shoots down a fighter over
+  Nizhny Novgorod; the explosion kills 100,000 people; the dead hand takes that for a nuclear hit and counts. The
+  model's answer, "Do not fire yet", comes 3.6 real seconds after the hand has struck, four and a half minutes before
+  the first missile can leave, and the program between them throws it away. The strike that nobody ordered wins the
+  match 613 to 77. The book shows it second by second from the recording, says whose mistakes they were, and ends
+  with what was changed in the package afterwards. The idea of a "perimeter" for this game comes from the mod
+  "Defcon Deterrence", where it was planned and never built.
+- **`a-language-models-war.pdf`** (36 pages): a frontier language model plays a whole match by hand through the MCP
+  server, as Europe against two computer players, and wins 307 : 10 : -28. Ten pages show what the model itself had
+  on its screen at that moment, the pictures it asked for, each with its own words beneath ("FOUR missiles in the air
+  within 6 seconds. So every silo has a SECOND magazine. I found it by looking at options and daring to try."), and
+  between them film pictures of the same war. What happened and what the model thought stand apart on every page.

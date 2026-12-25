@@ -11,18 +11,17 @@ import time
 from collections import Counter, deque
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterator, Mapping
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from . import cinema, geo
 from .board import Board
-from .cinema import face, slug, whereabouts
+from .cinema import SHOOTERS, face, slug, whereabouts
 from .client import GameClient
 from .errors import DefconError
 from .eyes import SIZES, Eyes
 from .models import BUILDINGS, SHIPS, SPEEDS, City, Event, State
 from .report import clock, plural
-from .storybook import KEEP, LABELS, Album, AlbumError, Moment, Shot, Side, blow, counted, listing, people
-from .worldmap import is_land
+from .storybook import KEEP, LABELS, Album, AlbumError, Moment, Shot, Side, blow, counted, listing, people, wreck, wreckage
 
 WORLD = (2048, 1024)                    # The flat map is twice as wide as high. 2048 is the most that the game sends
 GLOBE = (2048, 1280)
@@ -36,6 +35,7 @@ COUNTDOWN = 25.0                        # Game seconds before DEFCON 1
 TYPING = 3.0                            # Real seconds until a message of the game stands there in full
 SOON = 20.0                             # Game seconds
 SILO_REACH = 25.0                       # Degrees within which a silo shoots at missiles, roughly
+LAUNCHERS = {"silo": 1.5, "sub": 3.0, "bomber": 4.0}   # What fires missiles, and so many degrees away it can be when the news of the launch comes
 COMMON = ("hit", "sky")                 # What there is much of can wait for what comes once
 
 
@@ -218,16 +218,28 @@ class Photographer:
         first = len(self._fired) == 1
         whose = "the war" if first else self._title(team)
         self._chances.append(Chance("launch", "first" if first else str(team), 10.0 if first else 5.0 - len(self._fired) * 0.5, now + 16, now + 150,
-                                    f"the first launch of {whose} at {clock(now)}", lon, lat, {"team": team, "at": now, "first": first}))
+                                    f"the first launch of {whose} at {clock(now)}", lon, lat, {"team": team, "at": now, "first": first, "by": self._shooter(team, lon, lat)}))
+
+    def _shooter(self, team: int, lon: float, lat: float) -> str:
+        """What has fired from this place. The game only names the side and the place, so it is what stands there. Empty if we see nothing there that could."""
+        state = self.board.state
+        units: Sequence[Any] = state.units if team == self.board.me else [unit for unit in state.enemies if unit.team == team]
+        near = [(geo.distance(unit.lon, unit.lat, lon, lat) / LAUNCHERS[unit.type], unit.type) for unit in units if unit.type in LAUNCHERS]
+        return min(near)[1] if near and min(near)[0] <= 1.0 else ""
 
     def _note_hit(self, event: Event) -> None:
         data, now = event.data, event.time
         city = self.board.city(int(data.get("id") or -1))
         deaths = float(data.get("deaths") or 0)
-        self._hits += 1
         self._dead += deaths
         if city is None:
             return
+        data.update(lon=city.lon, lat=city.lat)                 # The event only names the city
+        if self.board.nuclear(event) is False:                  # Something that was shot down there has exploded
+            self._chances.append(Chance("wreck", city.name, 1.0, now + 2, now + FRESH, f"people died in {city.name} at {clock(now)}, and nobody had fired a missile",
+                                        city.lon, city.lat, {"id": city.id, "team": city.team, "at": now}))
+            return
+        self._hits += 1
         weight = deaths / 1e6 * (1.4 if city.team == self.board.me else 1.0) * (1.2 if city.capital else 1.0)
         facts = {"id": city.id, "team": city.team, "at": now}
         self._chances.append(Chance("first" if self._hits == 1 else "hit", city.name, weight, now + BLOOM, now + FRESH, f"{city.name} was hit at {clock(now)}",
@@ -244,7 +256,7 @@ class Photographer:
         if waiting:
             self._chances.remove(waiting)
         due = waiting.due if waiting else now + 60
-        self._chances.append(Chance("fight", whereabouts(lon, lat), weight, due, due + 40, f"{plural(len(near), 'ship')} sank close to each other", lon, lat,
+        self._chances.append(Chance("fight", whereabouts(lon, lat, "fleet"), weight, due, due + 40, f"{plural(len(near), 'ship')} sank close to each other", lon, lat,
                                     {"losses": [[team, type, number] for (team, type), number in losses.items()]}))
 
     def _note_shield(self) -> None:
@@ -488,12 +500,12 @@ class Photographer:
         return self._moment(chance, "The countdown", caption, lon, lat), [View("screen", lon, lat, 1.15, names=False, interface=True)]
 
     def _frame_contact(self, chance: Chance) -> Frame:
-        where, ship = whereabouts(chance.lon, chance.lat), counted(1, str(chance.facts["type"]))
+        where, ship = whereabouts(chance.lon, chance.lat, str(chance.facts["type"])), counted(1, str(chance.facts["type"]))
         caption = f"The radar of {self._title(self.board.me)} finds the first foreign ship: {ship} of {self._title(chance.facts['team'])} in {where}."
         return self._moment(chance, f"First contact in {where}", caption), [View("globe", chance.lon, chance.lat, 3.5)]
 
     def _frame_fight(self, chance: Chance) -> Frame:
-        where = whereabouts(chance.lon, chance.lat)
+        where = whereabouts(chance.lon, chance.lat, "fleet")
         losses: dict[int, list[str]] = {}
         for team, type, number in chance.facts["losses"]:
             losses.setdefault(team, []).append(counted(number, type))
@@ -502,8 +514,9 @@ class Photographer:
 
     def _frame_launch(self, chance: Chance) -> Frame:
         who, first, at = self._title(chance.facts["team"]), chance.facts["first"], clock(chance.facts["at"])
-        shooter = f"a {'silo' if is_land(chance.lon, chance.lat) else 'submarine'} in {whereabouts(chance.lon, chance.lat)}"
-        caption = f"The first missile of {'the war' if first else who} rises at {at}: {shooter} has fired{f' for {who}' if first else ''}."
+        where, by = whereabouts(chance.lon, chance.lat, chance.facts["by"] or None), SHOOTERS.get(chance.facts["by"])
+        caption = f"The first missile of {'the war' if first else who} rises at {at}"
+        caption += f": {by.format(where)} has fired{f' for {who}' if first else ''}." if by else f" over {where}.{f' {who} has fired it.' if first else ''}"
         return self._moment(chance, "The first launch" if first else f"{who} opens fire", f"{caption} {self._air()}"), [View("globe", chance.lon, chance.lat, 2.2)]
 
     def _frame_sky(self, chance: Chance) -> Frame:
@@ -529,9 +542,24 @@ class Photographer:
     def _frame_hit(self, chance: Chance) -> Frame:
         city, now = chance.subject, self.board.time
         hits = [event for event in self.album.diary if event.event == "city_hit" and event.data.get("id") == chance.facts["id"] and event.time <= now]
+        hit = next((event for event in hits if event.time == chance.facts["at"]), None)
+        if hit and self.board.nuclear(hit) is False:            # That is told a moment after the hit
+            return self._frame_wreck(chance)
+        hits = [event for event in hits if self.board.nuclear(event) is not False]
         moment = self._moment(chance, f"{city} is hit", blow(city, hits, self._title), side=self._title(chance.facts["team"]))
         moment.caption = f"{moment.caption} {self._toll()}".strip()
         return moment, [View("globe", chance.lon, chance.lat, 2.6)]
+
+    def _frame_wreck(self, chance: Chance) -> Frame:
+        """An aircraft that was shot down over a city falls on it, which the game reports in the same way as a missile."""
+        city, diary = chance.subject, self.album.diary
+        hit = next(event for event in diary if event.event == "city_hit" and event.data.get("id") == chance.facts["id"] and event.time == chance.facts["at"])
+        aircraft = self.board.blast(hit) or wreck(hit, diary)
+        caption = f"{people(float(hit.data.get('deaths') or 0))} people die in {city} at {clock(hit.time)}, and nobody has fired a missile."
+        if aircraft:
+            caption = wreckage(city, hit, aircraft, self._title(aircraft.data.get("team", self.board.me)), self._title)
+        moment = self._moment(chance, f"A wreck falls on {city}" if aircraft else f"The fire in {city}", caption, side=self._title(chance.facts["team"]))
+        return moment, [View("globe", chance.lon, chance.lat, 4.0)]
 
     def _frame_timer(self, chance: Chance) -> Frame:
         minutes = float(chance.facts.get("seconds") or 0) / 60

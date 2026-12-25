@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 PACKAGE = Path(__file__).resolve().parents[2]
-COMMANDS = {"defcon.bat": "defcon_ai.__main__", "defcon-mcp.bat": "defcon_ai.mcp_server", "defcon-player.bat": "defcon_ai.player.main"}
+COMMANDS = {"defcon.bat": "defcon_ai.__main__", "defcon-mcp.bat": "defcon_ai.mcp_server", "defcon-player.bat": "defcon_ai.player.main",
+            "defcon-album.bat": "defcon_ai.album", "defcon-arena.bat": "defcon_ai.arena"}
 FILES = ["install.bat", *COMMANDS]
 
 pytestmark = pytest.mark.skipif(not (PACKAGE / "install.bat").is_file(), reason="the batch files are not here")
@@ -49,6 +50,13 @@ def test_each_command_starts_a_module_that_there_is(name: str, module: str) -> N
     text = (PACKAGE / name).read_text("ascii")
     assert f'" -m {module.removesuffix(".__main__")} %*' in text
     assert importlib.util.find_spec(module) is not None
+
+
+def test_every_command_of_the_package_has_its_file() -> None:
+    """The README says: write ai\\ in front of any of them."""
+    scripts = re.search(r"\[project\.scripts\]\n(.*?)\n\n", (PACKAGE / "pyproject.toml").read_text("utf-8"), re.DOTALL)
+    assert scripts is not None
+    assert {f"{line.split(' = ')[0]}.bat" for line in scripts[1].splitlines()} == set(COMMANDS)
 
 
 # ---------------------------------------------------------------------------------------------------------------------

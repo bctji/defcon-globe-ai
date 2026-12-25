@@ -10,7 +10,6 @@ from typing import Iterator
 import pytest
 
 from defcon_ai import geo
-from defcon_testkit import defect
 
 Point = tuple[float, float]
 
@@ -117,7 +116,13 @@ def test_the_short_way_over_the_arctic() -> None:
     assert lat == pytest.approx(90.0, abs=1e-6)
 
 
-@defect("geo.py:45-51", "at a pole itself the longitude is lost in rounding, so that `destination` ends up to 90 degrees beside the place")
+def test_whoever_flies_to_the_pole_arrives_there() -> None:
+    """Straight north for as long as there is north. From some places rounding makes a sine of it that is larger than 1."""
+    for tenth in range(-890, 900):
+        assert geo.destination(20.0, tenth / 10, 0.0, 90.0 - tenth / 10)[1] == pytest.approx(90.0, abs=1e-5), tenth / 10
+        assert geo.destination(20.0, tenth / 10, 180.0, 90.0 + tenth / 10)[1] == pytest.approx(-90.0, abs=1e-5), tenth / 10
+
+
 @pytest.mark.parametrize("pole", [NORTH_POLE, SOUTH_POLE], ids=["north", "south"])
 def test_going_there_ends_there_from_a_pole(pole: Point) -> None:
     for dice in anywhere(5, 200):
@@ -179,7 +184,6 @@ def test_longitudes_are_brought_home(lon: float, wrapped: float) -> None:
     assert geo.wrap_lon(lon) == pytest.approx(wrapped)
 
 
-@defect("geo.py:25", "a hair west of -180 the remainder is rounded up to 360, and the result is 180, which is not within [-180, 180)")
 def test_longitudes_never_leave_the_map() -> None:
     assert -180.0 <= geo.wrap_lon(math.nextafter(-180.0, -181.0)) < 180.0
 

@@ -14,11 +14,11 @@ from typing import Any, Callable, Iterator
 import pytest
 
 from defcon_ai import geo, toolbox
-from defcon_ai.board import Board, city_ref
+from defcon_ai.board import Board, city_ref, ref
 from defcon_ai.cockpit import GAME_TOOLS
 from defcon_ai.errors import DefconError
-from defcon_ai.models import BUILDINGS
-from defcon_ai.places import SEAS, parse_position
+from defcon_ai.models import BUILDINGS, SHIPS
+from defcon_ai.places import LANDS, SEAS, parse_position
 from defcon_ai.toolbox import Toolbox
 from defcon_ai.tooling import ToolFailure, tools_of
 from defcon_testkit.golden import check_golden
@@ -115,6 +115,58 @@ def test_no_order_sends_two_fleets_to_one_point(name: str) -> None:
             together += [f"{goal}: {geo.distance(*one, *other):.1f} degrees" for index, one in enumerate(goals) for other in goals[index + 1:] if geo.distance(*one, *other) < 3.9]
     assert several, "the session has such an order"
     assert together == [], f"{len(together)} pairs of fleets were sent to the same place"
+
+
+def test_a_fleet_is_sent_after_one_enemy(seat: Seat) -> None:
+    here = seat("match", "defcon3_fighting", obliging=True)
+    guns = here.board.units("battleship")
+    out_of_reach = [ref("e", enemy.id) for enemy in here.board.state.enemies
+                    if enemy.visible and enemy.type in SHIPS and min(geo.distance(gun.lon, gun.lat, enemy.lon, enemy.lat) for gun in guns) > 12]
+    here.tools.order(["all battleships"], "attack", target=", ".join(out_of_reach[:3]))
+    after: dict[Any, set[int]] = {}
+    for method, params in here.world.orders():
+        for order in params["orders"] if method == "batch" else []:
+            after.setdefault(here.board.unit(order["params"]["id"]).fleet, set()).add(order["params"]["target"])
+    assert len(after) > 1, "several fleets were sent out"
+    assert {fleet: goals for fleet, goals in after.items() if len(goals) > 1} == {}
+
+
+def test_an_aircraft_lands_at_the_nearest_of_the_bases_that_are_named(seat: Seat) -> None:
+    """ "airbase" means all of them, and not the first one in the list."""
+    here = next(here for name in ("match", "russia") for moment in tape(name).moments if moment.startswith("defcon3") if len((here := seat(name, moment, obliging=True)).board.units("fighter")) > 3)
+    first = here.board.units("airbase")[0]
+    nearest = {plane.id: next(pad.id for pad in here.tools.landing_pads(plane) if pad.type == "airbase") for plane in here.board.units("fighter")}
+    plane = next(id for id, base in nearest.items() if base != first.id)
+    here.tools.order([ref("u", plane)], "land", to="airbase")
+    assert [params for method, params in here.world.orders() if method == "land"] == [{"id": plane, "target": nearest[plane]}]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Answers that hide something. A reading of golden/tools.txt found these
+
+
+def test_a_refusal_names_everything_that_was_refused(session: Session) -> None:
+    refused = next(text for call, text, _ in session.answers if call.what["arguments"].get("near") == "c1; c2; c3")
+    assert [name for name in ("c1", "c2", "c3") if not re.search(rf"\b{name}\b", refused)] == []
+
+
+def test_the_report_tells_what_was_lost_because_it_was_never_placed(session: Session) -> None:
+    reports = [text for call, text, _ in session.answers if call.what["tool"] == "situation"]
+    number, kind = re.findall(r"NOT PLACED YET (\d+) (\w+) \(lost at DEFCON 3\)", "\n".join(reports))[-1]
+    first = next(text for text in reports if "DEFCON 3 since" in text)
+    assert re.search(rf"\b{number} {kind}", first), "how many of what are gone"
+
+
+def test_what_was_lost_was_not_placed(session: Session) -> None:
+    begun = next(index for index, (_, text, _) in enumerate(session.answers) if "DEFCON 3 since" in text)
+    asked = [text for call, text, _ in session.answers[begun - 1:] if call.what["tool"] == "place"]
+    assert asked and "Everything is placed" not in asked[0]
+
+
+def test_buildings_stand_on_land(session: Session) -> None:
+    placed = [place for call, text, _ in session.answers if text.startswith("Placed") and call.what["arguments"]["what"] in BUILDINGS for place in re.findall(r"u\d+ (.+?) \d+[NS] \d+[EW]", text)]
+    assert len(placed) > 10
+    assert [place for place in placed if place not in {land.name for land in LANDS}] == []
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -256,11 +308,9 @@ def test_a_position_beside_our_own_things_is_no_target(seat: Seat) -> None:
 
 def test_without_a_free_silo_there_is_nothing_to_strike_with(seat: Seat) -> None:
     """The text tells the model which door is still open."""
-    here = seat("match", "victory_timer")
+    here = seat("match", "defcon1_begins")
+    here.world.suppose("sub", nukes=0)
     target = city_ref(max(here.board.enemy_cities(), key=lambda city: city.population).id)
-    armed = [unit for unit in here.board.units("sub") if (unit.nukes or 0) > unit.queue]
-    if armed:
-        pytest.skip("something is still armed in this recording")
     ordered_nothing(here, lambda: here.tools.strike([target], weapons="subs"), "No unit can launch: there are no missiles left of that kind. Left to fire: 0 missiles and .* MIRVs on submarines")
 
 
