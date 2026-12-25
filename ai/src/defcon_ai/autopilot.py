@@ -475,6 +475,10 @@ class Autopilot:
     def _strike(self) -> str | None:
         """Submarines first, with all that is worth it: whoever hits a city first gets the points for it. What the silos do is a matter of orders."""
         board, orders, ending = self.board, self.doctrine, self.board.status.victory_timer is not None
+        broken = self._end_broken_truces() if orders.release == "when_attacked" else None
+        if broken:                                          # They are enemies from the next look on, and it is due again then
+            self._next.pop("strike", None)
+            return broken
         since = board.time - DEFCON_1
         silos = [enemy for enemy in board.state.enemies if enemy.type == "silo"]
         firing = {silo.id for silo in silos if silo.state not in (None, "defend")}
@@ -520,10 +524,19 @@ class Autopilot:
         """Units whose orders the game may not show yet."""
         return {id for id, when in self.toolbox.touched.items() if self.board.time - when < 45}
 
+    def _end_broken_truces(self) -> str | None:
+        """Under the order to strike back when we are attacked: whoever has hit our land with nuclear weapons in spite of a ceasefire has ended it, and our own units would
+        not fire at him otherwise. Not if the orders spare him by name. Under other orders it is the commander's to decide, and his brief tells him."""
+        over = [team for team in self.board.state.teams if team.we_ceasefire and not team.ally and self._wounds[team.id] and f"t{team.id}" not in self.doctrine.spare]
+        for team in over:
+            self.board.client.ceasefire(team.id, False)
+        return f"{' and '.join(f't{team.id} {team.name}' for team in over)} hit our land with nuclear weapons, so the ceasefire is over." if over else None
+
     def _released(self, ending: bool, silos_fire: bool) -> bool:
-        """Whether the orders let us use nuclear weapons now."""
+        """Whether the orders let us use nuclear weapons now. We are attacked when an enemy fires, whomever he fires at, and when anybody's nuclear weapon hits our land: also
+        that of somebody with whom we have a ceasefire, who is no enemy as long as he keeps it."""
         enemies = {team.id for team in self.board.enemies()}
-        attacked = any(launch.team in enemies for launch in self.board.launches)
+        attacked = self._land_hit is not None or any(launch.team in enemies for launch in self.board.launches)
         return {"at_once": True, "when_attacked": attacked or ending, "after_their_silos": silos_fire or ending, "hold": False}[self.doctrine.release]
 
     def _volley(self, guns: Collection[UnitDetails], state: str, least: float, only: Collection[int] | None, busy: set[int]) -> str | None:

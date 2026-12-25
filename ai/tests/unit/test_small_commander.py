@@ -485,6 +485,42 @@ def test_the_hand_never_strikes_because_nobody_has_asked() -> None:
         assert desk.moment() == "dead_hand_counts", "a slow one is asked again at once"
 
 
+def test_whoever_breaks_a_truce_releases_our_missiles() -> None:
+    """A team with which we have a ceasefire is no enemy, so its first launch did not count as an attack, and neither did what it hit."""
+    game = SmallGame(time=1900.0)
+    game.enemies.clear()
+    game.teams[1]["we_ceasefire"] = True
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server, orders={"release": "when_attacked"})
+        autopilot = desk.player.cockpit.autopilot
+        game.happen("launch", team=2, lon=40.0, lat=55.0)
+        desk.moment()
+        assert not autopilot.dead_hand_due() and not autopilot._released(False, False), "he fires, and not necessarily at us"
+        game.hit(0, 5.0, by=2)
+        desk.moment()
+        said = autopilot.step()
+        assert "t2 Blue hit our land with nuclear weapons, so the ceasefire is over." in said and game.given("ceasefire") == [{0: 2, 1: False}]
+        game.teams[1]["we_ceasefire"] = False
+        desk.moment()
+        assert autopilot._released(False, False) and {team.id for team in autopilot._enemies()} == {1, 2}
+
+
+@pytest.mark.parametrize("orders", [{"release": "at_once"}, {"release": "when_attacked", "spare": ["t2"]}, {"release": "hold"}])
+def test_a_broken_truce_is_otherwise_the_commanders_to_end(orders: dict[str, Any]) -> None:
+    game = SmallGame(time=1900.0, humans=True)
+    game.enemies.clear()
+    game.teams[1]["we_ceasefire"] = True
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server, orders=orders)
+        game.hit(0, 5.0, by=2)
+        desk.moment()
+        desk.player.cockpit.autopilot.step()
+        assert game.given("ceasefire") == []
+        text = desk.turn()
+        assert "t2 has killed 5.0 million of your people, and " + ("your order is not to fire at him." if "spare" in orders else "you have a ceasefire with him.") in text
+        assert '"end ceasefire with t2"' in json.dumps(desk.schema["deal"]), "he can say so in the same answer"
+
+
 def test_every_brief_says_how_long_the_hand_still_waits() -> None:
     game = SmallGame(time=2700.0)
     with Endpoint(answers(NOTHING)) as server:

@@ -212,6 +212,8 @@ def contradictions(board: Board, orders: Doctrine, harm: Mapping[int, int]) -> l
         name = f"t{team.id}"
         if harm.get(team.id) and name in orders.spare:
             found.append(f"{name} has killed {people(harm[team.id])} of your people, and your order is not to fire at him.")
+        elif harm.get(team.id) and team.we_ceasefire and not team.ally:
+            found.append(f"{name} has killed {people(harm[team.id])} of your people, and you have a ceasefire with him.")
         if name in orders.first and team.population < 1e7 and board.state.defcon == 1:
             found.append(f"{name}, whom you hit first, has only {people(team.population)} people left.")
     if board.state.defcon == 1 and orders.release in ("hold", "after_their_silos") and any(harm.values()) and Arsenal.of(board).total:
