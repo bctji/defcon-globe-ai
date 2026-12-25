@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from defcon_ai import cli
+
+from .test_arena_numbers import result
+
+NAME = "\u042e\u0440\u0438\u0439"        # Letters that the code page of most computers with Windows does not have
 
 
 @pytest.mark.parametrize("line, meant", [
@@ -29,3 +38,17 @@ def test_a_word_too_many_is_still_refused(capsys: pytest.CaptureFixture[str]) ->
     with pytest.raises(SystemExit) as caught:
         cli.build_parser().parse_args("place silo --near Paris 3 4".split())
     assert caught.value.code == 2 and "unrecognized arguments: 4" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("module, words", [("defcon_ai", ["client", "find"]), ("defcon_ai", ["--json", "client", "find"]), ("defcon_ai.arena", ["summary", "results.jsonl"]),
+                                           ("defcon_ai.album", ["page", NAME])])
+def test_what_goes_into_a_file_has_every_letter(module: str, words: list[str], tmp_path: Path) -> None:
+    """Before 3.15 Windows takes its code page for what is not shown in a window, and a letter that is not in it was an error."""
+    folder = tmp_path / NAME
+    folder.mkdir()
+    (folder / "client.py").write_text("", encoding="utf-8")
+    (folder / "album.json").write_text(json.dumps({"album": 2, "title": "T", "moments": []}), encoding="utf-8")
+    (tmp_path / "results.jsonl").write_text(json.dumps(result(1, {NAME: 100})), encoding="utf-8")
+    environment = {**os.environ, "PYTHONIOENCODING": "cp1252", "DEFCON_HEADLESS": str(folder / "client.py"), "DEFCON_AI_HOME": str(tmp_path / "home")}
+    run = subprocess.run([sys.executable, "-m", module, *words], cwd=tmp_path, env=environment, capture_output=True, timeout=60)
+    assert run.returncode == 0 and NAME in run.stdout.decode("utf-8"), run.stderr.decode("utf-8", "replace")

@@ -1271,6 +1271,8 @@ def _run(arguments: argparse.Namespace) -> int:
 
 def main(words: Sequence[str] | None = None) -> int:
     arguments = build_parser().parse_args(words)
+    if arguments.command != "pilot":                        # A pilot has UTF-8 from the arena, and may run inside an older version of the package, which does not have this
+        launcher.take_every_letter()
     try:
         if arguments.command == "janitor":
             keep_tidy(sys.stdin)

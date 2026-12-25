@@ -305,9 +305,7 @@ def _heed_signals() -> None:
 
 
 def main(words: Sequence[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):             # A Windows code page has no place for every letter of a chat. A file gets all of them
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace") if stream.isatty() else stream.reconfigure(encoding="utf-8", errors="replace")
+    launcher.take_every_letter()
     arguments = build_parser().parse_args(words)
     if arguments.replay:
         try:

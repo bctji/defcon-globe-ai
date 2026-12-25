@@ -18,6 +18,7 @@ so that the package is enough to play there too. DEFCON_WINE names another Wine,
 from __future__ import annotations
 
 import atexit
+import io
 import json
 import os
 import shutil
@@ -79,6 +80,14 @@ def typed(command: str = "defcon") -> str:
             shown = str(package / command)
             return f'"{shown}"' if " " in shown else shown
     return f"py -{sys.version_info[0]}.{sys.version_info[1]} -m {_MODULES[command]}"
+
+
+def take_every_letter() -> None:
+    """Every command begins with this. What it prints into a file or for another program is UTF-8 then: before Python 3.15 it would be the code page on Windows, which
+    does not have every letter of a chat, or of the name of a folder. A terminal shows a question mark for what it does not have."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding=None if stream.isatty() else "utf-8", errors="replace")
 
 
 @dataclass

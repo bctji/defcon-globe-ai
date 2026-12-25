@@ -297,6 +297,7 @@ def report(findings: list[Finding]) -> str:
 
 def main(words: list[str] | None = None) -> int:
     """`python -m defcon_ai.doctor`, for when the command `defcon` itself is what does not work."""
+    launcher.take_every_letter()
     words = sys.argv[1:] if words is None else words
     if "--mcp" in words:
         print(json.dumps(mcp_config(), indent=2))

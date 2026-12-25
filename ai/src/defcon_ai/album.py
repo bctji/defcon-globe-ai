@@ -429,6 +429,7 @@ def _list() -> int:
 
 
 def main(words: Sequence[str] | None = None) -> int:
+    launcher.take_every_letter()
     arguments = build_parser().parse_args(words)
 
     def say(text: str) -> None:

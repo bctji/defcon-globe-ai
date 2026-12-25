@@ -933,6 +933,7 @@ def _protect_positions(words: Iterable[str]) -> list[str]:
 
 
 def main(words: Sequence[str] | None = None) -> int:
+    launcher.take_every_letter()
     parser = build_parser()
     arguments = parser.parse_args(_protect_positions(sys.argv[1:] if words is None else words))
     for name, default in (("json", False), ("api", None), ("timeout", 10.0), ("colour", "auto")):
