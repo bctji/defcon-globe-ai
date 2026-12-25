@@ -289,7 +289,11 @@ class _Connection:
             self._reply(request.get("id"), method, params, trouble)
 
     def _reply(self, id: Any, method: str, params: dict[str, Any], trouble: Trouble | None) -> None:
-        answer = self.server._answer(self, method, params)
+        with self.server._lock:
+            answer = self.server._answer(self, method, params)
+            if trouble is Trouble.LATE:                         # In one step: whoever has waited until this was asked may let it go at once
+                self.server._held.append(lambda: self.send({"id": id, **answer}))
+                return
         line = json.dumps({"id": id, **answer}).encode("utf-8") + b"\n"
         if trouble is None:
             self._mix(line) if self.server.shuffle else self.send_bytes(line)
@@ -298,9 +302,6 @@ class _Connection:
         elif trouble is Trouble.HALF:
             self.send_bytes(line[:len(line) // 2])
             self.hang_up()
-        elif trouble is Trouble.LATE:
-            with self.server._lock:
-                self.server._held.append(lambda: self.send_bytes(line))
         elif trouble is Trouble.TWICE:
             self.send_bytes(line + line)
         elif trouble is Trouble.STRANGER:
