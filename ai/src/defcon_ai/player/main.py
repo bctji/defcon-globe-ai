@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import getpass
-import io
 import os
 import signal
 import sys
@@ -39,7 +38,7 @@ from .budget import Budget, Prices
 from .commander import Commander
 from .keys import Secret
 from .model import Model, ModelFailure
-from .voice import Voice, programs_of
+from .voice import SLOWEST, Voice, programs_of
 
 DEFAULT_COST = 5.0                  # Dollars for one match, unless --max-cost says otherwise
 DEFAULT_TOKENS = 3_000_000          # Tokens for one match with a model whose price we do not know
@@ -50,6 +49,7 @@ FULL_WINDOW = 14_000
 FULL_REQUEST = 8_500
 SLOWEST_TURN = 60.0                 # Seconds for that request and an answer. Slower than this, and nobody wants to watch
 SMALLEST_FULL = 6.0                 # Billions of parameters
+TALK_REQUEST, TALK_ANSWER = 1_400, 130          # Tokens of a question of the voice (voice.py) with three players and some talk, and of its answer
 LONGEST_CONVERSATION = 60_000       # Tokens. Beyond it the old reports only stand in the way
 UNKNOWN_CONVERSATION = 24_000       # Where a server does not tell its window. If that is too much it says so, and the player makes it shorter
 
@@ -104,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
     play = parser.add_argument_group("how it plays")
     play.add_argument("--personality", default=persona.DEFAULT, metavar="TEXT", help=f"one of {', '.join(persona.PERSONALITIES)}, or a description in your own words")
     play.add_argument("--system-prompt", metavar="FILE", help="a text file with what this player shall know, or be, in your own words. It stands before everything else that the model is told")
-    play.add_argument("--knows", action="append", default=[], metavar="NAME=WHAT", help="what another player is, such as \"Vera=a language model like you (gpt-5)\". The game only tells its own "
+    play.add_argument("--knows", action="append", default=[], metavar="NAME=WHAT", help="what another player is, such as \"Vera=a language model like you (gpt-6.2-sol)\". The game only tells its own "
                       "computer players from everybody else")
     play.add_argument("--riddle", action="store_true", help="do not tell the model what --knows says. Only the program goes by it: two models among themselves would talk for ever")
     play.add_argument("--no-staff", action="store_true", help="for --profile full: the model gives every order itself. Usually the built-in rules play by its standing orders, and it does by hand "
@@ -114,6 +114,8 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("--talk-model", metavar="NAME", help="another model of the same provider for the chat, such as a faster one (default: the same)")
     play.add_argument("--talk-effort", choices=("none", "low", "medium", "high", "xhigh", "max"), help="how hard it thinks about what it says (default: low. On your own computer: none)")
     play.add_argument("--eyes", metavar="N|off", help="send a picture of the map with every Nth report, for models that can see (default 4, 1 for --profile commander)")
+    play.add_argument("--look", choices=("auto", "on", "off"), default="auto", help="for --profile commander: whether the model may choose what it sees with the next question: a land, a city, the way between "
+                      f"two lands, on the map or the globe. auto (default): yes, except for models at home with fewer than {SMALLEST_FULL:.0f} billion parameters, which have enough to carry")
     play.add_argument("--picture", metavar="WxH", help="for --profile commander: the size of his pictures in pixels (default 1456x728). Smaller ones are read faster and show fewer names: "
                       "1092x546 has 42 percent fewer tokens and 14 percent fewer names")
     play.add_argument("--order", action="append", default=[], metavar="NAME=VALUE", help="a standing order that is in force when the model takes command, such as "
@@ -187,15 +189,33 @@ def make_model(arguments: argparse.Namespace) -> tuple[Model | None, list[Secret
     return model, [*known, key]
 
 
+def line_takes(model: Model | None) -> float:
+    """Seconds that a server at home needs for a line of the voice, from how fast it has shown to read and to write (get_ready). 0: nobody knows, or it is not at home."""
+    reads, writes = getattr(model, "reads", 0.0), getattr(model, "writes", 0.0)
+    return TALK_REQUEST / reads + TALK_ANSWER / writes if getattr(model, "at_home", False) and reads and writes else 0.0
+
+
 def make_voice(arguments: argparse.Namespace, model: Model | None, cockpit: Cockpit, budget: Budget, settings: Settings) -> Voice | None:
-    """The part of the player that talks in the chat. None if nobody wants it to, or if there is no model that could."""
+    """The part of the player that talks in the chat. None if nobody wants it to, if there is no model that could, or if a line would take so long at home that the war has to wait for
+    it: then the player writes his lines beside his orders. Another model for the talk may be faster, which will show."""
     silent = arguments.no_chat or arguments.no_voice or settings.personality.strip().lower() == "silent"
     if silent or model is None or not hasattr(model, "beside"):
         return None
     home = getattr(model, "at_home", False)
+    if not arguments.talk_model and line_takes(model) > SLOWEST:
+        return None
     talker = model.beside(arguments.talk_model, arguments.talk_effort or ("none" if home else "low"))
     return Voice(cockpit, talker, budget, name=settings.name, personality=settings.personality, knows=settings.knows, programs=programs_of(known_of(arguments)), own=settings.own, beside=not home,
-                 timeout=settings.turn_timeout if home else 60.0, priced_as=talker.name if talker.name != model.name else "")
+                 timeout=60.0, priced_as=talker.name if talker.name != model.name else "")
+
+
+def begin_to_talk(voice: Voice | None, model: Model | None, arguments: argparse.Namespace, name: str, say: Callable[[str], None]) -> None:
+    """From here on it listens to the chat, if it has a voice. If its computer is too slow for one it is better to know that than to wait for an answer."""
+    if voice:
+        say(f"{name} listens to the chat of the game and answers there, also while it plays" + (f" ({voice.model.name})." if voice.priced_as else "."))
+        voice.start()
+    elif line_takes(model) > SLOWEST and not (arguments.no_chat or arguments.no_voice):
+        say(f"A line of its own in the chat would take {line_takes(model):.0f} s on this computer, and the war would wait for it. So {name} writes its lines beside its orders.")
 
 
 def why_not(error: OSError | UnicodeDecodeError) -> str:
@@ -219,15 +239,20 @@ def folder_of(arguments: argparse.Namespace) -> Path | None:
 
 def get_ready(model: Model, say: Callable[[str], None]) -> None:
     """Asks whether key and model are fine, and has a server at home load the model, so that the match does not begin with waiting for it."""
-    remark = model.check()
-    if remark:
+    remark, home = model.check() or "", getattr(model, "at_home", False)
+    unsure = home and "does not say which" in remark                            # Perhaps because nobody is there at all, and then it is the wrong thing to say
+    if remark and not unsure:
         say(remark)
-    if not getattr(model, "at_home", False):
+    if not home:
         return
     try:
-        say(model.warm_up())                                                    # type: ignore[attr-defined]
+        speed = model.warm_up()                                                 # type: ignore[attr-defined]
     except ModelFailure as failure:
-        raise Misuse(f"{failure.message} Is the server running, and is {model.name} the name of a model that it has? To play without asking it first, use --no-check.") from None
+        raise Misuse(f"{failure.message.rstrip(' .')}. Is the server running at {model.base_url}, and is {model.name} the name of a model that it has? "       # type: ignore[attr-defined]
+                     "To play without asking it first, use --no-check.") from None
+    if unsure:
+        say(remark)
+    say(speed)
 
 
 def profile_of(asked: str, model: Model | None) -> tuple[str, str]:
@@ -247,6 +272,12 @@ def profile_of(asked: str, model: Model | None) -> tuple[str, str]:
     if server.billions and server.billions < SMALLEST_FULL:
         return chosen, f"it has only {server.billions:.1f} billion parameters, and there are ten tools to keep in mind"
     return chosen, ""
+
+
+def looks_of(asked: str, model: Model | None) -> bool:
+    """Whether a commander may choose what it looks at. Every field of an answer is one more thing to keep in mind."""
+    billions = getattr(getattr(model, "server", None), "billions", None) if getattr(model, "at_home", False) else None
+    return asked == "on" or asked == "auto" and not (billions and billions < SMALLEST_FULL)
 
 
 def limit_of(asked: int | None, model: Model | None) -> int:
@@ -402,8 +433,8 @@ def take_seat(cockpit: Cockpit, arguments: argparse.Namespace, name: str, say: C
         if waiting and here >= guests:
             waiting = False
             client.ready(True)
-        if voice and not voice.beside:
-            voice.step()
+        if voice and not voice.beside and (waiting or any(not seat.ready for seat in status.other_humans)):
+            voice.step()                    # Nobody else must be waiting for us alone: the match would begin while the model still looks for its words
         time.sleep(0.5)
 
 
@@ -438,11 +469,11 @@ def main(words: Sequence[str] | None = None) -> int:
 
     def say(text: str) -> None:
         if not arguments.quiet:
-            print(keys.redact(text, secrets), file=sys.stderr, flush=True)
+            print(keys.redact(launcher.as_typed(text), secrets), file=sys.stderr, flush=True)
 
     def complain(text: str) -> None:
         """What went wrong. A server may have repeated the key in its answer."""
-        print(keys.redact(f"defcon-player: {text}", secrets), file=sys.stderr)
+        print(keys.redact(f"defcon-player: {launcher.as_typed(text)}", secrets), file=sys.stderr)
 
     cockpit: Cockpit | None = None
     voice: Voice | None = None
@@ -482,21 +513,20 @@ def main(words: Sequence[str] | None = None) -> int:
         cockpit = Cockpit(arguments.api, may_start=not arguments.no_start, player=name, program="defcon-player", fierceness=arguments.fierceness)
         voice = make_voice(arguments, model, cockpit, budget, settings)
         enter(cockpit, arguments, say, entered)
-        if voice:
-            say(f"{name} listens to the chat of the game and answers there, also while it plays" + (f" ({voice.model.name})." if voice.priced_as else "."))
-            voice.start()
+        begin_to_talk(voice, model, arguments, name, say)
         take_seat(cockpit, arguments, name, say, voice)
 
         journal = journals.Journal(folder, name, secrets, None if arguments.quiet else sys.stderr, arguments.keep_pictures)
         journal.write("start", name=name, provider=model.provider if model else "autopilot", model=model.name if model else "the built-in rules", profile=profile if model else "",
                       personality=arguments.personality, picture=arguments.picture or "", speed=arguments.speed, think_speed=think_speed_of(arguments), budget=budget.line().split("budget: ")[-1] if budget.max_cost or budget.max_tokens else "",
                       version=__version__)
-        player = (Commander if profile == "commander" else Player)(cockpit, model, budget, journal, settings, voice)
+        player = (Commander(cockpit, model, budget, journal, settings, voice, looks=looks_of(arguments.look, model)) if profile == "commander"
+                  else Player(cockpit, model, budget, journal, settings, voice))
         status = player.play()
         if player.too_small and status.phase == "playing":
             journal.write("switch", cockpit.board.time, cockpit.board.state.defcon, to="model", why=f"{player.too_small} The model goes on as the commander, with short reports.")
             settings.hands_over = False
-            status = Commander(cockpit, model, budget, journal, settings, voice).play()
+            status = Commander(cockpit, model, budget, journal, settings, voice, looks=looks_of(arguments.look, model)).play()
         if journal.log_path:
             say(f"The log is {journal.log_path}, the transcript {journal.transcript_path}.")
         if status.phase != "finished":

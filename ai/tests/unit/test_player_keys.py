@@ -71,6 +71,12 @@ def test_what_looks_like_a_key(text: str) -> None:
     assert looks_like_a_key(text)
 
 
+@pytest.mark.parametrize("text", ["x7Kq9-Zp4Rt8Wm2Nv6-Lc3Hd5Jf1Gs0", "sk-a1B-2c3D-4e5F-6g7H-8i9J-0kLm-2n3P"], ids=["one of nobody we know", "one that begins like many"])
+def test_a_key_may_have_hyphens_in_it(text: str) -> None:
+    """Names have one every few letters, keys now and then. What begins with sk- is one with any number of them."""
+    assert looks_like_a_key(text)
+
+
 @pytest.mark.parametrize("text", ["", "ANTHROPIC_API_KEY", "claude-opus-5-6", "qwen3:4b", "meta-llama/llama-3.1-70b-instruct", "sk-1", "Claude", "http://localhost:11434/v1", "gpt-oss-120b"])
 def test_what_does_not(text: str) -> None:
     assert not looks_like_a_key(text)
@@ -105,8 +111,6 @@ def test_no_key_gets_into_the_files_of_a_match(tmp_path: Path) -> None:
         assert KEY not in text and "[key]" in text
 
 
-@defect("journal.py:91-94", "the finished JSON is searched, not the texts in it: a key that is only digits turns a number into [key] without quotes, the line is no JSON any more, and the match ends with an error", raises=ValueError,
-        at="journal.write(")
 def test_a_key_of_digits_does_not_break_the_transcript(tmp_path: Path) -> None:
     """DEFCON_API_TOKEN=123456 is a token that somebody may well choose, and every variable that ends in _TOKEN is searched for."""
     journal = Journal(tmp_path, "test", [Secret("123456")])
@@ -114,7 +118,6 @@ def test_a_key_of_digits_does_not_break_the_transcript(tmp_path: Path) -> None:
     journal.close()
 
 
-@defect("journal.py:91-94", "JSON writes quotes and backslashes in another way, so that a key with one in it is not found")
 def test_a_key_with_a_quote_in_it_is_found(tmp_path: Path) -> None:
     odd = 'pass"word\\12345'
     journal = Journal(tmp_path, "test", [Secret(odd)])

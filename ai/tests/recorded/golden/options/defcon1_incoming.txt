@@ -9,9 +9,9 @@ Best targets in state launch:
   e32 silo at Nigeria of t2: 40 degrees, 310 s, 88% to get through alone
   e34 silo at Mali of t2: 34 degrees, 265 s, 88% to get through alone
   e46 silo at Algeria of t2: 16 degrees, 126 s, 84% to get through alone
-  e12 radar at Arctic Canada of t1: 58 degrees, 459 s, 99% to get through alone
-  e13 radar at Ethiopia of t2: 46 degrees, 359 s, 99% to get through alone
-  e86 airbase at Somalia of t2: 51 degrees, 401 s, 99% to get through alone
+  e12 radar at Arctic Canada of t1: 58 degrees, 459 s, no defence known there
+  e13 radar at Ethiopia of t2: 46 degrees, 359 s, no defence known there
+  e86 airbase at Somalia of t2: 51 degrees, 401 s, no defence known there
   e71 airbase at Labrador of t1: 42 degrees, 331 s, 96% to get through alone
   e23 radar at Arctic Canada of t1: 48 degrees, 375 s, 95% to get through alone
   e79 airbase at Arctic Canada of t1: 41 degrees, 323 s, 95% to get through alone
@@ -30,9 +30,9 @@ Best targets in state bombers:
   e32 silo at Nigeria of t2: 30 degrees, 378 s, 88% to get through alone
   e34 silo at Mali of t2: 23 degrees, 325 s, 88% to get through alone
   e46 silo at Algeria of t2: 5 degrees, 296 s, 84% to get through alone
-  e12 radar at Arctic Canada of t1: 65 degrees, 1003 s, 99% to get through alone
-  e13 radar at Ethiopia of t2: 43 degrees, 549 s, 99% to get through alone
-  e86 airbase at Somalia of t2: 51 degrees, 709 s, 99% to get through alone
+  e12 radar at Arctic Canada of t1: 65 degrees, 1003 s, no defence known there
+  e13 radar at Ethiopia of t2: 43 degrees, 549 s, no defence known there
+  e86 airbase at Somalia of t2: 51 degrees, 709 s, no defence known there
   e71 airbase at Labrador of t1: 44 degrees, 586 s, 96% to get through alone
   e23 radar at Arctic Canada of t1: 53 degrees, 765 s, 95% to get through alone
   e79 airbase at Arctic Canada of t1: 47 degrees, 641 s, 95% to get through alone
@@ -45,32 +45,32 @@ u36 sub at Tropical Atlantic 10N 31W, state passive, ready
   state launch: 10 left, reaches everywhere, first 20 s after switching, then every 10 s
   state mirv: 10 left, reaches everywhere, first 10 s after switching, then every 10 s. Extra missiles, each splits half-way into 10 warheads for the cities around its target
 Best targets in state passive:
-  e116 carrier at Tropical Atlantic of t2: 8 degrees, 281 s, 20% to hit, out of reach
-  e115 carrier at Tropical Atlantic of t2: 12 degrees, 390 s, 20% to hit, out of reach
-  e117 carrier at Tropical Atlantic of t2: 13 degrees, 431 s, 20% to hit, out of reach
-  e92 carrier at Mid-Atlantic of t2: 14 degrees, 460 s, 20% to hit, out of reach
-  e90 battleship at Tropical Atlantic of t2: 12 degrees, 418 s, 20% to hit, out of reach
-  e149 battleship at Mid-Atlantic of t2: 15 degrees, 500 s, 20% to hit, out of reach
-  e88 battleship at Mid-Atlantic of t2: 17 degrees, 570 s, 20% to hit, out of reach
-  e151 sub at Mid-Atlantic of t2: 16 degrees, 535 s, 10% to hit, out of reach
-  e130 battleship at Mid-Atlantic of t1: 25 degrees, 829 s, 20% to hit, out of reach
-  e146 carrier at Northwest Atlantic of t1: 37 degrees, 1220 s, 20% to hit, out of reach
+  e116 carrier at Tropical Atlantic of t2: 8 degrees, 281 s to get there, 20% to hit, out of reach
+  e115 carrier at Tropical Atlantic of t2: 12 degrees, 390 s to get there, 20% to hit, out of reach
+  e117 carrier at Tropical Atlantic of t2: 13 degrees, 431 s to get there, 20% to hit, out of reach
+  e92 carrier at Mid-Atlantic of t2: 14 degrees, 460 s to get there, 20% to hit, out of reach
+  e90 battleship at Tropical Atlantic of t2: 12 degrees, 418 s to get there, 20% to hit, out of reach
+  e149 battleship at Mid-Atlantic of t2: 15 degrees, 500 s to get there, 20% to hit, out of reach
+  e88 battleship at Mid-Atlantic of t2: 17 degrees, 570 s to get there, 20% to hit, out of reach
+  e151 sub at Mid-Atlantic of t2: 16 degrees, 535 s to get there, 10% to hit, out of reach
+  e130 battleship at Mid-Atlantic of t1: 25 degrees, 829 s to get there, 20% to hit, out of reach
+  e146 carrier at Northwest Atlantic of t1: 37 degrees, 1220 s to get there, 20% to hit, out of reach
 An order to attack what is out of reach makes the whole fleet sail there.
 
 > options(unit='battleship')
 u56 battleship at Norwegian Sea 70N 1E, state attack, ready, sees 10 degrees around
   state attack: reaches 10 degrees, first 60 s after switching, then every 20 s
 Best targets in state attack:
-  e144 sub at Mid-Atlantic of t1: 33 degrees, 1113 s, 30% to hit, out of reach
-  e109 sub at Northwest Atlantic of t1: 34 degrees, 1137 s, 30% to hit, out of reach
-  e145 sub at Northwest Atlantic of t1: 35 degrees, 1173 s, 30% to hit, out of reach
-  e108 sub at Northwest Atlantic of t1: 35 degrees, 1174 s, 30% to hit, out of reach
-  e152 sub at Mid-Atlantic of t2: 43 degrees, 1437 s, 30% to hit, out of reach
-  e133 sub at Mid-Atlantic of t1: 44 degrees, 1458 s, 30% to hit, out of reach
-  e132 sub at Mid-Atlantic of t1: 44 degrees, 1470 s, 30% to hit, out of reach
-  e153 sub at Mid-Atlantic of t2: 44 degrees, 1477 s, 30% to hit, out of reach
-  e151 sub at Mid-Atlantic of t2: 47 degrees, 1574 s, 30% to hit, out of reach
-  e434 bomber at Baffin Bay of t1: 22 degrees, 733 s, 20% to hit, out of reach
+  e144 sub at Mid-Atlantic of t1: 33 degrees, 1113 s to get there, 30% to hit, out of reach
+  e109 sub at Northwest Atlantic of t1: 34 degrees, 1137 s to get there, 30% to hit, out of reach
+  e145 sub at Northwest Atlantic of t1: 35 degrees, 1173 s to get there, 30% to hit, out of reach
+  e108 sub at Northwest Atlantic of t1: 35 degrees, 1174 s to get there, 30% to hit, out of reach
+  e152 sub at Mid-Atlantic of t2: 43 degrees, 1437 s to get there, 30% to hit, out of reach
+  e133 sub at Mid-Atlantic of t1: 44 degrees, 1458 s to get there, 30% to hit, out of reach
+  e132 sub at Mid-Atlantic of t1: 44 degrees, 1470 s to get there, 30% to hit, out of reach
+  e153 sub at Mid-Atlantic of t2: 44 degrees, 1477 s to get there, 30% to hit, out of reach
+  e151 sub at Mid-Atlantic of t2: 47 degrees, 1574 s to get there, 30% to hit, out of reach
+  e434 bomber at Baffin Bay of t1: 22 degrees, 733 s to get there, 20% to hit, out of reach
 An order to attack what is out of reach makes the whole fleet sail there.
 
 > options(unit='carrier')
@@ -83,9 +83,9 @@ Best targets in state bombers:
   e32 silo at Nigeria of t2: 57 degrees, 829 s, 88% to get through alone
   e34 silo at Mali of t2: 50 degrees, 688 s, 88% to get through alone
   e46 silo at Algeria of t2: 32 degrees, 395 s, 84% to get through alone
-  e12 radar at Arctic Canada of t1: 41 degrees, 520 s, 99% to get through alone
-  e13 radar at Ethiopia of t2: 62 degrees, 938 s, 99% to get through alone
-  e86 airbase at Somalia of t2: 65 degrees, 1003 s, 99% to get through alone
+  e12 radar at Arctic Canada of t1: 41 degrees, 520 s, no defence known there
+  e13 radar at Ethiopia of t2: 62 degrees, 938 s, no defence known there
+  e86 airbase at Somalia of t2: 65 degrees, 1003 s, no defence known there
   e71 airbase at Labrador of t1: 31 degrees, 387 s, 96% to get through alone
   e23 radar at Arctic Canada of t1: 32 degrees, 395 s, 95% to get through alone
   e79 airbase at Arctic Canada of t1: 25 degrees, 342 s, 95% to get through alone
@@ -100,9 +100,9 @@ Best targets in state launch:
   e32 silo at Nigeria of t2: 48 degrees, 665 s, 88% to get through alone
   e34 silo at Mali of t2: 39 degrees, 483 s, 88% to get through alone
   e46 silo at Algeria of t2: 24 degrees, 188 s, 84% to get through alone
-  e12 radar at Arctic Canada of t1: 45 degrees, 603 s, 99% to get through alone
-  e13 radar at Ethiopia of t2: 64 degrees, 965 s, 99% to get through alone
-  e86 airbase at Somalia of t2: 70 degrees, 1100 s, 99% to get through alone
+  e12 radar at Arctic Canada of t1: 45 degrees, 603 s, no defence known there
+  e13 radar at Ethiopia of t2: 64 degrees, 965 s, no defence known there
+  e86 airbase at Somalia of t2: 70 degrees, 1100 s, no defence known there
   e71 airbase at Labrador of t1: 23 degrees, 184 s, 96% to get through alone
   e23 radar at Arctic Canada of t1: 33 degrees, 353 s, 95% to get through alone
   e79 airbase at Arctic Canada of t1: 27 degrees, 238 s, 95% to get through alone

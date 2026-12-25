@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import math
@@ -94,6 +95,57 @@ def test_whoever_speaks_in_private_is_answered_in_private() -> None:
     assert 'WHAT IS NEW NOW:\n  [00:31] t1 "Red" to you alone: "Truce?"' in text and '"to": who hears what you say: t1, who has spoken to you alone, or one of all, t2' in text
     assert chair.said() == [("Agreed, until the end.", 1)]
     assert chair.voice.lines[-1].who == "you" and chair.voice.lines[-1].to == "t1", "the game tells nobody what he has said himself, so it is written down here"
+
+
+def test_two_players_can_get_the_same_promise() -> None:
+    """The oldest trick at this table. It was taken for a repetition, and the second one never got an answer."""
+    chair = Chair(lambda text: {"to": "t1" if "Red" in text.partition("WHAT IS NEW NOW")[2] else "t2", "say": "You and me against the other one."})
+    chair.spoken("Shall we?", to="private")
+    chair.spoken("Shall we?", who=2, to="private", name="Blue")
+    assert chair.said() == [("You and me against the other one.", 1), ("You and me against the other one.", 2)]
+    chair.spoken("Well?", to="private")
+    assert len(chair.said()) == 2, "but nobody hears it twice"
+
+
+def test_who_asks_in_private_gets_an_answer_that_all_have_had() -> None:
+    """Anna asked everybody who they were, and later one of them alone: who are you really? The same words came to the model's mind, and she got no answer."""
+    chair = Chair(lambda text: {"to": "t1" if "really" in text else "all", "say": "A language model, and you?"})
+    chair.spoken("Who are you?")
+    chair.spoken("Who are you really?", to="private")
+    assert chair.said() == [("A language model, and you?", "public"), ("A language model, and you?", 1)]
+
+
+def test_what_was_said_in_private_is_not_repeated_before_all() -> None:
+    """Small models pass on what they have read last, word for word."""
+    chair = Chair(lambda text: {"to": "all", "say": "Blue is weak in the north."})
+    chair.spoken("Blue is weak in the north.", to="private")
+    assert chair.said() == [], "his words"
+    chair.mind.script = lambda text: {"to": "t1", "say": "I hit him at DEFCON 1."}
+    chair.spoken("When?", to="private")
+    chair.mind.script = lambda text: {"to": "all", "say": "I hit him at DEFCON 1."}
+    chair.spoken("What are you two whispering about?", who=2, name="Blue")
+    assert chair.said() == [("I hit him at DEFCON 1.", 1)], "and ours"
+
+
+def test_a_voice_that_is_too_slow_leaves_the_talking_to_the_playing_part() -> None:
+    chair = Chair(lambda text: {"say": f"Line {len(chair.mind.asked)}."}, beside=False)
+    ask, took = chair.mind.ask, [20.0]
+    chair.mind.ask = lambda *arguments, **options: dataclasses.replace(ask(*arguments, **options), seconds=took[0])       # type: ignore[method-assign]
+    chair.spoken("Hello?")
+    took[0] = 3.0
+    chair.spoken("Hello?")
+    took[0] = 20.0
+    chair.spoken("Hello?")
+    assert chair.voice.off is None, "one of them can be bad luck"
+    chair.spoken("Hello?")
+    assert chair.voice.off == "a line takes 20 s on this computer, and the war has to wait for it" and "leaves the talking to the playing part" in chair.log.getvalue()
+    assert len(chair.said()) == 4 and not chair.look(100.0)
+    chair = Chair(lambda text: {"say": f"Line {len(chair.mind.asked)}."})
+    ask = chair.mind.ask
+    chair.mind.ask = lambda *arguments, **options: dataclasses.replace(ask(*arguments, **options), seconds=20.0)          # type: ignore[method-assign]
+    for _ in range(3):
+        chair.spoken("Hello?")
+    assert chair.voice.off is None, "nobody waits for a service"
 
 
 def test_an_answer_without_an_address_goes_where_the_question_came_from() -> None:
@@ -201,7 +253,7 @@ def test_two_programs_do_not_thank_each_other_for_ever() -> None:
 def test_in_a_riddle_only_the_program_knows() -> None:
     chair = Chair(lambda text: {"to": "t1", "say": f"Thank you {len(text)}"}, programs=["red "])
     text = chair.spoken_later("Who are you?")
-    assert "a human, holds Africa" in text and "a program with a mind of its own: the game does not say which" in chair.mind.asked[0][0], "the model is not told"
+    assert "who can talk, holds Africa" in text and "a program with a mind of its own: the game does not say which" in chair.mind.asked[0][0], "the model is not told"
     assert chair.voice._chain == 1 and chair.voice.people(), "but the talk with him comes to an end. The other one may be a person"
 
 
@@ -246,6 +298,20 @@ def test_a_broken_word_is_pointed_out_and_an_old_wound_is_not() -> None:
     assert "since you have a ceasefire" not in chair.spoken("Peace is wonderful.", to="private"), "that was before"
     chair.game.hit(1, 2.0, by=1)
     assert 't1 "Red" has killed 2.0 million of your people since you have a ceasefire with them.' in chair.spoken("Is it not?", to="private")
+
+
+def test_a_truce_that_our_own_rules_have_ended_was_broken_all_the_same() -> None:
+    """On the real game Anna fired at Vera in the middle of their truce. Vera's rules ended it and struck back within a second, and her voice, which looks a moment later, had nothing to say about it."""
+    chair = Chair(lambda text: {"say": f"Traitor! {len(text)}"})
+    red = next(team for team in chair.game.teams if team["id"] == 1)
+    red["we_ceasefire"] = True
+    chair.look()
+    chair.voice._spoke_up = chair.now                       # It has just said something by itself, which does not count now
+    chair.game.hit(0, 1.0, by=1)
+    red["we_ceasefire"] = False
+    assert chair.look(0.5), "nobody waits a minute to say something about that"
+    assert "NOW: t1 \"Red\" has broken your ceasefire or alliance, and has killed" in chair.mind.asked[-1][1]
+    assert not chair.look(0.5) and not chair.look(GAP + 1.0) or "broken your ceasefire" not in chair.mind.asked[-1][1], "and once is enough"
 
 
 def test_the_form_of_the_answer_has_an_order() -> None:
@@ -427,6 +493,18 @@ def test_the_last_words() -> None:
 
 # ---------------------------------------------------------------------------------------------------------------------
 # When something goes wrong
+
+
+def test_a_goodbye_is_not_tried_for_ever() -> None:
+    """The first time it waits 15 seconds, which people do as well. After that nobody is there any more."""
+    chair = Chair(lambda text: ModelFailure("There is no network.", "away"))
+    chair.game.phase = "finished"
+    chair.voice.happened("end", "THE MATCH IS OVER. Say a last word to the others.")
+    chair.look()
+    assert chair.voice.off is None and "It tries again in 15 s." in chair.log.getvalue()
+    chair.look(16.0)
+    chair.spoken("Good game!", to="private")
+    assert chair.voice.off == "There is no network." and chair.voice.quiet_for() == math.inf and "that was its last word" in chair.log.getvalue()
 
 
 def test_a_model_that_is_away_is_asked_again() -> None:

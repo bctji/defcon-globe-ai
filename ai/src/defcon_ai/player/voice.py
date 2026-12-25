@@ -6,7 +6,8 @@ a form, like the orders of a commander (orders.py): a thought for itself alone, 
 playing part, which wakes that up. What was said, agreed and noted stands in the next report of the playing part, so the two know of each other what they need to.
 
 Models at a service answer on a thread of their own, beside the game. A server at home has one model that does one thing at a time, so there the talk gets its turn whenever the
-playing part waits (`beside`).
+playing part waits (`beside`). As long as it works on a line the model is there, so the dead hand keeps still (`at_work`). And where a line takes so long that the war has to wait for it,
+the voice leaves the talking to the playing part.
 
 Everybody at the table may be a language model. Two of them would thank each other until their owners are poor. So an answer to another program waits twice as long every time, as long as
 no person speaks and nothing happens in the war, and the talk may use up only a share of the budget.
@@ -19,8 +20,9 @@ import random
 import re
 import threading
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, field
-from typing import Any, Callable, Collection, Mapping, Sequence
+from typing import Any, Callable, Collection, ContextManager, Mapping, Sequence
 
 from ..board import Board
 from ..cockpit import Cockpit
@@ -49,13 +51,32 @@ SHARE = 0.4                     # Of the budget of a match. The rest is for the 
 ANSWER, THOUGHTS = 500, 4000    # Tokens for an answer, and on top of it for a model that thinks first
 SAY_LIMIT, NOTE_LIMIT = 340, 220            # Characters. Three lines of the chat, which is what the game shows of an answer
 WAKE = 45.0                     # Real seconds between two times that the playing part is woken up. What it is told waits in its next report in any case
+SLOWEST = 15.0                  # Real seconds that a line may take where the war has to wait for it. After two that took longer the voice leaves the talking to the playing part
 RETRY = (15.0, 300.0)           # Real seconds until a model that is away is asked again: the first time, and at most
-PROGRAM = re.compile(r"\b(model|program|machine|bot|ai)\b", re.IGNORECASE)      # How `knows` calls whatever is no person
+LAST_WAIT = 20.0                # And how long that may be when the match is over
+
+
+class Notes:
+    """What a player has noted about the others while he talked with them. All of it goes in and comes out here, so that it can move into a notebook that outlives the program."""
+
+    def __init__(self, most: int = NOTES) -> None:
+        self.most, self.kept = most, list[tuple[float, str]]()
+
+    def add(self, time_: float, text: str) -> bool:
+        """False if there is nothing in it that he does not know yet."""
+        if not text or text.lower() in [kept.lower() for _, kept in self.kept]:
+            return False
+        self.kept = [*self.kept, (time_, text)][-self.most:]
+        return True
+
+    def lines(self) -> list[str]:
+        """The oldest first, each with the time of the game."""
+        return [f"[{clock(at)[:5]}] {text}" for at, text in self.kept]
 
 
 def programs_of(knows: Mapping[str, str] | None) -> list[str]:
     """Those of whom somebody has said that they are no people."""
-    return [name for name, what in (knows or {}).items() if PROGRAM.search(what)]
+    return [name for name, what in (knows or {}).items() if persona.PROGRAM.search(what)]
 
 
 @dataclass
@@ -102,9 +123,10 @@ class Voice:
         self.programs = {name.strip().lower() for name in [*programs, *programs_of(knows)]}
         self.intends: Callable[[], Sequence[str]] = lambda: ()
         self.clock: Callable[[], float] = time.monotonic        # Real seconds
+        self.at_work: Callable[[], ContextManager[None]] = nullcontext          # Around every question. The playing part puts the sign of life of its only server here
         self.off: str | None = None         # Why it will not speak again in this match
         self.lines: list[Line] = []         # The whole talk, our own lines too. The game tells nobody what he has said himself
-        self.notes: list[tuple[float, str]] = []
+        self.notes = Notes()
         self.calls = ""                     # A word to the playing part that is worth a turn
         self.spent, self.paid = Usage(), 0.0
         self._journal = journal
@@ -125,6 +147,8 @@ class Voice:
         self._not_before, self._retry = 0.0, RETRY[0]
         self._woke_at = -1e9                # When the playing part heard something of us the last time that was worth a turn
         self._stumbled = ""
+        self._system = ""                   # What it was told last, for the journal
+        self._slow = 0                      # Lines in a row that took too long
         self._crowd = 0.0                   # How long we let the others answer first
         self._phase = ""
         self._stop = threading.Event()
@@ -182,7 +206,7 @@ class Voice:
     def memory(self) -> list[str]:
         """What it has noted about the others, the oldest first."""
         with self.cockpit.lock:
-            return [f"[{clock(at)[:5]}] {text}" for at, text in self.notes]
+            return self.notes.lines()
 
     def happened(self, key: str, what: str) -> None:
         """Something is worth a word, says the playing part."""
@@ -321,7 +345,8 @@ class Voice:
                 self._told |= {key for key, _ in fresh if key != "hello"}
                 fresh = [(key, what) for key, what in fresh if key == "hello"]
         aloud = any(key in ("end", "hello") for key, _ in fresh)
-        if not fresh or not aloud and now - self._spoke_up < GAP:
+        betrayed = any(key.startswith("betrayed") for key, _ in fresh)          # Nobody waits a minute to say something about that
+        if not fresh or not (aloud or betrayed) and now - self._spoke_up < GAP:
             return None
         self._told |= {key for key, _ in fresh}
         self._told.discard("silence")       # It can become silent again
@@ -335,7 +360,8 @@ class Voice:
         if status.phase != "playing":
             return []
         found = [("hello", "The match begins. Say hello, and that you are a language model.")] if "hello" not in self._told else []
-        found += [(f"betrayed_t{team}", what) for team, what in self._broken(board)]
+        waiting = {key for key, _ in self._extra}
+        self._extra += [(f"betrayed_t{team}", what) for team, what in self._broken(board) if f"betrayed_t{team}" not in self._told | waiting]
         harm = brief.losses(board, 0)
         allies = {team.id for team in board.state.teams if team.ally}
         for team in sorted(allies ^ self._allies) if self._allies is not None else []:       # It is seen only once, so it has to wait here for its turn
@@ -356,14 +382,19 @@ class Voice:
         return found
 
     def _broken(self, board: Board) -> list[tuple[int, str]]:
-        """Who has killed people of ours since we have been allies or had a ceasefire. What was before that is forgiven, or at least another story."""
-        now = brief.last_seq(board.events)
+        """Who has killed people of ours while we were allies or had a ceasefire. What was before that is forgiven, or at least another story. The rules end a ceasefire at the first nuclear
+        weapon that breaks it, before anybody here has seen it, so one more look goes to those with whom we had one a moment ago."""
+        now, before = brief.last_seq(board.events), self._bound
         self._bound = {team.id: self._bound.get(team.id, now) for team in board.state.teams if team.ally or team.we_ceasefire}
         found = []
         for team in board.state.teams:
+            over = team.id in before and team.id not in self._bound
+            harm = brief.losses(board, before[team.id]).get(team.id) if over else 0
+            if harm:
+                found.append((team.id, f"t{team.id} {quote(team.name)} has broken your ceasefire or alliance, and has killed {brief.people(harm)} of your people since then."))
             harm = brief.losses(board, self._bound[team.id]).get(team.id) if team.id in self._bound else 0
             if harm:
-                found.append((team.id, f't{team.id} "{team.name}" has killed {brief.people(harm)} of your people since you {"are allies" if team.ally else "have a ceasefire with them"}.'))
+                found.append((team.id, f't{team.id} {quote(team.name)} has killed {brief.people(harm)} of your people since you {"are allies" if team.ally else "have a ceasefire with them"}.'))
         return found
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -373,12 +404,12 @@ class Voice:
         status = board.status
         system = persona.talker_prompt(self.name, self.personality, model=getattr(self.model, "name", ""), table=persona.seats(status, self.knows), own=self.own)
         before = [line for line in self.lines if line not in turn.lines][-LINES:]
-        named = {f"t{seat.id}": f't{seat.id} "{seat.name}"' for seat in status.teams}
+        named = {f"t{seat.id}": f"t{seat.id} {quote(seat.name)}" for seat in status.teams}
         deals = self._deals(board, turn) if status.phase == "playing" else {}
         parts = [*(self._war(board) if status.phase in ("playing", "finished") else [])]
         intends = [line for line in self.intends() if line]
         parts += ["YOUR PLAN, which nobody else knows:", *(f"  {line}" for line in intends)] if intends else []
-        parts += ["YOUR NOTES about the others:", *(f"  {note}" for note in self.memory())] if self.notes else []
+        parts += ["YOUR NOTES about the others:", *(f"  {note}" for note in self.memory())] if self.memory() else []
         parts += ["THE TALK SO FAR, the oldest line first:", *(f"  {self._quoted(line, named)}" for line in before)] if before else ["Nobody has said anything yet."] if not turn.lines else []
         parts += ["", "WHAT IS NEW NOW:", *(f"  {self._quoted(line, named)}" for line in turn.lines)] if turn.lines else \
             ["", f"NOW: {turn.why}"]
@@ -388,18 +419,14 @@ class Voice:
 
     @staticmethod
     def _deals(board: Board, turn: Turn) -> dict[str, Any]:
-        """What can be agreed or broken now: with those who have spoken, or whom the news are about. A small model that may choose among all of them makes peace with the wrong one."""
-        about = {line.who for line in turn.lines} | set(re.findall(r"\bt\d+\b", turn.why))
-        allies = {f"t{team.id}" for team in board.state.teams if team.ally}
-        return {name: deal for name, deal in brief.deals(board).items() if deal[2] is not None or deal[1] in about or deal[0] == "leave_alliance" and allies & about}
+        """What can be agreed or broken now: with those who have spoken, or whom the news are about."""
+        return brief.deals(board, {line.who for line in turn.lines} | set(re.findall(r"\bt\d+\b", turn.why)))
 
     def _war(self, board: Board) -> list[str]:
         """How the war stands, in a few lines."""
         harm = brief.losses(board, 0)
-        told = {name.strip().lower() for name in programs_of(self.knows)}
-        kinds = {seat.id: "a language model" for seat in board.status.teams if seat.kind == "human" and seat.name.strip().lower() in told}
         news = brief.news(board, self._since, 5) if self._since else []
-        return [brief.headline(board).removeprefix("BRIEF at "), *brief.standing(board, harm, 0, kinds), brief.incoming(board), brief.Arsenal.of(board).text() if board.state.defcon <= 3 else "",
+        return [brief.headline(board).removeprefix("BRIEF at "), *brief.standing(board, harm, 0, persona.kinds(board.status, self.knows)), brief.incoming(board), brief.Arsenal.of(board).text() if board.state.defcon <= 3 else "",
                 *(what for _, what in self._broken(board)), f"SINCE YOU LAST SPOKE: {'; '.join(news)}." if news else ""]
 
     @staticmethod
@@ -423,7 +450,7 @@ class Voice:
         if deals:
             fields.append(Field("deal", f'what you do about it at once, whatever you have said: "none" as long as nothing is agreed, otherwise one of {", ".join(deals)}. A ceasefire only keeps your own '
                                 "units from firing at them, and destroys your missiles that are on their way to them", ("none", *deals), usual="none"))
-        fields.append(Field("remember", 'what you must not forget of this, at most 25 words: who has promised what, who has lied, what you have promised. Or ""', limit=NOTE_LIMIT))
+        fields.append(Field("remember", 'for your notes, at most 25 words: who has promised what to whom, what you have promised, who has lied, and how far you believe him, from 0 to 10. Or ""', limit=NOTE_LIMIT))
         fields.append(Field("tell", 'what has to change in your plan or your orders because of this, at most 25 words. You get it back at once, when you give orders. Or ""', limit=NOTE_LIMIT))
         return Question(fields)
 
@@ -437,9 +464,13 @@ class Voice:
             self.off = refusal
             self._write("note", text=f"The voice falls silent for the rest of the match: {refusal}.")
             return
+        if system != self._system:
+            self._system = system
+            self._write("system", who="voice", text=system, tools=["one line at a time"])
         room = ANSWER if getattr(self.model, "effort", None) == "none" else ANSWER + THOUGHTS
         try:
-            reply = self.model.ask(system, Message([], text), self.timeout, question.schema(), room)
+            with self.at_work():
+                reply = self.model.ask(system, Message([], text), self.timeout, question.schema(), room)
         except ModelFailure as failure:
             self._failed(turn, failure)
             return
@@ -454,12 +485,16 @@ class Voice:
                 raise Unreadable("The model declined to answer." if reply.stop == "refusal" else "It was cut off.")
             decision, remarks = read(reply.text, question)
         except Unreadable as error:
-            self._write("note", text=f"The voice had no usable answer, so nothing is said: {error}")
+            self._write("note", text=f"The voice had no usable answer, so nothing is said: {error}", asked=text, answer=reply.text)
             return
         for remark in remarks:
             self._write("note", text=f"Left out of what the voice said: {remark}.")
         if not self._stop.is_set():
-            self._carry_out(turn, decision, reply.thoughts)
+            self._carry_out(turn, decision, reply.thoughts, text)
+        self._slow = self._slow + 1 if not self.beside and reply.seconds > SLOWEST else 0
+        if self._slow >= 2:
+            self.off = f"a line takes {reply.seconds:.0f} s on this computer, and the war has to wait for it"
+            self._write("note", text=f"The voice leaves the talking to the playing part: {self.off}.")
 
     def _bill(self, usage: Usage) -> Usage:
         return usage.by(self.priced_as) if self.priced_as else usage
@@ -494,20 +529,23 @@ class Voice:
         with self.cockpit.lock:
             self._not_before = self.clock() + wait
             self._open = [*turn.lines, *self._open]     # They get their answer if that does not take too long
-        self._write("note", text=f"The voice has no answer: {failure.message} It tries again in {wait:.0f} s.")
+            over = self.cockpit.board.status.phase == "finished" and wait > LAST_WAIT
+        if over:                                        # Nobody waits half a minute for a goodbye
+            self.off = failure.message
+        self._write("note", text=f"The voice has no answer: {failure.message} {'The match is over, so that was its last word.' if over else f'It tries again in {wait:.0f} s.'}")
 
-    def _carry_out(self, turn: Turn, decision: Mapping[str, Any], thoughts: str) -> None:
-        """Does and says what was decided. The dead hand does not take this for a word from the commander (cockpit.heard): whoever talks has not given an order yet."""
+    def _carry_out(self, turn: Turn, decision: Mapping[str, Any], thoughts: str, asked: str) -> None:
+        """Does and says what was decided. The dead hand does not take this for a word from the commander (cockpit.heard): whoever talks has not given an order yet. What it was `asked`
+        is written down with it, so that it can be asked again: that is how mistakes were found that nobody could see in the answers."""
         with self.cockpit.lock:
             del self._news[:-24]            # Nobody may be there to take it
             board = self.cockpit.board
-            now, named = board.time, {f"t{seat.id}": f't{seat.id} "{seat.name}"' for seat in board.status.teams}
+            now, named = board.time, {f"t{seat.id}": f"t{seat.id} {quote(seat.name)}" for seat in board.status.teams}
             deal = self._deal(board, str(decision.get("deal") or "none"))
             to, say = str(decision.get("to") or turn.channel), str(decision.get("say") or "")
             said = self._say(board, say, to)
             remember, tell = str(decision.get("remember") or ""), str(decision.get("tell") or "")
-            if remember and remember.lower() not in [note.lower() for _, note in self.notes]:
-                self.notes = [*self.notes, (now, remember)][-NOTES:]
+            if self.notes.add(now, remember):
                 self._news.append(f"it has noted: {remember}")
             else:
                 remember = ""
@@ -519,13 +557,15 @@ class Voice:
                 if all(self._program(line.who) for line in turn.lines):
                     self._chain += 1
             heard = [self._quoted(line, named) for line in turn.lines]
-        self._write("talk", heard=heard, why=turn.why, thought=str(decision.get("thought") or ""), thoughts=thoughts, to=to, say=said, deal=deal, remember=remember, tell=tell)
+        self._write("talk", heard=heard, why=turn.why, thought=str(decision.get("thought") or ""), thoughts=thoughts, to=to, say=said, deal=deal, remember=remember, tell=tell, asked=asked)
 
     def _say(self, board: Board, text: str, to: str) -> str:
-        """Says it, and returns what was heard of it. What it has just said already is not said again."""
+        """Says it, and returns what was heard of it. What it has just said to the same ones is not said again, but two players may get the same promise, and one an answer that all have had. And what was said in private, by us
+        or to us, is not repeated before everybody: small models do that without a thought."""
         parts = tidy_chat(text)
         words = " ".join(parts)
-        if not parts or words.lower() in [line.text.lower() for line in self.lines[-12:] if line.who == "you"]:
+        before = [line for line in self.lines[-40:] if line.text.lower() == words.lower()]
+        if not parts or any(line.who == "you" and line.to == to for line in before) or to == "all" and any(line.to != "all" for line in before):
             return ""
         channel: str | int = {"all": "public", "allies": "alliance"}.get(to) or int(to[1:])
         try:

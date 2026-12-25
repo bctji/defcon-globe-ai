@@ -327,10 +327,15 @@ They are checked at once, against what the client knows. What they change shows 
   `/` is refused (T:methods). Nobody gets an event for what he says himself (T:orders).
 - **A ceasefire** makes our units hold their fire, takes that team out of `targets` (S), and **destroys our own missiles that are on their way to it**: they go into the state `disarm` and are gone 10 s later. The other side is not told.
   An attack in spite of it is carried out, with a warning. [T:war]
+  **Whatever defends holds its fire, too, also while the other side shoots at it** (S). Tried twice each way with two clients: of 8 missiles at a silo beside five silos in `defend` 0 were shot down (without the
+  ceasefire 5 and 6), and three battleships and two carriers were all sunk by a fleet like theirs without destroying one ship or aircraft of it (without the ceasefire they destroyed 10 and 5). Bombers were not
+  tried, nor fighters from airbases.
+  **A change of alliance ends ceasefires**: whoever joins or leaves an alliance loses all of his (but holds his fire at his new allies), and everybody else loses the one with him. No event says so, `we_ceasefire`
+  is false from then on. [`tests/live/test_table_live.py`; that the one who leaves loses all of his: S]
 - **Votes** are open for 60 seconds of real time. Who proposes says yes by it. `join` asks the members of that team's alliance; `kick` asks the members of ours, except the one who is meant, who does not see the vote. [T:war] They are
   decided as soon as enough have answered, a second later; `leave` needs nobody else. Computer players never answered (eleven proposals). The same proposal is `not_permitted` while its vote is
   open. [S]
-- **Allies** hold their fire (`we_ceasefire`) and, with the usual options, share their radar from the moment that they are allies. [T:war] Both end with the alliance (S).
+- **Allies** see each other's buildings and surface ships as `allies`, but not each other's submarines [`tests/live/test_table_live.py`]. They hold their fire (`we_ceasefire`) and, with the usual options, share their radar from the moment that they are allies. [T:war] Both end with the alliance (S).
 
 ## 8. Events
 

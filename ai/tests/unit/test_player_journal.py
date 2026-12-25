@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from defcon_ai.models import Picture
-from defcon_ai.player.journal import Journal, Replay, read, story, tell
+from defcon_ai.player.journal import SHORT, Journal, Replay, read, story, tell
 from defcon_ai.player.model import Message, ModelFailure
 from defcon_testkit import defect
 
@@ -59,19 +59,24 @@ def test_the_terminal_gets_the_short_version() -> None:
     assert len(story(did, brief=True)) == 2 and len(story(did)) == 6
 
 
+def test_what_just_fits_is_shown_whole() -> None:
+    record = {"kind": "saw", "time": 1, "defcon": 5, "turn": 1, "text": "\n".join(f"line {index}" for index in range(SHORT))}
+    assert story(record, brief=True) == story(record) and len(story(record)) == SHORT
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Files
 
 
 def test_a_match_leaves_a_log_and_a_transcript(tmp_path: Path) -> None:
     echo = io.StringIO()
-    journal = Journal(tmp_path / "matches", "Claude / Guest's match", echo=echo)
+    journal = Journal(tmp_path / "evenings" / "matches", "Claude / Guest's match", echo=echo)
     for record, _ in RECORDS:
         journal.write(**{("time_" if name == "time" else name): value for name, value in record.items()})
     journal.close()
     journal.close()
     assert journal.log_path is not None and journal.transcript_path is not None
-    assert journal.log_path.parent == tmp_path / "matches" and "Claude---Guest-s-match" in journal.log_path.name
+    assert journal.log_path.parent == tmp_path / "evenings" / "matches" and "Claude---Guest-s-match" in journal.log_path.name
     records = list(read(journal.transcript_path))
     assert [record["kind"] for record in records] == [record["kind"] for record, _ in RECORDS]
     for wrote, (record, _) in zip(records, RECORDS):
@@ -126,7 +131,16 @@ def test_pictures_are_kept_only_when_asked(tmp_path: Path) -> None:
     keeping.close()
 
 
-@defect("journal.py:85-90", "the name has only seconds in it, so that a second match in the same second (two players started by a script) overwrites the record of the first")
+def test_what_others_write_down_about_the_match_lies_beside_the_transcript(tmp_path: Path) -> None:
+    """The logbook of a commander, for one."""
+    journal = Journal(tmp_path, "test")
+    beside = journal.beside("logbook.jsonl")
+    journal.close()
+    assert journal.transcript_path is not None and beside == journal.transcript_path.with_name(f"{journal.transcript_path.stem}-logbook.jsonl")
+    assert Journal(None, "test").beside("logbook.jsonl") is None, "who writes no files gets none"
+
+
+@defect("journal.py:85 __init__", "the name has only seconds in it, so that a second match in the same second (two players started by a script) overwrites the record of the first")
 def test_two_matches_do_not_share_a_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from defcon_ai.player import journal as module
     monkeypatch.setattr(module.time, "strftime", lambda pattern: "20261225-120000")

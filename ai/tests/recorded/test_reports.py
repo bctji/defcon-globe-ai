@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 import pytest
 
-from defcon_ai.board import Board, parse_ref
+from defcon_ai.board import Board, city_ref, parse_ref
 from defcon_ai.models import Event
 from defcon_ai.report import ON_ORDER, Reporter, summarise_events
 from defcon_testkit.golden import check_golden
@@ -22,7 +22,8 @@ Seat = Callable[..., SimpleNamespace]
 
 MOMENTS = [(name, moment) for name in ("match", "russia", "seats", "worlds", "spectator") for moment in tape(name).moments if moment not in ("idle", "lobby", "watching_later", "second_match", "allies", "three_allies")]
 ALWAYS = ("SITUATION at ", "SCORE ")
-SECTIONS = ["FLEETS", "THE WORLD AFTER IT", "INCOMING MISSILES", "LAUNCHES DETECTED", "NOT FIRED YET", "YOUR PEOPLE NOW", "YOUR FORCES", "ENEMIES YOU KNOW OF", "BEST TARGETS", "WHAT HAPPENED", "CHAT"]
+SECTIONS = ["CEASEFIRE", "FLEETS", "THE WORLD AFTER IT", "MISSILES IN THE AIR", "INCOMING MISSILES", "LAUNCHES DETECTED", "NOT FIRED YET", "NEVER FIRED", "YOUR PEOPLE NOW", "YOUR FORCES", "YOUR ALLIES",
+            "ENEMIES YOU KNOW OF", "UNITS OF ALL TEAMS", "BEST TARGETS", "WHAT HAPPENED", "CHAT"]
 
 
 @pytest.mark.parametrize("name, moment", MOMENTS)
@@ -117,12 +118,23 @@ def test_where_our_people_live_is_told_when_it_has_changed(seat: Seat) -> None:
     assert "YOUR PEOPLE NOW" not in seat("match", "defcon1_incoming").reporter.full()
 
     here = seat("match", "victory_timer")
-    told = "YOUR PEOPLE NOW, in millions\n  c35 Athens 1.0, c34 Kyiv 0.9, c25 Copenhagen 0.8, "
+
+    def told(report: str) -> list[tuple[str, float]]:
+        line = report.split("YOUR PEOPLE NOW, in millions\n")[1].splitlines()[0]
+        return [(name, float(people)) for name, people in re.findall(r"(c\d+) [^,]*? (\d+\.\d)(?=,| and |$)", line)]
+
     report = here.reporter.full()
-    assert told in report and "c44 Manchester 0.4 and 13 more cities together 3.2\n" in report
+    people = {city_ref(city.id): city.population / 1e6 for city in here.board.my_cities()}
+    named = told(report)
+    assert len(named) > 3 and [number for _, number in named] == sorted((number for _, number in named), reverse=True), "the largest first"
+    assert all(number == pytest.approx(people[name], abs=0.051) for name, number in named)
+    rest = re.search(r" and (\d+) more cities together (\d+\.\d)\n", report)
+    if rest:
+        assert float(rest[2]) == pytest.approx(sum(people.values()) - sum(people[name] for name, _ in named), abs=0.051)
     assert "YOUR PEOPLE NOW" not in here.reporter.changes()
-    next(city for city in here.board.my_cities() if city.name == "Athens").population //= 2
-    assert "YOUR PEOPLE NOW, in millions\n  c34 Kyiv 0.9, c25 Copenhagen 0.8, " in here.reporter.changes()
+    largest = next(city for city in here.board.my_cities() if city_ref(city.id) == named[0][0])
+    largest.population = 0
+    assert named[0][0] not in dict(told(here.reporter.changes())), "told again after every hit"
 
 
 def test_who_only_watches_is_no_team(seat: Seat) -> None:
@@ -215,9 +227,9 @@ def test_messages_are_quoted(seat: Seat) -> None:
     """What other players say stands in quotes and on one line, with who said it and to whom."""
     text = seat("seats", "open_vote").reporter.full()
     chat = text.split("CHAT, said by other players\n")[1].splitlines()
-    assert '  t1 Ally to the alliance: "I cover the south"' in chat
-    assert '  t2 Third to you alone: "Tester, let me in and we finish them together"' in chat
-    assert '  t2 Third to all: "Hello everybody"' in chat
+    assert '  t1 "Ally" to the alliance: "I cover the south"' in chat
+    assert '  t2 "Third" to you alone: "Tester, let me in and we finish them together"' in chat
+    assert '  t2 "Third" to all: "Hello everybody"' in chat
     assert "  open vote 0: t2 proposes to join alliance 0" in chat
 
 

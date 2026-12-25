@@ -20,7 +20,10 @@ Tests that take more than half a minute are marked `slow` and run only when DEFC
 
 from __future__ import annotations
 
+import functools
+import hashlib
 import itertools
+import json
 import os
 import socket
 from pathlib import Path
@@ -34,6 +37,7 @@ from .honest import Mistake
 
 TESTS = Path(__file__).resolve().parent.parent
 DATA = TESTS / "recorded" / "data"
+KNOWN = DATA / "known.json"
 
 slow = pytest.mark.skipif(not os.environ.get("DEFCON_TEST_SLOW"), reason="slow: set DEFCON_TEST_SLOW=1 to run it")
 
@@ -59,6 +63,24 @@ def defect(where: str, what: str, raises: type[BaseException] | tuple[type[BaseE
     reason = Mistake(f"{where}: {what}")
     reason.at = at
     return pytest.mark.xfail(strict=True, raises=raises, reason=reason)
+
+
+def knows(*names: str) -> pytest.MarkDecorator:
+    """Marks a test that knows the match on a tape by heart: numbers, names and times that no other match has. No two are the same, so when somebody has recorded that tape anew the test is skipped, and
+    says why, instead of failing for no reason. Better is a test that holds for every match: it looks up on the tape who fought whom, or says what it needs (`World.suppose`).
+
+    recorded/data/known.json has the matches that are known, by a sum over the file. Who makes a new tape and brings these tests in line with it writes it down there: python -m defcon_testkit.tape --known
+    """
+    known = json.loads(KNOWN.read_text(encoding="utf-8")) if KNOWN.exists() else {}
+    strange = [name for name in names if known.get(name) != sum_of(name)]
+    return pytest.mark.skipif(bool(strange), reason=f"knows by heart the match that was on the tape {' and '.join(strange)}, and there is another one on it now")
+
+
+@functools.lru_cache(maxsize=None)
+def sum_of(name: str) -> str:
+    """A tape in twelve letters."""
+    file = DATA / f"{name}.tape.xz"
+    return hashlib.sha256(file.read_bytes()).hexdigest()[:12] if file.exists() else ""
 
 
 def leave_the_usual_port_alone(monkeypatch: pytest.MonkeyPatch) -> None:

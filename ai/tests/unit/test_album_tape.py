@@ -9,7 +9,8 @@ from typing import Any
 
 import pytest
 
-from defcon_ai.tape import HEAD, CinemaError, Clock, Recording, Said, Tape, directory, letters
+from defcon_ai import cinema
+from defcon_ai.tape import HEAD, CinemaError, Clock, Damaged, Recording, Said, Tape, directory, letters
 
 
 def packed(entries: dict[str, Any], *inner: bytes, name: str = "d") -> bytes:
@@ -71,9 +72,26 @@ def test_the_clock_of_a_match_that_stood_still(tmp_path: Path) -> None:
     """Ticks go by while nothing moves, and a recording goes on when the match is over. The speeds tell what the ticks alone cannot."""
     recorded = Recording.read(recording(tmp_path, wish(22, 0, 20), wish(222, 0, 0), wish(1222, 0, 10), wish(1422, 0, 20)))
     clock = Clock.of(recorded, Tape.read(recorded))
-    assert [clock.time(tick) for tick in (16, 22, 122, 222, 700, 1222, 1322, 1422, 1522)] == pytest.approx([0, 0.6, 200.6, 400.6, 400.6, 400.6, 500.6, 600.6, 800.6])
-    assert clock.tick(200.6) == 122 and clock.tick(500.6) == 1322 and clock.tick(400.6) == 222, "the first tick of a moment"
+    assert [clock.time(tick) for tick in (16, 22, 122, 222, 700, 1222, 1322, 1422, 1522)] == pytest.approx([0, 3, 203, 403, 403, 403, 503, 603, 803])
+    assert clock.tick(203) == 122 and clock.tick(503) == 1322 and clock.tick(403) == 222, "the first tick of a moment"
     assert all(clock.tick(clock.time(tick)) <= tick and clock.time(clock.tick(clock.time(tick))) == clock.time(tick) for tick in range(16, 5000, 37))
+
+
+def test_until_somebody_asks_a_match_runs_at_five_times_the_speed(tmp_path: Path) -> None:
+    """As in a real recording whose player first thought for 46 ticks and then stopped the clock: its head has 3,493 seconds, and with a start at speed 1 they were 3,475."""
+    recorded = Recording.read(recording(tmp_path, wish(73, 0, 0), wish(948, 0, 20), StartTick=27))
+    clock = Clock.of(recorded, Tape.read(recorded))
+    assert [clock.time(tick) for tick in (27, 72, 73, 948, 958)] == pytest.approx([0, 22.5, 23, 23, 43])
+
+
+def test_whoever_has_said_nothing_wishes_for_five(tmp_path: Path) -> None:
+    """A table with two people, of whom one asks for more speed and the other is silent for a while. The computer player has no say."""
+    sides = {"Teams": 3, "Team0Id": 0, "Team0Name": "One", "Team0AI": False, "Team1Id": 1, "Team1Name": "Two", "Team1AI": False, "Team2Id": 2, "Team2Name": "Player 1", "Team2AI": True}
+    found = Recording.read(recording(tmp_path, wish(216, 0, 20), wish(316, 1, 20), **sides))
+    tape = Tape.read(found)
+    assert tape.speeds == [(216, 5.0), (316, 20.0)]
+    clock = Clock.of(found, tape)
+    assert [clock.time(tick) for tick in (16, 216, 316, 416)] == [0.0, 100.0, 150.0, 350.0]
 
 
 def test_the_slowest_wish_counts(tmp_path: Path) -> None:
@@ -108,6 +126,16 @@ def test_who_has_won(tmp_path: Path, winner: int, found: int | None) -> None:
     """The game writes 999 when nobody has."""
     head = Recording.read(recording(tmp_path, Winner=winner, Teams=2, Team0Id=0, Team0Name="Tester", Team1Id=1, Team1Name="Player 1", Team1AI=True))
     assert head.winner == found and [(team.name, team.computer) for team in head.teams] == [("Tester", False), ("Player 1", True)]
+
+
+@pytest.mark.parametrize("facts", [{"Teams": 100_000}, {"Teams": -1}, {"Teams": "two"}, {"Winner": "nobody"}, {"Ticks": float("inf")}])
+def test_a_head_that_makes_no_sense(tmp_path: Path, facts: dict[str, Any]) -> None:
+    """One wrong byte makes two billion teams of two, and a list of them takes all the memory of the computer. Here there are a hundred thousand. Whoever looks through a whole
+    archive leaves such a file out."""
+    file = recording(tmp_path, **facts)
+    with pytest.raises(Damaged, match="war.dcrec is damaged: its head makes no sense."):
+        Recording.read(file)
+    assert cinema.recordings([tmp_path]) == []
 
 
 @pytest.mark.parametrize("data", [b"", b"DEFCON", b"MZ" + b"\x00" * 60])

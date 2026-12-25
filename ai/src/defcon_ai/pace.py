@@ -2,6 +2,9 @@
 
 The game takes no orders while it is paused, so there are three speeds: 0 while the model thinks, 1 while its orders are carried out, and
 the usual one while it waits for something to happen. As soon as another person plays, nothing is paused: people do not wait for a model.
+
+At a table of models nobody waits for anybody either, and a thought of forty seconds costs two hundred of the war at speed 5. But the game runs at the slowest speed that anybody asks for. So a model
+can ask for a slow one while it thinks (`thinking`) and for its usual one while it waits, and if all do, the match hurries whenever nobody thinks.
 """
 
 from __future__ import annotations
@@ -28,6 +31,8 @@ class Pace:
         cockpit.pace = self             # The seat lets the match go on when it is given up
         self.usual = usual or FAST      # The speed while the model waits
         self.still = False              # The match stands still for the model, or runs slowly for the orders in between
+        self.thinking: int | None = None        # The speed that it asks for while it thinks in a match that cannot stand still. None: always the usual one
+        self.slowed = False             # It has asked for that
 
     def possible(self, status: Status | None = None) -> bool:
         """Whether the match may stand still: it runs, its options allow a pause, and no other person plays."""
@@ -38,6 +43,8 @@ class Pace:
         """The model begins to think. True if the match stands still from now on."""
         status = self.cockpit.client.status()
         self.still = self.possible(status) and (status.speed == 0 or self._ask(PAUSED))
+        if not self.still and self.thinking is not None and status.phase == "playing" and not self.slowed:
+            self.slowed = self._ask(self.thinking)
         return self.still
 
     def act(self) -> None:
@@ -47,12 +54,19 @@ class Pace:
             self._ask(SLOW)
 
     def go(self) -> None:
-        """The model waits, or somebody plays who does not have to think, so the match goes on at the usual speed. In a match that may not stand still the speed is left as it
+        """The model waits, or somebody plays who does not have to think, so the match goes on at the usual speed."""
+        self.run()
+
+    def run(self, speed: int | None = None) -> None:
+        """The same at another speed, and never faster than usual: somebody who waits only a moment wants to be back in time. In a match that may not stand still the speed is left as it
         is, because it would be that of the model's thoughts as well."""
-        status = self.cockpit.client.status()
-        if self.still or self.possible(status) and status.speed != self.usual:
+        wanted, status = min(speed or self.usual, self.usual), self.cockpit.client.status()
+        if self.slowed:
+            self.slowed = False
+            self._ask(self.usual)               # How short the wait is does not count here: the others have a wish, too
+        elif self.still or self.possible(status) and status.speed != wanted:
             self.still = False
-            self._ask(self.usual)
+            self._ask(wanted)
 
     def leave(self) -> None:
         """We get up from this seat, and the match does not wait for us any more. It goes on slowly, because nobody is at the controls until the next one comes."""

@@ -35,32 +35,32 @@ u36 sub at Mid-Atlantic 26N 25W, state passive, ready
   state launch: 10 left, reaches everywhere, first 20 s after switching, then every 10 s - NOT NOW: from DEFCON 1 on, in 788 s
   state mirv: 10 left, reaches everywhere, first 10 s after switching, then every 10 s. Extra missiles, each splits half-way into 10 warheads for the cities around its target - NOT NOW: from DEFCON 1 on, in 788 s
 Best targets in state passive:
-  e150 battleship at Mid-Atlantic of t2: 1 degrees, 41 s, 20% to hit
-  e149 battleship at Mid-Atlantic of t2: 2 degrees, 63 s, 20% to hit
-  e128 carrier at Mid-Atlantic of t2: 6 degrees, 208 s, 20% to hit, out of reach
-  e126 battleship at Mid-Atlantic of t2: 6 degrees, 202 s, 20% to hit, out of reach
-  e129 carrier at Mid-Atlantic of t2: 11 degrees, 380 s, 20% to hit, out of reach
-  e127 carrier at Mid-Atlantic of t2: 12 degrees, 382 s, 20% to hit, out of reach
-  e125 battleship at Mid-Atlantic of t2: 9 degrees, 305 s, 20% to hit, out of reach
-  e124 battleship at Mid-Atlantic of t2: 9 degrees, 308 s, 20% to hit, out of reach
-  e146 carrier at Mid-Atlantic of t1: 20 degrees, 652 s, 20% to hit, out of reach
-  e116 carrier at Tropical Atlantic of t2: 20 degrees, 653 s, 20% to hit, out of reach
+  e150 battleship at Mid-Atlantic of t2: 1 degrees, at once, 20% to hit
+  e149 battleship at Mid-Atlantic of t2: 2 degrees, at once, 20% to hit
+  e128 carrier at Mid-Atlantic of t2: 6 degrees, 208 s to get there, 20% to hit, out of reach
+  e126 battleship at Mid-Atlantic of t2: 6 degrees, 202 s to get there, 20% to hit, out of reach
+  e129 carrier at Mid-Atlantic of t2: 11 degrees, 380 s to get there, 20% to hit, out of reach
+  e127 carrier at Mid-Atlantic of t2: 12 degrees, 382 s to get there, 20% to hit, out of reach
+  e125 battleship at Mid-Atlantic of t2: 9 degrees, 305 s to get there, 20% to hit, out of reach
+  e124 battleship at Mid-Atlantic of t2: 9 degrees, 308 s to get there, 20% to hit, out of reach
+  e146 carrier at Mid-Atlantic of t1: 20 degrees, 652 s to get there, 20% to hit, out of reach
+  e116 carrier at Tropical Atlantic of t2: 20 degrees, 653 s to get there, 20% to hit, out of reach
 An order to attack what is out of reach makes the whole fleet sail there.
 
 > options(unit='battleship')
 u56 battleship at Greenland Sea 74N 9W, state attack, ready, sees 10 degrees around
   state attack: reaches 10 degrees, first 60 s after switching, then every 20 s
 Best targets in state attack:
-  e111 carrier at Northwest Atlantic of t1: 34 degrees, 1128 s, 20% to hit, out of reach
-  e135 carrier at Northwest Atlantic of t1: 35 degrees, 1155 s, 20% to hit, out of reach
-  e146 carrier at Mid-Atlantic of t1: 37 degrees, 1223 s, 20% to hit, out of reach
-  e147 carrier at Northwest Atlantic of t1: 38 degrees, 1262 s, 20% to hit, out of reach
-  e242 bomber at Northwest Atlantic of t1: 35 degrees, 1164 s, 20% to hit, out of reach
-  e243 bomber at Northwest Atlantic of t1: 35 degrees, 1169 s, 20% to hit, out of reach
-  e240 bomber at Northwest Atlantic of t1: 35 degrees, 1180 s, 20% to hit, out of reach
-  e128 carrier at Mid-Atlantic of t2: 48 degrees, 1592 s, 20% to hit, out of reach
-  e129 carrier at Mid-Atlantic of t2: 49 degrees, 1619 s, 20% to hit, out of reach
-  e241 bomber at Northwest Atlantic of t1: 37 degrees, 1245 s, 20% to hit, out of reach
+  e111 carrier at Northwest Atlantic of t1: 34 degrees, 1128 s to get there, 20% to hit, out of reach
+  e135 carrier at Northwest Atlantic of t1: 35 degrees, 1155 s to get there, 20% to hit, out of reach
+  e146 carrier at Mid-Atlantic of t1: 37 degrees, 1223 s to get there, 20% to hit, out of reach
+  e147 carrier at Northwest Atlantic of t1: 38 degrees, 1262 s to get there, 20% to hit, out of reach
+  e242 bomber at Northwest Atlantic of t1: 35 degrees, 1164 s to get there, 20% to hit, out of reach
+  e243 bomber at Northwest Atlantic of t1: 35 degrees, 1169 s to get there, 20% to hit, out of reach
+  e240 bomber at Northwest Atlantic of t1: 35 degrees, 1180 s to get there, 20% to hit, out of reach
+  e128 carrier at Mid-Atlantic of t2: 48 degrees, 1592 s to get there, 20% to hit, out of reach
+  e129 carrier at Mid-Atlantic of t2: 49 degrees, 1619 s to get there, 20% to hit, out of reach
+  e241 bomber at Northwest Atlantic of t1: 37 degrees, 1245 s to get there, 20% to hit, out of reach
 An order to attack what is out of reach makes the whole fleet sail there.
 
 > options(unit='carrier')

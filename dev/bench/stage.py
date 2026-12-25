@@ -309,6 +309,7 @@ def desk(name: str = "local", personality: str = "sporting") -> Desk:
     scripted, log = Scripted(), io.StringIO()
     commander = Commander(cockpit, scripted, Budget(), Journal(None, "bench", echo=log), Settings(name=name, personality=personality, eyes_every=0, min_gap=0.0))     # type: ignore[arg-type]
     commander.tools = {tool.name: tool for tool in commander._make_tools()}
+    commander._only_talk = lambda: False                # type: ignore[method-assign]  # What counts here are the orders. In a match they come after a question about the talk alone
     cockpit.logbook = None
     return Desk(commander, client, scripted, log)
 

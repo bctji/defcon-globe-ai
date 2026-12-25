@@ -122,7 +122,7 @@ def test_every_schema_is_valid_json_schema(tool: Tool) -> None:
 
 def test_the_tools_that_only_look_are_marked() -> None:
     tools = all_tools(Cockpit(may_start=False))
-    assert {tool.name for tool in tools if tool.read_only} == set(LOOKING)
+    assert {tool.name for tool in tools if tool.read_only} == {*LOOKING, "measure"}
     assert len({tool.name for tool in tools}) == len(tools), "no two tools have the same name"
 
 

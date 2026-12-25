@@ -9,13 +9,16 @@ from __future__ import annotations
 import math
 import struct
 from collections import Counter
-from typing import Sequence
+from typing import Callable, Sequence
 
+from . import geo
+from ._ground import STEP
 from .board import Board
 from .errors import ApiError
+from .ground import spots
 from .models import SHIPS, Picture
 from .report import clock, plural
-from .worldmap import Marker, draw, with_degrees
+from .worldmap import Marker, draw, is_land, with_degrees
 
 CANNOT_DRAW = ("no_graphics", "unknown_method")
 VIEW = "map"                        # One picture of the flat map has the whole war in it. The globe hides half of it, and its grid is bent
@@ -26,6 +29,7 @@ EXPLAIN_EVERY = 8                   # Pictures between two captions that say how
 LAYERS = ("radar", "orders", "nukes", "people", "territory")
 TEAM_COLOURS = ("31", "32", "34", "33", "35", "36")         # Red, green, blue, yellow, magenta, cyan
 LEGEND = "S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land"
+OUR_GROUND = "  : land where you can build  ~ water where your fleets can start"
 SYMBOLS = ("Diamonds are cities, white discs or orange rings explosions, lines with a small missile at the end missiles in flight. A silo looks like a launcher on a ramp, and "
            "like a triangle while it fires, a radar like a dish, an airbase like a tower beside a runway. A carrier has a tower at one end, a battleship slanted guns, a "
            "submarine a comb on its back; a fighter is a small aeroplane, a bomber an arrowhead. What is drawn in grey was there when it was last seen.")
@@ -96,7 +100,22 @@ def text_map(board: Board, lon: float | None = None, lat: float | None = None, z
     west, south, east, north = view
     title = f"Map at {clock(board.time)}, DEFCON {board.state.defcon}: longitude {west:.0f} to {east:.0f}, latitude {south:.0f} to {north:.0f}, north is up. " \
             "Every row begins with its latitude, and every bar in the first line stands above its longitude"
-    return "\n".join([title, *with_degrees(draw(markers(board), view, width), view, width), LEGEND])
+    ours = _our_ground(board)
+    return "\n".join([title, *with_degrees(draw(markers(board), view, width, ground=ours), view, width), LEGEND + (OUR_GROUND if ours else "")])
+
+
+def _our_ground(board: Board) -> Callable[[float, float], str] | None:
+    """As long as there is something to place: where we can build, and where our fleets can start. That is known for every third degree, and between them it is a guess."""
+    me = board.state.me
+    if not me or board.state.defcon < 4 or not any(me.units_left.values()):
+        return None
+    land, water = (set(spots(me.territories, afloat)) for afloat in (False, True))
+
+    def letter(lon: float, lat: float) -> str:
+        spot = (geo.wrap_lon(float(STEP * round(lon / STEP))), float(STEP * round(lat / STEP)))
+        return ":" if spot in land and is_land(lon, lat) else "~" if spot in water and not is_land(lon, lat) else ""
+
+    return letter
 
 
 class Eyes:

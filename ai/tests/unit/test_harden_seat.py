@@ -13,7 +13,7 @@ from typing import Any, Callable, Iterator
 
 import pytest
 
-from defcon_ai import launcher, session
+from defcon_ai import launcher, mcp_server, session
 from defcon_ai.client import GameClient
 from defcon_ai.cockpit import ClientEnded, Cockpit
 from defcon_ai.errors import ConnectionLost, DefconError, NotReachable
@@ -92,7 +92,7 @@ def kill(cockpit: Cockpit) -> launcher.ClientInfo:
     """As a crash does: at once and without a word."""
     info = cockpit._process
     assert info is not None
-    os.kill(info.pid, signal.SIGKILL)
+    os.kill(info.pid, getattr(signal, "SIGKILL", signal.SIGTERM))
     while launcher._lives(info.pid, info.born):
         time.sleep(0.005)
     return info
@@ -235,7 +235,7 @@ def test_who_has_named_a_client_wants_that_one_and_no_other(seat: Callable[..., 
     cockpit = seat(f"127.0.0.1:{theirs.port}")
     assert cockpit.client.status().phase == "playing" and cockpit._process is None
     cockpit.client.reconnect_for = 0.2
-    os.kill(theirs.pid, signal.SIGKILL)
+    os.kill(theirs.pid, getattr(signal, "SIGKILL", signal.SIGTERM))
     for _ in range(2):
         with pytest.raises((NotReachable, ConnectionLost)):
             cockpit.client.status()
@@ -384,11 +384,17 @@ def test_nobody_waits_for_a_game_that_is_gone_or_hangs() -> None:
     assert game.asked == [0, "closed"] and game.timeout <= 3.0
 
 
-def test_the_next_program_finds_the_match_standing_still_and_lets_it_go_on() -> None:
-    """The one before it was ended without a word, and could not take its pause back."""
+def test_the_next_program_finds_the_match_standing_still_and_lets_it_go_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The one before it was ended without a word, and could not take its pause back. Whoever lets the rules play is asked what they shall do, and the match goes on when he waits or says nothing."""
+    monkeypatch.setattr(mcp_server, "PATIENCE", 0.05)
     game = Game(speed=0.0)
     cockpit = sitting_in(game)
-    assert "at 20x" in MatchTools(cockpit).autopilot("full").text
+    autopilot = next(tool for tool in all_tools(cockpit) if tool.name == "autopilot")
+    assert "Without a call from you the match goes on after two minutes." in autopilot.call({"mode": "full"}).text
+    for _ in range(100):
+        if game.asked:
+            break
+        time.sleep(0.02)
     cockpit.close()
     assert game.asked == [20, "closed"]
 

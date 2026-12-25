@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 import pytest
 
-from defcon_ai import launcher
+from defcon_ai import cinema, launcher
 from defcon_ai.client import GameClient
 from defcon_ai.cockpit import Cockpit
 from defcon_ai.errors import NotReachable
@@ -70,6 +70,14 @@ def test_a_client_is_started_found_and_stopped(playback: Path, home: Path) -> No
     finally:
         launcher.stop(info)
     assert launcher.running() == [] and not info.file.exists()
+
+
+def test_the_album_looks_where_the_launcher_has_matches_recorded(playback: Path, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DEFCON_REPLAYS", raising=False)
+    info = launcher.start(name="Guest", port=launcher.free_port(0), program=str(playback), eyes=True, timeout=20)         # The game itself, without its window
+    launcher.stop(info)
+    assert info.replays is not None and Path(info.replays).is_dir()
+    assert Path(info.replays) in [folder.resolve() for folder in cinema.archives()]
 
 
 def test_a_program_that_ends_at_once_is_quoted(tmp_path: Path) -> None:

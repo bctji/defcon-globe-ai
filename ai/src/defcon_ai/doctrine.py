@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,11 +48,11 @@ WORDS: dict[str, tuple[str, str, dict[str, str]]] = {
     "submarines": ("Submarines", "Where our submarines wait for DEFCON 1", {
         "coasts": "close to the enemy's people", "home": "hidden near home"}),
     "fleets": ("Warships", "Where our battleships and carriers go", {
-        "coasts": "to the enemy's coast, to fight there and to see his silos", "between": "between us and the nearest enemy", "home": "along our own coast"}),
+        "coasts": "to the enemy's coast, to fight there and to see his silos", "between": "together to a place between us and the nearest enemy", "home": "where submarines come up to fire at us, and the carriers look for them there"}),
     "fighters": ("Fighters", "What our fighters do", {
         "scout": "look for enemy silos", "guard": "shoot down bombers that come near", "stay": "stay on the ground"}),
     "bombers": ("Bombers", "What our bombers do", {
-        "strike": "carry nuclear missiles to the enemy", "ships": "hunt ships", "stay": "stay on the ground"}),
+        "strike": "carry nuclear missiles to the enemy", "ships": "one at every enemy ship that we see in their reach", "stay": "stay on the ground"}),
     "ending": ("At the end", "What to do when the match is about to end", {
         "fire_everything": "fire all that is left", "keep_defending": "the silos go on defending"}),
     "dead_hand": ("Dead hand", "What happens if our land is hit and nothing is heard from you", {
@@ -60,8 +61,15 @@ WORDS: dict[str, tuple[str, str, dict[str, str]]] = {
 }
 
 
+def meaning(name: str, word: str) -> str:
+    """What the word of an order makes us do, for a line in which the word stands already."""
+    if name == "turn":
+        return "then our alliance and our ceasefire with them end, and we fire at them first. Nobody is told before" if word else "nobody"
+    return WORDS[name][2][word].removeprefix(f"{word}. ")
+
+
 def _doc(name: str) -> Doc:
-    return Doc(f"{WORDS[name][1]}. " + "; ".join(f"{word}: {meaning}" for word, meaning in WORDS[name][2].items()))
+    return Doc(f"{WORDS[name][1]}. " + "; ".join(f"{word}: {meaning(name, word)}" for word in WORDS[name][2]))
 
 
 @dataclass(frozen=True)
@@ -81,6 +89,8 @@ class Doctrine:
     bombers: Annotated[Literal["strike", "ships", "stay"], _doc("bombers")] = "strike"
     ending: Annotated[Literal["fire_everything", "keep_defending"], _doc("ending")] = "fire_everything"
     dead_hand: Annotated[Literal["off", "armed"], _doc("dead_hand")] = "off"
+    turn: Annotated[str, Doc('Whom we turn on, and when: "t1 t3 at 30:00", or "t1 now". At that second we leave the alliance with them, end the ceasefire, and fire at them before all others, whatever else '
+                             'is ordered. Nobody is told before. Other friends stay spared. "nobody" takes it back')] = ""
 
     # -----------------------------------------------------------------------------------------------------------------
 
@@ -98,6 +108,8 @@ class Doctrine:
                 words = re.split(r"[\s,;]+", value) if isinstance(value, str) else value if isinstance(value, (list, tuple)) else [value]
                 tidy[key] = [str(word).strip().lower() for word in words if str(word).strip()]
         orders = check(tidy, schema(names))
+        if "turn" in orders:
+            orders["turn"] = _tidy_turn(orders["turn"])
         for key in LISTS:
             strange = [word for word in orders.get(key, []) if not re.fullmatch(r"[tce]\d+", word)]
             if strange:
@@ -109,6 +121,16 @@ class Doctrine:
         if both:
             raise ToolFailure(f"{both[0]} cannot be hit first and spared. Name it in only one of the lists.")
         return result
+
+    def turning(self) -> tuple[list[str], float]:
+        """Whom we turn on, and at what time of the game. Nobody, and never, without such an order."""
+        if not self.turn:
+            return [], math.inf
+        return re.findall(r"t\d+", self.turn), _seconds(self.turn)
+
+    def for_another_match(self) -> "Doctrine":
+        """These orders without all that names somebody. Names mean something else in the next match."""
+        return dataclasses.replace(self, first=[], spare=[], turn="")
 
     @classmethod
     def of(cls, orders: Mapping[str, Any]) -> "Doctrine":
@@ -151,6 +173,9 @@ class Doctrine:
                 found["first"] = f"First: {', then '.join(map(name_of, value))}."
             elif entry.name == "spare":
                 found["spare"] = f"Do not fire at: {', '.join(map(name_of, value))}."
+            elif entry.name == "turn":
+                whom, when = self.turning()
+                found["turn"] = (f"At {_time_of(when)}" if when else "Now") + f" we turn on {', then '.join(map(name_of, whom))}: {meaning('turn', value).removeprefix('then ')}."
             else:
                 label, _, words = WORDS[entry.name]
                 found[entry.name] = f"{label}: {words[value]}."
@@ -163,6 +188,29 @@ class Doctrine:
 
 
 _USUAL = Doctrine()
+
+
+def _tidy_turn(text: str) -> str:
+    """The order to turn on somebody in the one way that we write it: "t1 t3 at 30:00". Models write "t1, t3 @ 00:30:00" as well."""
+    if text.strip().lower() in ("", "none", "off", "nobody", "never"):
+        return ""
+    whom = list(dict.fromkeys(re.findall(r"\bt\d+\b", text.lower())))
+    rest = re.sub(r"\bt\d+\b|\bat\b|\band\b|\bon\b|[\s,;@+&\[\]\"']+", " ", text.lower()).split()
+    when = rest[0] if len(rest) == 1 else "" if rest else "30:00"
+    if not whom or not (when == "now" or re.fullmatch(r"(\d+:)?\d{1,3}:\d\d", when)):
+        raise ToolFailure(f'turn names teams and a time of the game: "t1 t3 at 30:00", or "t1 now", or "nobody". "{text}" is none of these.')
+    return f"{' '.join(whom)} {'now' if when == 'now' else 'at ' + _time_of(_seconds(when))}"
+
+
+def _seconds(text: str) -> float:
+    """The time of the game in a text, "30:00" or "1:05:00". 0 if there is none."""
+    found = re.search(r"(?:(\d+):)?(\d+):(\d\d)", text)
+    return 3600.0 * int(found[1] or 0) + 60.0 * int(found[2]) + int(found[3]) if found else 0.0
+
+
+def _time_of(seconds: float) -> str:
+    whole = int(seconds)
+    return f"{whole // 60}:{whole % 60:02}" if whole < 6000 else f"{whole // 3600}:{whole // 60 % 60:02}:{whole % 60:02}"
 
 
 def schema(names: Sequence[str] = ()) -> dict[str, Any]:
@@ -180,6 +228,10 @@ class _Orders(Tool):
     def call(self, arguments: Any) -> Outcome:
         if not isinstance(arguments, (dict, type(None))):
             raise ToolFailure("The arguments must be a JSON object.")
+        for name, value in (arguments or {}).items():       # release="none" was taken for left out, and the rules went on firing at once
+            words = self.schema["properties"].get(name, {}).get("enum")
+            if words and isinstance(value, str) and value.strip().lower() in ("none", "null", "undefined", "nothing", "") and value not in words:
+                raise ToolFailure(f'{name}="{value}" can be read in two ways. Leave {name} out if it shall stay as it is, or say one of: {", ".join(words)}.')
         return self.function(**{name: value for name, value in (arguments or {}).items() if value is not None})
 
 

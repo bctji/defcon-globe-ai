@@ -13,9 +13,9 @@ from typing import Any
 import pytest
 
 from defcon_ai.autopilot import Autopilot
-from defcon_ai.models import Waited
+from defcon_ai.models import Seat, Waited
+from defcon_ai.player import brain, services
 from defcon_ai.player import main as program
-from defcon_ai.player import services
 from defcon_ai.player.brain import Settings
 from defcon_ai.player.budget import Budget, Prices
 from defcon_ai.player.chat_completions import ChatCompletions
@@ -26,7 +26,7 @@ from defcon_ai.player.voice import EAR, Voice
 from .local_endpoint import Endpoint, call, obey, refuse, say
 from .small_game import SmallGame
 from .test_local_player import Table
-from .test_small_commander import Desk
+from .test_small_commander import Desk, pass_time
 from .test_voice import NOTHING, Mind
 
 WAITS = lambda body, number: say("", call("wait"))      # noqa: E731
@@ -165,7 +165,7 @@ def test_what_the_voice_has_done_stands_in_the_next_report() -> None:
         made.play()
     assert "YOUR PLAN, which nobody else knows:\n  Blue first.\n  The orders of your staff: Nuclear weapons" in mind.asked[0][1]
     told = next(text for text in reports(server) if "YOUR VOICE IN THE CHAT" in text)
-    assert 't1 Red to you alone: "Peace?"' in told
+    assert 't1 "Red" to you alone: "Peace?"' in told
     for line in ("it has dealt with that at once (ceasefire with t1)", 'it has said to t1 alone: "Agreed."', "it has noted: t1 wants peace.", "it tells you: Do not hit t1."):
         assert line in told
     assert sum("YOUR VOICE IN THE CHAT" in text for text in reports(server)) == 1
@@ -210,7 +210,7 @@ def test_what_the_voice_did_is_told_again_when_a_report_is_lost() -> None:
         made, _ = table(server, humans=True, until=2200.0)
         assert made.player.voice
         made.player.voice._news = []
-        made.player.voice.notes = [(1800.0, "t1 lies.")]
+        made.player.voice.notes.add(1800.0, "t1 lies.")
         real = made.player._compose
 
         def compose() -> Any:
@@ -228,7 +228,7 @@ def test_a_new_conversation_begins_with_the_notes() -> None:
     with Endpoint(WAITS) as server:
         made, _ = table(server, until=2300.0, context_limit=1)
         assert made.player.voice
-        made.player.voice.notes = [(1800.0, "t1 lies.")]
+        made.player.voice.notes.add(1800.0, "t1 lies.")
         made.play()
     assert "WHAT YOU HAVE NOTED ABOUT THE OTHERS\n  [00:30] t1 lies." in reports(server)[1] and "WHAT YOU HAVE NOTED" not in reports(server)[0]
 
@@ -329,6 +329,49 @@ def test_a_whole_match_with_talk_of_every_kind(seed: int) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# A line for the chat and the dead hand
+
+
+@pytest.mark.parametrize("commands", [True, False], ids=["while it commands", "when it can only talk"])
+def test_a_model_at_home_that_looks_for_its_words_is_there(monkeypatch: pytest.MonkeyPatch, commands: bool) -> None:
+    """Our land is hit, and the dead hand counts. Somebody says hello, and the only server works on the answer for thirteen minutes of the war. The hand struck meanwhile, for a commander who was
+    just saying good evening. It is there for one who is gone, though, also when his mouth still talks."""
+    monkeypatch.setattr(brain, "PULSE", 0.02)
+    with Endpoint(lambda body, number: say(json.dumps(KEPT))) as server:
+        desk = Desk(SmallGame(defcon=1, time=2000.0, humans=True), server, orders={"release": "hold", "dead_hand": "armed"})
+        player, game, rules, now = desk.player, desk.game, desk.player.cockpit.autopilot, [5000.0]
+
+        def slowly(text: str) -> dict[str, Any]:
+            for _ in range(8):
+                pass_time(desk, 100.0)
+                time.sleep(0.03)
+            return {"say": "Good evening."}
+
+        player.voice = Voice(player.cockpit, Mind(slowly), player.budget, name="Qwen", beside=False)
+        player.voice.clock, player.voice.at_work = lambda: now[0], player._works_on_a_line
+        player.voice._told.add("hello")
+        player.voice.step()
+        desk.turn()
+        game.hit(1, 1.0, by=2)
+        pass_time(desk, 10.0)
+        assert rules.dead_hand_at is not None
+        player.gone = None if commands else "The key is wrong."
+        game.happen("chat", **{"from": 1, "name": "Red", "to": "public", "text": "Hello Qwen!"})
+        player.cockpit.board.refresh()
+        player.voice.step()
+        now[0] += EAR
+        assert player.voice.step() and {0: "Good evening.", 1: "public"} in game.given("chat")
+    assert (rules.dead_hand_fired is None) is commands and rules.doctrine.release == ("hold" if commands else "at_once")
+
+
+def test_the_loops_give_the_voice_that_sign_of_life() -> None:
+    with Endpoint(WAITS) as server:
+        made, _ = table(server)
+        made.play()
+        assert made.player.voice and made.player.voice.at_work == made.player._works_on_a_line
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # The program
 
 
@@ -351,6 +394,18 @@ def test_who_gets_a_voice() -> None:
     assert voice and not voice.beside and voice.model.effort == "none", "a server at home does one thing at a time"
     voice = made_voice(cloud, "--talk-model", "quick", "--talk-effort", "medium")
     assert voice and (voice.model.name, voice.model.effort, voice.priced_as) == ("quick", "medium", "quick") and cloud.name == "big"
+
+
+def test_where_a_line_takes_long_the_player_writes_it_beside_his_orders() -> None:
+    """A model with four billion parameters on a processor reads 50 tokens in a second and writes 4 or 5: a minute for every line, in which the war has to wait. On a graphics card it is quick."""
+    home = ChatCompletions("small", "http://127.0.0.1:8811/v1", effort="none")
+    assert made_voice(home), "nobody has measured it, so it will show"
+    home.reads, home.writes = 50.0, 4.5
+    assert 50 < program.line_takes(home) < 60 and made_voice(home) is None
+    assert made_voice(home, "--talk-model", "tiny"), "another one may be faster"
+    home.reads, home.writes = 1500.0, 50.0
+    assert program.line_takes(home) < 5 and made_voice(home)
+    assert program.line_takes(ChatCompletions("big", "https://api.openai.com/v1")) == 0.0
 
 
 def test_a_riddle_is_kept_from_the_model_and_not_from_the_program() -> None:
@@ -438,10 +493,34 @@ def test_the_lobby_can_talk_with_a_model_at_home() -> None:
         place.ready = looks > 3
 
     place.on_look = look
+    place.guests = [Seat(id=1, kind="human", name="Anna", ready=False)]
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(program.time, "sleep", lambda _: None)
-        program.take_seat(place, options("--host", "--ai", "1"), "Qwen", lambda _: None, Quiet())    # type: ignore[arg-type]
+        patch.setattr(program.time, "sleep", lambda _: setattr(place.guests[0], "ready", looks > 3))
+        program.take_seat(place, options("--join", "10.0.0.5"), "Qwen", lambda _: None, Quiet())     # type: ignore[arg-type]
     assert len(turns) >= 2
+
+
+@pytest.mark.parametrize("words", [["--join", "10.0.0.5"], ["--host", "--ai", "1"]])
+def test_no_match_begins_while_a_model_at_home_looks_for_its_words(words: list[str]) -> None:
+    """Everybody else is ready, so the match begins five seconds after we are. A greeting takes a minute, twenty of the game: DEFCON 5 and 4 would be over, and nothing of ours built."""
+    from .test_local_player import Lobby, _Client
+    place, clock = Lobby("lobby"), [0.0]
+    place.client = _Client(place)                                                                   # type: ignore[assignment]
+    place.guests = [Seat(id=1, kind="human", name="Anna", ready=True)]
+    place.on_look = lambda: setattr(place, "ready", clock[0] >= 5.0)
+    place.take_seat = lambda *_, **__: []                                                           # type: ignore[method-assign]
+
+    class Slow:
+        beside = False
+
+        def step(self) -> bool:
+            clock[0] += 60.0
+            return True
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(program.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+        program.take_seat(place, options(*words), "Qwen", lambda _: None, Slow())                    # type: ignore[arg-type]
+    assert clock[0] < 6.0
 
 
 def test_the_voice_works_beside_the_game() -> None:
@@ -462,3 +541,19 @@ def test_the_voice_works_beside_the_game() -> None:
     assert game.given("chat") == [{0: "Yes?", 1: 1}] and voice.budget.paid > 0
     voice.stop()
     assert voice._thread is None and not voice.step()
+
+
+def test_nobody_says_goodbye_to_an_empty_table() -> None:
+    """Whoever closes the game when the match is over does not hear it. The program waited three minutes for him."""
+    with Endpoint(WAITS) as server:
+        made, _ = table(server, humans=True, stay=20.0)
+        voice = made.player.voice
+        assert voice is not None
+        made.game.phase = "finished"
+        for team in made.game.teams:
+            team["kind"] = "cpu"
+        voice.happened("end", "THE MATCH IS OVER. Say a last word to the others.")
+        assert voice.quiet_for() == 0.0, "it has something to say"
+        began = time.monotonic()
+        made.player._stay(voice)
+        assert time.monotonic() - began < 5.0

@@ -21,6 +21,7 @@ from defcon_ai.models import BUILDINGS, SHIPS
 from defcon_ai.places import LANDS, SEAS, parse_position
 from defcon_ai.toolbox import Toolbox
 from defcon_ai.tooling import ToolFailure, tools_of
+from defcon_testkit import knows
 from defcon_testkit.golden import check_golden
 from defcon_testkit.tape import Call, tape
 from defcon_testkit.world import Clock, RecordedClient, World, is_order
@@ -133,10 +134,13 @@ def test_a_fleet_is_sent_after_one_enemy(seat: Seat) -> None:
 
 def test_an_aircraft_lands_at_the_nearest_of_the_bases_that_are_named(seat: Seat) -> None:
     """ "airbase" means all of them, and not the first one in the list."""
-    here = next(here for name in ("match", "russia") for moment in tape(name).moments if moment.startswith("defcon3") if len((here := seat(name, moment, obliging=True)).board.units("fighter")) > 3)
-    first = here.board.units("airbase")[0]
-    nearest = {plane.id: next(pad.id for pad in here.tools.landing_pads(plane) if pad.type == "airbase") for plane in here.board.units("fighter")}
-    plane = next(id for id, base in nearest.items() if base != first.id)
+    for here in (seat(name, moment, obliging=True) for name in ("match", "russia", "wreck") for moment in tape(name).moments if moment.startswith("defcon") or name == "wreck"):
+        bases = here.board.units("airbase")
+        nearest = {plane.id: next((pad.id for pad in here.tools.landing_pads(plane) if pad.type == "airbase"), None) for plane in here.board.units("fighter")}
+        plane = next((id for id, base in nearest.items() if base not in (None, bases[0].id)), None)
+        if plane is not None:
+            break
+    assert plane is not None, "no moment of any tape has a fighter that is nearer to another airbase than to the first"
     here.tools.order([ref("u", plane)], "land", to="airbase")
     assert [params for method, params in here.world.orders() if method == "land"] == [{"id": plane, "target": nearest[plane]}]
 
@@ -239,7 +243,7 @@ def test_no_nuclear_launch_before_defcon_1(seat: Seat) -> None:
     here = seat("match", "defcon3_scouting")
     ordered_nothing(here, lambda: here.tools.strike(["c30"]), "Nuclear weapons need DEFCON 1, it is DEFCON 3. Next change in ")
     for unit, state in (("all silos", "launch"), ("all silos", "doomsday"), ("all subs", "launch"), ("all subs", "mirv")):
-        ordered_nothing(here, lambda: here.tools.order([unit], "set_state", state), "No nuclear weapons before DEFCON 1, and it is DEFCON 3.")       # noqa: B023
+        ordered_nothing(here, lambda: here.tools.order([unit], "set_state", state=state), "No nuclear weapons before DEFCON 1, and it is DEFCON 3.")       # noqa: B023
 
 
 def test_nobody_shoots_at_himself_or_at_friends(seat: Seat) -> None:
@@ -261,11 +265,12 @@ def test_missiles_miss_what_moves(seat: Seat) -> None:
 
 
 def test_a_dead_city_is_no_target(seat: Seat) -> None:
-    here = seat("match", "victory_timer")
-    dead = [city for city in here.board.enemy_cities() if city.population < 50000]
-    if not dead:
-        pytest.skip("nobody was wiped out in this recording")
-    ordered_nothing(here, lambda: here.tools.strike([city_ref(city.id) for city in dead]), "has nobody left and was skipped")
+    here = seat("match", "defcon1_begins", obliging=True)
+    dead = here.board.enemy_cities()[:3]
+    for city in dead:
+        here.world.suppose(city.id, population=0)
+    text = here.tools.strike([city_ref(city.id) for city in dead]).text
+    assert text.startswith("Nothing was fired. Skipped, because nobody is left there: ") and all(city.name in text for city in dead) and here.world.orders() == []
 
 
 @pytest.mark.parametrize("action, refusal", [("set_state", "Say which state."), ("attack", "Say what to attack with `target`, or where to send aircraft with `to`."), ("move", "Say where to go with `to`."),
@@ -277,7 +282,7 @@ def test_orders_that_lack_something(seat: Seat, action: Any, refusal: str) -> No
 
 def test_a_state_that_a_unit_does_not_have(seat: Seat) -> None:
     here = seat("match", "defcon3_scouting")
-    ordered_nothing(here, lambda: here.tools.order(["all subs"], "set_state", "defend"), "A sub has the states passive, active, launch, mirv.")
+    ordered_nothing(here, lambda: here.tools.order(["all subs"], "set_state", state="defend"), "A sub has the states passive, active, launch, mirv.")
 
 
 def test_diplomacy_needs_somebody_else(seat: Seat) -> None:
@@ -288,6 +293,7 @@ def test_diplomacy_needs_somebody_else(seat: Seat) -> None:
     ordered_nothing(nobody, lambda: nobody.tools.diplomacy("vote_yes"), "Say which vote. Open votes: none.")
 
 
+@knows("match")
 def test_a_strike_says_what_else_it_hits(seat: Seat) -> None:
     """An airbase stands one degree beside Port Harcourt. Whatever comes down on the city hits it as well."""
     here = seat("match", "defcon1_begins", obliging=True)

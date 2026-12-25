@@ -87,6 +87,7 @@ commands. Only variables are set differently:
 | "Windows protected your PC", or a warning about `install.bat` | The same as for the game: "More info", "Run anyway". The files carry no signature that Microsoft knows |
 | Windows asks whether defcon-headless or Defcon may use the network | Allow it for private networks if friends shall join. Matches against the computer work without |
 | `NOT INSTALLED:` and a part, at the end of `install.bat` | Only that part is missing. Without internet: try again later. With a Python that is brand new: get 3.15 as well, and `ai\install 3.15` |
+| "the path of this folder is too long for Windows" | Move the folder of the game nearer to the top of a drive, for example to `C:\DEFCON`, and start `install.bat` there |
 | "Terminate batch job (Y/N)?" after Ctrl+C | Either answer ends it |
 | "The Python behind these tools was removed or replaced" | Start `install.bat` again |
 | You have moved the folder of the game | The commands still work. Start `install.bat` again all the same, and renew the entry for Claude Desktop, which has the old path in it |
@@ -142,28 +143,45 @@ A client has one seat, so one program plays in it at a time. `defcon-player` and
 
 1. the one that you name, with `--api 127.0.0.1:5031` or in the variable `DEFCON_API`;
 2. one that was started here with `defcon client start` and in which no other program plays;
-3. the game with its window open, if you have started it with a port for programs: `Defcon.exe --api-port 5030`. A program plays along
+3. the game with its window open, if you have started it with a port for programs: `.\Defcon.exe --api-port 5030`. A program plays along
    with you there. It cannot leave a match that was there before it came;
 4. otherwise they start one of their own, on the next free port, and stop it in the end.
 
-So two chats or two players at once get a client each, and can play against each other. A client that somebody else has started is left
-alone unless you name it. `defcon client` lists those that run here and who plays in them.
+So two chats or two players at once get a client each, and can play against each other: `defcon-player --host --wait-for 1` in one terminal,
+`defcon-player --join 127.0.0.1` in another. A client that somebody else has started is left alone unless you name it. `defcon client` lists those
+that run here, and who plays in them.
 
 ## A model on your own computer
 
-Any server that speaks OpenAI's chat completions will do: hearth, llama.cpp, LM Studio, Ollama, vLLM. No key, no bill, no internet.
-With hearth, or the llama-server that comes with it:
+Any server that speaks OpenAI's chat completions will do. No key, no bill, no internet:
 
 ```
 defcon-player --host --ai 2 --territory europe --provider openai --base-url http://127.0.0.1:8811/v1 --model local
 ```
 
-Before the match the player asks the server what it holds and how fast it is, and says how the model will play.
-**[docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)** has every server with its settings, what to do about small windows and slow computers, and what
-the messages mean. Ollama's usual window of 4,096 tokens is the most frequent trap.
+Before the match the player asks the server what it is, how long a conversation may be and whether the model sees, and says what it found. If
+nobody answers there, it says so and ends without touching a game. A model at home then **commands**: at the moments that matter it gets a short
+brief and a picture of the war, and gives standing orders, which the built-in rules carry out second by second. That fits into the smallest
+window that servers use. `--profile full` gives a model all the tools instead.
 
-The first whole match of a small model at home (Qwen 3.5 with 4 billion parameters, as commander on a llama.cpp server, against two
-computer players) was won 112 : 94 : 83. That is one match, and the rules alone win two of three.
+| server | `--base-url` | key |
+|---|---|---|
+| hearth, llama.cpp | `http://127.0.0.1:8811/v1`, `http://127.0.0.1:8080/v1` | none |
+| Ollama | `http://localhost:11434/v1` | none |
+| LM Studio | `http://localhost:1234/v1` | none |
+| vLLM | `http://localhost:8000/v1` | none |
+| OpenRouter | `openrouter`, or `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
+| OpenAI | `openai`, or `https://api.openai.com/v1` (the default) | `OPENAI_API_KEY` |
+| Google, xAI, Mistral, DeepSeek, Groq | `google`, `xai`, `mistral`, `deepseek`, `groq` | `GEMINI_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `GROQ_API_KEY` |
+| anything else | its address | `--key-env NAME`, or `--ask-key` |
+
+**[docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)** says how to set up each server (Ollama needs one setting for more than the commander), what a small
+model can do and what it cannot, how large its pictures have to be, and what to do when something goes wrong. A model at home sends no bill, so it
+has no token limit. For all others behind this kind of endpoint the budget is `--max-tokens` (3,000,000 unless you say otherwise), or
+`--price IN,OUT` with `--max-cost`.
+
+The first whole match of a small model at home (Qwen 3.5 with 4 billion parameters, as commander, on four processor cores without a graphics
+card, against two computer players) was won 112 : 94 : 83. That is one match, and the rules alone win two of three.
 
 ## Claude Desktop, Claude Code and other MCP clients
 
@@ -187,8 +205,8 @@ Windows it looks like this:
 
 - **Claude Desktop**: Settings, Developer, Edit Config opens the folder with `claude_desktop_config.json`. Put the entry in. If the file has
   `mcpServers` already, add only the part `"defcon": {...}` to it. Then quit Claude Desktop completely, also next to the clock, and start it again.
-- **Claude Code**: put the same into `.mcp.json` in your project, or type `claude mcp add defcon -- ` and behind it the command and the
-  arguments of the entry, the command in quotes if it has a blank in it.
+- **Claude Code**: put the same into `.mcp.json` in your project, or type this in one line, with the command and the arguments of your entry:
+  `claude mcp add defcon -- "C:\Users\you\DEFCON Globe\ai\.venv\Scripts\python.exe" -m defcon_ai.mcp_server`
 - **Any other client**: the same command and arguments. The server speaks MCP over standard input and output.
 
 Then say what you want:
@@ -230,13 +248,6 @@ service may let another Claude model answer in its place (Anthropic's server-sid
 anything is written. A key for one service is never sent to another: for an endpoint of your own choosing you name the variable with
 `--key-env`.
 
-| endpoint | `--provider openai --base-url` | key |
-|---|---|---|
-| OpenRouter | `openrouter`, or `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
-| OpenAI | `openai`, or `https://api.openai.com/v1` (the default) | `OPENAI_API_KEY` |
-| Google, xAI, Mistral, DeepSeek, Groq | `google`, `xai`, `mistral`, `deepseek`, `groq` | `GEMINI_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `GROQ_API_KEY` |
-| anything else | its address | `--key-env NAME`, or `--ask-key` |
-
 **The budget** is for one match: `--max-cost` in dollars (5 unless you say otherwise) and `--max-tokens`. After every answer the terminal shows
 what the turn used and what the match has cost:
 
@@ -270,7 +281,9 @@ nothing but reflexes, and `--order release=when_attacked` says what the staff go
 **You can talk with it.** A second line to the model listens to the chat and answers within seconds, while the first one plays: to all, to its allies, or to you
 alone. It bargains, makes and breaks agreements at once, remembers who promised what, and tells the playing side when something was said that matters.
 `--talk-model` takes another model for that, such as a faster one. `--no-voice` has it talk only when it is its turn, and `--no-chat` keeps it quiet. What is
-said in the chat goes to the service of every model that hears it.
+said in the chat goes to the service of every model that hears it. A server on your own computer does one thing at a time, so there the talk gets its turn
+between the questions of the war. Where a line would take longer than about 15 seconds, as on a computer without a graphics card, the model writes its lines
+beside its orders instead, and says so before the match.
 
 ## Several of them, and you
 
@@ -367,6 +380,20 @@ The flat map is the default because one picture of it has the whole war in it an
 hides half of the world, and is the better picture of the Arctic. From zoom 3 on every ship has its name. In the whole
 world's view your ships go by their fleet, and what is crowded has only part of its labels: the reports name everything.
 
+The tool `look` has a third view, `camera`, with which a model stands where it wants on the globe: low over its coast
+looking out to sea, above the pole, or behind a missile, and moves on from there as with the arrow keys.
+
+```
+look(view="camera", stand="Lisbon", at="sea", height="low")
+look(view="camera", stand="missile", at="New York")
+look(move="right 30, closer")
+```
+
+For that the game plays the recording of the running match again with the eyes of this seat, so the picture shows no more
+than the seat sees. It takes some seconds, more in a long match, and can be half a minute old, because the game writes
+the recording that often. It needs a client that records (`defcon client start` does, if it can draw). Where it cannot be
+had, the globe from straight above comes instead, with the reason.
+
 A client without graphics answers `no_graphics`. Then, and whenever the model cannot see, `look` gives a map of letters
 and the reports stay text. Nothing else changes.
 
@@ -384,7 +411,8 @@ and the reports stay text. Nothing else changes.
 
 `DEFCON_AI_HOME` names another folder. **Recordings:** the game records every match, and its war archive holds the last fifty. What programs play
 is recorded in `replays`, so that it does not push your own matches out of your archive. The headless client records only when it is told to:
-`defcon client start --record`. `defcon-album print` draws large pictures of a recorded match, `defcon-album --help` says more.
+`defcon client start --record`. `defcon replays` lists the recordings, and `defcon replays verify FILE` plays one again and says whether it is still the
+same war. `defcon-album print` with the path of a recording draws large pictures of that match, `defcon-album --help` says more.
 
 ## Tests
 

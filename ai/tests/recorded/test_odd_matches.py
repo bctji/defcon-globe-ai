@@ -203,7 +203,7 @@ def watcher() -> Callable[[Event], None]:
     return lambda event: commands._show_event(event, board, set())
 
 
-@defect("cli.py:396-401", "`defcon watch` ends with a TypeError at a launch or a sighting with null as position or team", raises=TypeError)
+@defect("cli.py:412-418 _show_event", "`defcon watch` ends with a TypeError at a launch or a sighting with null as position or team", raises=TypeError)
 @pytest.mark.parametrize("kind", [kind for kind in KINDS if kind.split()[0] in ("launch", "sighted")])
 def test_watching_survives_events_that_lack_something(kind: str) -> None:
     show = watcher()

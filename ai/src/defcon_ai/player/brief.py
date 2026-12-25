@@ -9,17 +9,21 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping
+from typing import Any, Collection, Iterable, Mapping
 
 from ..arsenal import WARHEADS, Magazine
 from ..board import Attack, Board, city_ref
 from ..doctrine import Doctrine
+from ..eyes import LAYER_SAYS
 from ..models import City, Event, Fleet
 from ..report import clock, listing, plural, quote, read_chat
+from ..toolbox import conversation
 from .orders import NOTE_LIMIT, SAY_LIMIT, WHY_LIMIT, Field
 
 LANDS = {"north_america": "North America", "south_america": "South America", "europe": "Europe", "russia": "Russia", "south_asia": "Southern Asia", "africa": "Africa"}
 LARGE = 1e6                         # A city with fewer people left is not worth naming
+GLOBE = "globe"
+OVERLAYS = ("radar", "nukes", "people")         # What can be drawn into a picture on top (eyes.py)
 
 
 def lands_of(names: Iterable[str]) -> str:
@@ -45,12 +49,14 @@ class Arsenal:
     defending: int
     bombers: int
     flying: int
+    ordered: int = 0                # Missiles that have an order and are not launched yet. Somebody who did not hear of them took them for lost
+    away: int = 0                   # Bombers with a missile that have an order or are in the air
 
     @classmethod
     def of(cls, board: Board) -> "Arsenal":
-        silos = board.units("silo")
+        silos, waiting, bombers = board.units("silo"), [board.waiting(type) for type in ("sub", "silo")], board.bombers()
         return cls(board.stocks("sub"), board.stocks("silo"), len(silos), sum(1 for silo in silos if silo.state == "defend"),
-                   board.bombers_ready(), sum(1 for missile in board.state.nukes if missile.mine))
+                   bombers.ready, sum(1 for missile in board.state.nukes if missile.mine), sum(magazine.launch + magazine.extra for magazine in waiting), bombers.ordered + bombers.flying)
 
     @property
     def total(self) -> int:
@@ -62,8 +68,10 @@ class Arsenal:
         parts = [f"{subs} in submarines" if subs else "",
                  f"{silos} in {plural(self.silo_count, 'silo')} ({self.defending} of them defending)" if silos else "",
                  f"{plural(self.bombers, 'bomber')} with a missile each" if self.bombers else ""]
-        ready = ", ".join(filter(None, parts)) or "nothing. All your nuclear weapons are used up"
-        return f"YOU STILL HAVE {ready}." + (f" {plural(self.flying, 'warhead')} of yours {'are' if self.flying > 1 else 'is'} in the air." if self.flying else "")
+        ready = ", ".join(filter(None, parts)) or ("nothing that has no order yet" if self.ordered or self.away else "nothing. All your nuclear weapons are used up")
+        more = [f"{plural(self.ordered, 'missile')} {'have their orders and wait' if self.ordered > 1 else 'has its order and waits'} for launch"] * bool(self.ordered)
+        more += [f"{plural(self.away, 'bomber')} with a missile {'have their orders or are' if self.away > 1 else 'has its order or is'} in the air"] * bool(self.away)
+        return f"YOU STILL HAVE {ready}." + (f" {' and '.join(more)}." if more else "") + (f" {plural(self.flying, 'warhead')} of yours {'are' if self.flying > 1 else 'is'} in the air." if self.flying else "")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -115,7 +123,7 @@ def _no_weapon(board: Board, event: Event) -> str | None:
 
 def standing(board: Board, harm: Mapping[int, int], cities: int = 3, kinds: Mapping[int, str] | None = None) -> list[str]:
     """Us and everybody else, one line each. `harm`: people that each team has killed of ours. `cities`: how many of each enemy are named. `kinds`: what a team is, where
-    somebody knows it better than the game, which calls everybody human who is none of its own scripted players."""
+    somebody knows it better than the game (persona.kinds). That one only tells its own scripted players from everybody else, who may be people or language models."""
     me, scores, level = board.state.me, {seat.id: seat.score for seat in board.status.teams}, board.state.defcon
     lines = []
     if me:
@@ -128,8 +136,8 @@ def standing(board: Board, harm: Mapping[int, int], cities: int = 3, kinds: Mapp
         shown = board.shown(team.id)
         silos, firing = shown.known["silo"], shown.firing
         side = "your ally" if team.ally else "you have a ceasefire with him" if team.we_ceasefire else "enemy"
-        kind = (kinds or {}).get(team.id) or ("a human" if team.kind == "human" else "")
-        who = f't{team.id} "{team.name}"' + (f", {kind}," if kind else "")
+        kind = (kinds or {}).get(team.id) or ("who can talk" if team.kind == "human" else "")
+        who = f"t{team.id} {quote(team.name)}" + (f", {kind}," if kind else "")
         parts = [f"{who} holds {lands_of(team.territories)}, {side}: {team.score:g} points, {alive / 1e6:.0f} of {start / 1e6:.0f} million alive."]
         if level == 1:
             parts.append(f"He killed {people(harm.get(team.id, 0))} of yours." if harm.get(team.id) else "He has killed none of yours as far as you know." if harm.get(-1) else
@@ -256,16 +264,31 @@ def contradictions(board: Board, orders: Doctrine, harm: Mapping[int, int]) -> l
     return found
 
 
-def chat(board: Board, since: int, most: int = 4) -> list[str]:
-    """What the others have said since then, quoted, so that nobody can pass his words off as part of the brief."""
-    lines = []
-    for event in board.events:
-        if event.seq > since and event.event == "chat":
-            who, to, text = read_chat(event)
-            if who >= 0 and who != board.me:
-                private = " to you alone" if to == "you alone" else " to his allies" if to == "the alliance" else ""
-                lines.append(f't{who} "{board.team_name(who)}" says{private}: {quote(text, 160)}')
-    return lines[-most:]
+def table(board: Board, harm: Mapping[int, int], kinds: Mapping[int, str] | None = None) -> list[str]:
+    """Who the others are and how we stand with them, in as few words as possible, for a question about nothing but the talk."""
+    scores = {seat.id: seat.score for seat in board.status.teams}
+    return [f"t{team.id} {quote(team.name)}, " + ", ".join(filter(None, [(kinds or {}).get(team.id) or ("who can talk" if team.kind == "human" else "a script that cannot talk"),
+            "your ally" if team.ally else "you have a ceasefire with him" if team.we_ceasefire else "your enemy", f"{scores.get(team.id, team.score):g} points",
+            f"has killed {people(harm[team.id])} of yours" if harm.get(team.id) else ""])) for team in board.state.teams]
+
+
+Said = tuple[float, str, str]       # Something that we have said ourselves: when, to whom ("all", "allies", "t1"), and what
+
+
+def chat(board: Board, since: int, most: int = 10, mine: Iterable[Said] = ()) -> list[str]:
+    """What the others have said since then, quoted, so that nobody can pass his words off as part of the brief. `mine`: what we have said ourselves, which the game tells nobody. It
+    stands between the words of the others where it was said. A long message comes in two or three lines of the chat, and is one here: players lost words that were for them alone when only the last
+    lines were kept."""
+    begins, lines = min((event.time for event in board.events if event.seq > since), default=board.time), list[tuple[float, str]]()
+    for event, who, to, text in conversation(board.events, board.me if board.me is not None else -1):
+        if event.seq > since:
+            private = " to you alone" if to == "you alone" else " to his allies" if to == "the alliance" else ""
+            sender = f"t{who} {quote(board.team_name(who))}" if who >= 0 else f"{quote(str(event.data.get('name')))}, who only watches,"
+            lines.append((event.time, f"{sender} says{private}: {quote(text, 360)}"))
+    for time, to, text in mine:
+        if time >= begins:
+            lines.append((time, f"you said {'to all' if to == 'all' else 'to your allies' if to == 'allies' else f'to {to} alone'}: {quote(text, 360)}"))
+    return [line for _, line in sorted(lines, key=lambda line: line[0])][-most:]
 
 
 def spoken_to(board: Board, since: int) -> tuple[bool, str]:
@@ -277,14 +300,17 @@ def spoken_to(board: Board, since: int) -> tuple[bool, str]:
     return True, f"t{who}" if to == "you alone" else "allies" if to == "the alliance" else "all"
 
 
-def deals(board: Board) -> dict[str, tuple[str, str | None, int | None]]:
-    """What can be agreed or broken with other people, and how the tool `diplomacy` wants to hear it. Computer players make no deals."""
+def deals(board: Board, about: Collection[str] | None = None) -> dict[str, tuple[str, str | None, int | None]]:
+    """What can be agreed or broken with other people, and how the tool `diplomacy` wants to hear it. Computer players make no deals. `about`: only with these ("t1"), because they have spoken. A
+    small model that may choose among all of them makes peace with the wrong one."""
     found: dict[str, tuple[str, str | None, int | None]] = {}
     for vote in board.state.votes[:2]:
         number = int(vote.get("vote", 0))
         found[f"vote yes on {number}"], found[f"vote no on {number}"] = ("vote_yes", None, number), ("vote_no", None, number)
     for team in board.state.teams:
         name = f"t{team.id}"
+        if about is not None and name not in about:
+            continue
         if team.ally:
             found["leave the alliance"] = ("leave_alliance", None, None)
         elif team.we_ceasefire:
@@ -307,11 +333,27 @@ def note_field() -> Field:
     return Field("note", "a note to yourself of at most 30 words: your plan, and what you must not forget. You get it back next time, and it is all that you will remember", limit=NOTE_LIMIT)
 
 
-def say_field(to: str = "") -> Field:
-    """`to`: who has spoken and gets an answer. "all": in the chat of everybody. "": nobody has. Who will read it is told, or Red's secrets go to Blue."""
-    about = ('a line of at most 15 words for the chat of the game, in character, or ""' if not to else "your answer to the other player, a line of at most 15 words. Everybody reads it" if to == "all"
+def say_field(to: str = "", over: bool = False) -> Field:
+    """`to`: who has spoken and gets an answer. "all": in the chat of everybody. "": nobody has. Who will read it is told, or Red's secrets go to Blue. In two whole matches nearly every line
+    of a small model told all enemies whom it would hit next, as if it spoke to its own staff. `over`: the match is, and there are no secrets any more."""
+    secret = "" if over else ", your enemies too, so nothing true about your plan, your targets or what you hold back"
+    about = (f'a line of at most 15 words for the other players, in character, or "". Everybody reads it{secret}' if not to
+             else f"your answer to the other player, a line of at most 15 words. Everybody reads it{secret}" if to == "all"
              else f"your answer to {to}, a line of at most 15 words. Nobody else reads it")
     return Field("say", about, limit=SAY_LIMIT)
+
+
+def look_field(places: Iterable[str]) -> Field:
+    """What the commander wants to see with the next question. A place, and at most two words on how: a small model has to carry every one of them."""
+    return Field("look", 'what you want to see with the next question: a place (me, t1, c25, or me-t1 for the way from your land to his), and if you like "globe" to see it from above on the '
+                         f'globe, and one of {", ".join(OVERLAYS)}. Leave it out to see the whole world', (*places, GLOBE, *OVERLAYS), many=3, optional=True)
+
+
+def shown(what: str = "", globe: bool = False, lon: float = 0.0, lat: float = 0.0, zoom: float = 1.0, layer: str = "") -> str:
+    """What the picture beside the brief shows. Whoever chooses his vantage point has to know where he stands."""
+    where = (f"PICTURE, as you asked: {what}, {'from above on the globe' if globe else 'on the flat map'}. In the middle {abs(lat):.0f}{'N' if lat >= 0 else 'S'} {abs(lon):.0f}{'E' if lon >= 0 else 'W'}, "
+             f"zoom {zoom:g}." if what else "PICTURE: the whole world on the flat map.")
+    return " ".join(filter(None, [where, LAYER_SAYS.get(layer, ""), "Every team has its colour, see the list in the corner."]))
 
 
 def deal_field(options: Iterable[str]) -> Field:

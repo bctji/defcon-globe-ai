@@ -6,10 +6,12 @@ scripted player which this game has always had works for it now. It may bluff ab
 
 from __future__ import annotations
 
+import re
 from typing import Mapping
 
 from .. import guide
 from ..models import Seat, Status
+from ..report import quote
 
 PERSONALITIES: dict[str, str] = {
     "sporting": "You are a sharp and fair opponent with a dry sense of humour. You respect a good move, also one against you, and say so.",
@@ -22,6 +24,7 @@ PERSONALITIES: dict[str, str] = {
     "silent": "You do not talk.",
 }
 DEFAULT = "sporting"
+PROGRAM = re.compile(r"\b(model|program|machine|bot|ai)\b", re.IGNORECASE)      # How `knows` calls whatever is no person
 
 PROMPT = """\
 {own}You are {name}, a player in a match of DEFCON, the strategy game about nuclear war from 2006, played on a globe. It is a game among people \
@@ -57,6 +60,19 @@ SEEING
 
 {strategy}
 """
+
+# For a server that holds little. Every line of it stands in guide.rules(), too, with the numbers that belong to it
+RULES_IN_SHORT = """\
+THE RULES IN SHORT
+- DEFCON 5 and 4, the first 12 minutes: place buildings and fleets. What is not placed then is lost. DEFCON 3: ships and aircraft fight. DEFCON 1, after 30 minutes: nuclear weapons, too. All times are \
+seconds of the game.
+- 2 points for every million people whom you kill, minus 1 for every million of yours. A hit kills about half of the people who are still alive in a city, so the first hits count most. When only a fifth \
+of all nuclear weapons is left a timer starts, usually 45 minutes, and then the highest score wins. What was never fired has earned nothing.
+- A silo fires its 20 missiles (launch) or shoots at what comes in (defend), never both, and needs 340 seconds until it defends. A submarine fires 10 missiles (launch) and 10 MIRVs (mirv), from close to the \
+enemy, so they arrive first. Airbases and carriers send up fighters, which see silos, and bombers, which carry one missile each.
+- You see what your radar, ships and aircraft cover, and buildings that you have seen once. Everybody hears of every launch.
+- A missile hits everything within 2 degrees, also what is yours.
+- Allies do not shoot at each other. A ceasefire binds only you, and he is not told. Computer players do not talk and make no deals."""
 
 # What it is, in plain words. {model} is " (claude-opus-5-6)", or nothing if we do not know
 WHAT = ("You are a large language model{model}, and you play this game yourself. Somebody has given you a seat at the table, like everybody else has one: you see what your side can see, in "
@@ -103,7 +119,7 @@ def what(model: str = "") -> str:
 
 def seats(status: Status, knows: Mapping[str, str] | None = None) -> str:
     """Who sits at the table, a line for each, and what each of them is. The game tells only its own scripted players from everybody else, so what other programs are has to
-    be known from elsewhere: `knows` has it by their names in the match ("Vera": "a language model (gpt-5)")."""
+    be known from elsewhere: `knows` has it by their names in the match ("Vera": "a language model (gpt-6.2-sol)")."""
     known = {name.strip().lower(): words for name, words in (knows or {}).items()}
 
     def kind(seat: Seat) -> str:
@@ -116,8 +132,14 @@ def seats(status: Status, knows: Mapping[str, str] | None = None) -> str:
             return "one of the game's scripted players. It does not talk and makes no deals"
         return "a person, as far as we know" if knows is not None else "a person, or a program with a mind of its own: the game does not say which"
 
-    lines = [f'  t{seat.id} "{seat.name}": {kind(seat)}.' for seat in status.teams]
-    return "\n".join([*lines, *(f'  "{name}" watches, and can talk.' for name in status.spectators)])
+    lines = [f"  t{seat.id} {quote(seat.name)}: {kind(seat)}." for seat in status.teams]          # Whoever chooses his name can put more into it than a name
+    return "\n".join([*lines, *(f"  {quote(name)} watches, and can talk." for name in status.spectators)])
+
+
+def kinds(status: Status, knows: Mapping[str, str] | None = None) -> dict[int, str]:
+    """The same in two words for a brief, for those of whom somebody has said what they are."""
+    known = {name.strip().lower(): words for name, words in (knows or {}).items()}
+    return {seat.id: "a language model" if PROGRAM.search(known[name]) else "a person" for seat in status.teams if seat.kind == "human" and (name := seat.name.strip().lower()) in known}
 
 
 def own_words(text: str) -> str:
@@ -126,15 +148,16 @@ def own_words(text: str) -> str:
 
 
 def system_prompt(name: str, personality: str = DEFAULT, chat: bool = True, sees: bool = True, pauses: bool = False, *, model: str = "", table: str = "", staff: bool = False,
-                  voice: bool = False, own: str = "") -> str:
+                  voice: bool = False, own: str = "", brevity: int = 0) -> str:
     """Everything that stays the same for a whole match. It must not change between turns: the model's cache depends on it.
 
     `model`: what it is called where it comes from. `table`: who the others are (`seats`). `staff`: the built-in rules work for it. `voice`: a part of its own talks in the
-    chat (voice.py). `own`: a system prompt that somebody has written for this player, which comes first."""
+    chat (voice.py). `own`: a system prompt that somebody has written for this player, which comes first. `brevity`, for a server that holds little: from 1 on without the advice how to
+    play well, from 2 on with the rules in short."""
     talks = chat and personality.strip().lower() != "silent"
     return PROMPT.format(name=name, personality=describe(personality), chat=(VOICE if voice else CHAT) if talks else NO_CHAT, eyes=EYES if sees else NO_EYES,
                          time=STANDS if pauses else RUNS, own=own_words(own), what=what(model), table=YOU_ALL.replace("{seats}", table) if table else "", staff=STAFF if staff else "",
-                         rules=guide.rules().strip(), strategy=guide.strategy().strip())
+                         rules=guide.rules().strip() if brevity < 2 else RULES_IN_SHORT, strategy=guide.strategy().strip() if brevity < 1 else "").rstrip() + "\n"
 
 
 COMMANDER = """\
@@ -183,6 +206,9 @@ HOW YOU TALK
 talk about other things than the war, too.
 - Talk is a weapon. You may bargain, flatter, threaten, bluff, make a promise, keep it, or break it when that pays. The others do the same: ask yourself what each of them wants \
 you to believe, and look at what they have done, not only at what they say.
+- YOUR NOTES are your ledger: who has promised what to whom, and how far you believe each of them. Look into it before you promise or ask for something. Whoever is taken for honest can \
+break his word once, and that is worth most at the end.
+- Short lines hit hardest, and many a line before all is meant for one listener.
 - Nobody else knows your plan. Give nothing of it away, unless you want somebody to know it.
 - You need not always answer. "" is an answer, too, for example when others talk with each other, or when it has all been said.
 - Never claim to be a person. Whoever wants to know who or what you are gets a plain answer.

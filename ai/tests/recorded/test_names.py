@@ -83,6 +83,13 @@ def test_a_name_that_is_nearly_right(seat: Seat) -> None:
         assert resolver.target(wrong).label.endswith(right), wrong
 
 
+@pytest.mark.parametrize("text, guess", [("India", "Indianapolis"), ("Poland", "Portland"), ("not Moscow", "Moscow"), ("Mos", "Moscow")])
+def test_a_guess_is_no_target(seat: Seat, text: str, guess: str) -> None:
+    """Whoever wanted India destroyed fired at Indianapolis, and "not Moscow" was Moscow. A question costs a turn, and this can cost a match."""
+    with pytest.raises(ToolFailure, match=f'"{text}" is not a target\\. Did you mean .*{guess}'):
+        seat("worlds", "six_teams").tools.resolver.target(text)
+
+
 def test_a_name_that_fits_several_cities_is_asked_back(seat: Seat) -> None:
     resolver = seat("worlds", "six_teams").tools.resolver
     with pytest.raises(ToolFailure, match=r'"San" is not a target. Did you mean .*San .* or .*San'):

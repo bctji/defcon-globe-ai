@@ -1,0 +1,1485 @@
+diff --git a/ai/src/defcon_ai/autopilot.py b/ai/src/defcon_ai/autopilot.py
+index ad48504..30eb25a 100644
+--- a/ai/src/defcon_ai/autopilot.py
++++ b/ai/src/defcon_ai/autopilot.py
+@@ -12,7 +12,7 @@ from __future__ import annotations
+ import dataclasses
+ import random
+ from collections import Counter
+-from typing import Callable, Collection, Iterable, Literal, Mapping, Sequence
++from typing import Any, Callable, Collection, Iterable, Literal, Mapping, Sequence
+ 
+ from . import geo, habits
+ from .approach import TRIES, Point, approach, clear_way, open_sea
+@@ -324,6 +324,11 @@ class Autopilot:
+             return None
+         return max(self._land_hit, self.heard if self.heard is not None else 0.0) + DEAD_HAND_AFTER
+ 
++    @property
++    def own_orders(self) -> Doctrine:
++        """Those that the commander has given: after a strike not the ones that are in force, but the ones that he gets back."""
++        return self._before if self.dead_hand_fired is not None and self._before is not None and self._doctrine == self._last_will else self._doctrine
++
+     def dead_hand_due(self) -> bool:
+         """Whether the dead hand strikes at the next step. This also keeps the account of the hits, so a seat in which nobody calls `step` asks it at every look,
+         and hands over the controls when the answer is yes."""
+@@ -413,6 +418,28 @@ class Autopilot:
+         stopped += f" The dead hand is armed and counts {DEAD_HAND_AFTER / 60:.0f} minutes from now." if self.doctrine.dead_hand == "armed" else ""
+         return [done, stopped]
+ 
++    def hand_over(self) -> dict[str, Any]:
++        """What the dead hand knows and nobody can read off the board: when the commander was heard last, who has hit us, whether it has struck, and which orders were his own then. For
++        whoever plays on in this seat from another process (keeper.py), so that the clock does not begin anew, and a commander who is heard later still gets his own orders back."""
++        own, strike = self._before, self._last_will
++        return {"heard": self.heard, "hit": self._land_hit, "wounds": {str(id): count for id, count in self._wounds.items()}, "cities": sorted(self._cities_hit), "counted": self._last_event,
++                "doubtful": [event.seq for event in self._doubtful], "struck": self.dead_hand_fired, "own": own.to_dict() if own else None, "strike": strike.to_dict() if strike else None,
++                "avenged": self._avenged}
++
++    def take_over(self, known: Mapping[str, Any]) -> bool:
++        """Goes on where somebody else has stopped in this match, with what his `hand_over` said. The board must have been read. False, and nothing is changed, if it makes no sense."""
++        try:
++            heard, hit, struck = (None if known[name] is None else float(known[name]) for name in ("heard", "hit", "struck"))
++            wounds, cities = Counter({int(id): int(count) for id, count in known["wounds"].items()}), {int(id) for id in known["cities"]}
++            counted, doubtful, avenged = int(known["counted"]), {int(seq) for seq in known["doubtful"]}, int(known["avenged"])
++            own, strike = (None if known[name] is None else Doctrine.of(known[name]) for name in ("own", "strike"))
++        except (KeyError, TypeError, ValueError, AttributeError, ToolFailure):
++            return False
++        self.heard, self._land_hit, self._wounds, self._cities_hit, self._last_event, self._avenged = heard, hit, wounds, cities, counted, avenged
++        self._doubtful = [event for event in self.board.events if event.seq in doubtful]
++        self.dead_hand_fired, self._before, self._last_will = struck, own, strike
++        return True
++
+     # -----------------------------------------------------------------------------------------------------------------
+     # Building up
+ 
+diff --git a/ai/src/defcon_ai/cli.py b/ai/src/defcon_ai/cli.py
+index 5ef0ede..940552c 100644
+--- a/ai/src/defcon_ai/cli.py
++++ b/ai/src/defcon_ai/cli.py
+@@ -7,17 +7,18 @@ Every command takes --json and then prints one JSON value (or one per line for a
+ from __future__ import annotations
+ 
+ import argparse
++import contextlib
+ import dataclasses
+-import datetime
+ import json
+ import os
+ import re
++import signal
+ import sys
+ import time
+ from pathlib import Path
+-from typing import Any, Callable, Iterable, Mapping, NoReturn, Sequence
++from typing import Any, Callable, Iterable, Iterator, NoReturn, Sequence
+ 
+-from . import __version__, eyes, geo, launcher, session
++from . import __version__, eyes, geo, keeper, launcher, orders_file, session
+ from .autopilot import Autopilot, Reflexes
+ from .board import Board, city_ref, ref
+ from .client import GameClient
+@@ -442,19 +443,81 @@ class Commands:
+         if not launcher.sit(port, "defcon autopilot"):
+             raise ToolFailure(f"{launcher.sitter(port)} plays at the game client on port {port} already. Two players in one seat give each other's units orders: "
+                               "stop that one first, or let it play.")
++        with _goodbyes_are_heard():
++            try:
++                return self._play(tools, board, pilot, reflexes)
++            except (KeyboardInterrupt, Exception) as stop:
++                self._leave_the_hand(board, pilot, "hand" if isinstance(stop, KeyboardInterrupt) and not isinstance(stop, Gone) else "orders")
++                raise
++            finally:
++                launcher.stand_up(port)
++
++    def _leave_the_hand(self, board: Board, pilot: Autopilot, stance: keeper.Stance) -> None:
++        """An armed dead hand stays armed when the autopilot ends in the middle of a match (keeper.py). After Ctrl+C the person has the controls, and nothing is done until the hand is due (stance
++        `hand`). If the terminal was closed, or we have made a mistake, there is nobody at the controls, and the rules play on (`orders`)."""
++        if pilot.doctrine.dead_hand != "armed":
++            return
++        told = []
+         try:
+-            return self._play(tools, board, pilot, reflexes)
+-        finally:
+-            launcher.stand_up(port)
++            if board.refresh().phase != "playing":
++                return
++            if stance == "hand":                            # Whoever presses Ctrl+C is there. If the hand has struck in his place, that is over
++                told, pilot.heard = pilot.back(), board.time
++            left_behind = next((info for info in launcher.running() if info.port == self.client.port and not info.stays), None)      # By the program that it was started for
++            told.append(keeper.hand_over(board, pilot, stance, "defcon autopilot", left_behind, logbook=not self.arguments.no_logbook))
++        except DefconError as error:
++            told.append(f"The dead hand was armed, and it is not any more: {error.message}")
++        with contextlib.suppress(OSError, ValueError):      # The terminal may be gone
++            for text in filter(None, told):
++                self.out.result({"time": board.time, "text": text}, text)
++
++    def keep(self) -> int:
++        """Holds the seat of a commander who has gone, so that his dead hand stays armed, until the match is over or a program sits down there. `Cockpit.close` and the autopilot start it, see keeper.py."""
++        a, client = self.arguments, self.client
++        client.reconnect_for = 2.0                          # We look again anyway
++        port, here, file = client.port, client.host in keeper.HERE, self._orders_file()
++        ours = next((info for info in launcher.running() if info.port == port), None) if here else None
++        stops = ours if a.stop_client and ours is not None and not ours.stays else None       # Never one that somebody has started for himself
++        tools = self._toolbox()
++        board = tools.board
++        keeping = keeper.Keeping(port, a.stance, a.left, stops is not None, here, ours)
++        if board.status.phase == "playing":
++            orders = Doctrine.load(file) if orders_file.of_this_match(file, board) else Doctrine()
++            if orders.dead_hand != "armed":
++                raise ToolFailure("The dead hand is not armed in this match, so there is nothing to keep. To arm it: defcon orders dead_hand=armed")
++            with keeping, _goodbyes_are_heard():
++                if stops is not None:
++                    launcher._tie(stops.pid)                # Whoever has gone does not end it any more, and it must not go on without us
++                if a.speed is not None:
++                    with contextlib.suppress(DefconError):  # It stood still for whoever has gone, and nobody else could know why
++                        client.set_speed(a.speed)
++                self._play(tools, board, Autopilot(tools, doctrine=orders), Reflexes(tools), keeping)
++        else:
++            keeping.end = "match"
++            print(f"No match is being played, so there is nothing to keep. The phase is {board.status.phase}.")
++        if stops is not None:
++            try:
++                if keeping.end != "seat":
++                    launcher.stop(stops)
++                    print(f"The game client on port {port} is stopped.")
++                    return 0
++            except launcher.InUse:                          # Somebody has sat down in this very moment
++                pass
++            launcher._tie(stops.pid, False)                 # It goes on without us, for whoever sits there now
++        return 0
+ 
+-    def _play(self, tools: Toolbox, board: Board, pilot: Autopilot, reflexes: Reflexes) -> int:
++    def _play(self, tools: Toolbox, board: Board, pilot: Autopilot, reflexes: Reflexes, keeping: keeper.Keeping | None = None) -> int:
++        """The rules play by the orders in the file of the seat. `keeping`: for a commander who has gone, and then it says when they have the controls and when it is over (keeper.py)."""
+         given = self._orders()
+         if given is not None:
+             _known_names(board, given, Doctrine())          # spare=t9 for t2 must not be found out when t2 burns
+         replays = next((info.replays for info in launcher.running() if info.port == self.client.port), None)
++        file, number = self._orders_file(), orders_file.mark_of(board)["match"]
++        mark = orders_file.of_this_match(file, board) or {}
+         # The logbook goes on in the match that runs: an autopilot that is started a second time in it must not begin the match anew in the file
+-        file, book = self._orders_file(), None if self.arguments.no_logbook else Logbook(self._seat_file("logbook", "jsonl"), replays, _match_mark(board)["match"])
+-        earlier = given is None and _typed_in_this_match(file, board)
++        path = Path(self.arguments.logbook) if getattr(self.arguments, "logbook", None) else self._seat_file("logbook", "jsonl")
++        book = None if self.arguments.no_logbook else Logbook(path, replays, mark.get("match") if number is None else number)
++        earlier = given is None and bool(mark)
+         if earlier:                                         # Whoever typed "hold" before he started us must not see his missiles fly
+             try:
+                 given = Doctrine.load(file)
+@@ -462,78 +525,105 @@ class Commands:
+                 earlier = False
+         if given is not None:
+             pilot.doctrine = given
++        back: list[str] = []
++        known = pilot.take_over(mark.get("hand") or {})     # What the dead hand has seen and done in this match already
++        if keeping is None:                                 # Whoever starts an autopilot is there. If the hand has struck in his place he is told so, and that is over
++            back = pilot.back()
++        if keeping is None or not known:
++            pilot.heard = board.time
+         orders = pilot.doctrine
+-        stamp = self._write_orders(orders, file, board, 0)
++        stamp = self._write_orders(orders, file, board, pilot, 0)
+         shown = orders                                      # What the file says, as far as we know: what we wrote into it or read from it last
+         alive = self._seat_file("autopilot", "alive")
+         if not self.out.as_json:
+-            print(self.out.dim(launcher.as_typed("The autopilot plays. Ctrl+C takes the controls back. Its orders change with: defcon orders NAME=VALUE")))
+-            if earlier:
++            print(self.out.dim(launcher.as_typed("The autopilot plays. Ctrl+C takes the controls back. Its orders change with: defcon orders NAME=VALUE" if keeping is None else keeping.words())))
++            if earlier and keeping is None:
+                 print(self.out.dim(launcher.as_typed("The orders that were given earlier in this match hold. `defcon orders --clear` takes them back.")))
+             print(self.out.dim(orders.describe(lambda short: name_of(board, short))))
+-        if book is not None and given is not None:
+-            book.order(board, {key: value for key, value in given.to_dict().items() if value != getattr(Doctrine(), key)}, given, "person")
++        if book is not None and keeping is None and given is not None:
++            book.order(board, {key: value for key, value in orders.to_dict().items() if value != getattr(Doctrine(), key)}, orders, "person, back" if back else "person")
++        if book is not None:
++            book.acts(board, back if keeping is None else [keeping.words()], orders)
+ 
+         def tell(began: float, text: str, loud: bool = False, **more: Any) -> None:
+             self.out.result({"time": began, "text": text, **more}, f"{self.out.dim(clock(began))} {self.out.bold(text) if loud else text}")
+ 
+-        try:
+-            while board.refresh().phase == "playing":
+-                _touch(alive)                               # So that `defcon orders` can say whether anybody follows
+-                began, before = board.time, stamp           # A step with many orders takes its time, and the board goes on meanwhile
+-                stamp, new = _orders_if_changed(file, stamp)
+-                if stamp != before:
+-                    # Somebody has typed `defcon orders`, with or without a change: the commander is there. If the dead hand has struck in his
+-                    # place, his own orders are in force again, and what he typed is laid on top of them, not on top of the dead hand's
+-                    told = pilot.back()
+-                    pilot.heard = began
+-                    if isinstance(new, str):
+-                        self.out.result({"time": began, "trouble": new}, f"{self.out.dim(clock(began))} {new} The earlier orders hold.")
+-                    typed = {key: value for key, value in new.to_dict().items() if value != getattr(shown, key)} if isinstance(new, Doctrine) else {}
+-                    if told:
+-                        mine = pilot.doctrine
+-                        if book is not None:
+-                            book.order(board, {key: value for key, value in mine.to_dict().items() if value != getattr(orders, key)}, mine, "person, back", began)
+-                            book.acts(board, told, mine, began)
+-                        orders = mine
+-                        for text in told:
+-                            tell(began, text, True)
+-                    wanted = orders.changed(typed) if typed else orders
+-                    if wanted != orders:
+-                        changed = {key: value for key, value in wanted.to_dict().items() if value != getattr(orders, key)}
+-                        pilot.doctrine = orders = wanted
+-                        if book is not None:
+-                            book.order(board, changed, orders, "person", began)
+-                        tell(began, "New orders. " + " ".join(sentences(board, orders, changed).values()), True, orders=orders.to_dict())
+-                    if isinstance(new, Doctrine):
+-                        shown = new
+-                    if shown != orders:                     # The file says what holds: his own orders again, with what he typed
+-                        stamp, shown = self._write_orders(orders, file, board, stamp), orders
+-                # In a match that stands still the game refuses every order, and the reflexes count refusals and give up
+-                done = [*reflexes.run(), *pilot.step()] if board.status.speed != 0 else []
+-                if pilot.doctrine != orders:                # It gave itself orders: the dead hand has struck. Whoever asks reads what holds now
+-                    changed = {key: value for key, value in pilot.doctrine.to_dict().items() if value != getattr(orders, key)}
+-                    orders = pilot.doctrine
+-                    if _orders_if_changed(file, stamp)[0] == stamp:
+-                        stamp, shown = self._write_orders(orders, file, board, stamp), orders
+-                    # Otherwise somebody typed while the strike was being ordered, which takes seconds. His file is not written over: the next
+-                    # look reads it, he is heard, and the strike is stopped as far as it has not left
++        for text in back:
++            tell(board.time, text, True)
++
++        def look() -> bool:
++            """Looks at the match once and does what follows. False: it is over."""
++            nonlocal orders, shown, stamp
++            if board.refresh().phase != "playing":
++                return False
++            orders_file.touch(alive)                        # So that `defcon orders` can say whether anybody follows
++            began, before = board.time, stamp               # A step with many orders takes its time, and the board goes on meanwhile
++            stamp, new = orders_file.if_changed(file, stamp)
++            seen = keeping is not None and keeping.hears(board, pilot)
++            if stamp != before or seen:
++                # Somebody has typed `defcon orders`, with or without a change: the commander is there. If the dead hand has struck in his
++                # place, his own orders are in force again, and what he typed is laid on top of them, not on top of the dead hand's
++                told = pilot.back()
++                pilot.heard = began
++                if isinstance(new, str):
++                    self.out.result({"time": began, "trouble": new}, f"{self.out.dim(clock(began))} {new} The earlier orders hold.")
++                typed = {key: value for key, value in new.to_dict().items() if value != getattr(shown, key)} if isinstance(new, Doctrine) else {}
++                if told:
++                    mine = pilot.doctrine
++                    if book is not None:
++                        book.order(board, {key: value for key, value in mine.to_dict().items() if value != getattr(orders, key)}, mine, "person, back", began)
++                        book.acts(board, told, mine, began)
++                    orders = mine
++                    for text in told:
++                        tell(began, text, True)
++                wanted = orders.changed(typed) if typed else orders
++                if wanted != orders:
++                    changed = {key: value for key, value in wanted.to_dict().items() if value != getattr(orders, key)}
++                    pilot.doctrine = orders = wanted
+                     if book is not None:
+-                        book.order(board, changed, orders, "dead hand", began)
+-                for text in done:
+-                    tell(began, text, text.startswith("DEAD HAND"))
++                        book.order(board, changed, orders, "person", began)
++                    tell(began, "New orders. " + " ".join(sentences(board, orders, changed).values()), True, orders=orders.to_dict())
++                if isinstance(new, Doctrine):
++                    shown = new
++                if shown != orders:                         # The file says what holds: his own orders again, with what he typed
++                    stamp, shown = self._write_orders(orders, file, board, pilot, stamp), orders
++            # In a match that stands still the game refuses every order, and the reflexes count refusals and give up
++            done = [*reflexes.run(), *pilot.step()] if board.status.speed != 0 and (keeping is None or keeping.acts(pilot)) else []
++            if pilot.doctrine != orders:                    # It gave itself orders: the dead hand has struck. Whoever asks reads what holds now
++                changed = {key: value for key, value in pilot.doctrine.to_dict().items() if value != getattr(orders, key)}
++                orders = pilot.doctrine
++                if orders_file.if_changed(file, stamp)[0] == stamp:
++                    stamp, shown = self._write_orders(orders, file, board, pilot, stamp), orders
++                # Otherwise somebody typed while the strike was being ordered, which takes seconds. His file is not written over: the next
++                # look reads it, he is heard, and the strike is stopped as far as it has not left
++                if book is not None:
++                    book.order(board, changed, orders, "dead hand", began)
++            for text in done:
++                tell(began, text, text.startswith("DEAD HAND"))
++            if book is not None:
++                book.acts(board, done, orders, began)
++            return True
++
++        try:
++            if keeping is None:
++                while look():
++                    time.sleep(0.5)
++            else:
++                why = keeping.hold(look, lambda: orders)
++                tell(board.time, why, True)
+                 if book is not None:
+-                    book.acts(board, done, orders, began)
+-                time.sleep(0.5)
++                    book.acts(board, [why], orders)
++                if keeping.end != "match":
++                    return 0
+         finally:
+             alive.unlink(missing_ok=True)                   # Also when somebody stops us with Ctrl+C, which is the usual way: nobody follows the orders any more
+         return self.status()
+ 
+-    def _write_orders(self, orders: Doctrine, file: Path, board: Board, stamp: int) -> int:
++    def _write_orders(self, orders: Doctrine, file: Path, board: Board, pilot: Autopilot, stamp: int) -> int:
+         """Writes the orders into the file of the seat and returns its new stamp. Where nothing can be written (a full disk, a folder that may only
+         be read) the autopilot plays on with the orders that it has, says so once, and the old stamp stays."""
+         try:
+-            return _save_orders(orders, file, board)
++            return orders_file.save(orders, file, board, pilot.hand_over())
+         except OSError as error:
+             if not getattr(self, "_told_of_file", False):
+                 self._told_of_file = True
+@@ -551,7 +641,7 @@ class Commands:
+ 
+     def _seat_file(self, what: str, ending: str) -> Path:
+         """Where this package keeps something about the seat at our game client: one file for each client, by its port."""
+-        return launcher.home() / "seats" / f"{what}-{self.client.port}.{ending}"
++        return orders_file.of_seat(what, self.client.port, ending)
+ 
+     def _orders_file(self) -> Path:
+         return Path(self.arguments.file).expanduser() if getattr(self.arguments, "file", None) else self._seat_file("orders", "json")
+@@ -565,21 +655,23 @@ class Commands:
+         Doctrine().changed(update)                          # A wrong word is answered before the game is asked anything
+         file, board, own = self._orders_file(), self._board(), bool(getattr(a, "file", None))
+         # The file of the seat may be of another match. What is shown is what an autopilot would begin with
+-        ours = file.exists() and (own or _typed_in_this_match(file, board))
++        ours = file.exists() and (own or orders_file.of_this_match(file, board))
+         before = Doctrine.load(file) if ours else Doctrine()
+         after = (Doctrine() if a.clear else before).changed(update)
+         gone = _known_names(board, after, before)
+         if after != before or not ours and a.changes:
+-            _save_orders(after, file, board)
++            orders_file.save(after, file, board)
+         elif ours:
+             os.utime(file)                                  # Nothing new, but somebody is there: that stops the clock of the dead hand
+-        follows = _age(self._seat_file("autopilot", "alive")) < 30
++        follows, kept = orders_file.age(self._seat_file("autopilot", "alive")) < 30, keeper.of(self.client.port) if self.client.host in keeper.HERE else None
+         text = after.describe(lambda short: name_of(board, short))
+         if gone:
+             text += f"\n{', '.join(gone)}: not on the board any more (destroyed, or not seen again), so nothing is fired there and nothing is spared for it."
+-        if not follows and not getattr(a, "file", None):
++        if kept is not None and not own:
++            text += "\n" + self.out.dim(kept.words(after.dead_hand == "armed", self.client.port))
++        elif not follows and not own:
+             text += "\n" + self.out.dim("No autopilot plays in this seat now. One that is started in this match takes these orders over: defcon autopilot")
+-        self.out.result({"orders": after.to_dict(), "file": str(file), "changed": after != before, "autopilot": follows}, text)
++        self.out.result({"orders": after.to_dict(), "file": str(file), "changed": after != before, "autopilot": follows, "keeper": kept}, text)
+         return 0
+ 
+     def _words(self) -> int:
+@@ -736,12 +828,34 @@ def _password(arguments: argparse.Namespace) -> str | None:
+     return os.environ.get("DEFCON_PASSWORD") or None
+ 
+ 
+-# ---------------------------------------------------------------------------------------------------------------------
+-# Arguments
++class Gone(KeyboardInterrupt):
++    """The terminal was closed, or the system has told this program to end. Whoever has started it is not there any more. After Ctrl+C he is."""
++
++
++@contextlib.contextmanager
++def _goodbyes_are_heard() -> Iterator[None]:
++    """Meanwhile `Gone` comes up where the program is, instead of ending it without a word, so that it can still leave the seat to somebody. Only once: whoever says it again does not hold that up."""
++    before: dict[int, Any] = {}
++
++    def go(number: int, _: Any) -> None:
++        for one in before:
++            signal.signal(one, signal.SIG_IGN)
++        raise Gone(signal.Signals(number).name)
++
++    for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):
++        number = getattr(signal, name, None)
++        if number is not None and signal.getsignal(number) is not signal.SIG_IGN:           # Whoever starts us with `nohup` wants us to go on
++            with contextlib.suppress(ValueError):           # Not in the main thread: somebody else is in charge
++                before[number] = signal.signal(number, go)
++    try:
++        yield
++    finally:
++        for one, handler in before.items():
++            signal.signal(one, handler)
+ 
+ 
+-ORDERS_KEEP = 6 * 3600.0            # Seconds for which orders that were typed without an autopilot wait for one. No match lasts longer
+-KEPT_EVENTS = 2000                  # What the game keeps of its past
++# ---------------------------------------------------------------------------------------------------------------------
++# Arguments
+ 
+ 
+ def _pairs(pairs: Sequence[str], option: str = "") -> dict[str, Any]:
+@@ -771,100 +885,6 @@ def _known_names(board: Board, orders: Doctrine, before: Doctrine) -> list[str]:
+     return gone
+ 
+ 
+-def _save_orders(orders: Doctrine, file: Path, board: Board | None = None) -> int:
+-    """Writes the orders so that nobody ever reads half of them, and beside them a mark of the match that they were given in. Returns the time stamp of the file."""
+-    file.parent.mkdir(parents=True, exist_ok=True)
+-    draft = file.with_name(file.name + ".new")
+-    orders.save(draft)
+-    os.replace(draft, file)
+-    if board is not None:
+-        mark, earlier = _match_mark(board), _read_mark(file)
+-        if mark["match"] is None and earlier is not None and _same_match(earlier, mark):
+-            mark["match"] = earlier.get("match")            # Known since the match was young, and kept while its clock runs on
+-        try:
+-            _mark_file(file).write_text(json.dumps(mark) + "\n", encoding="utf-8")
+-        except OSError:
+-            pass                                            # Then an autopilot that starts later begins with its own orders, as before
+-    return file.stat().st_mtime_ns
+-
+-
+-def _mark_file(file: Path) -> Path:
+-    return file.with_name(file.name + ".match")
+-
+-
+-def _now() -> float:
+-    return datetime.datetime.now(datetime.timezone.utc).timestamp()
+-
+-
+-def _match_mark(board: Board) -> dict[str, Any]:
+-    """What tells one match from another: the number of the event with which it began. The game client counts its events for as long as it runs, and
+-    between two matches its phase is "idle" or "connecting", which is where the board draws the line as well. The number is the same from the lobby
+-    to the end. `match` is None in a long match: the game keeps 2,000 events, and then the first one is gone."""
+-    events, last = board.client.events(0, KEPT_EVENTS)
+-    began = max((event.seq for event in events if event.event == "phase" and event.data.get("phase") in ("idle", "connecting")), default=None)
+-    return {"match": began, "oldest": events[0].seq if events else 0, "last": last, "time": round(board.time, 1), "written": _now()}
+-
+-
+-def _read_mark(file: Path) -> dict[str, Any] | None:
+-    try:
+-        mark = json.loads(_mark_file(file).read_text(encoding="utf-8"))
+-    except (OSError, ValueError):
+-        return None
+-    return mark if isinstance(mark, dict) else None
+-
+-
+-def _same_match(mark: Mapping[str, Any], now: Mapping[str, Any]) -> bool:
+-    """Whether a mark that was written earlier is of the match that runs now."""
+-    try:
+-        age = float(now["written"]) - float(mark["written"])
+-        if not 0 <= age < ORDERS_KEEP or int(mark["last"]) > int(now["last"]):
+-            return False                                    # Long ago, or the game client was started anew since and counts from 1 again
+-        if now["match"] is not None and mark["match"] is not None:
+-            return bool(mark["match"] == now["match"])
+-        if mark["match"] is not None and int(now["oldest"]) <= int(mark["match"]):
+-            return False                                    # The game still keeps that event, and it is not the last of its kind: another match
+-        # A long match, whose beginning the game has forgotten. Then the clock must have gone on, and no faster than a game can run
+-        return float(now["time"]) >= float(mark["time"]) - 1 and float(now["time"]) - float(mark["time"]) <= 20 * age + 60
+-    except (KeyError, TypeError, ValueError):
+-        return False
+-
+-
+-def _typed_in_this_match(file: Path, board: Board) -> bool:
+-    """Whether the orders in the file were given in the match that runs now."""
+-    mark = _read_mark(file)
+-    return mark is not None and file.exists() and _same_match(mark, _match_mark(board))
+-
+-
+-def _touch(file: Path) -> None:
+-    try:
+-        file.parent.mkdir(parents=True, exist_ok=True)
+-        file.touch()
+-    except OSError:
+-        pass
+-
+-
+-def _age(file: Path) -> float:
+-    """Seconds since the file was written. Very many if it is not there."""
+-    try:
+-        return _now() - file.stat().st_mtime
+-    except OSError:
+-        return 1e9
+-
+-
+-def _orders_if_changed(file: Path, stamp: int) -> tuple[int, Doctrine | str | None]:
+-    """The orders in the file if it was written since `stamp`, a sentence if they cannot be read, None if nothing has changed. With the new stamp."""
+-    try:
+-        now = file.stat().st_mtime_ns
+-    except OSError:
+-        return stamp, None
+-    if now == stamp:
+-        return stamp, None
+-    try:
+-        return now, Doctrine.load(file)
+-    except ToolFailure as failure:
+-        return now, f"The orders in {file} cannot be read: {failure.message}"
+-
+-
+ class _Parser(argparse.ArgumentParser):
+     def error(self, message: str) -> NoReturn:
+         self.print_usage(sys.stderr)
+@@ -1020,6 +1040,16 @@ def build_parser() -> argparse.ArgumentParser:
+                    "mirv, doomsday, silos, submarines, fleets, fighters, bombers, ending. A wrong word is answered with the right ones")
+     c.add_argument("--no-logbook", action="store_true", help="do not write down the orders and what the rules did under them")
+ 
++    c = add("keeper", "hold the seat of a commander who has gone, so that his dead hand stays armed until the match is over. It starts by itself, and gives way to every program that sits down "
++            "at this game client", Commands.keep)
++    c.add_argument("--stance", choices=tuple(keeper.STANCES), default="orders", help="; ".join(f"{name}: {text}" for name, text in keeper.STANCES.items()) + " (default: orders)")
++    c.add_argument("--stop-client", action="store_true", help="stop the game client when the match is over, if it was started for the program that has gone")
++    c.add_argument("--left", default="", metavar="PROGRAM", help="the program that has gone, for the logbook")
++    c.add_argument("--speed", type=int, choices=SPEEDS[1:], metavar="N", help="the speed at which the match shall go on, if it stood still for that program")
++    c.add_argument("--logbook", metavar="FILE", help="the logbook to go on in (default: the one of this seat)")
++    c.add_argument("--no-logbook", action="store_true", help="write nothing down")
++    c.set_defaults(order=[], doctrine=None)
++
+     c = add("orders", "show or change the standing orders that the autopilot of this seat plays by", Commands.orders)
+     c.add_argument("changes", nargs="*", metavar="NAME=VALUE", help="what to change, such as release=when_attacked first=t2,c31 silos=all_out. Nothing: show the orders")
+     c.add_argument("--clear", action="store_true", help="back to what the rules think best, before the changes that are named")
+diff --git a/ai/src/defcon_ai/cockpit.py b/ai/src/defcon_ai/cockpit.py
+index 960fb55..cd9d7a9 100644
+--- a/ai/src/defcon_ai/cockpit.py
++++ b/ai/src/defcon_ai/cockpit.py
+@@ -17,7 +17,7 @@ from collections import deque
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Any, Callable, Literal, Mapping, NoReturn, Sequence
+ 
+-from . import launcher, session
++from . import keeper, launcher, orders_file, session
+ from .autopilot import Autopilot, Reflexes
+ from .board import Board
+ from .client import GameClient
+@@ -25,6 +25,7 @@ from .doctrine import Doctrine, Moment, moment
+ from .errors import ApiError, ConnectionLost, DefconError, NotReachable
+ from .logbook import Logbook, name_of
+ from .models import Status
++from .pace import SLOW
+ from .toolbox import Toolbox
+ from .tooling import Outcome, Tool, ToolFailure, description, parameters
+ 
+@@ -39,6 +40,7 @@ MODES: dict[str, str] = {
+     "full": "the built-in rules play the whole match, by the standing orders that are in force",
+     "off": "nothing happens by itself",
+ }
++DISARMED = "Your dead hand was armed. You have given it up with this seat, so nobody strikes back for you in this match any more."
+ 
+ 
+ def _changed(before: Doctrine, after: Doctrine) -> dict[str, Any]:
+@@ -137,6 +139,7 @@ class Cockpit:
+                     self._look_after(self._client, self._process)
+                 self._ended, self._closed = None, False
+                 self._renew()
++                self._find_the_hand_armed()
+                 if self.logbook is not None:                # There is one book for each client, and each has its own folder of recordings
+                     self.keep_logbook(None if self._own_logbook else self.logbook.path)
+             return self._client
+@@ -214,6 +217,29 @@ class Cockpit:
+             self._autopilot.doctrine = self.doctrine
+         self._orders = self._autopilot.doctrine
+ 
++    def _find_the_hand_armed(self) -> None:
++        """In a match in which somebody has left this seat with his dead hand armed, his orders hold for whoever sits down next, as they do for `defcon autopilot`. A keeper gives way to every program
++        (keeper.py), so the first one that only looks for a game client would disarm the hand without knowing of it, and stop the client with the match when it ends."""
++        client, board, autopilot = self._client, self._board, self._autopilot
++        assert client is not None and board is not None and autopilot is not None
++        file = orders_file.of_seat("orders", client.port, "json")
++        if client.host not in keeper.HERE or not file.exists():
++            return
++        try:
++            orders = Doctrine.load(file)
++            if orders.dead_hand != "armed" or client.status().phase != "playing":
++                return
++            board.refresh()                                 # Its clock tells one match from another
++            mark = orders_file.of_this_match(file, board)
++            if mark is None:
++                return
++        except DefconError:                                 # Nobody can read the orders, or the game is away. Then everything begins as usual
++            return
++        autopilot.doctrine = self._orders = orders
++        autopilot.take_over(mark.get("hand") or {})
++        self.doctrine = autopilot.own_orders
++        self.notes.append((board.time, "Somebody has left this seat in the middle of this match with the dead hand armed. The orders that he gave hold until they are changed."))
++
+     @property
+     def connected(self) -> bool:
+         """Whether there is a client. One that we had started and that has ended is none any more."""
+@@ -258,22 +284,63 @@ class Cockpit:
+         assert self._autopilot is not None
+         return self._autopilot
+ 
+-    def close(self) -> None:
+-        """Lets go of the game. A headless client that was started here is stopped, with the match that it is in. In any other the match goes on without us, also if it stood
+-        still for us: nobody else could know why it does, and it would for ever."""
++    def close(self, keep_dead_hand: bool | None = None) -> str:
++        """Lets go of the game. Returns what whoever closes should tell the person at the terminal, if there is anything to tell.
++
++        An armed dead hand outlives its commander: if a match is being played and the orders in force have it armed, a process of its own holds the seat until the match is over (keeper.py), and the game
++        client goes on. `keep_dead_hand`: False to disarm it instead. Without that, a headless client that was started here is stopped, with the match that it is in. In any other the match goes on without
++        us, also if it stood still for us: nobody else could know why it does, and it would for ever."""
+         self.stop_watch()
+         self._closed = True
+         with self.lock:
++            kept, said = False, ""
+             if self._client is not None:
+-                if self.pace is not None and self.started is None and self._client.connected:
++                if self.dead_hand_counts():
++                    kept, said = self._leave_to_a_keeper() if keep_dead_hand is not False else (False, DISARMED)
++                if not kept and self.pace is not None and self.started is None and self._client.connected:
+                     self._client.timeout = min(self._client.timeout, 3.0)           # Whoever wants to leave does not wait for a game that hangs
+                     with contextlib.suppress(DefconError):
+                         self.pace.leave()
+                 self._client.close()
+                 self._client = self._process = None
+             if self.started is not None:
+-                launcher.stop(self.started)
++                if not kept:
++                    launcher.stop(self.started)
+                 self.started = None
++            return said
++
++    def dead_hand_counts(self) -> bool:
++        """Whether there is a dead hand that would be disarmed if this seat were given up now: a match is being played, and the orders in force have it armed. `close` leaves the seat to a keeper then."""
++        with self.lock:
++            client, autopilot = self._client, self._autopilot
++            if client is None or autopilot is None or autopilot.doctrine.dead_hand != "armed":
++                return False
++            patience = client.timeout, client.reconnect_for
++            client.timeout, client.reconnect_for = (min(seconds, 3.0) for seconds in patience)          # Whoever wants to leave does not wait for a game that hangs
++            try:
++                status = client.status()
++                return status.phase == "playing" and not status.spectator
++            except DefconError:                             # The game is gone, and the match with it
++                return False
++            finally:
++                client.timeout, client.reconnect_for = patience
++
++    def _leave_to_a_keeper(self) -> tuple[bool, str]:
++        """Whether one has the seat now, and what to say about it."""
++        assert self._client is not None and self._board is not None and self._autopilot is not None
++        # Where the game has its window open a person sits in front of it. Unless he has let the rules play, the controls are his, and nothing moves there without him
++        at_window = self._client.server is not None and not self._client.server.headless
++        stance: keeper.Stance = "hand" if at_window and self.mode != "full" else "orders"
++        speed = None
++        if self.pace is not None and self.pace.still:       # The match stands still for us, or runs slowly for our orders. The keeper lets it go on, also if this process does not live to do it
++            speed = SLOW if stance == "hand" else self.pace.usual
++        if self.started is not None:
++            launcher._tie(self.started.pid, False)          # Windows would end it with us
++        try:
++            said = keeper.hand_over(self._board, self._autopilot, stance, self.program, self.started, speed, self.logbook)
++            return bool(said), said
++        except keeper.NoKeeper as error:
++            return False, f"The dead hand was armed, and it is not any more: {error.message}"
+ 
+     def tools(self, names: Sequence[str] = GAME_TOOLS) -> list[Tool]:
+         """Tools of the toolbox for a language model. They are described at once, but connect to the game only when one is used, and
+@@ -320,14 +387,16 @@ class Cockpit:
+         with self.lock:
+             return session.enter_lobby(self.client, name, territories, alliance, ready)
+ 
+-    def leave(self) -> None:
++    def leave(self) -> str:
++        """Leaves the match for good. That gives the seat up on purpose, and with it a dead hand that is armed. Returns a sentence about that, if it is so."""
+         watched = self._watch is not None and self._watch.is_alive()
+         self.stop_watch()
+         try:
+             with self.lock:
+                 self._forget_the_last_one()
+                 if self._client is None:
+-                    return
++                    return ""
++                said = DISARMED if self.dead_hand_counts() else ""
+                 if self.client.status().phase != "idle":
+                     self.client.leave()
+                     self.client.wait_for_phase("idle")
+@@ -335,6 +404,7 @@ class Cockpit:
+                 # We know that this match is behind us, whatever the watch saw last. Otherwise the lobby of the next one, which somebody opens
+                 # in the window of the game, would look like a part of this one, and the rules would wait for as long as this one took
+                 self._phase, self._time, self._entered = "idle", 0.0, False
++                return said
+         except DefconError:
+             if watched:                 # The match is not ours to leave, or the game did not answer: it goes on, and so do the reflexes
+                 self.watch()
+diff --git a/ai/src/defcon_ai/keeper.py b/ai/src/defcon_ai/keeper.py
+new file mode 100644
+index 0000000..018f66c
+--- /dev/null
++++ b/ai/src/defcon_ai/keeper.py
+@@ -0,0 +1,334 @@
++"""The dead hand outlives its commander: a small process of its own holds the seat of somebody who has gone, until the match is over.
++
++A dead hand that is disarmed by quitting is none. So when a program lets go of a seat in the middle of a match and `dead_hand=armed` is in force, it leaves the seat to a
++keeper (`hand_over`, which `Cockpit.close` and `defcon autopilot` call). That is the command `defcon keeper`, started so that it does not end with whoever has started it.
++It has two stances:
++
++    orders      the built-in rules play on by the standing orders that were in force, as a staff does whose commander does not answer. For a program or a model that has gone
++    hand        nothing at all is done until the hand is due, and then the rules take the seat and strike. For a person who has taken the controls back
++
++It is the loop of `defcon autopilot` (cli.py), so it follows the orders file of the seat and writes its logbook. What is different for a keeper stands here: when it has to
++end, when the rules have the controls, and how a person at the game's own window is heard.
++
++A keeper gives way. It is no `sitter` in the sense of the launcher, so every program can sit down at its game client, and then the keeper ends.
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import subprocess
++import sys
++import time
++from dataclasses import asdict, dataclass, field
++from pathlib import Path
++from typing import TYPE_CHECKING, Any, Callable, Literal, Mapping, Sequence
++
++from . import geo, launcher, orders_file
++from .board import Board
++from .errors import ConnectionLost, DefconError, NotReachable, RequestTimeout
++from .models import BUILDINGS, SHIPS
++
++if TYPE_CHECKING:
++    from .autopilot import Autopilot
++    from .doctrine import Doctrine
++    from .logbook import Logbook
++
++Stance = Literal["orders", "hand"]
++STANCES: dict[str, str] = {
++    "orders": "the built-in rules play on by the orders in force",
++    "hand": "nothing is done until the dead hand is due, and then the built-in rules strike",
++}
++# Why a keeper lets go: the match is over, somebody sits in the seat, there is no hand to keep any more, the game client is gone, or it was told to
++End = Literal["match", "seat", "hand", "game", "told"]
++
++RISES = 20.0                        # Real seconds for a keeper to come up. It takes less than one, and on a computer that has much else to do some more
++GIVES_WAY = 5.0                     # Real seconds for an earlier keeper to notice that somebody sits in its seat
++PATIENCE = 60.0                     # Real seconds that a game client may be silent before the seat is given up. One whose process has ended is given up at once
++LOOK = 0.5                          # Real seconds between two looks
++OUR_WORDS = 60.0                    # Game seconds after its strike within which what our side says in the chat may be the dead hand's own line
++ELSEWHERE = 0.5                     # Degrees by which the goal of a fleet has to move to be another one
++RESTING = ("defend", "passive")     # States into which silos and submarines go back by themselves. Out of them they go only when somebody tells them to
++HERE = ("127.0.0.1", "localhost", "::1")
++AWAY = (ConnectionLost, NotReachable, RequestTimeout)       # The game client does not answer, which can pass
++
++
++class NoKeeper(DefconError):
++    """The seat could not be left to anybody. The text says why, as the second half of a sentence."""
++
++    code = "no_keeper"
++
++
++# ---------------------------------------------------------------------------------------------------------------------
++# Who keeps which seat
++
++
++@dataclass(frozen=True)
++class Keeper:
++    """The process that holds a seat for somebody who has gone."""
++
++    pid: int
++    born: int                       # See launcher._born
++    stance: Stance
++    left: str = ""                  # The program that has gone, if it has said its name
++    stops: bool = False             # Whether it stops the game client when the match is over
++
++    def __str__(self) -> str:
++        return f"a keeper (process {self.pid})"
++
++    def words(self, armed: bool, port: int) -> str:
++        """What a person reads who asks about the seat. `armed`: the dead hand is, as far as the orders say."""
++        if armed:
++            return (f"The commander{f' ({self.left})' if self.left else ''} has gone, and {self} holds this seat for his dead hand: {STANCES[self.stance]}. It ends when a program sits down here or the match "
++                    f"is over. What it does: {log_of(port)}")
++        if self.stops:
++            return f"The dead hand is off, so {self} does nothing in this seat any more. It waits for the end of the match, to stop the game client then."
++        return f"The dead hand is off, so {self} lets go of this seat now."
++
++
++def _file(port: int) -> Path:
++    return orders_file.of_seat("keeper", port, "json")
++
++
++def log_of(port: int) -> Path:
++    """Where the keeper of this seat writes what it does."""
++    return orders_file.of_seat("keeper", port, "log")
++
++
++def of(port: int) -> Keeper | None:
++    """Who keeps the seat in the client at this port of this computer. None: nobody, or a process that has ended."""
++    for _ in range(3):
++        try:
++            found = Keeper(**json.loads(_file(port).read_text(encoding="utf-8")))
++            return found if launcher._lives(found.pid, found.born) else None
++        except FileNotFoundError:
++            return None
++        except (OSError, ValueError, TypeError):            # It is being written or deleted this very moment. Or it is from another version
++            time.sleep(0.02)
++    return None
++
++
++def take(port: int, keeper: Keeper, patience: float = GIVES_WAY) -> bool:
++    """Writes down that this process keeps the seat from now on. False: another one does, and has not gone within the time."""
++    give_up = time.monotonic() + patience
++    while True:
++        try:
++            with launcher._one_at_a_time(_file(port).parent):
++                there = of(port)
++                if there is None or there.pid == keeper.pid:
++                    _file(port).write_text(json.dumps(asdict(keeper)), encoding="utf-8")
++                    return True
++        except OSError:                                     # Nothing can be written here. It is better to keep the seat without this than not at all
++            return True
++        if time.monotonic() > give_up:
++            return False
++        time.sleep(0.1)
++
++
++def let_go(port: int) -> None:
++    """Takes that back, if it was this process."""
++    there = of(port)
++    if there is not None and there.pid == os.getpid():
++        launcher._remove(_file(port))
++
++
++# ---------------------------------------------------------------------------------------------------------------------
++# What is different for a keeper
++
++
++@dataclass
++class _Seen:
++    """What only an order can change, as it was at one look."""
++
++    guns: dict[int, tuple[str, int]]            # Silos and submarines: their state, and how many orders wait in them
++    goals: dict[int, tuple[float, float]]       # Fleets that sail: where to
++    built: set[int]                             # Buildings and ships
++    speed: float | None                         # Which our side asks for
++
++
++class Controls:
++    """The controls at the game's own window, watched from outside. Whoever plays there says nothing to any program, but what he does can be seen, because some things change only when somebody orders
++    it. The aircraft and their bases say nothing: they change their states by themselves. (Tried on two recorded matches: in 92 pairs of looks with no order between them, nothing of this changed.)"""
++
++    def __init__(self) -> None:
++        self._before: _Seen | None = None
++        self._heard: int | None = None                      # Number of the last event that we have seen
++
++    def used(self, board: Board, rules: bool, struck: float | None) -> bool:
++        """Whether somebody has given an order since the last look, or said something in the chat. The first look only looks.
++
++        `rules`: the built-in rules have the controls, so what is ordered is theirs, and only the chat counts. `struck`: when the dead hand has, which says a line of its own."""
++        events, heard = list(board.events), self._heard
++        self._heard = max((event.seq for event in events), default=heard or 0)
++        spoken = heard is not None and any(event.seq > heard and event.event == "chat" and event.data.get("from") == board.me
++                                           and (struck is None or event.time > struck + OUR_WORDS) for event in events)
++        before, now = self._before, self._look(board)
++        self._before = now
++        return spoken or not rules and before is not None and self._ordered(before, now)
++
++    @staticmethod
++    def _look(board: Board) -> _Seen:
++        return _Seen({unit.id: (unit.state, unit.queue) for unit in board.units("silo", "sub")}, {fleet.id: (fleet.target["lon"], fleet.target["lat"]) for fleet in board.state.fleets if fleet.target},
++                     {unit.id for unit in board.units(*BUILDINGS, *SHIPS)}, board.status.speed_requests.get(str(board.me)))
++
++    @staticmethod
++    def _ordered(before: _Seen, now: _Seen) -> bool:
++        fired = any(id in before.guns and (queue > before.guns[id][1] or before.guns[id][0] in RESTING and state not in RESTING) for id, (state, queue) in now.guns.items())
++        sent = any(id not in before.goals or geo.distance(*before.goals[id], *goal) > ELSEWHERE for id, goal in now.goals.items())
++        return fired or sent or bool(now.built - before.built) or now.speed != before.speed
++
++
++@dataclass
++class Keeping:
++    """A seat that is kept, for as long as somebody is `with` it. The loop of the rules asks this at every look (`Commands._play` in cli.py)."""
++
++    port: int
++    stance: Stance
++    left: str = ""                  # The program that has gone
++    stops: bool = False             # Whether the game client is stopped when the match is over. Then there is something to wait for even when the hand is disarmed
++    here: bool = True               # The game client is on this computer, so the launcher knows who sits in it
++    client: launcher.ClientInfo | None = None       # The game client, if this package has started it
++    end: End | None = None          # Why the seat was let go
++    trouble: str = ""               # What went wrong at the last look
++    _silent: float | None = None    # Since when the game client does not answer
++    _controls: Controls = field(default_factory=Controls)
++
++    def words(self) -> str:
++        """What is written down when it begins."""
++        who = f"The commander ({self.left})" if self.left else "The commander"
++        return f"{who} has gone and the dead hand is armed, so a keeper (process {os.getpid()}) holds this seat until the match is over: {STANCES[self.stance]}."
++
++    def _rules_play(self, pilot: Autopilot) -> bool:
++        return pilot.doctrine.dead_hand == "armed" and (self.stance == "orders" or pilot.dead_hand_fired is not None)
++
++    def acts(self, pilot: Autopilot) -> bool:
++        """Whether the rules have the controls at this look. Whoever has disarmed the hand has taken them back."""
++        return self._rules_play(pilot) or pilot.dead_hand_due()
++
++    def hears(self, board: Board, pilot: Autopilot) -> bool:
++        """Whether somebody at the game's own window has just shown that he is there. As long as he plays he is not silent, and nobody may strike beside him."""
++        return self._controls.used(board, self._rules_play(pilot), pilot.dead_hand_fired)
++
++    def __enter__(self) -> Keeping:
++        """Raises `NoKeeper` if there is one already. Before anything is written: to that one it would look as if the commander were back."""
++        me = os.getpid()
++        if not take(self.port, Keeper(me, launcher._born(me), self.stance, self.left, self.stops)):
++            raise NoKeeper(f"There is {of(self.port) or 'another keeper'} in this seat already.")
++        return self
++
++    def __exit__(self, *_: object) -> None:
++        let_go(self.port)
++
++    def hold(self, look: Callable[[], bool], orders: Callable[[], Doctrine]) -> str:
++        """Looks again and again, until there is nothing to keep any more. `look`: False when the match is over. Returns why the seat is let go, for the logbook.
++
++        A look that fails ends nothing: what waits for five minutes of silence must outlast a mistake of ours, and a game that hangs for a while."""
++        why = ""
++        try:
++            while not (why := self._over(orders()) or self._look(look)):
++                time.sleep(LOOK)
++        except KeyboardInterrupt:
++            self.end, why = "told", "it was told to end"
++        return f"The keeper (process {os.getpid()}) lets go of this seat: {why}."
++
++    def _over(self, orders: Doctrine) -> str:
++        there = launcher.sitter(self.port) if self.here else None
++        if there is not None and there.pid != os.getpid():
++            self.end = "seat"
++            return f"{there} plays in it now"
++        if orders.dead_hand != "armed" and not self.stops:
++            self.end = "hand"
++            return "the dead hand is not armed any more"
++        return ""
++
++    def _look(self, look: Callable[[], bool]) -> str:
++        try:
++            if not look():
++                self.end = "match"
++                return "the match is over"
++            self._silent, self.trouble = None, ""
++        except AWAY as error:
++            self._complain(error.message)
++            self._silent = self._silent or time.monotonic()
++            dead = self.client is not None and self.client.born and not launcher._lives(self.client.pid, self.client.born)
++            if dead or time.monotonic() - self._silent > PATIENCE:
++                self.end = "game"
++                return "the game client has ended" if dead else "the game client does not answer any more"
++        except Exception as error:  # noqa: BLE001 - neither a refusal of the game nor a mistake of ours may disarm the hand
++            self._silent = None
++            self._complain(error.message if isinstance(error, DefconError) else f"{type(error).__name__}: {error}")
++        return ""
++
++    def _complain(self, trouble: str) -> None:
++        """Into the log of the keeper, and once as long as it stays the same."""
++        if trouble != self.trouble:
++            self.trouble = trouble
++            print(trouble, file=sys.stderr, flush=True)
++
++
++# ---------------------------------------------------------------------------------------------------------------------
++# Leaving a seat to a keeper
++
++
++def hand_over(board: Board, pilot: Autopilot, stance: Stance, left: str, client: launcher.ClientInfo | None = None, speed: int | None = None, book: Logbook | None = None,
++              logbook: bool = True) -> str:
++    """Leaves a seat in which the dead hand is armed to a keeper. Returns what to tell whoever has left it. From then on nobody of us may give orders in it. An empty text: when the keeper came the match
++    was over, so there is nothing to keep.
++
++    `client`: the game client, if it was started for the program that leaves. It is stopped when the match is over. `speed`: at which the match shall go on, if it stands still for us. `book`: the logbook
++    that goes on, or else that of the seat. `logbook`: False for none. Raises `NoKeeper` if nobody can be found. Then the seat is empty, and everything else is as it was."""
++    game = board.client
++    here = game.host in HERE
++    there = launcher.sitter(game.port) if here else None
++    if there is not None and there.pid != os.getpid():
++        raise NoKeeper(f"{there} plays on in this seat")
++    try:
++        board.refresh()                                     # The mark of the match says what time it is
++        orders_file.save(pilot.doctrine, orders_file.of_seat("orders", game.port, "json"), board, pilot.hand_over(), book.match if book is not None else None)
++    except DefconError as error:
++        raise NoKeeper(f"the game client does not answer: {error.message}") from None
++    except OSError as error:
++        raise NoKeeper(f"the orders cannot be written down: {error.strerror or error}") from None
++    if here:
++        give_up = time.monotonic() + GIVES_WAY
++        while of(game.port) is not None and time.monotonic() < give_up:         # One from before, which has seen us in the seat and is on its way out
++            time.sleep(0.05)
++        launcher.stand_up(game.port)
++    address = f"[{game.host}]:{game.port}" if ":" in game.host else f"{game.host}:{game.port}"
++    words = ["--api", address, "--stance", stance, "--left", left]
++    words += ["--stop-client"] if client is not None else []
++    words += ["--speed", str(speed)] if speed is not None else []
++    words += ["--logbook", str(book.path.resolve())] if book is not None else [] if logbook else ["--no-logbook"]
++    log = log_of(game.port)
++    try:
++        process = start(words, log)
++    except OSError as error:
++        raise NoKeeper(f"no keeper could be started: {error.strerror or error}") from None
++    give_up = time.monotonic() + RISES
++    while (keeper := of(game.port)) is None and time.monotonic() < give_up:
++        code = process.poll()
++        if code == 0:
++            return ""
++        if code is not None:
++            raise NoKeeper(f"no keeper could be started. It said: {launcher._last_words(log)}")
++        time.sleep(0.05)
++    return (f"The dead hand stays armed: process {keeper.pid if keeper else process.pid} holds the seat until the match is over, and {STANCES[stance]}. To take the seat back, start a program at that "
++            f"game client again (--api {address}), or type: {launcher.typed()} orders dead_hand=off --api {address}")
++
++
++def start(words: Sequence[str], log: Path) -> subprocess.Popen[bytes]:
++    """Starts `defcon keeper` in a process that does not end with this one: it has a session of its own, and on Windows no console that somebody could close. What it says goes into the log."""
++    log.parent.mkdir(parents=True, exist_ok=True)
++    paths = [str(Path(__file__).resolve().parents[1]), *(os.path.abspath(path) for path in os.environ.get("PYTHONPATH", "").split(os.pathsep) if path)]
++    environment = {**os.environ, "DEFCON_AI_HOME": str(launcher.home().resolve()), "PYTHONPATH": os.pathsep.join(paths)}
++    command = [sys.executable, "-m", "defcon_ai", "keeper", *words]
++    with open(log, "wb") as output:
++        # In our own folder, so that it keeps nobody from moving or deleting the one in which this program was started
++        options: dict[str, Any] = {"cwd": launcher.home(), "env": environment, "stdin": subprocess.DEVNULL, "stdout": output, "stderr": subprocess.STDOUT, "close_fds": True}
++        if os.name != "nt":
++            return subprocess.Popen(command, start_new_session=True, **options)
++        flags = 0x00000200 | 0x08000000                     # New process group, no console window
++        try:
++            return subprocess.Popen(command, creationflags=flags | 0x01000000, **options)       # And out of the job of whoever has started us, which may end with him
++        except OSError:                                     # Not every job lets its members go
++            return subprocess.Popen(command, creationflags=flags, **options)
+diff --git a/ai/src/defcon_ai/launcher.py b/ai/src/defcon_ai/launcher.py
+index 759f72d..ea03afa 100644
+--- a/ai/src/defcon_ai/launcher.py
++++ b/ai/src/defcon_ai/launcher.py
+@@ -793,13 +793,14 @@ def connect_or_start(address: str | None = None, name: str = "defcon-ai", may_st
+     return ours, info
+ 
+ 
+-_job: Any = None                        # Of Windows. It ends its members when the last handle to it is closed, and ours is closed when this process ends
++_jobs: dict[int, Any] = {}              # Of Windows, one for each client. It ends its member when the last handle to it is closed, and ours is closed when this process ends
+ 
+ 
+-def _tie(pid: int) -> None:
++def _tie(pid: int, on: bool = True) -> None:
+     """Has Windows end a client together with this process, in whatever way that ends. When somebody closes the console window or uses the task manager,
+-    nothing of ours runs any more, and the match would go on with nobody at the controls."""
+-    global _job
++    nothing of ours runs any more, and the match would go on with nobody at the controls.
++
++    `on`: False takes that back, because somebody else looks after the client from now on (keeper.py)."""
+     if not _WINDOWS:
+         return                                  # Signals can be caught here. A client whose program was killed waits for the next one that wants a seat
+     import ctypes
+@@ -819,15 +820,17 @@ def _tie(pid: int) -> None:
+     kernel.OpenProcess.argtypes, kernel.OpenProcess.restype = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD], wintypes.HANDLE
+     kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+     kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+-    if _job is None:
+-        job, limits = kernel.CreateJobObjectW(None, None), Extended()
+-        limits.basic.flags = 0x2000                                                             # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+-        if not job or not kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
+-            return
+-        _job = job
++    job, limits = _jobs.pop(pid, None) or (kernel.CreateJobObjectW(None, None) if on else None), Extended()
++    limits.basic.flags = 0x2000 if on else 0                                                    # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
++    if not job or not kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
++        return
++    if not on:
++        kernel.CloseHandle(job)                                                                 # The client stays in it, nobody gets out of a job again. But it does no harm any more
++        return
++    _jobs[pid] = job
+     handle = kernel.OpenProcess(0x0100 | 0x0001, False, pid)                                    # Putting it into a job needs both rights: to set quotas and to end it
+     if handle:
+-        kernel.AssignProcessToJobObject(_job, handle)
++        kernel.AssignProcessToJobObject(job, handle)
+         kernel.CloseHandle(handle)
+ 
+ 
+diff --git a/ai/src/defcon_ai/logbook.py b/ai/src/defcon_ai/logbook.py
+index b8c6b90..501f402 100644
+--- a/ai/src/defcon_ai/logbook.py
++++ b/ai/src/defcon_ai/logbook.py
+@@ -71,7 +71,8 @@ def sentences(board: Board, orders: Doctrine, fields: Iterable[str]) -> dict[str
+ class Logbook:
+     """`replays`: the folder in which the game client keeps the recordings of its matches, if anybody knows. It goes into the line of every match.
+     `match`: what tells this match from others, if the caller knows (the number of the event with which it began). When the file ends with
+-    a match of that number, the logbook goes on in it: a program that is started a second time in the same match does not begin it anew."""
++    a match of that number, the logbook goes on in it: a program that is started a second time in the same match does not begin it anew.
++    Without it the board says the number when the first line is written, if it still has that event."""
+ 
+     def __init__(self, path: str | Path, replays: str | Path | None = None, match: int | None = None) -> None:
+         self.path = Path(path)
+@@ -93,6 +94,8 @@ class Logbook:
+     def _write(self, board: Board, orders: Doctrine | None, entry: dict[str, Any]) -> None:
+         lines = []
+         if not self._begun:
++            if self.match is None:                  # The board forgets everything before the phase that lies between two matches (orders_file.mark_of)
++                self.match = next((event.seq for event in board.events if event.event == "phase" and event.data.get("phase") in ("idle", "connecting")), None)
+             status = board.status
+             seats = [seat for seat in status.teams if seat.id is not None and seat.id >= 0]
+             lines.append({"kind": "match", "time": round(board.time, 1), "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "phase": status.phase,
+diff --git a/ai/src/defcon_ai/orders_file.py b/ai/src/defcon_ai/orders_file.py
+new file mode 100644
+index 0000000..f37ab8d
+--- /dev/null
++++ b/ai/src/defcon_ai/orders_file.py
+@@ -0,0 +1,137 @@
++"""The standing orders of a seat in a file, so that every program on this computer finds them: a person who types `defcon orders` in a second window, whoever plays by
++them, and the keeper of a seat whose commander has gone (keeper.py).
++
++There is one file for each game client, by its port, in the folder `seats` of this package's home. Beside it lies a mark of the match that the orders were given in, because
++a client goes from one match to the next, and what was ordered in the last one is nothing for this one. The mark also has what whoever plays on in the seat cannot read off
++the board: what the dead hand knows (`Autopilot.hand_over`).
++"""
++
++from __future__ import annotations
++
++import datetime
++import json
++import os
++from pathlib import Path
++from typing import Any, Mapping
++
++from . import launcher
++from .board import KEPT_EVENTS, Board
++from .doctrine import Doctrine
++from .tooling import ToolFailure
++
++KEEP = 6 * 3600.0                   # Seconds for which orders that were typed without an autopilot wait for one. No match lasts longer
++
++
++def of_seat(what: str, port: int, ending: str) -> Path:
++    """Where this package keeps something about the seat at a game client: one file for each client, by its port."""
++    return launcher.home() / "seats" / f"{what}-{port}.{ending}"
++
++
++def save(orders: Doctrine, file: Path, board: Board | None = None, hand: Mapping[str, Any] | None = None, match: int | None = None) -> int:
++    """Writes the orders so that nobody ever reads half of them, and beside them a mark of the match that they were given in. Returns the time stamp of the file.
++
++    `hand`: what the dead hand knows. Without it, what the mark says of it stays: whoever types an order in a second window has nothing to add to that. `match`: the number of the match, for a long
++    one, from somebody who has known it since the match was young."""
++    file.parent.mkdir(parents=True, exist_ok=True)
++    draft = file.with_name(file.name + ".new")
++    orders.save(draft)
++    os.replace(draft, file)
++    if board is not None:
++        mark, earlier = mark_of(board), read_mark(file)
++        if earlier is not None and same_match(earlier, mark):
++            if mark["match"] is None:
++                mark["match"] = earlier.get("match")        # Known since the match was young, and kept while its clock runs on
++            hand = earlier.get("hand") if hand is None else hand
++        mark["match"] = match if mark["match"] is None else mark["match"]
++        if hand is not None:
++            mark["hand"] = hand
++        try:
++            _mark_file(file).write_text(json.dumps(mark) + "\n", encoding="utf-8")
++        except OSError:
++            pass                                            # Then an autopilot that starts later begins with its own orders, as before
++    return file.stat().st_mtime_ns
++
++
++def if_changed(file: Path, stamp: int) -> tuple[int, Doctrine | str | None]:
++    """The orders in the file if it was written since `stamp`, a sentence if they cannot be read, None if nothing has changed. With the new stamp."""
++    try:
++        written = file.stat().st_mtime_ns
++    except OSError:
++        return stamp, None
++    if written == stamp:
++        return stamp, None
++    try:
++        return written, Doctrine.load(file)
++    except ToolFailure as failure:
++        return written, f"The orders in {file} cannot be read: {failure.message}"
++
++
++# ---------------------------------------------------------------------------------------------------------------------
++# Which match they are of
++
++
++def _mark_file(file: Path) -> Path:
++    return file.with_name(file.name + ".match")
++
++
++def wall_clock() -> float:
++    return datetime.datetime.now(datetime.timezone.utc).timestamp()
++
++
++def mark_of(board: Board) -> dict[str, Any]:
++    """What tells one match from another: the number of the event with which it began. The game client counts its events for as long as it runs, and
++    between two matches its phase is "idle" or "connecting", which is where the board draws the line as well. The number is the same from the lobby
++    to the end. `match` is None in a long match: the game keeps 2,000 events, and then the first one is gone."""
++    events, last = board.client.events(0, KEPT_EVENTS)
++    began = max((event.seq for event in events if event.event == "phase" and event.data.get("phase") in ("idle", "connecting")), default=None)
++    return {"match": began, "oldest": events[0].seq if events else 0, "last": last, "time": round(board.time, 1), "written": wall_clock()}
++
++
++def read_mark(file: Path) -> dict[str, Any] | None:
++    try:
++        mark = json.loads(_mark_file(file).read_text(encoding="utf-8"))
++    except (OSError, ValueError):
++        return None
++    return mark if isinstance(mark, dict) else None
++
++
++def same_match(mark: Mapping[str, Any], now: Mapping[str, Any]) -> bool:
++    """Whether a mark that was written earlier is of the match that runs now."""
++    try:
++        age = float(now["written"]) - float(mark["written"])
++        if not 0 <= age < KEEP or int(mark["last"]) > int(now["last"]):
++            return False                                    # Long ago, or the game client was started anew since and counts from 1 again
++        if now["match"] is not None and mark["match"] is not None:
++            return bool(mark["match"] == now["match"])
++        if mark["match"] is not None and int(now["oldest"]) <= int(mark["match"]):
++            return False                                    # The game still keeps that event, and it is not the last of its kind: another match
++        # A long match, whose beginning the game has forgotten. Then the clock must have gone on, and no faster than a game can run
++        return float(now["time"]) >= float(mark["time"]) - 1 and float(now["time"]) - float(mark["time"]) <= 20 * age + 60
++    except (KeyError, TypeError, ValueError):
++        return False
++
++
++def of_this_match(file: Path, board: Board) -> dict[str, Any] | None:
++    """The mark of the orders in the file, if they were given in the match that runs now. None if they were not, or if there are none."""
++    mark = read_mark(file)
++    return mark if mark is not None and file.exists() and same_match(mark, mark_of(board)) else None
++
++
++# ---------------------------------------------------------------------------------------------------------------------
++# Whether anybody plays by them
++
++
++def touch(file: Path) -> None:
++    try:
++        file.parent.mkdir(parents=True, exist_ok=True)
++        file.touch()
++    except OSError:
++        pass
++
++
++def age(file: Path) -> float:
++    """Seconds since the file was written. Very many if it is not there."""
++    try:
++        return wall_clock() - file.stat().st_mtime
++    except OSError:
++        return 1e9
+diff --git a/ai/tests/defcon_testkit/__init__.py b/ai/tests/defcon_testkit/__init__.py
+index c38e076..d788dab 100644
+--- a/ai/tests/defcon_testkit/__init__.py
++++ b/ai/tests/defcon_testkit/__init__.py
+@@ -31,6 +31,7 @@ from typing import Any
+ 
+ import pytest
+ 
++from defcon_ai import keeper
+ from defcon_ai.client import DEFAULT_PORT
+ 
+ from .honest import Mistake
+@@ -103,3 +104,12 @@ def leave_the_home_folder_alone(monkeypatch: pytest.MonkeyPatch, factory: pytest
+ 
+ 
+ _homes = itertools.count()
++
++
++def leave_no_keeper_behind(monkeypatch: pytest.MonkeyPatch) -> None:
++    """For the same tests: a seat with an armed dead hand that is closed in the middle of a match starts a process of its own, which goes on after the test (keeper.py). Here nobody can be started, and
++    the seat is closed as if the hand were not armed. The tests of the keeper itself take this back."""
++    def nobody(words: Any, log: Any) -> Any:
++        raise OSError("no keeper is started in this test")
++
++    monkeypatch.setattr(keeper, "start", nobody)
+diff --git a/ai/tests/recorded/conftest.py b/ai/tests/recorded/conftest.py
+index ff99502..579cbfd 100644
+--- a/ai/tests/recorded/conftest.py
++++ b/ai/tests/recorded/conftest.py
+@@ -11,7 +11,7 @@ from defcon_ai import session, toolbox
+ from defcon_ai.board import Board
+ from defcon_ai.client import GameClient
+ from defcon_ai.toolbox import Toolbox
+-from defcon_testkit import leave_the_home_folder_alone, leave_the_usual_port_alone
++from defcon_testkit import leave_no_keeper_behind, leave_the_home_folder_alone, leave_the_usual_port_alone
+ from defcon_testkit.honest import pytest_runtest_makereport, pytest_terminal_summary  # noqa: F401 (a test for a known mistake has to fail at its claim)
+ from defcon_testkit.server import TapeServer
+ from defcon_testkit.tape import Call, Tape
+@@ -22,6 +22,7 @@ from defcon_testkit.world import Clock, RecordedClient, World
+ def _nobody_elses_game(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+     leave_the_usual_port_alone(monkeypatch)
+     leave_the_home_folder_alone(monkeypatch, tmp_path_factory)
++    leave_no_keeper_behind(monkeypatch)
+ 
+ 
+ @pytest.fixture
+diff --git a/ai/tests/recorded/test_cli_orders.py b/ai/tests/recorded/test_cli_orders.py
+index c3f7960..ad640a8 100644
+--- a/ai/tests/recorded/test_cli_orders.py
++++ b/ai/tests/recorded/test_cli_orders.py
+@@ -39,7 +39,7 @@ ORDERS = [                          # The words, a moment of a tape at which the
+ ]
+ ONLY_LOOK = {"client", "doctor", "status", "games", "map", "look", "units", "enemies", "cities", "targets", "report", "watch", "wait", "orders", "api",
+              "replays"}                             # It lists recordings and plays one again to compare: no order to a match (test_replays.py)
+-PLAYED_ELSEWHERE = {"join", "autopilot"}          # test_lobby.py and test_client.py, test_commands.py
++PLAYED_ELSEWHERE = {"join", "autopilot", "keeper"}  # test_lobby.py and test_client.py, test_commands.py, test_keeper.py
+ 
+ 
+ @pytest.fixture
+diff --git a/ai/tests/unit/conftest.py b/ai/tests/unit/conftest.py
+index 5e25b57..c819ba1 100644
+--- a/ai/tests/unit/conftest.py
++++ b/ai/tests/unit/conftest.py
+@@ -4,7 +4,7 @@ from __future__ import annotations
+ 
+ import pytest
+ 
+-from defcon_testkit import leave_the_home_folder_alone, leave_the_usual_port_alone
++from defcon_testkit import leave_no_keeper_behind, leave_the_home_folder_alone, leave_the_usual_port_alone
+ from defcon_testkit.honest import pytest_runtest_makereport, pytest_terminal_summary  # noqa: F401 (a test for a known mistake has to fail at its claim)
+ 
+ 
+@@ -12,3 +12,4 @@ from defcon_testkit.honest import pytest_runtest_makereport, pytest_terminal_sum
+ def _nobody_elses_game(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+     leave_the_usual_port_alone(monkeypatch)
+     leave_the_home_folder_alone(monkeypatch, tmp_path_factory)
++    leave_no_keeper_behind(monkeypatch)
+diff --git a/ai/tests/unit/test_cli_autopilot.py b/ai/tests/unit/test_cli_autopilot.py
+index 5aae65a..50dceb4 100644
+--- a/ai/tests/unit/test_cli_autopilot.py
++++ b/ai/tests/unit/test_cli_autopilot.py
+@@ -10,11 +10,11 @@ import dataclasses
+ import json
+ import os
+ from pathlib import Path
+-from typing import Any, Callable
++from typing import Any, Callable, Mapping
+ 
+ import pytest
+ 
+-from defcon_ai import cli, launcher, logbook
++from defcon_ai import cli, launcher, logbook, orders_file
+ from defcon_ai.board import Board
+ from defcon_ai.doctrine import Doctrine
+ from defcon_ai.models import City, Event, Seat, State, Status
+@@ -24,7 +24,7 @@ from defcon_ai.tooling import ToolFailure
+ class Game:
+     """Just enough of a game client for a board: a match that is played for so many looks and is over then."""
+ 
+-    port = 5999
++    host, port = "127.0.0.1", 5999
+ 
+     def __init__(self, looks: int, speed: float = 1.0) -> None:
+         self.looks, self.speed, self.time = looks, speed, 100.0
+@@ -86,6 +86,14 @@ class Pilot:
+         return ["At 00:07:31 the dead hand struck in your place, at t1 Red Star. 4 missiles have left since then and cannot be called back.",
+                 "The dead hand's strike is stopped. Your own orders are in force again."]
+ 
++    def hand_over(self) -> dict[str, Any]:
++        return {"struck": self.dead_hand_fired, "own": self._mine.to_dict() if self._mine else None}
++
++    def take_over(self, known: Mapping[str, Any]) -> bool:
++        if "struck" in known:
++            self.dead_hand_fired, self._mine = known["struck"], Doctrine.of(known["own"]) if known["own"] else None
++        return "struck" in known
++
+ 
+ class Nothing:
+     def __init__(self) -> None:
+@@ -102,7 +110,7 @@ def seat(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[..., tuple
+     monkeypatch.setenv("DEFCON_AI_HOME", str(tmp_path / "home"))
+     monkeypatch.setattr(launcher, "running", lambda: [])
+     monkeypatch.setattr(cli.time, "sleep", lambda seconds: None)
+-    monkeypatch.setattr(cli, "_match_mark", lambda board: {"match": 7, "oldest": 1, "last": 9, "time": board.time, "written": cli._now()})
++    monkeypatch.setattr(orders_file, "mark_of", lambda board: {"match": 7, "oldest": 1, "last": 9, "time": board.time, "written": orders_file.wall_clock()})
+ 
+     def at(looks: int = 3, speed: float = 1.0, order: list[str] | None = None) -> tuple[cli.Commands, Watched, Game]:
+         game = Game(looks, speed)
+@@ -221,7 +229,7 @@ def test_an_autopilot_that_is_started_again_in_the_same_match_goes_on_in_its_log
+     made._play(None, board, Pilot(), Nothing())                         # type: ignore[arg-type]
+     kinds = [entry["kind"] for entry in logbook.read(book)]
+     assert kinds == ["match", "order", "order"] and [entry["number"] for entry in logbook.read(book, last_match=True)[1:]] == [1, 2]
+-    monkeypatch.setattr(cli, "_match_mark", lambda board: {"match": 8, "oldest": 1, "last": 20, "time": board.time, "written": cli._now()})
++    monkeypatch.setattr(orders_file, "mark_of", lambda board: {"match": 8, "oldest": 1, "last": 20, "time": board.time, "written": orders_file.wall_clock()})
+     made, board, _ = seat(looks=2, order=HOLD)
+     made._play(None, board, Pilot(), Nothing())                         # type: ignore[arg-type]
+     assert [entry["kind"] for entry in logbook.read(book)] == ["match", "order", "order", "match", "order"], "another match begins anew"
+@@ -235,7 +243,7 @@ def test_orders_that_cannot_be_written_do_not_end_the_autopilot(seat: Any, monke
+     def full(*_: Any, **__: Any) -> int:
+         raise OSError(28, "No space left on device")
+ 
+-    monkeypatch.setattr(cli, "_save_orders", full)
++    monkeypatch.setattr(orders_file, "save", full)
+     made._play(None, board, pilot, Nothing())                           # type: ignore[arg-type]
+     assert pilot.steps >= 2 and capsys.readouterr().err.count("cannot be written") == 1, "it plays on after the strike, and says once why the file stays as it is"
+ 
+diff --git a/ai/tests/unit/test_cli_seat.py b/ai/tests/unit/test_cli_seat.py
+index 2f5597b..342170e 100644
+--- a/ai/tests/unit/test_cli_seat.py
++++ b/ai/tests/unit/test_cli_seat.py
+@@ -8,7 +8,7 @@ from typing import Any
+ 
+ import pytest
+ 
+-from defcon_ai import cli, launcher
++from defcon_ai import cli, launcher, orders_file
+ from defcon_ai.tooling import ToolFailure
+ 
+ 
+@@ -74,27 +74,27 @@ def mark(match: int | None, last: int, time: float, written: float, oldest: int
+ 
+ 
+ def test_the_same_number_is_the_same_match() -> None:
+-    assert cli._same_match(mark(7, 40, 0.0, 1000.0), mark(7, 900, 1800.0, 1200.0))          # From the lobby to DEFCON 1
+-    assert not cli._same_match(mark(7, 40, 100.0, 1000.0), mark(950, 990, 300.0, 4600.0))    # A rematch an hour later: another number
++    assert orders_file.same_match(mark(7, 40, 0.0, 1000.0), mark(7, 900, 1800.0, 1200.0))          # From the lobby to DEFCON 1
++    assert not orders_file.same_match(mark(7, 40, 100.0, 1000.0), mark(950, 990, 300.0, 4600.0))    # A rematch an hour later: another number
+ 
+ 
+ def test_a_game_client_that_was_started_anew_counts_from_one_again() -> None:
+-    assert not cli._same_match(mark(3, 500, 100.0, 1000.0), mark(3, 60, 200.0, 2000.0))      # The same number by chance, but fewer events than before
++    assert not orders_file.same_match(mark(3, 500, 100.0, 1000.0), mark(3, 60, 200.0, 2000.0))      # The same number by chance, but fewer events than before
+ 
+ 
+ def test_yesterday_is_another_match() -> None:
+-    assert not cli._same_match(mark(7, 40, 100.0, 1000.0), mark(7, 900, 200.0, 1000.0 + cli.ORDERS_KEEP + 1))
+-    assert not cli._same_match(mark(7, 40, 100.0, 2000.0), mark(7, 900, 200.0, 1000.0))      # A clock that was set back
++    assert not orders_file.same_match(mark(7, 40, 100.0, 1000.0), mark(7, 900, 200.0, 1000.0 + orders_file.KEEP + 1))
++    assert not orders_file.same_match(mark(7, 40, 100.0, 2000.0), mark(7, 900, 200.0, 1000.0))      # A clock that was set back
+ 
+ 
+ def test_a_long_match_whose_beginning_the_game_has_forgotten() -> None:
+     early, late = mark(7, 40, 100.0, 1000.0), mark(None, 5000, 4000.0, 1400.0, oldest=3001)
+-    assert cli._same_match(early, late)                                                       # Nothing that is kept speaks of another match
+-    assert not cli._same_match(early, mark(None, 5000, 50.0, 1400.0, oldest=3001))           # But its clock has to have gone on
+-    assert not cli._same_match(early, mark(None, 5000, 20000.0, 1400.0, oldest=3001))        # And no faster than a game can run
+-    assert not cli._same_match(mark(7, 40, 100.0, 1000.0), mark(None, 5000, 4000.0, 1400.0, oldest=5))   # That event is still kept, and is not the last of its kind
++    assert orders_file.same_match(early, late)                                                       # Nothing that is kept speaks of another match
++    assert not orders_file.same_match(early, mark(None, 5000, 50.0, 1400.0, oldest=3001))           # But its clock has to have gone on
++    assert not orders_file.same_match(early, mark(None, 5000, 20000.0, 1400.0, oldest=3001))        # And no faster than a game can run
++    assert not orders_file.same_match(mark(7, 40, 100.0, 1000.0), mark(None, 5000, 4000.0, 1400.0, oldest=5))   # That event is still kept, and is not the last of its kind
+ 
+ 
+ def test_a_mark_that_cannot_be_read_is_of_no_match() -> None:
+-    assert not cli._same_match({"match": 7}, mark(7, 900, 200.0, 1200.0))
+-    assert not cli._same_match(mark(7, 40, 100.0, 1000.0), {"written": "soon"})
++    assert not orders_file.same_match({"match": 7}, mark(7, 900, 200.0, 1200.0))
++    assert not orders_file.same_match(mark(7, 40, 100.0, 1000.0), {"written": "soon"})
+diff --git a/ai/tests/unit/test_logbook.py b/ai/tests/unit/test_logbook.py
+index d45d75e..0095caa 100644
+--- a/ai/tests/unit/test_logbook.py
++++ b/ai/tests/unit/test_logbook.py
+@@ -8,7 +8,7 @@ from typing import Any
+ 
+ import pytest
+ 
+-from defcon_ai import cli, logbook
++from defcon_ai import cli, logbook, orders_file
+ from defcon_ai.cockpit import Cockpit
+ from defcon_ai.doctrine import Doctrine
+ from defcon_ai.models import City, Event, Seat, State, Status
+@@ -213,16 +213,16 @@ def test_orders_as_they_are_typed() -> None:
+ 
+ def test_the_orders_file_is_read_when_it_has_changed(tmp_path: Path) -> None:
+     file = tmp_path / "seats" / "orders-5999.json"
+-    stamp = cli._save_orders(Doctrine(), file)
+-    assert cli._orders_if_changed(file, stamp) == (stamp, None)
+-    later = cli._save_orders(Doctrine(release="hold"), file)
+-    assert cli._orders_if_changed(file, stamp - 1) == (later, Doctrine(release="hold"))
++    stamp = orders_file.save(Doctrine(), file)
++    assert orders_file.if_changed(file, stamp) == (stamp, None)
++    later = orders_file.save(Doctrine(release="hold"), file)
++    assert orders_file.if_changed(file, stamp - 1) == (later, Doctrine(release="hold"))
+     assert not list(file.parent.glob("*.new"))                       # Written beside it and moved into place
+     file.write_text(json.dumps({"release": "tomorrow"}))
+-    now, trouble = cli._orders_if_changed(file, 0)
++    now, trouble = orders_file.if_changed(file, 0)
+     assert isinstance(trouble, str) and "cannot be read" in trouble and "release" in trouble
+     file.unlink()
+-    assert cli._orders_if_changed(file, now) == (now, None)          # Gone: the earlier orders hold
++    assert orders_file.if_changed(file, now) == (now, None)          # Gone: the earlier orders hold
+ 
+ 
+ def run(words: list[str], capsys: Any) -> tuple[int, str]:
+@@ -367,9 +367,9 @@ def test_a_bare_look_at_the_orders_says_that_somebody_is_there(tmp_path: Path) -
+     import os
+ 
+     file = tmp_path / "orders.json"
+-    stamp = cli._save_orders(Doctrine(dead_hand="armed"), file)
++    stamp = orders_file.save(Doctrine(dead_hand="armed"), file)
+     os.utime(file, ns=(stamp + 5_000_000_000, stamp + 5_000_000_000))      # What `defcon orders` without a change does, a little later
+-    now, new = cli._orders_if_changed(file, stamp)
++    now, new = orders_file.if_changed(file, stamp)
+     assert now != stamp and new == Doctrine(dead_hand="armed")              # Read again, the same orders: the autopilot takes it as a sign of life
+ 
+ 

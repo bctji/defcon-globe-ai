@@ -65,6 +65,8 @@ def sentences(board: Board, orders: Doctrine, fields: Iterable[str]) -> dict[str
             found[field] = "First: nobody in particular, whatever is worth most."
         elif field == "spare":
             found[field] = "Nobody is spared."
+        elif field == "turn":
+            found[field] = "We turn on nobody."
     return found
 
 

@@ -102,10 +102,10 @@ def test_a_print_of_a_real_recording(match: SimpleNamespace, tmp_path: Path) -> 
         file = match.album.folder / "match.dcrec"
         recording = Recording.read(file)
         tick = cinema.Clock.of(recording, Tape.read(recording)).tick(330.0)
-        takes = [Take("planet", f"tick {tick}", lon=float(lon), lat=40.0, camera={"distance": 3.1, "speed": darkroom.STILL}) for lon in (10, 170)]
+        takes = [Take("planet", f"tick {tick}", lon=10.0, lat=40.0, camera={"distance": far, "speed": darkroom.STILL}) for far in (3.1, 14.0)]
         scene = Scene("peace", "Peace", "Nobody has fired a shot.", tick, takes, 10.0, 40.0, 330.0)
         [printed] = darkroom.develop(file, [scene], tmp_path, tmp_path / "work", (640, 360))
         assert image_size(printed.file.read_bytes()) == (640, 360) and printed.file.name == "00-05-30-film-peace.png"
-        assert printed.take.lon == 10.0, "Europe with its cities and ships has more to show than the Pacific"
+        assert printed.take.camera["distance"] == 3.1, "The earth from nearby has more to show than from far away. Which of its sides is the better one is a matter of the lands that are drawn"
     finally:
         os.environ.pop("DEFCON_AI_HOME", None)

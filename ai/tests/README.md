@@ -8,9 +8,12 @@
 | `defcon_testkit/` | | the tools behind them: tapes, stand-ins, golden files |
 
 ```
-python -m pytest tests/unit tests/recorded          # about 1,900 tests, half a minute, no game, no network, no key
-python -m pytest tests/live                         # with defcon-headless
+python -m pytest tests/unit tests/recorded          # about 3,900 tests, two minutes, no game, no network, no key
+python -m pytest tests/live                         # against the game itself, about nine minutes, with defcon-headless
 ```
+
+These two run in the folder above this one, all other commands below in this one. All are the same in every shell, also on Windows. They need pytest: `python -m pip install -e ".[all,test]"`.
+Whoever has used `install.bat` takes `.venv\Scripts\python` for `python`.
 
 Nothing lies in `tests/` itself, so the folder fits next to other tests: files and fixtures may have the same names.
 `mock_game.py` checks the code against what we think the game does, the tapes check it against what it did. Both are needed: the
@@ -20,14 +23,14 @@ The tests of `unit` and `recorded` never connect to the usual port 5030, even if
 
 ## Tapes
 
-A tape is everything that a program and a game client said to each other, word by word. `recorded/data` has twelve, 0.8 MB together:
+A tape is everything that a program and a game client said to each other, word by word. `recorded/data` has twelve, 1 MB together:
 
 | tape | what is on it | to record |
 |---|---|---|
 | `match` | a whole match from Europe, stopped at 13 turning points from the first second to the final score, then a second match in the same client | 8 min |
 | `russia` | the same from Russia, across the date line and around the pole, at 7 points | 7 min |
-| `tools` | 115 calls of the model's tools, used well and used wrongly | 2 min |
-| `commands` | 67 `defcon` commands at a shell | 40 s |
+| `tools` | 125 calls of the model's tools, used well and used wrongly | 2 min |
+| `commands` | 78 `defcon` commands at a shell | 40 s |
 | `lobby` | from an idle client into a match, with 77 requests that the game refuses | 20 s |
 | `seats` | three programs: alliances, votes, whispers, a player who leaves | 1 min |
 | `spectator`, `worlds`, `pictures` | somebody who only watches; six teams, three territories each, no opponent; two small pictures | seconds |
@@ -36,7 +39,7 @@ A tape is everything that a program and a game client said to each other, word b
 | `perimeter` | the events of the match in which such a wreck set off a dead hand, and with it the war that everybody had held back. No boards | never again |
 
 At a turning point ("moment") the match stood still and was asked everything that our code could want to know. `python -m
-defcon_testkit.tape match` tells what is on a tape. It and the other commands below are run in the folder `tests`.
+defcon_testkit.tape match` tells what is on a tape.
 
 ## Writing a test
 
@@ -61,13 +64,14 @@ has instead. `world.py` and `server.py` in the kit begin with what they can do.
 
 No two matches are the same, and one day somebody records these anew. So a test takes times, names and who shot at whom from the tape
 (`tape("match").blows(0)` is every nuclear hit on our land), and says what it needs if a match may not have it:
-`here.world.suppose("sub", nukes=0)` empties the magazines. Where fleets can go stands only on the tape `seas`.
+`here.world.suppose("sub", nukes=0)` empties the magazines. Where fleets can go stands only on the tape `seas`. A test that has to know the
+match by heart, its numbers and names, carries `@knows("match")`, and is skipped when somebody has recorded that tape anew.
 
 ## When a test fails
 
 | it says | what to do |
 |---|---|
-| The text is not the one in the golden file | Read the difference. If the new text is meant to be: `DEFCON_TEST_UPDATE=1 python -m pytest tests/recorded`, and `git diff tests/recorded/golden` is the review. These files are what a language model reads |
+| The text is not the one in the golden file | Read the difference. If the new text is meant to be: `python -m defcon_testkit.golden --write`, and `git diff recorded/golden` is the review. These files are what a language model reads |
 | the program orders ... but on the tape it was ... | A tool or a command gives other orders now. If that is meant to be, record the session again: `python -m defcon_testkit.record tools commands` |
 | the tape has no answer to ... | The code asks the game for something new. Add the question to `census` in `record.py`, and record again |
 | The game was not asked about ... | A sea in `places.py` has moved: `python -m defcon_testkit.record seas` |
@@ -78,7 +82,7 @@ No two matches are the same, and one day somebody records these anew. So a test 
 ## Known mistakes
 
 A test for a mistake that is still there says how it should be, and carries `@defect("file.py:lines", "what is wrong")`. It is
-expected to fail, and complains when it does not any more. `python -m pytest tests/unit tests/recorded -rx` lists them all.
+expected to fail, and complains when it does not any more. `python -m pytest unit recorded -rx` lists them all.
 
 Such a test has to fail at its last statement, which is its claim, and one that fails before that counts as failed: it would show
 nothing, and nobody would notice (`honest.py`). So what the claim takes for granted is checked in statements before it. If the mistake
@@ -107,16 +111,17 @@ To see the mistakes that are left, with file, lines and what is wrong: `python -
 
 ## All tapes anew, after a new version of the engine
 
-In this folder, with the game client where `defcon client start` finds it:
+With the game client where `defcon client start` finds it:
 
 ```
-python -m defcon_testkit.record all                         # about 25 minutes. A match that takes another course is played again by itself
-DEFCON_TEST_UPDATE=1 python -m pytest recorded              # the golden texts follow the new matches. What fails here has to be read: see below
+python -m defcon_testkit.record all                         # about half an hour. A match that takes another course is played again by itself
+python -m defcon_testkit.golden --write                     # the golden texts follow the new matches. What fails here has to be read: see below
 python -m pytest unit recorded                              # and now everything has to pass
 ```
 
-If the engine plays as before, nothing fails: the tests take times, names and places from the tapes. A few are skipped and say why, because
-the new match did not have what they are about. The golden texts all change, since no two matches are alike; read `git diff` of
+If the engine plays as before, nothing fails: the tests take times, names and places from the tapes. Some are skipped and say why: they know
+the old match by heart (`@knows`), or the new one did not have what they are about. Whoever brings the first kind in line with the new match writes that
+down with `python -m defcon_testkit.tape --known`, and they count again. The golden texts all change, since no two matches are alike; read `git diff` of
 `golden/tools.txt` and `golden/commands.txt`, that is what a language model reads. What may fail, and what it means:
 
 - `test_physics.py`, `test_rules.py`, `test_threats_*.py`: the game itself has changed, a speed, a range, a price. The test names the constant or the sentence of the rules that has to follow.
@@ -132,5 +137,5 @@ Any program can be recorded, also a language model that plays:
 
 ```
 python -m defcon_testkit.proxy --to 127.0.0.1:5030 --listen 5040 --out evening.tape.xz
-DEFCON_API=127.0.0.1:5040 defcon-player ...
+defcon-player --api 127.0.0.1:5040 ...
 ```

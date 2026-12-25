@@ -77,6 +77,17 @@ def story(record: dict[str, Any], brief: bool = False) -> list[str]:
     return block(str(kind).upper(), record.get("text", ""))
 
 
+def _without_keys(value: Any, secrets: Sequence[Secret | None]) -> Any:
+    """The same record with every key taken out of every text in it, the names of its fields included."""
+    if isinstance(value, str):
+        return redact(value, secrets)
+    if isinstance(value, dict):
+        return {redact(name, secrets) if isinstance(name, str) else name: _without_keys(entry, secrets) for name, entry in value.items()}
+    if isinstance(value, list):
+        return [_without_keys(entry, secrets) for entry in value]
+    return value
+
+
 def file_name(title: str) -> str:
     """What the files about somebody are called after the date."""
     return "".join(letter if letter.isalnum() else "-" for letter in title)[:40]
@@ -107,8 +118,10 @@ class Journal:
 
     def write(self, kind: str, time_: float | None = None, defcon: int | None = None, **data: Any) -> None:
         record = {"t": round(time.monotonic() - self.started, 2), "time": time_, "defcon": defcon, "kind": kind, **data}
-        line = redact(json.dumps(record, ensure_ascii=False, default=str), self.secrets)
-        record = json.loads(line)
+        # Keys are taken out of the texts before they become JSON: in the finished line a key with a quote or a backslash looks different and
+        # would stay, and a key of digits alone would be found in a number and break the line.
+        record = _without_keys(json.loads(json.dumps(record, ensure_ascii=False, default=str)), self.secrets)
+        line = json.dumps(record, ensure_ascii=False)
         full, short = story(record), story(record, brief=True) if self.echo else []
         with self._lock:
             if self._transcript:

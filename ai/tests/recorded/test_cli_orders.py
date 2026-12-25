@@ -37,7 +37,8 @@ ORDERS = [                          # The words, a moment of a tape at which the
     (("diplomacy", "vote_yes"), ("seats", "open_vote"), "vote"),
     (("speed", "5"), ("match", "defcon3_scouting"), "set_speed"),
 ]
-ONLY_LOOK = {"client", "doctor", "status", "games", "map", "look", "units", "enemies", "cities", "targets", "report", "watch", "wait", "orders", "api"}
+ONLY_LOOK = {"client", "doctor", "status", "games", "map", "look", "units", "enemies", "cities", "targets", "report", "watch", "wait", "orders", "api",
+             "replays"}                             # It lists recordings and plays one again to compare: no order to a match (test_replays.py)
 PLAYED_ELSEWHERE = {"join", "autopilot"}          # test_lobby.py and test_client.py, test_commands.py
 
 

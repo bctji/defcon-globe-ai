@@ -9,8 +9,9 @@ from typing import Callable
 
 import pytest
 
-from defcon_ai.board import Attack, Shown
+from defcon_ai.board import Attack, Bombers, Shown
 from defcon_ai.models import City, Event, Missile, Unit
+from defcon_testkit import knows
 from defcon_testkit.tape import tape
 
 Seat = Callable[..., SimpleNamespace]
@@ -32,23 +33,26 @@ def test_how_many_people_are_left(seat: Seat, name: str, moment: str) -> None:
 def test_who_has_killed_whom_adds_up(seat: Seat, name: str, moment: str) -> None:
     """Hardly anybody dies without an event: less than one in a hundred."""
     board = seat(name, moment).board
+    if board.events[0].seq > 1:
+        pytest.skip("more has happened in this match than the game remembers, and this board comes late")
     killed = board.killed()
     for team in (board.me, *(team.id for team in board.state.teams)):
         alive, start = board.people(team)
         assert sum(dead for (_, whose), dead in killed.items() if whose == team) == pytest.approx(start - alive, abs=0.01 * start)
 
-    middle = board.events[len(board.events) // 2].seq
+    middle = board.hits[len(board.hits) // 2].seq if board.hits else 0
     later = board.killed(since=middle)
-    board.events = [event for event in board.events if event.seq <= middle]
+    board.hits = [hit for hit in board.hits if hit.seq <= middle]
     assert board.killed() + later == killed
 
 
 def test_the_game_does_not_always_know_whose_missile_it_was(seat: Seat) -> None:
     board = seat("match", "defcon1_begins").board
-    board.events.append(Event("city_hit", 9999, 1900.0, {"id": 100040, "city": "Paris", "team": 0, "deaths": 5_000_000, "left": 6_000_000, "by": None}))
+    board.hits.append(Event("city_hit", 9999, 1900.0, {"id": 100040, "city": "Paris", "team": 0, "deaths": 5_000_000, "left": 6_000_000, "by": None}))
     assert board.killed() == Counter({(-1, 0): 5_000_000})
 
 
+@knows("match")
 def test_what_another_team_has_shown(seat: Seat) -> None:
     board = seat("match", "defcon1_incoming").board
     for team in board.state.teams:
@@ -60,6 +64,7 @@ def test_what_another_team_has_shown(seat: Seat) -> None:
     assert board.shown(77) == Shown(Counter())
 
 
+@knows("match")
 def test_silos_that_launch_cannot_defend(seat: Seat) -> None:
     board = seat("match", "defcon1_late").board
     silos = [enemy for enemy in board.state.enemies if enemy.type == "silo" and enemy.team == 2]
@@ -72,11 +77,14 @@ def test_silos_that_launch_cannot_defend(seat: Seat) -> None:
 def test_bombers_that_could_start(seat: Seat) -> None:
     """A bomber needs a missile, and one that has an order already is not ours to give away."""
     board = seat("match", "defcon1_incoming").board
-    board.state.units = [Unit(id=1, type="airbase", bombers=5, nukes=3), Unit(id=2, type="carrier", bombers=2, nukes=6, queue=1), Unit(id=3, type="airbase", bombers=2, nukes=0),
-                         Unit(id=4, type="carrier", bombers=1, nukes=1, queue=3), Unit(id=5, type="bomber")]
-    assert board.bombers_ready() == 4
+    board.state.units = [Unit(id=1, type="airbase", bombers=5, nukes=3), Unit(id=2, type="carrier", state="bombers", bombers=2, nukes=6, queue=1), Unit(id=3, type="airbase", bombers=2, nukes=0),
+                         Unit(id=4, type="carrier", state="bombers", bombers=1, nukes=1, queue=3), Unit(id=5, type="bomber", nukes=0), Unit(id=6, type="bomber", nukes=1),
+                         Unit(id=7, type="airbase", state="fighters", bombers=4, nukes=8, queue=3)]
+    assert board.bombers_ready() == 3 + 1 + 4, "what waits at the last airbase are orders for fighters"
+    assert board.bombers() == Bombers(ready=8, ordered=2, flying=1, spare=4 + 4)
 
 
+@knows("match")
 def test_attacks_are_sorted_by_what_they_hit(seat: Seat) -> None:
     board = seat("match", "defcon1_cities_hit").board
     attacks = board.attacks()
@@ -102,6 +110,7 @@ def test_damaged_buildings_are_told_with_the_hits_that_they_still_stand(seat: Se
     assert told not in here.reporter.changes().splitlines(), "only when it changes"
 
 
+@knows("match")
 def test_our_hits_know_what_a_mirv_will_release(seat: Seat) -> None:
     board = seat("match", "defcon1_begins").board
     assert not board.our_hits()

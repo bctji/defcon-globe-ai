@@ -34,6 +34,24 @@ the engine changes. `docs/AGENT_API_OBSERVED.md` has the whole API as it was see
 - **A ceasefire that we offer destroys our own missiles that are already in flight towards that team.** Nothing in
   the answer says so, and we get no event for them; the others get `destroyed` with `by: null`
   (`tests/live/test_contract_war.py`).
+- **Whoever keeps a ceasefire has no defence against the one who breaks it.** It holds back everything that we have, not
+  only what attacks: silos in air defence let the missiles of that team through, and ships do not fire at ships that
+  are sinking them. Tried with two clients (Europe with the ceasefire, Russia without), twice each way: Russia fired 8
+  missiles at one silo beside five others in `defend`, and 0 of 8 were shot down, both times; without the ceasefire 5
+  and 6 of 8. Then two fleets of three battleships and two carriers each, side by side when DEFCON 3 began: Europe lost
+  all five ships and destroyed nothing, both times; without the ceasefire it destroyed 10 and 5 ships and aircraft.
+  Bombers, and fighters from airbases, were not tried. Nobody can know it: the window says "ceasefire", the answer of
+  `ceasefire` has no warning, and the one who profits is not told that the other has one. In a match of four language
+  models all of them set ceasefires with each other on the advice of one, and every one planned to break his at DEFCON
+  1. **The question: is this intended?** A ceasefire that ends by itself when that team fires at us, or one that binds
+  only what attacks, would be what the word promises. The tools say it now where a ceasefire is set, and in the rules.
+- **A change of alliance ends ceasefires without a word.** Whoever joins or leaves an alliance loses all that he has
+  set, and everybody else loses the one with him; there is no event and no message, only `we_ceasefire` is false from
+  then on. (Two clients and a computer player, `tests/live/test_table_live.py`.) At the table of four all of them ran
+  into it, and before two of them had warned the others in the chat, one had sunk a battleship and a carrier of
+  somebody with whom he had a treaty. The tools set such a ceasefire again before DEFCON 1 and tell its owner; whoever
+  plays at the window of the game learns of it from the wrecks. Keeping the ceasefires with those who are not
+  concerned, or an event, would do.
 - **A MIRV does not ask whom it may hit.** It splits at exactly half of its way; one warhead goes on to the target and
   nine start anew to cities near it, of everybody except the team that fires and its allies. A team that the firing
   side has a ceasefire with is hit, and so is a third team that happens to have cities there. Cities in which nobody
@@ -137,6 +155,36 @@ the engine changes. `docs/AGENT_API_OBSERVED.md` has the whole API as it was see
   model that plays could choose where to stand before it looks, and the picture books could be made while a match is
   played and not only afterwards. The tools would pass the words through as they are (`look` has `at`, `zoom`,
   `view` and `layers` today).
+  What it costs without that, measured on 25 December: a running match of ours can be filmed, because its recording
+  is written anew every 30 seconds of real time, and with `eyes N` the picture shows no more than the seat sees
+  (`cinema.glance`). But the game cannot enter a recording in the middle and reads the file once, at the start. So for
+  every look it plays the match again from its beginning, ten steps for each second of real time that was played: 6
+  seconds of a processor in the 34th minute of a match with three sides at speed 5, 17 in the 62nd, 44 in the 37th
+  minute of one with six sides that had long run at speed 1. The camera's words for the live `screenshot` would make a
+  look free, at once and exact.
+
+- **A wish: the game's own computer player for a seat that a program holds.** The game has played seats by itself
+  since its first version, and a program that plays through the agent API cannot use that: `add_ai` and `remove_ai`
+  make and remove seats of their own in the lobby, and nothing hands a seat that a person or a program holds to the
+  computer player and takes it back. So the layer that acts at the speed of the game below a language model is this
+  package's own rule player, written against the API. With a call such as `autoplay {on}` for our own seat, a model
+  could lead either: the game's own player as it was, or the rules of this package, and a person who has to leave the
+  keyboard could let the computer hold the seat for a while.
+
+- **A wish: what a player is typing, before it is sent.** The chat reaches a program when a line is sent. With an event for the text in the
+  input box as it changes (who, the text so far, and that it was cleared), a model that listens all the time could see a person hesitate, begin a
+  threat and delete it: in this game that is a tell, as at a card table. The person should be shown that somebody is watching the box.
+
+- **The unit icons are too big on the globe when it is seen from far away** (the owner's own impression, measured; the whole
+  study with its tables, a contact sheet and mock-ups is in `dev/icons/ICONS.md`). An icon is drawn 4 degrees of the earth wide, but
+  never wider than 16/360 (4.4%) of the picture; the flat map has the same two numbers. On the flat map 4 degrees are fine. On the globe
+  they are not, for three reasons: at zoom 1 the globe is drawn twice as large as the map, so an icon has 28 pixels instead of 14; the
+  ships of a fleet in the north stand 2.1 to 2.4 degrees apart on a sphere and not 2.8 to 3.1 as on the map, so icons of 4 degrees lie on
+  each other; and every icon in a picture has the same size, however far away it is. In one and the same match at zoom 1, 16 of 53 icons
+  lie on another one on the flat map and 36 of 53 on the globe. Close up nothing has to change: from zoom 2 on an icon keeps its size on
+  the screen. PROPOSAL: 2.5 degrees instead of 4 on the globe, counted at the distance of each unit, with a round corner between the two
+  rules. At zoom 1 icons are then 62% as large as today, at zoom 4 91%, from zoom 8 on the same. `dev/icons/pictures/mockup-europe.png`
+  and `mockup-globe.png` show the same views at 100, 75, 60 and 45 per cent to choose from by eye. There is no setting for it today.
 
 ## Small things
 

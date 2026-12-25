@@ -65,6 +65,29 @@ def test_two_warheads_of_one_missile_on_the_same_city_are_not_worth_twice_the_fi
     assert prospect([town]).gain([1, 1]) == 12
 
 
+def test_who_lives_near_a_target_is_hit_the_less_the_farther_away() -> None:
+    """Measured: 47.5% die of a missile that comes down 0.1 degrees beside their city, 22.3% at 1.1 degrees, and nobody at two."""
+    enemy = silo(1, 0)
+    alone = prospect([enemy]).gain([1])
+    assert prospect([enemy, city(2, 8, 1.0)]).gain([1]) == pytest.approx(alone + 4, abs=0.01)
+    assert prospect([enemy, city(2, 8, 2.1)]).gain([1]) == alone
+    after = prospect([enemy, city(2, 8, 1.0)], {1: 1})
+    assert after.worth(2) == pytest.approx(6, abs=0.01), "a quarter of them is dead"
+
+
+def test_our_own_people_near_a_target_count_against_it() -> None:
+    """A commander's missile at a silo killed a million of his own people 1.7 degrees away."""
+    enemy, home = silo(1, 0), city(7, 12, 0.5)
+    assert Prospect([enemy], [], {}, (), [home]).gain([1]) < 0 < Prospect([enemy], [], {}, (), [city(7, 12, 1.9)]).gain([1])
+    assert Prospect([enemy], [], {}, (7,), [city(7, 4, 1.9)]).gain([1]) == pytest.approx(HITS["silo"][0] - 0.2), "a silo with twenty missiles is worth more than some thousands of them"
+
+
+def test_nothing_is_fired_that_would_kill_many_who_are_spared() -> None:
+    enemy = silo(1, 0)
+    assert prospect([enemy, city(2, 8, 1.0)], spared=(2,)).gain([1]) < 0
+    assert prospect([enemy, city(2, 8, 1.99)], spared=(2,)).gain([1]) > 0, "but some thousands at the very edge do not save a silo"
+
+
 def test_nothing_is_fired_that_would_hit_somebody_who_is_spared() -> None:
     towns = [city(id, 1, id) for id in range(1, 15)]
     ahead = prospect(towns, spared=(3,))
@@ -98,6 +121,11 @@ def test_the_order_comes_before_the_worth() -> None:
     small, large = city(1, 1, 0), city(2, 10, 10)
     shots = plan([gun(50, 5, left=2)], [small, large], prospect([small, large]), False, 0.6, lambda target: (target.id,))
     assert [shot.aim.id for shot in shots] == [1, 2]
+
+
+def test_a_city_where_nobody_is_left_is_aimed_at_by_its_position() -> None:
+    """The game refused every missile at one, a hundred times in a match, while all silos stood there ready to fire and did not defend."""
+    assert order_for(city(1, 0, 5, 6)) == {"lon": 5, "lat": 6} and order_for(city(1, 3, 5, 6)) == {"target": 1}
 
 
 def test_a_bare_place_is_aimed_at_by_its_position() -> None:

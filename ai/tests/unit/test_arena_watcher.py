@@ -176,3 +176,12 @@ def test_a_match_that_is_stopped_is_counted_as_it_stands() -> None:
     seat.look(last=True)
     report = seat.watcher.report()
     assert report["left"]["mirv"] == 3 and report["stock"]["mirv"] == 10
+
+
+def test_the_explosion_of_what_was_shot_down_is_no_hit(watcher: Watcher) -> None:
+    """In 3 of 12 recorded matches the first dead of the war were killed by a fighter that fell on their city, ten minutes before DEFCON 1."""
+    watcher.look(status(), state(1800, defcon=2), [event(1, "city_hit", 1224.0, id=LONDON, team=0, by=None, deaths=100_000, left=8_300_000)])
+    watcher.look(status(), state(1900), [event(2, "city_hit", 1890.0, id=PARIS, team=0, by=None, deaths=4_000_000, left=4_300_000),
+                                         event(3, "city_hit", 1895.0, id=LONDON, team=0, by=1, deaths=900_000, left=7_400_000)])
+    report = watcher.report()
+    assert (report["city_hits_taken"], report["first_hit_taken"]) == (2, 1890.0)

@@ -25,7 +25,7 @@ from defcon_testkit.golden import check_golden
 from defcon_testkit.record import command
 from defcon_testkit.server import TapeServer
 from defcon_testkit.tape import Call, tape
-from defcon_testkit.world import Clock, World
+from defcon_testkit.world import MOST_EVENTS, Clock, World
 
 Shell = Callable[..., "Printed"]
 
@@ -163,17 +163,21 @@ def test_positions_west_of_greenwich_are_no_options(server: Callable[..., TapeSe
 # Watching
 
 
+def first_match() -> list[dict[str, Any]]:
+    everything = tape("match").events
+    return everything[:next(index for index, event in enumerate(everything) if event["event"] == "finished") + 1]
+
+
 def test_watching_a_match_to_its_end(server: Callable[..., TapeServer], shell: Shell) -> None:
     """Every event of a real match, as `defcon watch` prints it."""
-    everything = tape("match").events
-    end = next(index for index, event in enumerate(everything) if event["event"] == "finished") + 1
-    game = server("match", "finished", events=everything[:end])
-    game.answers["subscribe"] = lambda params: (game.happen(end), {"result": {}})[1]        # All of it happens as soon as somebody listens
+    everything = first_match()[-MOST_EVENTS:]                       # The game remembers no more
+    game = server("match", "finished", events=everything)
+    game.answers["subscribe"] = lambda params: (game.happen(len(everything)), {"result": {}})[1]        # All of it happens as soon as somebody listens
     printed = shell(game, "watch")
     assert printed.code == 0
     title, *lines = printed.out.splitlines()
     assert title.startswith("Watching. Ctrl+C ends this")
-    assert len(lines) == end, "one line for every event"
+    assert len(lines) == len(everything), "one line for every event"
     seen: Counter[tuple[Any, ...]] = Counter()
     shown = []
     for event, text in zip(everything, lines):                      # Two of each kind are enough to read
@@ -185,10 +189,10 @@ def test_watching_a_match_to_its_end(server: Callable[..., TapeServer], shell: S
 
 
 def test_watching_only_some_events_as_json(server: Callable[..., TapeServer], shell: Shell) -> None:
-    everything = tape("match").events
-    end = next(index for index, event in enumerate(everything) if event["event"] == "finished") + 1
-    game = server("match", "finished", events=everything[:end])
-    game.answers["subscribe"] = lambda params: (game.happen(end), {"result": {}})[1]
+    chosen = [event for index, event in enumerate(first_match()) if index < 500 or event["event"] in ("defcon", "victory_timer", "finished")]
+    everything = [{**event, "seq": number} for number, event in enumerate(chosen, 1)]
+    game = server("match", "finished", events=everything)
+    game.answers["subscribe"] = lambda params: (game.happen(len(everything)), {"result": {}})[1]
     printed = shell(game, "--json", "watch", "--only", "defcon", "victory_timer", "finished")
     lines = [json.loads(text) for text in printed.out.splitlines()]
     assert [entry["event"] for entry in lines] == ["defcon"] * 4 + ["victory_timer", "finished"]
@@ -357,7 +361,7 @@ def test_a_picture_goes_into_a_file(server: Callable[..., TapeServer], shell: Sh
     assert {"id", "x", "y"} <= set(about["marks"][0])
 
 
-@defect("cli.py:232-254", "what cannot be written (no such folder, no permission) ends in a traceback instead of a message", raises=FileNotFoundError, at="shell(server")
+@defect("cli.py:266 look", "what cannot be written (no such folder, no permission) ends in a traceback instead of a message", raises=FileNotFoundError, at="shell(server")
 def test_a_picture_that_cannot_be_written(server: Callable[..., TapeServer], shell: Shell, tmp_path: Path) -> None:
     printed = shell(server("pictures", "seeing"), "look", "--size", "140x70", "--out", str(tmp_path / "nowhere" / "war.png"))
     assert printed.code == 1 and "war.png" in printed.err

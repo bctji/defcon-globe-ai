@@ -179,10 +179,13 @@ def test_a_client_that_was_started_anew_counts_from_one(client_info: launcher.Cl
         listener = GameClient(port=info.port, name="listener", reconnect_for=20.0)
         with listener, GameClient(port=info.port, name="orders") as other:
             listener.subscribe()
-            other.host_game("Before")
-            other.wait_for_phase("lobby")
+            for name in ("Before", "And once more"):        # The first events of all game clients are alike, word for word. Only one that has had more than the new one is known to be another
+                other.host_game(name)
+                other.wait_for_phase("lobby")
+                other.leave()
+                other.wait_for_phase("idle")
             before = collect(listener, 1.0)
-            assert before and before[0] == (1, "phase")
+            assert before and before[0] == (1, "phase") and before[-1][0] > 5
             launcher.stop(info)
             info = launcher.start(name="Again", port=info.port, eyes=False)
             with GameClient(port=info.port, name="orders") as fresh:

@@ -12,11 +12,12 @@ from typing import Any, Callable
 import pytest
 
 from defcon_ai import geo, habits
+from defcon_ai.approach import open_sea
 from defcon_ai.autopilot import Autopilot
 from defcon_ai.board import Board, Launch, Struck, ref
+from defcon_ai.client import ApiError
 from defcon_ai.doctrine import DEAD_HAND_AFTER, PATIENCE, Doctrine, moment
 from defcon_ai.models import BUILDINGS, Enemy, Event
-from defcon_ai.places import SEAS
 from defcon_ai.report import clock
 from defcon_ai.salvo import BLAST, Place
 from defcon_ai.toolbox import Toolbox
@@ -138,6 +139,27 @@ def test_a_city_that_is_named_gets_most(seat: Seat) -> None:
     assert aims[:2] == [small.id, small.id] and aims.count(small.id) == 3, "until less than 0.3 million would be worth another one"
 
 
+def test_first_means_before_the_others_and_not_instead_of_them(seat: Seat) -> None:
+    """With `first=c1 silos=all_out` all 120 missiles of the silos went at New York, and with a building named all of them at that building."""
+    here = at_defcon_1(seat)
+    city = max(here.board.enemy_cities(), key=lambda city: city.population)
+    silo = next(enemy for enemy in here.board.state.enemies if enemy.type == "silo")
+    for name, id in ((ref("c", city.id), city.id), (ref("e", silo.id), silo.id)):
+        here = at_defcon_1(seat)
+        aims = [aim_of(here, params).id for type, params, state in step(here, first=[name], silos="all_out", mirv="never", doomsday="never", bombers="stay") if type == "silo"]
+        assert len(aims) == 120 and aims.count(id) <= 7 and len(set(aims)) > 25, name
+
+
+def test_the_end_does_not_belong_to_one_name(seat: Seat) -> None:
+    """With the victory timer running all 60 doomsday missiles went at the one city that was named."""
+    here = at_defcon_1(seat)
+    here.board.status.victory_timer = 2000.0
+    here.board.tracks.clear()
+    city = max(here.board.enemy_cities(), key=lambda city: city.population)
+    aims = [aim_of(here, params).id for type, params, state in step(here, first=[ref("c", city.id)], bombers="stay") if state == "doomsday"]
+    assert len(aims) == 60 and aims.count(city.id) <= 7 and len(set(aims)) > 25
+
+
 def test_nothing_is_fired_at_who_is_spared(seat: Seat) -> None:
     here = at_defcon_1(seat)
     team = here.board.enemies()[0].id
@@ -249,13 +271,141 @@ def test_ships_go_where_the_orders_say(seat: Seat, field: str) -> None:
     def to_home(word: str) -> float:
         return geo.distance(*goals[word], *pilot._home())
 
-    assert to_home("home") < 25 and goals["home"] != goals["coasts"], "these are our own waters"
-    if field == "fleets":
-        assert to_home("home") == min(map(to_home, goals)) < to_home("coasts")
-    else:
+    def near_ours(word: str) -> float:
+        """How far our people are from it, on average."""
+        return sum(city.population * geo.distance(*goals[word], city.lon, city.lat) for city in here.board.my_cities()) / sum(city.population for city in here.board.my_cities())
+
+    assert to_home("home") < to_home("coasts") and goals["home"] != goals["coasts"]
+    if field == "submarines":
+        assert near_ours("home") == min(map(near_ours, goals))
         places = [goals["coasts"], goals["home"], (fleet.lon, fleet.lat)]
         coasts, home, here_and_now = next(near for far in range(30, 180, 5) if any(near := [people_near(place, far) for place in places]))         # The enemy may be far away
         assert coasts > home and coasts >= here_and_now
+
+
+def states(here: SimpleNamespace, state: str) -> set[int]:
+    """The units that were ordered into this state."""
+    single = [order["params"] for method, params in here.world.orders() if method == "batch" for order in params["orders"] if order["method"] == "set_state"]
+    return {params["id"] for params in single + [params for method, params in here.world.orders() if method == "set_state"] if params["state"] == state}
+
+
+def scattered(seat: Seat, word: str, people: bool = False) -> tuple[SimpleNamespace, Autopilot, list[tuple[float, float]]]:
+    """Where all warships are sent with this order. `people`: the enemies are no computer players."""
+    here = seat("match", "defcon4_sailing", obliging=True)
+    for team in here.board.state.teams:
+        team.kind = "human" if people and team.id != here.board.me else team.kind
+    here.client.can_move_fleet = lambda id, lon, lat: {"ok": not is_land(lon, lat), "eta": 600.0}
+    warships = [fleet.id for fleet in here.board.state.fleets if here.board.unit(fleet.units[0]).type != "sub"]
+    pilot = Autopilot(here.tools, seed=1, doctrine=Doctrine(fleets=word))
+    for _ in warships:
+        here.board.refresh()
+        for team in here.board.state.teams:
+            team.kind = "human" if people and team.id != here.board.me else team.kind
+        for fleet in here.board.state.fleets:
+            fleet.moving = fleet.id not in warships or fleet.id in pilot._sent
+        pilot._sail()
+    return here, pilot, [pilot._sent[id] for id in warships]
+
+
+@pytest.mark.parametrize("word", ["home", "between", "coasts"])
+def test_warships_get_places_in_numbers_that_one_missile_cannot_share(seat: Seat, word: str) -> None:
+    here, pilot, goals = scattered(seat, word)
+    assert len(goals) >= 4 and all(geo.distance(*a, *b) > 2 for i, a in enumerate(goals) for b in goals[i + 1:])
+
+
+def test_between_means_together_and_on_the_side_of_the_nearest_enemy(seat: Seat) -> None:
+    """In a match against two enemies in the south one fleet was sent to the Greenland Sea and another alone to the Gulf of Guinea."""
+    here, pilot, goals = scattered(seat, "between")
+    home = pilot._home()
+    enemy = min((pilot._centre(team) for team in here.board.enemies()), key=lambda centre: geo.distance(*home, *centre))
+    middle = geo.between(*home, *enemy, 0.45)
+    nearest = min(geo.distance(*point, *middle) for point in open_sea())
+    assert all(geo.distance(*goal, *middle) < nearest + 15 for goal in goals), "around one place"
+
+
+def test_home_means_where_the_submarines_of_computer_players_come_up(seat: Seat) -> None:
+    """They wait for DEFCON 1 in the same few waters in nearly every match, and kill 40 million of us within five minutes."""
+    here, pilot, goals = scattered(seat, "home")
+    waters = sorted(pilot._waters(), key=lambda sea: -sea[2])
+    assert waters and all(geo.distance(*sea[:2], *here_is) < 60 for sea in waters for here_is in [pilot._home()])
+    assert waters[0][:2] in goals, "the likeliest first"
+    assert len({goal for goal in goals if goal in {sea[:2] for sea in waters}}) >= min(len(goals), 3), "and not all of them to the same"
+
+
+def test_home_means_near_our_people_if_nobody_knows_the_enemy(seat: Seat) -> None:
+    def far(points: list[tuple[float, float]]) -> float:
+        return sum(city.population * min(geo.distance(*point, city.lon, city.lat) for point in points) for city in cities) / sum(city.population for city in cities)
+    here, pilot, goals = scattered(seat, "home", people=True)
+    cities = here.board.my_cities()
+    assert far(goals) < far(scattered(seat, "between")[2])
+
+
+def test_carriers_listen_where_submarines_come_up(seat: Seat) -> None:
+    here, pilot, goals = scattered(seat, "home")
+    fleets = [fleet for fleet in here.board.state.fleets if fleet.id in pilot._hunters]
+    assert fleets
+    for fleet in fleets:
+        fleet.lon, fleet.lat = pilot._sent[fleet.id]
+    pilot._listen()
+    carriers = {id for fleet in fleets for id in fleet.units if here.board.unit(id).type == "carrier"}
+    assert carriers and states(here, "antisub") == carriers
+    assert not carriers & {deck.id for deck in pilot._decks()}, "and send no aircraft meanwhile"
+    pilot.doctrine = Doctrine(fleets="between")
+    here.board.refresh()
+    for carrier in here.board.units("carrier"):
+        carrier.state = "antisub"
+    pilot._listen()
+    assert states(here, "fighters") == carriers
+
+
+def test_every_ship_in_reach_gets_a_bomber_at_once(seat: Seat) -> None:
+    """With one every half minute they reached the land bases after five minutes."""
+    here = at_defcon_1(seat)
+    base = here.board.units("airbase")[0]
+    base.bombers, base.queue, base.state = 5, 0, "bombers"
+    here.board.state.enemies = [Enemy(id=900 + n, type="battleship", team=1, lon=base.lon - 20 - n, lat=base.lat, visible=True) for n in range(3)]
+    pilot = Autopilot(here.tools, seed=1, doctrine=Doctrine(release="hold", bombers="ships", fighters="stay"))
+    pilot._hunt_ships()
+    assert sorted(params["target"] for params in shots(here)) == [900, 901, 902]
+    pilot._hunt_ships()
+    assert len(shots(here)) == 3, "and the next one five minutes later"
+
+
+def nobody_left(seat: Seat) -> SimpleNamespace:
+    """The end is near, and all enemies are dead."""
+    here = at_defcon_1(seat)
+    here.board.status.victory_timer = 2000.0
+    here.board.tracks.clear()
+    here.board.state.enemies = []
+    for city in here.board.state.cities:
+        if city.team != here.board.me:
+            city.population = 0
+    return here
+
+
+def test_at_the_end_silos_fire_at_empty_cities_by_position(seat: Seat) -> None:
+    """The game refuses a city where nobody is left, and the match only ends when most missiles are gone."""
+    here = nobody_left(seat)
+    fired = [params for type, params, state in step(here, bombers="stay", doomsday="never") if type == "silo" and state == "launch"]
+    assert len(fired) == 120 and all("target" not in params for params in fired)
+
+
+def test_silos_whose_missiles_the_game_refuses_go_back_to_defence(seat: Seat) -> None:
+    """In two of ten matches they stood ready to fire for up to an hour, fired nothing and did not defend."""
+    here = nobody_left(seat)
+    here.client.batch = lambda actions: [ApiError("no_target", "Nobody is left in Warsaw.") for _ in actions]
+    pilot = Autopilot(here.tools, seed=1, doctrine=Doctrine(bombers="stay"))
+    for _ in range(8):                                              # Three times with each of their magazines
+        pilot._strike()
+        here.board.refresh()
+        here.tools.touched.clear()                                  # A minute later
+    assert {silo.state for silo in here.board.units("silo")} == {"defend"}
+
+
+def test_doomsday_missiles_at_once_are_all_out_at_once(seat: Seat) -> None:
+    """2 of 60 were fired, and the slow missiles were ordered in the same silos, where they burned."""
+    fired = step(at_defcon_1(seat), doomsday="at_once", silos="all_out")
+    assert [state for type, _, state in fired if type == "silo"] == ["doomsday"] * 60
 
 
 def test_new_orders_about_ships_send_them_somewhere_else(seat: Seat) -> None:
@@ -303,6 +453,22 @@ def test_other_orders_leave_the_queues_alone(seat: Seat, orders: dict[str, Any])
 # What the game refuses
 
 
+def test_nobody_sails_away_who_was_just_told_to_fire(seat: Seat) -> None:
+    """Rules that get the controls in the middle of a war have sent no fleet yet. In one step they ordered 98 MIRVs and sent the first fleet with 30 of them to a better sea. It dived, and they stayed on board."""
+    here = seat("match", "defcon1_begins", obliging=True)
+    here.client.can_move_fleet = lambda id, lon, lat: {"ok": True, "eta": 60.0}
+    pilot = Autopilot(here.tools, seed=1)
+    fired: set[int] = set()
+    for _ in range(12):                                             # One fleet in every step
+        pilot._next.clear()
+        pilot.step()
+        fired |= {params["id"] for params in shots(here) if here.board.unit(params["id"]).type == "sub"}
+        here.board.refresh()
+    sailed = {params["fleet"] for method, params in here.world.orders() if method == "move_fleet"}
+    crews = {fleet.id: set(fleet.units) for fleet in here.board.state.fleets}
+    assert len(fired) > 5 and sailed and not any(crews[fleet] & fired for fleet in sailed)
+
+
 def test_a_fleet_that_was_refused_is_sent_again_and_keeps_nobody_waiting(seat: Seat) -> None:
     here = seat("match", "defcon4_sailing", obliging=True)
     fleets = here.board.state.fleets
@@ -310,7 +476,6 @@ def test_a_fleet_that_was_refused_is_sent_again_and_keeps_nobody_waiting(seat: S
         fleet.moving = False
     here.client.can_move_fleet = lambda id, lon, lat: {"ok": not is_land(lon, lat), "eta": 600.0}
     pilot = Autopilot(here.tools, seed=1)
-    pilot._sea_for = lambda fleet, where: SEAS[fleet.id]            # type: ignore[method-assign]
     sent: list[int] = []
     refused = fleets[0].id
     left = [3]                                                      # The match stands still for as many orders to this fleet
@@ -606,6 +771,17 @@ def test_the_dead_hand_goes_first_at_who_killed_most(seat: Seat) -> None:
     assert pilot.doctrine.first == [f"t{team}" for team in foes] and pilot.doctrine.spare == [f"t{team}" for team in (1, 2) if team not in foes]
 
 
+def test_the_dead_hand_reaches_every_team_that_has_hit_us(seat: Seat) -> None:
+    """In a live match 335 of 335 orders at cities went to Africa, and its own sentence said "Everything goes at t1, then t2"."""
+    here, pilot = nobody_there(seat, "defcon1_late", dead_hand="off")
+    pilot.doctrine, pilot.heard = Doctrine(release="hold", dead_hand="armed"), None
+    later(here, pilot, here.board.time)
+    assert pilot.doctrine.first == ["t1", "t2"]
+    teams = Counter(aim_of(here, params).team for params in shots(here))
+    assert set(teams) == {1, 2} and min(teams.values()) > 20
+    assert aim_of(here, shots(here)[0]).team == 1, "but the one who killed most comes first"
+
+
 def test_a_word_from_the_commander_stops_the_clock(seat: Seat) -> None:
     here, pilot = nobody_there(seat)
     pilot.heard = FIRST_HIT + 200
@@ -793,7 +969,7 @@ def test_the_rules_wait_with_building_for_a_commander(seat: Seat) -> None:
 def test_airbases_stand_towards_whom_the_commander_names_first(seat: Seat) -> None:
     here = seat("match", "defcon5_empty", obliging=True)
     asked: list[tuple[str, Any]] = []
-    here.tools.place = lambda kind, count, near=None, ships=None: asked.append((kind, near)) or SimpleNamespace(text="Placed.")
+    here.tools.place = lambda what, count, near=None, ships=None: asked.append((what, near)) or SimpleNamespace(text="Placed.")
     here.board.state.me.units_left = {"airbase": 4}
     team = here.board.enemies()[1]
     for orders in (Doctrine(), Doctrine(first=[f"t{team.id}"])):

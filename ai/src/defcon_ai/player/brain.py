@@ -13,11 +13,13 @@ the rest of the match if nothing will change (the budget is used up, the key is 
 
 from __future__ import annotations
 
+import dataclasses
+import re
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Annotated, Any, Iterator, Literal, Mapping
+from typing import TYPE_CHECKING, Annotated, Any, ContextManager, Iterator, Literal, Mapping
 
 from .. import doctrine
 from ..alarm import URGENT, WORDS, Alarm
@@ -42,6 +44,10 @@ ORDERS = ("place", "order", "strike", "command", "diplomacy", "chat")          #
 STAFF_ORDERS = {"release": "hold", "dead_hand": "armed"}      # What a staff goes by until the model says otherwise: no nuclear weapon without its word, unless it falls silent
 LAST_CALL = 120.0                                             # Game seconds before the dead hand would strike at which the model is asked at the latest
 PLAN_LIMIT = 1500
+# What is left out of the instructions, one after the other, until they fit into the window of the server. The rest of the window is for the reports and the answers
+IN_SHORT = ("", "without the advice how to play well", "without that advice and with the rules in short", "without that advice, and with the rules and the tools in short")
+ROOM, LEAST = 2500, 1500                                      # Tokens that a new conversation should have besides its instructions, for a report in the middle of the war and an answer, and those
+                                                              # without which nobody can play
 AWAY = (ConnectionLost, NotReachable, RequestTimeout)         # The game client does not answer, which can pass
 PULSE = 3.0                                                   # Real seconds between two signs of life of a model that is at work on its answer
 KNOCK = 5.0                                                   # Real seconds between two looks whether a server at home is back
@@ -77,6 +83,19 @@ class Settings:
     hands_over: bool = False            # Come back from `play` in the middle of the match when the window is too small, for a commander to take the seat
 
 
+def in_short(tool: Tool) -> Tool:
+    """The same tool with the first sentence of everything that is said about it."""
+    def first(text: str) -> str:
+        return re.split(r"(?<=[.!?])\s+(?=[A-Z\"'`])", " ".join(text.split()), maxsplit=1)[0]
+
+    def cut(part: Any) -> Any:
+        if isinstance(part, dict):
+            return {name: first(value) if name == "description" and isinstance(value, str) else cut(value) for name, value in part.items()}
+        return [cut(entry) for entry in part] if isinstance(part, list) else part
+
+    return dataclasses.replace(tool, description=first(tool.description), schema=cut(tool.schema))
+
+
 class Player:
     mode: Mode = "reflexes"                         # What the seat does by itself while the model plays
 
@@ -110,6 +129,10 @@ class Player:
         self._idle = 0                              # Turns in a row in which the model gave no orders
         self._patience = self.settings.turn_timeout     # Real seconds for the next answer
         self.too_small: str | None = None           # Why not even a new conversation fits into the window of the server. The match is still on
+        self._window: int | None = None             # What the server holds at most, as far as its refusals have shown
+        self._brevity = 0                           # How much is left out of the instructions, see IN_SHORT
+        self._shown: list[Tool] = []                # The tools as the model knows them
+        self._no_room = ""                          # Why it cannot play with all of them, if the window is too small for that
         self._waited = 0.0                          # Real seconds that we have waited for a server at home to come back, while the match stood still
         self._called = False                        # The model has called a tool in this turn
         self._alarm: Alarm | None = None            # Knows which events are worth a turn
@@ -168,6 +191,8 @@ class Player:
         self.tools = {tool.name: tool for tool in self._make_tools()}
         if self.voice:
             self.voice.intends = self._intent
+            if not self.voice.beside:
+                self.voice.at_work = self._works_on_a_line
             self.voice.keep(self.journal)
         cockpit.mode = "full" if self.gone else self.mode
         cockpit.watch()
@@ -303,6 +328,11 @@ class Player:
         if failure.retry_after is None:
             self._retry = min(self._retry * 2, self.settings.retry_longest)
 
+    def _works_on_a_line(self) -> ContextManager[None]:
+        """The only server works on a line for the chat, so the model is there and not silent, and nobody has to strike in its place. That is not true of one that talks and cannot
+        command any more."""
+        return nullcontext() if self.gone or self.away_until is not None else self._at_work()
+
     def _let_go(self) -> None:
         """The model will not come back. Its last orders stand, but nuclear weapons that only waited for its word would wait for ever."""
         if self.settings.staff and self._undecided and self.cockpit.autopilot.doctrine.release == "hold":
@@ -353,11 +383,18 @@ class Player:
         return True
 
     def _shorten(self, failure: ModelFailure) -> bool:
-        """The server holds less than we thought: shorter conversations from now on, beginning at once. False if it was a new one that did not fit."""
+        """The server holds less than we thought: shorter conversations from now on, beginning at once, and if it was a new one that did not fit, shorter instructions. False if nothing more can
+        be left out."""
         assert self.model is not None
         grown = self.model.context()
-        if not grown:
+        if not grown and self._brevity == len(IN_SHORT) - 1:
             return False
+        self._window = min(filter(None, (self._window, failure.window or grown or None)), default=None)
+        if not grown:                               # It fits better without a part of the instructions, or without the next one
+            self._brevity += 1
+            self._fresh, self._why_fresh = True, "the last one did not fit into the window of the server"
+            self.away_until, self._wish = None, (0.0, None)
+            return True
         self.settings.context_limit = min(self.settings.context_limit, int(0.7 * (failure.window or grown)))
         self._fresh, self._why_fresh = True, f"the server holds no more than {failure.window or grown:,} tokens"
         self.away_until = None
@@ -385,8 +422,8 @@ class Player:
         with cockpit.lock:
             picture = self._picture() if toolbox.pictures and (self.turn - 1) % settings.eyes_every == 0 else None
             if self._fresh:
-                system = self._system(toolbox.pictures and toolbox.eyes.can_see())
-                self.model.begin(system, list(self.tools.values()))
+                system = self._instructions(toolbox.pictures and toolbox.eyes.can_see())
+                self.model.begin(system, self._shown)
                 if self.turn == 1:
                     self.journal.write("system", *self._now(), text=system, tools=list(self.tools))
                 else:
@@ -419,10 +456,26 @@ class Player:
         results, self._pending = self._pending, []
         return Message(results, "\n\n".join(parts), [picture] if picture else [])
 
+    def _instructions(self, sees: bool) -> str:
+        """What a new conversation begins with, and the tools that belong to it (`_shown`), in a length that leaves room in the window of the server. They have grown with every improvement, each time
+        by a little, until one evening a model that holds 7,000 tokens had nothing left to play with. So whoever holds little is told less, by rule."""
+        window, before = min(filter(None, (self._window, getattr(self.model, "window", None))), default=None), self._brevity
+        while True:
+            system, self._shown = self._system(sees), [in_short(tool) if self._brevity > 2 else tool for tool in self.tools.values()]
+            needed = estimate_tokens(system) + sum(estimate_tokens(tool.description) + estimate_tokens(str(tool.schema)) for tool in self._shown) + ROOM
+            if not window or needed <= window or self._brevity == len(IN_SHORT) - 1:
+                break
+            self._brevity += 1
+        self._no_room = "" if not window or needed - ROOM + LEAST <= window else \
+            f"The server holds {window:,} tokens, and all tools with their instructions need about {needed - ROOM + LEAST:,}, also in their shortest form."
+        if not self._no_room and (self._brevity != before or self._brevity and self.turn == 1):
+            self.journal.write("note", *self._now(), text=f"The server holds {f'{window:,} tokens' if window else 'little'}, so the model gets its instructions {IN_SHORT[self._brevity]}.")
+        return system
+
     def _system(self, sees: bool) -> str:
         settings, status = self.settings, self.cockpit.board.status
         return persona.system_prompt(settings.name, settings.personality, settings.chat, sees, self.pace.still, model=self.model.name if self.model else "", table=persona.seats(status, settings.knows),
-                                     staff=settings.staff, voice=self.voice is not None and self.voice.off is None, own=settings.own)
+                                     staff=settings.staff, voice=self.voice is not None and self.voice.off is None, own=settings.own, brevity=self._brevity)
 
     def _for_the_staff(self, begins: bool) -> list[str]:
         """The standing orders where the model may have lost sight of them, as at the beginning of a conversation, and what is worth one now."""
@@ -511,13 +564,15 @@ class Player:
     def _account(self, message: Message) -> None:
         """Asks the budget whether the next call may be made, and counts the pictures in it."""
         assert self.model is not None
+        if self._no_room and self.settings.hands_over and not self.model.context():
+            raise ModelFailure(self._no_room, "window")
         pictures = [*message.pictures, *(picture for result in message.results for picture in result.pictures)]
         seen = sum(visual_tokens(picture.width, picture.height) for picture in pictures) if self.model.sees else 0
         new = estimate_tokens(message.text) + sum(estimate_tokens(result.text) + 20 for result in message.results) + seen
         before = self.model.context()
         if not before:
             new += estimate_tokens(self._system(self.model.sees))
-            new += sum(estimate_tokens(tool.description) + estimate_tokens(str(tool.schema)) for tool in self.tools.values())
+            new += sum(estimate_tokens(tool.description) + estimate_tokens(str(tool.schema)) for tool in self._shown or self.tools.values())
         refusal = self.budget.refusal(Usage(before + new, self._last_output, cached=before if self._caches else 0, stored=new if self._caches else 0))
         if refusal:
             raise ModelFailure(f"The model stops here: {refusal}.", "gone")
@@ -690,6 +745,9 @@ class Player:
             try:
                 self.cockpit.board.refresh()
             except DefconError:                             # The host has gone, and the game with him
+                return
+            status = self.cockpit.board.status
+            if not (status.other_humans or status.spectators):                      # Everybody has left, and nobody would hear it
                 return
             if not voice.beside:
                 voice.step()

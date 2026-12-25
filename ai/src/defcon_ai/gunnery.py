@@ -97,6 +97,7 @@ class Plan:
         self.blast = Blast(buildings, self.cities.values())
         self.hits: Counter[int] = Counter(coming or {})         # On their way, with those of this plan
         self.shots: list[Shot] = []
+        self.until: float | None = None                         # Seconds until the match ends. What comes down later hits nobody any more
         self._state: dict[int, str] = {}
         self._falls: dict[tuple[float, float], list[City]] = {}
 
@@ -158,7 +159,7 @@ class Plan:
             return sum(self.worth(id, count, aim.type) for id, count in hits.items() if id in wanted)
 
         able = list(weapons)
-        while number > 0 and able:
+        while number > 0 and able and aims:
             best, aim, weapon = max(((gain(aim, weapon), aim, weapon) for weapon in able for aim in aims), key=lambda choice: choice[0])
             if best < least:
                 return
@@ -187,9 +188,12 @@ class Plan:
         """Missiles of a kind that this plan has not fired. "auto": of all kinds."""
         return sum(launcher.free for launcher in self.launchers if weapon in ("auto", launcher.weapon) and self._state.get(launcher.unit.id, launcher.state) == launcher.state)
 
+    def in_time(self, launcher: Launcher, aim: Aim) -> bool:
+        return self.until is None or launcher.time_to(aim.lon, aim.lat) < self.until
+
     def _soonest(self, aim: Aim, *weapons: str) -> Launcher | None:
         able = [launcher for launcher in self.launchers if launcher.weapon in weapons and launcher.free > 0 and self._state.get(launcher.unit.id, launcher.state) == launcher.state
-                and reaches(launcher.range, geo.distance(launcher.unit.lon, launcher.unit.lat, aim.lon, aim.lat))]
+                and reaches(launcher.range, geo.distance(launcher.unit.lon, launcher.unit.lat, aim.lon, aim.lat)) and self.in_time(launcher, aim)]
 
         def cost(launcher: Launcher) -> float:
             fresh = launcher.fresh and launcher.unit.id not in self._state

@@ -122,17 +122,28 @@ def enter_lobby(client: GameClient, name: str | None = None, territories: Sequen
     return remarks
 
 
+def radar_rule(client: GameClient) -> str:
+    """Who shares his radar with whom in this match. At one table it was promised, traded and lied about before anybody tried, and nobody could."""
+    value = next((option.get("value") for option in _options(client) if option.get("name") == "RadarSharing"), None)
+    return {0: "Nobody shares his radar in this match, not even allies.", 1: "Allies see each other's radar in this match. Nobody can lend it to anybody else.",
+            3: "Everybody sees everybody's radar in this match."}.get(value if isinstance(value, int) else -1, "")
+
+
 def describe_lobby(status: Status) -> str:
     """Who is there, and what they have chosen."""
     lines = []
     for seat in status.teams:
-        kind = {"me": "you", "cpu": "computer", "human": "human"}.get(seat.kind, seat.kind)
+        kind = {"me": "you", "cpu": "computer", "human": "player"}.get(seat.kind, seat.kind)
         lands = ", ".join(seat.territories) or "no territory yet"
         lines.append(f'  t{seat.id} "{seat.name}" ({kind}): {lands}, alliance {seat.alliance}, {"ready" if seat.ready else "not ready"}')
     taken = {name for seat in status.teams for name in seat.territories}
     free = [name for name in TERRITORIES if name not in taken]
     if free:
         lines.append(f"  free: {', '.join(free)}")
+    if status.spectators:
+        lines.append(f"  only watching: {', '.join(status.spectators)}")
+    if any(seat.kind == "human" for seat in status.teams):
+        lines.append("  Players can talk, persons and language models: the game does not say which they are. The computer players are scripts and never answer.")
     return "\n".join(lines)
 
 

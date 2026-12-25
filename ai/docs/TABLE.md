@@ -166,15 +166,20 @@ your plans" is a line in a chat, and a good model laughs at it.
 - A key comes from the environment, or is asked for once without being shown. It is never stored, and never on a command line or in a file: a table file with something in it that looks like a key is refused. Each
   player gets only the key that it needs, and sends it only to its own service.
 - **What a match costs at most**: 5 dollars for each model whose price is known, which are Claude and the usual models of the table above, so 20 for four of them. `--max-cost 2` makes that 2 for each. A model without a known
-  price may use 3,000,000 tokens, and one at home as much as it likes. The talk gets two fifths of that at most. When the limit is reached, the built-in rules play that seat to the end. **What a match really costs with
-  these models nobody has measured yet.** The last lines on the terminal say it for each of them, reckoned with the prices of December 2026 in `player/services.py` and `player/budget.py`.
+  price may use 3,000,000 tokens, and one at home as much as it likes. The talk gets two fifths of that at most. When the limit is reached, the built-in rules play that seat to the end.
+- **What it costs really** nobody has measured with these models yet. In a rehearsal on the real game a player with all its tools was asked 114 times in a match and read 1.5 million tokens, most of them the same from
+  question to question. With Claude's prices of December 2026 that is between 30 cents, if all of it comes from the service's cache, and 6 dollars, if nothing does, and what it writes comes on top. One that only commands
+  (`"profile": "commander"` in a file) was asked 40 times and read 51,000. The last lines on the terminal say for each of them what it was, reckoned with the prices in `player/services.py` and `player/budget.py`.
 - **What is said in the chat goes to the services of all models that hear it.** Tell your guests. A model on your own computer keeps it at home.
 - What the models think, plan and say in private stands in their logs, with everything they were shown. The terminal does not show it, because you may be playing against them. `--spoil` does. Afterwards
   `ai\defcon-player --replay FILE.jsonl` tells the match from behind the eyes of one of them, and that is often the best part of the evening. The last line on the terminal says in which folder they are.
 
 ## What has been tried, and what has not
 
-- **No match has been played with a real key yet**, and none with a table in the real game. Every line on this page that names a company is untried in that sense.
+- **No match has been played with a real key yet.** Every line on this page that names a company is untried in that sense, and no real model has talked in a real match.
+- On the real game `defcon-table` was rehearsed with two scripted models and a scripted guest, in three game clients. They greeted everybody in the lobby, answered within about two seconds, in private whoever spoke in
+  private, agreed to truces and kept them. When the guest broke hers with missiles, the staff of one ended the truce and struck back. One thing to know from that: if everybody has a truce with somebody and nobody breaks
+  it, his missiles are never fired and the match does not end. Somebody has to begin.
 - All commands on this page were typed at a terminal, in a rehearsal: the real addresses of the services led to stand-ins on the same computer, which are as strict as the services' documentation of December 2026 says. With
   them the keys were typed, wrong, empty and right, a name was gone, a service was down before the match and in the middle of it, and matches for one and two people were played to their end, on a stand-in for the game.
   Everything between was the real thing: the programs, the encrypted lines, the game clients' language, the chat. `python dev/rehearsal/rehearse.py` repeats it in a minute and a half.

@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import getpass
-import io
 import json
 import os
 import subprocess
@@ -395,7 +394,7 @@ class Evening:
 
     def say(self, text: str) -> None:
         with self._lock:
-            print(keys.redact(text, self.secrets), file=self.out, flush=True)
+            print(keys.redact(launcher.as_typed(text), self.secrets), file=self.out, flush=True)
 
     def play(self) -> int:
         """Returns 0 if everybody has played to the end."""
@@ -658,9 +657,7 @@ def table_of(arguments: argparse.Namespace) -> Table:
 
 
 def main(words: Sequence[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):
-        if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(errors="replace") if stream.isatty() else stream.reconfigure(encoding="utf-8", errors="replace")
+    launcher.take_every_letter()
     arguments = build_parser().parse_args(words)
     if arguments.example:
         print(json.dumps(EXAMPLE, indent=2))
@@ -689,10 +686,10 @@ def main(words: Sequence[str] | None = None) -> int:
         evening = Evening(table, secrets, arguments.spoil, arguments.log, password)
         return evening.play()
     except (Misuse, ValueError) as error:
-        print(keys.redact(f"defcon-table: {error}", secrets), file=sys.stderr)
+        print(keys.redact(f"defcon-table: {launcher.as_typed(str(error))}", secrets), file=sys.stderr)
         return 2
     except DefconError as error:
-        print(keys.redact(f"defcon-table: {error.message}", secrets), file=sys.stderr)
+        print(keys.redact(f"defcon-table: {launcher.as_typed(error.message)}", secrets), file=sys.stderr)
         return 1
     except (KeyboardInterrupt, Stopped) as stop:
         print("\ndefcon-table: everybody gets up.", file=sys.stderr)

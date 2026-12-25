@@ -86,7 +86,7 @@ def typed(command: str = "defcon") -> str:
 
 
 _ADVICE = re.compile(r"(?<![\w\\/.-])(defcon) (?=(?:api|autopilot|chat|cities|client|diplomacy|doctor|enemies|games|host|join|launch|leave|lobby|look|map|move|order|orders|"
-                     r"place|ready|report|speed|status|strike|targets|units|wait|watch)\b)|(?<![\w\\/.-])(defcon-(?:mcp|player|album|arena)) (?=--?\w)")
+                     r"place|ready|report|speed|status|strike|targets|units|wait|watch)\b)|(?<![\w\\/.-])(defcon-(?:mcp|player|table|album|arena)) (?=--?\w)")
 
 
 def as_typed(text: str) -> str:
