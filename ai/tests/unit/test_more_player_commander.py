@@ -248,7 +248,7 @@ def test_nobody_who_is_at_peace_with_us_can_be_named_as_a_target(play: Play, fri
     assert question.answers["first"]["items"]["enum"] == ["t2", "c25", "c26", "c27", "none"]
 
 
-@defect("player/commander.py:431-434, 453", "the question about nothing but the talk does not ask whether he may talk. With --no-chat, or with the character `silent`, a commander is asked for a line as "
+@defect("player/commander.py:344-347, 365", "the question about nothing but the talk does not ask whether he may talk. With --no-chat, or with the character `silent`, a commander is asked for a line as "
         "soon as somebody speaks to him, and says it in the chat of the match", at="not any(")
 @pytest.mark.parametrize("silence", [{"chat": False}, {"personality": "silent"}], ids=["no chat", "silent"])
 def test_who_shall_not_talk_is_never_asked_for_a_line_and_never_says_one(play: Play, silence: dict[str, Any]) -> None:
