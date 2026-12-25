@@ -70,7 +70,11 @@ Lines marked **engine** are in [ENGINE_NOTES.md](ENGINE_NOTES.md): things that o
   `--profile commander` for Claude. `tests/unit/test_voice.py`, `tests/unit/test_talking_player.py`, `tests/unit/test_player_persona.py`, `tests/unit/test_harden_claude.py`. Not tried: a real key,
   and the real game.
 - **`defcon-table`** (`player/table.py`, `defcon-table.bat`, one line in `pyproject.toml`): several language models and people in one match, each model with a key, a character and a memory of its
-  own: `defcon-table claude gpt-5@openai qwen3.5:9b@ollama`, or a file that says more. `docs/AT_ONE_TABLE.md`, `tests/unit/test_table.py`.
+  own: `defcon-table claude openai google qwen3.5:9b@ollama`, or a file that says more. The name of a service is enough, `player/services.py` knows its usual model of December 2026, what that costs, and
+  what it is called at a table. **Before anything is started every model is asked one small question**, because only an answer shows that its key is accepted, its account has money and its name is right:
+  a wrong key is asked for again, and in place of a name that is gone the service's newest ones are offered. **Nobody has to stop because of one of them**: when a player ends before its time the
+  built-in rules take its seat, and the chat says so; when a service is away they play until it is back, and the terminal says that. `--dead-hand` arms the dead hand of every model and tells all of
+  them. `docs/TABLE.md`, `tests/unit/test_table.py`, `tests/unit/test_table_whole.py`.
 
 - **Standing orders: somebody who thinks commands, and the rules fight** (`doctrine.py`, `autopilot.py`, `cockpit.py`,
   `logbook.py`, `arsenal.py`, `arena.py`, `cli.py`). Until now a model either gave every single order (381 and 417

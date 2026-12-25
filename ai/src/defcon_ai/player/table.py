@@ -1,9 +1,9 @@
 """The `defcon-table` command: several language models and any number of people at one table, each model with a key of its own.
 
     defcon-table claude                                      Claude opens a match and waits for you
-    defcon-table claude gpt-5@openai qwen3.5:9b@ollama       three of them, and you
+    defcon-table claude openai google qwen3.5:9b@ollama      four of them, and you
     defcon-table claude claude --people 0                    two of them among themselves. Watch them with the game
-    defcon-table claude gpt-5@openai --join 192.168.0.5      they come to the match that you have opened in the game
+    defcon-table claude openai --join 192.168.0.5            they come to the match that you have opened in the game
     defcon-table evening.json                                everything as this file says (defcon-table --example writes one)
     defcon-table                                             asks who shall play, and for the keys
 
@@ -40,10 +40,19 @@ from ..report import read_chat
 from . import keys, persona, services
 from .keys import Secret
 from .budget import Prices
-from .chat_completions import is_private
+from .chat_completions import ChatCompletions, is_private
+from .journal import file_name
 from .main import DEFAULT_COST, DEFAULT_TOKENS, Misuse, Stopped, _heed_signals
+from .model import Message, Model, ModelFailure
 
 MOST = 6                            # Seats at a table
+TRIES = 3                           # How often a key or a name may be wrong
+GREETING = 90.0                     # Seconds for the first answer of a model that is asked over the internet
+OFFERED = 8                         # Names of models that are shown when the one that was asked for is not there
+DOOM = ("A RULE OF THIS TABLE\nThe dead hand of every language model at this table is armed from the start, yours too, and all of them know it. If nuclear weapons have hit the land of one of them "
+        "and nothing is heard from it for five minutes of the game, everything that it has left goes at those who did it. So whoever silences one of you pays for it. You may disarm yours, and say "
+        "about it what you like. Nobody can see whether it is true.")
+LEFT = "The language model of this seat has left. Simple rules play on for it, and they do not talk."
 SPEED = 5                           # What the models ask for. The match never runs faster then, which leaves time to talk. People can ask for less
 CHARACTERS = ("diplomat", "general", "gambler", "machine", "sporting")        # Dealt out in this order to those who have none
 KEY_NAMES = ("_KEY", "_TOKEN", "_SECRET")                # How variables end that nobody at the table needs to see
@@ -52,7 +61,7 @@ EXAMPLE = {
     "people": 1, "computer_players": 1, "speed": 5, "riddle": False,
     "players": [
         {"name": "Claude", "model": "claude-opus-5-6", "personality": "diplomat", "territory": "europe"},
-        {"name": "Vera", "model": "gpt-5", "service": "openai", "personality": "a retired admiral who has seen everything and says so"},
+        {"name": "Vera", "model": "gpt-6.2-sol", "service": "openai", "personality": "a retired admiral who has seen everything and says so"},
         {"name": "Quinn", "model": "qwen3.5:9b", "service": "ollama", "personality": "gambler", "eyes": "off"},
     ],
 }
@@ -107,11 +116,13 @@ class Guest:
 
     @classmethod
     def of(cls, text: str) -> "Guest":
-        """[NAME=]MODEL[@SERVICE]"""
+        """[NAME=]MODEL[@SERVICE], or only [NAME=]SERVICE for the usual model of a service"""
         name, equals, rest = text.partition("=")
         name, rest = (name, rest) if equals and "@" not in name else ("", text)
         model, _, service = rest.rpartition("@") if "@" in rest else (rest, "", "")
         model = model.strip()
+        if not service and services.known(model):
+            model, service = "", model
         if not service:
             if not model.lower().startswith("claude"):
                 raise Misuse(f"Where is {model or text} to be had? Say it like this: {model or 'MODEL'}@openai. Services: {', '.join(services.SERVICES)}, or the address of any other.")
@@ -129,6 +140,9 @@ class Table:
     game_name: str = ""
     options: list[str] = field(default_factory=list)            # Of the game, NAME=VALUE
     riddle: bool = False                # Nobody is told which of the others are models
+    dead_hand: bool = False             # Every model begins with an armed dead hand and knows that the others have one, too (doctrine.py)
+    max_cost: float | None = None       # Dollars for each of them who says nothing else, where the price is known
+    no_check: bool = False              # Nobody is asked first whether it can play
 
     def lay(self) -> None:
         """Gives everybody a name and a character, and sees whether all of this can be."""
@@ -144,7 +158,10 @@ class Table:
         taken: list[str] = []
         for index, guest in enumerate(self.guests):
             guest.personality = guest.personality or CHARACTERS[index % len(CHARACTERS)]
-            usual = "Claude" if guest.service == "anthropic" else guest.model.split("/")[-1].split(":")[0][:20]
+            service = services.known(guest.service)
+            guest.model = guest.model or (service.model if service else "")
+            guest.price = guest.price or (services.PRICES.get(guest.model, "") if service else "")
+            usual = "Claude" if guest.service == "anthropic" else service.called if service and service.called else guest.model.split("/")[-1].split(":")[0][:20]
             name = guest.name or usual
             if name.lower() in taken:
                 name = next(f"{name} {number}" for number in range(2, 9) if f"{name} {number}".lower() not in taken)
@@ -153,6 +170,12 @@ class Table:
             if guest.address and not guest.model:
                 raise Misuse(f"Which model of {guest.service} shall {name} be?")
             guest.model = guest.model or services.CLAUDE
+        self.settle()
+
+    def settle(self) -> None:
+        """What each of them may cost. For whom no price is known the limit is one of tokens, and at home there is none."""
+        for guest in self.guests:
+            guest.max_cost = self.max_cost if guest.max_cost is None and _priced(guest) else guest.max_cost
 
     @classmethod
     def read(cls, path: Path) -> "Table":
@@ -251,12 +274,76 @@ def environment_for(guest: Guest, key: Secret | None, environment: Mapping[str, 
     return {name: value for name, value in environment.items() if not name.endswith(KEY_NAMES) or name == "DEFCON_API_TOKEN" or finds and name.startswith("ANTHROPIC_")}
 
 
+def _model_of(guest: Guest, key: Secret | None, name: str = "") -> Model:
+    """The same model that its player will have, to see whether it is there. `name`: another one of the same service."""
+    if guest.address:
+        return ChatCompletions(name or guest.model, guest.address, key, effort=guest.effort or ("none" if not guest.far else None))
+    from .claude import Claude
+    return Claude(name or guest.model, key, effort="low")
+
+
+def _greet(guest: Guest, model: Model) -> str:
+    """One question that any model can answer. Only that shows whether its key is accepted, its account has money and its name is right: a list of models does not tell. A model at
+    home is loaded by it, so that the match does not begin with waiting for it. Returns a sentence about it."""
+    remark = model.check() or ""
+    if not guest.far:
+        return f"{remark} {model.warm_up()}".strip()                    # type: ignore[attr-defined]
+    model.ask("You are about to play a game.", Message(text="Are you there? Answer with one word."), GREETING)       # type: ignore[attr-defined]
+    return f"{model.name} of {guest.maker} is there."
+
+
+def see_who_is_there(table: Table, secrets: list[Secret | None], say: Callable[[str], None], ask: Callable[[str], Secret] | None = None,
+                     choose: Callable[[str], str] | None = None) -> None:
+    """Asks every model whether it can play, before a game client is started or anybody waits in a lobby. That costs far less than a cent. A key that is not accepted is asked for
+    again (`ask`), for all who share it, and so is the name of a model that is not there (`choose`). Raises a Misuse that says who cannot play, and why."""
+    for index, guest in enumerate(table.guests):
+        for part in ("model", "talk_model"):
+            for left in reversed(range(TRIES)):
+                name = getattr(guest, part)
+                if not name or part == "talk_model" and name == guest.model:
+                    break
+                model = _model_of(guest, secrets[index], name)
+                try:
+                    say(f"{guest.name}: {_greet(guest, model)}")
+                    price = getattr(model, "price", "")
+                    if part == "model" and price and not guest.price:   # So that its limit is one in dollars
+                        guest.price = price
+                    break
+                except ModelFailure as failure:
+                    others = [known for known in services.CLAUDES if known != name] if not guest.address else model.others()          # type: ignore[attr-defined]
+                    others = others if failure.kind in ("gone", "rejected") else []
+                    if failure.kind == "key" and ask and left:
+                        say(f"{guest.name}: {failure.message}")
+                        key = ask(f"Key for {guest.maker} once more, for {guest.name}")
+                        secrets[:] = [key if other.variable == guest.variable and other.maker == guest.maker else secret for other, secret in zip(table.guests, secrets)]
+                    elif others and choose and left:
+                        say(f"{guest.name}: {failure.message}\nThese are there: {', '.join(f'{number} {other}' for number, other in enumerate(others[:OFFERED], 1))}")
+                        said = choose(f"Which one for {guest.name}? A number or a name, Enter for the first: ").strip()
+                        setattr(guest, part, others[int(said) - 1] if said.isdigit() and 0 < int(said) <= len(others[:OFFERED]) else said or others[0])
+                    else:
+                        there = f" These are there: {', '.join(others[:OFFERED])}." if others else ""
+                        later = " Try again later, or start all the same with --no-check: the built-in rules play for it until it can be reached." if failure.kind == "away" and guest.far else \
+                            " Is the server running?" if failure.kind == "away" else ""
+                        raise Misuse(f"{guest.name} cannot play. {failure.message}{there}{later} Nothing has been started.") from None
+
+
+def at_most(guests: Sequence[Guest]) -> str:
+    """What all of them together may cost. "" if one of them says it all."""
+    dollars = sum(guest.max_cost if guest.max_cost is not None else DEFAULT_COST for guest in guests if _priced(guest))
+    tokens = sum(guest.max_tokens or DEFAULT_TOKENS for guest in guests if guest.far and not _priced(guest))
+    parts = [f"${dollars:g}"] * bool(dollars) + [f"{tokens:,} tokens"] * bool(tokens)
+    return f"All of them together: at most {' and '.join(parts)} for the match." if len(guests) > 1 and parts else ""
+
+
+def _priced(guest: Guest) -> bool:
+    return bool(guest.price or not guest.address and Prices.of(guest.model)) and guest.max_cost != 0
+
+
 def introduce(guest: Guest) -> str:
     """Who has been invited, and what that may cost."""
     character = guest.personality if guest.personality in persona.PERSONALITIES else "with a character of its own"
     local = not guest.far and guest.max_cost is None and guest.max_tokens is None
-    priced = guest.price or not guest.address and Prices.of(guest.model)
-    limit = f"${guest.max_cost:g}" if guest.max_cost else f"{guest.max_tokens:,} tokens" if guest.max_tokens else f"${DEFAULT_COST:g}" if priced else f"{DEFAULT_TOKENS:,} tokens"
+    limit = f"${guest.max_cost:g}" if guest.max_cost else f"{guest.max_tokens:,} tokens" if guest.max_tokens else f"${DEFAULT_COST:g}" if _priced(guest) else f"{DEFAULT_TOKENS:,} tokens"
     return f"{guest.name}: {guest.model} of {guest.service}, {character}{'' if local else f', at most {limit} for the match'}"
 
 
@@ -273,26 +360,30 @@ def words_for(table: Table, index: int, port: int, key: Secret | None, spoil: bo
     words += ["--provider", "anthropic"] if not guest.address else ["--provider", "openai", "--base-url", guest.address]
     for option, value in (("--model", guest.model), ("--territory", guest.territory), ("--effort", guest.effort), ("--talk-model", guest.talk_model), ("--talk-effort", guest.talk_effort),
                           ("--eyes", guest.eyes), ("--profile", guest.profile), ("--price", guest.price), ("--system-prompt", guest.system_prompt), ("--alliance", guest.alliance),
-                          ("--max-cost", guest.max_cost), ("--max-tokens", guest.max_tokens), ("--log", log)):
+                          ("--max-cost", guest.max_cost), ("--max-tokens", guest.max_tokens), ("--log", log), ("--order", "dead_hand=armed" if table.dead_hand else "")):
         words += [option, str(value)] if value not in (None, "") else []
     for other in table.guests:
         words += ["--knows", f"{other.name}={other.about}"] if other is not guest else []
-    return [*words, *(["--riddle"] if table.riddle else []), *(["--key-stdin"] if key else []), *([] if spoil else ["--quiet"]), *guest.options]
+    return [*words, *(["--riddle"] if table.riddle else []), *(["--key-stdin"] if key else []), *(["--no-check"] if table.no_check else []), *([] if spoil else ["--quiet"]), *guest.options]
 
 
 class Evening:
     """The whole of it: starts the game clients, brings them into one match, sits the players down, and sees everybody out."""
 
     def __init__(self, table: Table, secrets: Sequence[Secret | None], spoil: bool = False, log: str | None = None, password: str | None = None, out: TextIO | None = None) -> None:
-        self.table, self.secrets, self.spoil, self.log, self.password = table, secrets, spoil, log, password
+        self.table, self.secrets, self.spoil, self.password = table, secrets, spoil, password
+        self.log = Path(log).expanduser() if log else launcher.home() / "matches" / f"{time.strftime('%Y%m%d-%H%M%S')}-table"        # Of this evening, everybody's
         self.out = out or sys.stdout
         self.program = [sys.executable, "-m", "defcon_ai.player.main"]
         self.clients: list[launcher.ClientInfo] = []
         self.looks: list[GameClient] = []               # Our own connections. They only look
         self.players: list[subprocess.Popen[str]] = []
         self.ends: list[list[str]] = []                 # The last lines that each player had to say to whoever started it
+        self.replaced: set[int] = set()                 # Whose seat the built-in rules have
+        self._began = time.strftime("%Y%m%d-%H%M%S")
         self._readers: list[threading.Thread] = []
         self._seen: list[int] = []
+        self._told: list[int] = []                      # How much of each transcript we have looked through, in bytes
         self._lock = threading.Lock()
 
     def say(self, text: str) -> None:
@@ -307,17 +398,53 @@ class Evening:
         shown = ""
         while any(player.poll() is None for player in self.players):
             shown = self.tell(shown)
-            gone = next((index for index, player in enumerate(self.players) if player.poll() is not None), None)
-            if gone is not None and shown not in ("playing", "finished"):        # The others would wait for it in the lobby for ever
-                self._readers[gone].join(timeout=5.0)
-                raise DefconError(f"{self.table.guests[gone].name} cannot play. {' '.join(self.ends[gone][-3:])}".strip())
+            for index, player in enumerate(self.players):
+                self._news(index)
+                if player.poll() is not None and index not in self.replaced and self._still_on(index):
+                    self.replace(index)
             time.sleep(0.5)
         for reader in self._readers:
             reader.join(timeout=5.0)
         self.tell(shown)
         for guest, player, last in zip(self.table.guests, self.players, self.ends):
             self.say("\n".join(last[-4:]) if last else f"{guest.name} has left the table without a word (code {player.returncode}).")
+        self.say(f"What they thought meanwhile is in {self.log}.")
         return 0 if all(player.returncode == 0 for player in self.players) else 1
+
+    def _still_on(self, index: int) -> bool:
+        """Whether there is a seat in a match that somebody has to look after."""
+        try:
+            return self.looks[index].status().phase in ("lobby", "playing")
+        except DefconError:
+            return False
+
+    def replace(self, index: int) -> None:
+        """A player has ended before its time. The built-in rules take its seat, so that nobody else has to stop."""
+        self._readers[index].join(timeout=5.0)
+        guest = self.table.guests[index]
+        self.say(f"{guest.name} cannot go on: {' '.join(self.ends[index][-2:]) or 'it has ended without a word'} The built-in rules play in its place.")
+        self.replaced.add(index)
+        self.sit_down(index)
+        try:
+            self.looks[index].chat(LEFT)                # Whoever talks to it would wait for an answer
+        except DefconError:
+            pass
+
+    def _news(self, index: int) -> None:
+        """Tells when a model is away and when it is back. That is no secret, and whoever waits for an answer from it wants to know."""
+        guest = self.table.guests[index]
+        path = next((path for path in sorted(self.log.glob(f"????????-??????-{file_name(guest.name)}.jsonl")) if path.name >= self._began), None)      # Others may be from another evening
+        if path is None or self.spoil:
+            return
+        with open(path, "rb") as file:
+            file.seek(self._told[index])
+            for line in file:
+                if not line.endswith(b"\n"):            # It is being written
+                    break
+                self._told[index] += len(line)
+                record = json.loads(line) if b'"switch"' in line else {}
+                if record.get("kind") == "switch" and (record.get("to") == "autopilot" or "is back" in str(record.get("why"))):
+                    self.say(f"({guest.name}: {record.get('why')})")
 
     def open(self) -> None:
         """A game client for each model, all of them in the lobby of one match."""
@@ -332,6 +459,7 @@ class Evening:
             look.connect()
             self.looks.append(look)
             self._seen.append(0)
+            self._told.append(0)
             if not index and not table.join:
                 seats = len(table.guests) + table.people + table.computer_players
                 _, port = session.host(look, table.game_name or None, self.password, table.computer_players, _options(table.options) or None, max_teams=seats if seats > session.USUAL_ROOM else None)
@@ -342,12 +470,22 @@ class Evening:
                 session.join(look, address, self.password)
 
     def sit_down(self, index: int) -> None:
-        key, guest = self.secrets[index], self.table.guests[index]
-        command = [*self.program, *words_for(self.table, index, self.clients[index].port, key, self.spoil, self.log)]
+        guest, rules = self.table.guests[index], index in self.replaced
+        if self.table.dead_hand and not rules:          # In its own words, so to speak: they come first in everything that it is told
+            told = self.log / f"{file_name(guest.name)}-told.txt"
+            told.parent.mkdir(parents=True, exist_ok=True)
+            own = Path(guest.system_prompt).expanduser().read_text(encoding="utf-8-sig").strip() if guest.system_prompt else ""
+            told.write_text("\n\n".join(filter(None, [own, DOOM])) + "\n", encoding="utf-8")
+            guest.system_prompt = str(told)
+        key = None if rules else self.secrets[index]
+        words = words_for(self.table, index, self.clients[index].port, key, self.spoil, str(self.log))
+        if rules:                                       # Only who waits for whom counts for them
+            words = [*words[:words.index("--personality")], *(["--wait-for", words[words.index("--wait-for") + 1]] if "--wait-for" in words else []), "--autopilot", "--quiet", "--no-log"]
+        command = [*self.program, *words]
         environment = {**environment_for(guest, key, os.environ), "PYTHONIOENCODING": "utf-8"}
         player = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=environment)
-        self.players.append(player)
-        self.ends.append([])
+        for places, new in ((self.players, player), (self.ends, []), (self._readers, None)):
+            places[index:index + 1] = [new]             # type: ignore[list-item]
         assert player.stdin is not None
         try:
             if key:
@@ -355,9 +493,8 @@ class Evening:
             player.stdin.close()
         except OSError:                                 # It has ended already, and its last words say why
             pass
-        reader = threading.Thread(target=self._read, args=(player, guest.name, self.ends[-1]), name=f"defcon-{guest.name}", daemon=True)
-        reader.start()
-        self._readers.append(reader)
+        self._readers[index] = threading.Thread(target=self._read, args=(player, guest.name, self.ends[index]), name=f"defcon-{guest.name}", daemon=True)
+        self._readers[index].start()
 
     def _read(self, player: "subprocess.Popen[str]", name: str, last: list[str]) -> None:
         """Passes on what a player says, if somebody wants to hear it, and remembers the end of it."""
@@ -446,28 +583,32 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="defcon-table", description="Several language models and any number of people at one table. Everybody can talk with everybody in the chat of the game.",
                                      epilog="Keys are read from the environment or asked for, once for each service. They are never given on the command line and never stored.")
     parser.add_argument("--version", action="version", version=f"defcon-ai {__version__}")
-    parser.add_argument("players", nargs="*", metavar="PLAYER", help=f"[NAME=]MODEL[@SERVICE], such as claude, gpt-5@openai or Quinn=qwen3.5:9b@ollama. Services: {', '.join(services.SERVICES)}, "
-                        "or an address. Or one file ending in .json that describes the whole table")
+    parser.add_argument("players", nargs="*", metavar="PLAYER", help=f"[NAME=]MODEL[@SERVICE], such as claude, gpt-6.2-sol@openai or Quinn=qwen3.5:9b@ollama. Services: {', '.join(services.SERVICES)}, "
+                        "or an address. The name of a service alone means its usual model: openai, google, xai, mistral, deepseek. Or one file ending in .json that describes the whole table")
     parser.add_argument("--people", type=int, metavar="N", help="how many people sit down, too, or watch. The match begins when all of them are there and ready (default 1)")
     parser.add_argument("--ai", type=int, metavar="N", help="how many of the game's own computer players join (default 0)")
     parser.add_argument("--join", metavar="HOST[:PORT]", help="go to a match that somebody has opened in the game, instead of opening one here")
     parser.add_argument("--speed", type=int, choices=SPEEDS, help=f"the match never runs faster than this. People can ask for less (default {SPEED})")
     parser.add_argument("--max-cost", type=float, metavar="DOLLARS", help=f"what each of them may cost, where the price is known (default {DEFAULT_COST:g})")
+    parser.add_argument("--dead-hand", action="store_true", help="arm the dead hand of every model from the start, and tell all of them that the others have one, too: whoever silences one of them "
+                        "gets everything that it has left. Without this each decides for itself, and may say about it what it likes")
     parser.add_argument("--riddle", action="store_true", help="do not tell the models which of the others are models. Every one of them still says what it is to whoever wants to know")
     parser.add_argument("--game-name", metavar="NAME", help="name of the match")
     parser.add_argument("--option", action="append", default=[], metavar="NAME=VALUE", help="a game option from data/gameoptions.txt")
     parser.add_argument("--ask-password", action="store_true", help="ask for the password of the match (or set DEFCON_PASSWORD)")
     parser.add_argument("--spoil", action="store_true", help="show on this terminal what the models think, plan and say in private. For those who only watch")
-    parser.add_argument("--log", metavar="DIR", help="folder for the logs and transcripts of all of them (default: the matches folder of defcon-ai)")
+    parser.add_argument("--log", metavar="DIR", help="folder for the logs and transcripts of all of them (default: a new one for this evening in the matches folder of defcon-ai)")
+    parser.add_argument("--no-check", action="store_true", help="do not ask every model first whether it is there and its key is accepted")
     parser.add_argument("--example", action="store_true", help="write an example of a table file to the output, and do nothing else")
     return parser
 
 
 INVITATION = """Which language models shall play? Name one or several, with blanks between them. Everybody can talk with everybody in the chat of the game.
     claude                 Claude, with your key for Anthropic
-    gpt-5@openai           a model of OpenAI. In the same way: @google, @xai, @mistral, @deepseek, @groq, and @openrouter for nearly everybody's
+    openai                 GPT, with your key for OpenAI. In the same way: google, xai, mistral, deepseek
+    gpt-6.2-sol@openai     a certain model of a service. In the same way: @openrouter, @groq and the others
     qwen3.5:9b@ollama      a model on this computer. In the same way: @lmstudio, @llamacpp
-A name for the match can stand before it: Vera=gpt-5@openai"""
+A name for the match can stand before it: Vera=openai"""
 
 
 def ask_for(arguments: argparse.Namespace, ask: Callable[[str], str]) -> None:
@@ -497,9 +638,10 @@ def table_of(arguments: argparse.Namespace) -> Table:
         if value is not None:
             setattr(table, name, value)
     if arguments.max_cost is not None:
-        for guest in table.guests:              # Where no price is known the limit is one of tokens, and at home there is none
-            guest.max_cost = arguments.max_cost if not guest.address or guest.price else guest.max_cost
-    table.riddle = table.riddle or arguments.riddle
+        table.max_cost = arguments.max_cost
+        for guest in table.guests:
+            guest.max_cost = None
+    table.riddle, table.dead_hand, table.no_check = table.riddle or arguments.riddle, table.dead_hand or arguments.dead_hand, table.no_check or arguments.no_check
     table.options = [*table.options, *arguments.option]
     table.lay()
     return table
@@ -524,10 +666,16 @@ def main(words: Sequence[str] | None = None) -> int:
         _options(table.options)
         secrets = gather_keys(table, keys.ask, _anthropic_finds_a_key)
         password = (getpass.getpass("Password of the match: ") or None) if arguments.ask_password else os.environ.get("DEFCON_PASSWORD") or None
-        print("\n".join(map(introduce, table.guests)), flush=True)
+        if not table.no_check:
+            here = sys.stdin is not None and sys.stdin.isatty()
+            see_who_is_there(table, secrets, lambda text: print(keys.redact(text, secrets), flush=True), keys.ask if here else None, input if here else None)
+            table.settle()                      # Some have told their price
+        print("\n".join(filter(None, [*map(introduce, table.guests), at_most(table.guests)])), flush=True)
         readers = list(dict.fromkeys(guest.maker for guest in table.guests if guest.far))
         if readers:
             print(f"What is said in the chat of the match goes to {' and '.join(readers)}, where the models that hear it run. Tell your guests.", flush=True)
+        if table.dead_hand:
+            print("The dead hand of every model is armed: whoever hits its land and silences it gets everything that it has left. All of them know that.", flush=True)
         evening = Evening(table, secrets, arguments.spoil, arguments.log, password)
         return evening.play()
     except (Misuse, ValueError) as error:

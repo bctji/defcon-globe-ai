@@ -19,7 +19,7 @@ import pytest
 from defcon_ai import launcher, session
 from defcon_ai.client import GameClient
 
-from .local_endpoint import Endpoint, call, obey, say
+from .local_endpoint import Endpoint, call, obey, refuse, say
 
 SOURCE = Path(launcher.__file__).parents[1]
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the stand-in for the game is started as a script")
@@ -161,8 +161,37 @@ def test_getting_up_early(number: signal.Signals, terminal: Callable[..., Termin
     assert "everybody gets up" in evening.text and launcher.running() == []
 
 
-def test_a_model_that_is_not_there_ends_it_for_all(terminal: Callable[..., Terminal]) -> None:
-    with Endpoint(mind, kind="ollama", model="small") as home:
+def test_a_model_that_is_not_there_keeps_everybody_at_home(terminal: Callable[..., Terminal]) -> None:
+    """It is heard of before a game client is started, or friends come to a table that is none."""
+    with Endpoint(lambda body, number: refuse(404, 'model "ghost" not found') if body["model"] == "ghost" else mind(body, number), kind="ollama", model="small") as home:
         evening = terminal(f"small@{home.url}", "Ghost=ghost@http://127.0.0.1:9/v1")
-        assert evening.process.wait(40) == 1
-    assert "Ghost cannot play." in evening.text and "Is the server running" in evening.text and launcher.running() == []
+        assert evening.process.wait(40) == 2
+        assert "small: small at 127.0.0.1 is ready (Ollama" in evening.text and "Ghost cannot play. 127.0.0.1 cannot be reached" in evening.text and "Is the server running?" in evening.text
+        assert "Nothing has been started." in evening.text and "The table is set" not in evening.text and launcher.running() == []
+        evening = terminal(f"Ghost=ghost@{home.url}")
+        assert evening.process.wait(40) == 2 and "Ghost cannot play." in evening.text and "These are there: small." in evening.text, evening.text
+
+
+def test_one_who_leaves_and_one_who_never_comes(terminal: Callable[..., Terminal], person: GameClient, tmp_path: Path) -> None:
+    """The match goes on for everybody else. The built-in rules take the seat of a player that ends before its time, and play for one whose model is away."""
+    with Endpoint(mind, kind="ollama", model="small") as home:
+        table = tmp_path / "evening.json"
+        table.write_text(json.dumps({"people": 1, "speed": 20, "dead_hand": True, "no_check": True, "players": [
+            {"name": "Max", "model": "small", "service": home.url, "eyes": "off"}, {"name": "Away", "model": "small", "service": "http://127.0.0.1:9/v1", "eyes": "off", "options": ["--no-voice"]},
+            {"name": "Vera", "model": "small", "service": home.url, "eyes": "off", "options": ["--effort", "a lot"]}]}), encoding="utf-8")
+        evening = terminal(str(table), "--log", str(tmp_path / "logs"))
+        port = int(evening.until(lambda: re.search(r"On this computer the match is at 127\.0\.0\.1:(\d+)", evening.text), "The table is set")[1])
+        session.join(person, f"127.0.0.1:{port}")
+        person.set_name("Anna")
+        evening.until(lambda: any("Simple rules play on for it" in text for _, text in heard(person)), "Everybody hears that nobody sits there any more")
+        person.ready()
+        evening.until(lambda: person.status().phase == "finished", "The match is played to its end", 60.0)
+        person.leave()
+        evening.until(lambda: evening.process.poll() is not None, "It is over", 60.0)
+    said = evening.text
+    assert evening.process.returncode == 0, said
+    assert "Vera cannot go on: " in said and "a lot" in said and "The built-in rules play in its place." in said and said.count("cannot go on") == 1
+    assert "(Away: 127.0.0.1 cannot be reached" in said and "The dead hand of every model is armed" in said and f"What they thought meanwhile is in {tmp_path / 'logs'}." in said
+    prompts = [str(request["messages"][0]["content"]) for request in home.requests if len(str(request["messages"][0]["content"])) > 500]
+    assert prompts and all(prompt.startswith("A RULE OF THIS TABLE\nThe dead hand of every language model at this table is armed") for prompt in prompts)
+    assert any("ead hand: armed" in str(request["messages"][-1]["content"]) for request in home.requests), "and its own is"

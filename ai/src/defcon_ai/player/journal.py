@@ -77,6 +77,11 @@ def story(record: dict[str, Any], brief: bool = False) -> list[str]:
     return block(str(kind).upper(), record.get("text", ""))
 
 
+def file_name(title: str) -> str:
+    """What the files about somebody are called after the date."""
+    return "".join(letter if letter.isalnum() else "-" for letter in title)[:40]
+
+
 class Journal:
     """`folder`: where the two files go, None for no files. `echo`: where the short version goes while the match runs."""
 
@@ -93,7 +98,7 @@ class Journal:
         self._lock = threading.Lock()       # The part of the player that talks writes, too, on a thread of its own
         if folder is not None:
             folder.mkdir(parents=True, exist_ok=True)
-            stem = f"{time.strftime('%Y%m%d-%H%M%S')}-{''.join(letter if letter.isalnum() else '-' for letter in title)[:40]}"
+            stem = f"{time.strftime('%Y%m%d-%H%M%S')}-{file_name(title)}"
             self.log_path, self.transcript_path = folder / f"{stem}.log", folder / f"{stem}.jsonl"
             self._log = open(self.log_path, "w", encoding="utf-8")
             self._transcript = open(self.transcript_path, "w", encoding="utf-8")
