@@ -97,6 +97,10 @@ def middle(deeds: Sequence[Deed]) -> tuple[float, float]:
     return geo.middle([(deed.lon, deed.lat) for deed in deeds])
 
 
+def times(number: int) -> str:
+    return {1: "once", 2: "twice"}.get(number, f"{number} times")
+
+
 class Chronicle:
     """What is known about a recorded match: the survey, the cities of the map, and the diary of whoever has watched it. `sides`: what the captions call them. `holders`: who
     held which territory."""
@@ -116,6 +120,12 @@ class Chronicle:
         began = min((event.time for event in self.diary), default=math.inf)
         if began > WATCHED:             # Nobody has watched the match, or only its end
             self.diary = [*self._tell(began), *self.diary]
+        # When cities were hit, and how many people died each time. The diary knows it better than the film camera, which has looked every now and then
+        self.blows = [(event.time, float(event.data.get("deaths") or 0)) for event in self.diary if event.event == "city_hit"]
+        self.blows = self.blows or [(self.time(deed), deed.value) for deed in war.of("hit") if deed.value]
+        # The last tick with something to see. A recording goes on for a while when the match is over, and breaks off before that if the client was ended by force
+        self.last = max(war.recording.start_tick, min(war.recording.ticks, self.clock.tick(war.recording.game_time or math.inf)) - 1)
+        self.doubt = max(0, (war.step - cinema.SURVEY_STEP) // 2)       # The survey of a long match goes in larger steps, and can be wrong by so many ticks more about a deed
 
     def _compare(self) -> dict[Deed, Event]:
         """The hits of the survey with what the diary says about them: the same city, and as many dead."""
@@ -168,11 +178,14 @@ class Chronicle:
         return self.witness[deed].time if deed in self.witness else self.clock.time(deed.tick)
 
     def toll(self, start: float, end: float) -> tuple[int, float]:
-        """How often cities were hit between two moments, and how many people died. The diary knows it better than the film camera, which has looked every now and then."""
-        hits = [(event.time, float(event.data.get("deaths") or 0)) for event in self.diary if event.event == "city_hit"]
-        hits = hits or [(self.time(deed), deed.value) for deed in self.war.of("hit") if deed.value]
-        dead = [deaths for when, deaths in hits if start <= when < end]
+        """How often cities were hit between two moments, and how many people died."""
+        dead = [deaths for when, deaths in self.blows if start <= when < end]
         return len(dead), sum(dead)
+
+    def within(self, start: float, end: float) -> list[Deed]:
+        """The hits that the film shows between two moments. If somebody has watched the match, one that he has counted with other numbers can be some seconds earlier in the film."""
+        early = BESIDE[1] if any(event.event == "city_hit" and "film" not in event.data for event in self.diary) else 0.0
+        return [deed for deed in self.war.of("hit") if start - (0.0 if deed in self.witness else early) <= self.time(deed) < end]
 
     def curve(self, every: float = 120.0, people: float = 1e8) -> list[dict[str, Any]]:
         """How many were alive when, for a match that nobody has watched. `people`: how many live in a territory, unless an option was changed."""
@@ -201,14 +214,22 @@ class Chronicle:
 
     def losses(self, lon: float, lat: float, time: float) -> str:
         """Which ships were lost in a fight, side by side, if the diary knows."""
-        count: dict[int, Counter[str]] = defaultdict(Counter)
+        count: dict[int | None, Counter[str]] = defaultdict(Counter)
+        ours = self._owner()
         for event in self.diary:
-            data = event.data
-            if event.event in ("destroyed", "lost") and data.get("type") in SHIPS and isinstance(data.get("team"), int) and abs(event.time - time) < 200 \
+            data, own = event.data, event.event == "lost"           # Only our own things are `lost`, and the game does not say whose they were
+            team = data.get("team", ours if own else None)
+            if (own or event.event == "destroyed" and isinstance(team, int)) and data.get("type") in SHIPS and abs(event.time - time) < 200 \
                     and geo.distance(lon, lat, float(data.get("lon") or 0), float(data.get("lat") or 0)) < 16:
-                count[data["team"]][data["type"]] += 1
+                count[team][data["type"]] += 1
         lost = {team: listing([counted(number, type) for type, number in ships.items()]) for team, ships in count.items()}
-        return " ".join(f"{self.sides.get(team, f'Team {team}')} loses {ships}." for team, ships in lost.items())
+        return " ".join(f"{'Our side' if team is None else self.sides.get(team, f'Team {team}')} loses {ships}." for team, ships in lost.items())
+
+    def _owner(self) -> int | None:
+        """In whose seat the diary was written. It does not say so, but whatever it has seen, seen destroyed or heard firing was somebody else's. None if that leaves more than one."""
+        others = {event.data.get("team") for event in self.diary if event.event in ("sighted", "destroyed", "launch")}
+        left = ({team.id for team in self.war.recording.teams} or set(self.sides)) - others
+        return left.pop() if len(left) == 1 else None
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -228,14 +249,23 @@ def plan(chronicle: Chronicle, most: int = SCENES, wanted: Sequence[Scene] = ())
         if any(scene.subject == name or abs(scene.time - when) < TWINS[1] and geo.distance(scene.lon, scene.lat, deed.lon, deed.lat) < TWINS[0] for scene in burning):
             continue
         distance, elevation = HEIGHTS[len(burning) % len(HEIGHTS)]
-        at = f"hit {rank} +{AFTER / cinema.TICKS_PER_SECOND:g}"
+        at, tick = f"hit {rank} +{AFTER / cinema.TICKS_PER_SECOND:g}", deed.tick + AFTER
         lon, lat = chronicle.spot(deed)
         takes = [_look("city", at, f"hit {rank}", azimuth=azimuth, distance=distance, elevation=elevation) for azimuth in ROUND]
-        if (lon, lat) != (deed.lon, deed.lat):
-            takes = [_look("city", f"tick {deed.tick + AFTER}", lon=lon, lat=lat, azimuth=azimuth, distance=distance, elevation=elevation) for azimuth in ROUND]
-        burning.append(Scene("hit", f"{name} burns", chronicle.blow(deed), deed.tick + AFTER, takes, lon, lat, when, name))
+        if (lon, lat) != (deed.lon, deed.lat) or tick + war.step // 2 > chronicle.last:             # Otherwise the game finds the hit by itself, to the tick
+            tick += chronicle.doubt
+            takes = [_look("city", f"tick {tick}", lon=lon, lat=lat, azimuth=azimuth, distance=distance, elevation=elevation) for azimuth in ROUND]
+        burning.append(Scene("hit", f"{name} burns", chronicle.blow(deed), tick, takes, lon, lat, when, name))
     scenes += burning
-    return sorted([*wanted, *scenes[:max(most, 1)]], key=lambda scene: scene.tick)
+    return sorted((_in_time(chronicle, scene) for scene in [*wanted, *scenes[:max(most, 1)]]), key=lambda scene: scene.tick)
+
+
+def _in_time(chronicle: Chronicle, scene: Scene) -> Scene:
+    """A scene whose moment would come after the end shows the last one that there was: some matches are left in their first minutes, and some break off when a missile has just risen."""
+    if scene.tick <= chronicle.last:
+        return scene
+    takes = [replace(take, at=f"tick {chronicle.last}") for take in scene.takes]
+    return replace(scene, tick=chronicle.last, time=min(scene.time, chronicle.clock.time(chronicle.last)), takes=takes)
 
 
 def _beginning(chronicle: Chronicle) -> list[Scene]:
@@ -273,12 +303,12 @@ def _launches(chronicle: Chronicle) -> list[Scene]:
     if not launches:
         return []
     first = launches[0].tick
-    quiet = max(war.recording.start_tick, first - 4)
+    quiet = max(war.recording.start_tick, first - 4 - chronicle.doubt)
     lon, lat = middle(clusters([deed for deed in launches if deed.tick <= first + 200], 14, 200)[0])
     when = chronicle.clock.time(quiet)
     scenes = [Scene("quiet", "The last quiet minute", "In a moment the first missile will rise.", quiet,
                     around("orbit", f"tick {quiet}", lon, lat, 0.9, 32), lon, lat, when)]
-    rise, deed = first + 8, launches[0]
+    rise, deed = first + 8 + chronicle.doubt, launches[0]
     when = chronicle.clock.time(rise)
     where, by = whereabouts(deed.lon, deed.lat, deed.by or None), SHOOTERS.get(deed.by)
     words = f"The first missile of the war {f'comes from {by.format(where)}' if by else f'rises over {where}'}."
@@ -288,7 +318,7 @@ def _launches(chronicle: Chronicle) -> list[Scene]:
         group = clusters([deed for deed in launches if deed.by == by], 8, 40)[:1]
         if group and len(group[0]) > 2:
             lon, lat = middle(group[0])
-            tick = sorted(deed.tick for deed in group[0])[len(group[0]) * 2 // 3] + 6        # Late enough for the trails, early enough for the flames
+            tick = sorted(deed.tick for deed in group[0])[len(group[0]) * 2 // 3] + 6 + chronicle.doubt         # Late enough for the trails, early enough for the flames
             when = chronicle.clock.time(tick)
             words = f"{who}: {plural(len(group[0]), 'missile')} within moments of each other."
             scenes.append(Scene("salvo", title.format(whereabouts(lon, lat, by)), words, tick, around("city", f"tick {tick}", lon, lat, 0.26, 14), lon, lat, when))
@@ -306,23 +336,21 @@ def _height(chronicle: Chronicle, hits: Sequence[Deed]) -> list[Scene]:
         words = f"About {plural(number, 'missile')} are in the air, more than at any other time."
         scenes += [Scene("sky", "The sky is full", words, tick, from_afar(f"tick {tick}", lon, lat, (-60, -30, 0, 30, 60)), lon, lat, when, facts={"flying": number}),
                    Scene("arcs", "Over the edge of the earth", "The same moment from the side: the missiles climb far above the edge of the earth before they fall.", tick, around("horizon", f"tick {tick}", lon, lat, 0.9, 10), lon, lat, when)]
-    if hits:
-        times = sorted((chronicle.time(deed), index) for index, deed in enumerate(hits))
-        windows = [[hits[index] for when, index in times if start <= when < start + 60] for start, _ in times]
-        worst = max(windows, key=lambda group: sum(deed.value for deed in group))
+    # The minute begins with a hit of whoever counts them. The film says where to look, and what it does not have cannot be shown
+    minutes = sorted((when for when, _ in chronicle.blows), key=lambda start: -chronicle.toll(start, start + 60)[1])
+    begins, worst = next(((start, deeds) for start in minutes if (deeds := chronicle.within(start, start + 60))), (0.0, []))
+    if worst:
         lon, lat = middle(clusters(worst, 30, 10 ** 9, lambda deed: deed.value)[0])
-        begins, when = chronicle.time(min(worst, key=chronicle.time)), max(map(chronicle.time, worst))
-        tick = max(deed.tick for deed in worst) + 3
+        when, tick = max(map(chronicle.time, worst)), max(deed.tick for deed in worst) + 3 + chronicle.doubt
         number, dead = chronicle.toll(begins, begins + 60)
-        words = f"Within one minute cities are hit {number} times, and {people(dead)} people die."
-        scenes.append(Scene("minute", "The worst minute", words, tick, around("horizon", f"tick {tick}", lon, lat, 0.75, 16), lon, lat, when))
+        words = f"Within one minute cities are hit {times(number)}" if number > 1 else "One city is hit"
+        scenes.append(Scene("minute", "The worst minute", f"{words}, and {people(dead)} people die.", tick, around("horizon", f"tick {tick}", lon, lat, 0.75, 16), lon, lat, when))
     return scenes
 
 
 def _ending(chronicle: Chronicle, hits: Sequence[Deed]) -> list[Scene]:
     """What is left when the match is over, or when its recording ends: that is not the same if somebody has left early."""
-    recording = chronicle.war.recording
-    last = min(recording.ticks, chronicle.clock.tick(recording.game_time)) - 1             # A recording goes on for a while after the end
+    recording, last = chronicle.war.recording, chronicle.last
     at = f"tick {last}"
     title = "What is left" if recording.finished else "Here the recording ends"
     note = "" if recording.finished else " The match was not over yet."
@@ -400,7 +428,7 @@ def series(chronicle: Chronicle, folder: Path, work: Path, sky: str | None = Non
     times = [step * every for step in range(int(recording.game_time // every) + 1)][:SERIES]
     seen = [(deed.lon, deed.lat) for deed in chronicle.war.of("launch", "hit")]
     lon, lat = face(seen or [(10.0, 40.0)])
-    takes = [_look("planet", f"tick {chronicle.clock.tick(when)}", lon=lon, lat=lat, distance=2.7) for when in times]
+    takes = [_look("planet", f"tick {min(chronicle.clock.tick(when), chronicle.last)}", lon=lon, lat=lat, distance=2.7) for when in times]
     say(f"Taking the steady series: {plural(len(takes), 'picture')} of the same view.")
     studio = cinema.studio(launcher.home() / "studio-film", sky, style, living=False, settings={"RecordMatches": 0})
     folder.mkdir(parents=True, exist_ok=True)

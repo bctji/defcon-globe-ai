@@ -11,11 +11,12 @@ import json
 import math
 import re
 from collections import Counter
+from itertools import takewhile
 from pathlib import Path
 from typing import Any, Mapping, NamedTuple, Sequence
 
 from . import cinema, geo, logbook
-from .darkroom import Chronicle, Scene, around, from_afar
+from .darkroom import Chronicle, Scene, around, from_afar, times
 from .doctrine import Doctrine
 from .errors import DefconError
 from .report import clock, plural
@@ -24,10 +25,10 @@ from .storybook import Voice, listing, people
 WHO = {"model": "the model", "person": "a person", "commander": "the commander", "dead hand": "the dead hand"}
 ACTS = 4                                # Of what the rules did under an order, so much is told
 IDLE = ("low on fuel", "attack order on", "attack orders on")               # Deeds of every minute, not worth a line in a book
-PLACE = re.compile(r"(\d+)([NS]) (\d+)([EW])")
+PLACED = re.compile(r"\b(u\d+) [^\d,(]+ (\d+)([NS]) (\d+)([EW])")       # u6 Germany 48N 8E. A place without a unit is where something was wanted, or would have had room
 TOGETHER = 5.0                          # Game seconds between an answer and the orders in it
 OURS = 20.0                             # Degrees from one of our silos within which a hit is one on our land
-WAITING = {2: "second", 4: "fourth"}    # Minutes after the first hit on our land that get a picture
+WAITING = {2: "second", 4: "fourth"}    # Minutes of silence after the first hit on our land that get a picture
 REPLY = 24.0                            # Game seconds after the dead hand strikes until the first missiles can be seen
 GONE = 90.0                             # And until all of them are on their way
 
@@ -38,18 +39,40 @@ class Hit(NamedTuple):
     dead: float
 
 
+def sentences(text: str) -> list[str]:
+    """A text in its sentences. A full stop behind a short word with a capital letter ends none: it can be the one in St. Louis or in Washington, D.C. Two that stay together for it
+    do no harm."""
+    found: list[str] = []
+    for piece in re.split(r"(?<=\.)\s+", text.strip()):
+        word = re.split(r"\W", found[-1][:-1])[-1] if found else ""         # What stands before the full stop
+        if word.isalpha() and word.istitle() and len(word) <= 3:
+            found[-1] += f" {piece}"
+        else:
+            found.append(piece)
+    return found
+
+
 def told(text: str, longest: int = 200) -> str:
     """The first sentences of what the rules did."""
     if len(text) <= longest:
         return text
-    end = text.rfind(". ", 0, longest)
-    return text[:end + 1] if end > 0 else f"{text[:longest].rsplit(' ', 1)[0]} ..."
+    said = ""
+    for sentence in sentences(text):
+        if len(said) + len(sentence) >= longest:
+            break
+        said = f"{said} {sentence}".strip()
+    return said or f"{text[:longest].rsplit(' ', 1)[0]} ..."
+
+
+def fires(text: str) -> bool:
+    """Whether a line of the logbook tells that nuclear missiles were ordered."""
+    return "ordered" in text and ("missile" in text or "MIRV" in text)
 
 
 def telling(acts: Sequence[tuple[float, str]]) -> list[str]:
     """Those deeds that say most about an order: missiles before ships, and of the ships and buildings only the first."""
     def weight(text: str) -> int:
-        return 3 if "missile" in text and "ordered" in text else 2 if "missiles are coming in" in text else 0 if any(idle in text for idle in IDLE) else 1
+        return 3 if fires(text) else 2 if "missiles are coming in" in text else 0 if any(idle in text for idle in IDLE) else 1
 
     chosen = [(when, text) for when, text in acts if weight(text) > 1][:ACTS]
     chosen += [(when, text) for when, text in acts if weight(text) == 1][:max(0, min(2, ACTS - len(chosen)))]
@@ -102,11 +125,12 @@ def consultations(lines: Sequence[Mapping[str, Any]], given: Sequence[Voice] = (
         elif kind == "reply" and found and not found[-1].text:
             voice, whole = found[-1], str(line.get("text") or "").strip()
             answer = _object(whole)
-            voice.text = str(answer.get("why") or "").strip() or told(whole, 300)
-            voice.note, voice.answered, voice.seconds = str(answer.get("note") or "").strip(), when, round(float(line.get("t") or 0) - began, 1)
+            reason, say, note = (str((answer or {}).get(name) or "").strip() for name in ("why", "say", "note"))
+            voice.text = reason or say or (told(whole, 300) if answer is None else "It says nothing.")      # Who is asked for a last word to the others has no reason to give
+            voice.note, voice.answered, voice.seconds = note, when, round(float(line.get("t") or 0) - began, 1)
             order = next((other for other in given if other.kind == "order" and other.by == WHO["model"] and abs(other.time - when) < TOGETHER), None)
             if order:
-                voice.orders, voice.acts = [words.strip() for words in re.findall(r"[^.]+\.", order.text)], order.acts
+                voice.orders, voice.acts = sentences(order.text), order.acts
         elif kind == "switch" and line.get("to") == "autopilot" and found and not found[-1].text:
             found[-1].text = "No answer. The model could not be reached, and the rules went on by themselves."
     for voice in found:
@@ -117,14 +141,14 @@ def consultations(lines: Sequence[Mapping[str, Any]], given: Sequence[Voice] = (
     return found
 
 
-def _object(text: str) -> dict[str, Any]:
-    """The JSON object in an answer, or an empty one."""
+def _object(text: str) -> dict[str, Any] | None:
+    """The JSON object in an answer, if there is a whole one."""
     begin, end = text.find("{"), text.rfind("}")
     try:
-        found = json.loads(text[begin:end + 1]) if 0 <= begin < end else {}
+        found = json.loads(text[begin:end + 1]) if 0 <= begin < end else None
     except ValueError:
-        found = {}
-    return found if isinstance(found, dict) else {}
+        found = None
+    return found if isinstance(found, dict) else None
 
 
 def conversation(orders: Sequence[Voice], asked: Sequence[Voice]) -> list[Voice]:
@@ -135,12 +159,13 @@ def conversation(orders: Sequence[Voice], asked: Sequence[Voice]) -> list[Voice]
 
 
 def buildings(lines: Sequence[Mapping[str, Any]], type: str = "silo") -> list[tuple[float, float]]:
-    """Where our buildings of a type were placed, from what the rules said about it."""
+    """Where our buildings of a type were placed, from what the rules said about it. That can be in several goes, and one line can tell of several types."""
+    found: dict[str, tuple[float, float]] = {}
     for line in lines:
-        text = str(line.get("text") or "")
-        if line.get("kind") in ("act", "hand") and re.match(rf"Placed \d+ {type}", text):
-            return [(float(east) * (1 if way == "E" else -1), float(north) * (1 if half == "N" else -1)) for north, half, east, way in PLACE.findall(text.split(". Still")[0])]
-    return []
+        if line.get("kind") in ("act", "hand"):
+            for those in re.findall(rf"\bPlaced \d+ {type}: (.*?)(?= Placed \d|$)", str(line.get("text") or "")):
+                found |= {unit: (float(east) * (1 if way == "E" else -1), float(north) * (1 if half == "N" else -1)) for unit, north, half, east, way in PLACED.findall(those)}
+    return list(found.values())
 
 
 def strike_of(lines: Sequence[Mapping[str, Any]], chronicle: Chronicle | None = None) -> float | None:
@@ -149,8 +174,17 @@ def strike_of(lines: Sequence[Mapping[str, Any]], chronicle: Chronicle | None = 
     written = next((float(line.get("time") or 0) for line in lines if line.get("kind") == "dead_hand"), None)
     if written is None or chronicle is None:
         return written
-    said = [chronicle.clock.time(word.tick) for word in chronicle.war.tape.chat if word.text.startswith("Dead hand")]
+    me = _me(lines)                                 # The others answer, and may have a dead hand of their own
+    said = [chronicle.clock.time(word.tick) for word in chronicle.war.tape.chat if word.text.startswith("Dead hand") and me in (None, word.team)]
     return max((when for when in said if when <= written + 5), default=written)
+
+
+def last_word(lines: Sequence[Mapping[str, Any]], struck: float) -> float:
+    """When the commander was last heard before the dead hand struck: when he gave his last order or did something by hand. Of an answer that changed nothing there is no line, but the
+    dead hand itself says for how many minutes it had heard nothing."""
+    own = [float(line.get("time") or 0) for line in lines if line.get("kind") == "hand" or line.get("kind") == "order" and line.get("by") != "dead hand"]
+    silent = next((re.search(r"nothing heard from the commander for (\d+) minutes", str(line.get("text"))) for line in lines if line.get("kind") == "dead_hand"), None)
+    return max([0.0, *(when for when in own if when <= struck), *([struck - 60 * int(silent[1])] if silent else [])])
 
 
 def _me(lines: Sequence[Mapping[str, Any]]) -> int | None:
@@ -201,7 +235,8 @@ def scenes(chronicle: Chronicle, lines: Sequence[Mapping[str, Any]]) -> list[Sce
             tick = chronicle.clock.tick(when)
             title = f"Our land under {voice.title[0].lower()}{voice.title[1:]}"
             found.append(Scene("order", title, ' '.join(voice.force), tick, _view(tick, lon, lat), lon, lat, when, voice.title, same="home"))
-    return found if struck is None else [*found[:1], *_dead_hand(chronicle, lines, lon, lat, struck)]
+    found = found if struck is None else [*found[:1], *_dead_hand(chronicle, lines, lon, lat, struck)]
+    return [scene for scene in found if scene.tick <= chronicle.last]           # The match may be over before all of it has come, and nobody has seen the rest
 
 
 def _view(tick: int, lon: float, lat: float) -> list[cinema.Take]:
@@ -217,7 +252,9 @@ def _dead_hand(chronicle: Chronicle, lines: Sequence[Mapping[str, Any]], lon: fl
 
     found = []
     first = next((chronicle.clock.time(deed.tick) for deed in chronicle.war.of("launch")), math.inf)
-    if first < struck - 240:
+    before = takewhile(lambda line: line.get("kind") != "dead_hand", lines)             # What stands behind its line was ordered by the dead hand
+    ours = next((float(line.get("time") or 0) for line in before if fires(str(line.get("text") or ""))), math.inf)
+    if first < struck - 240 and first + 40 < ours:                                      # The film does not know whose they are
         found.append(scene("silence", "Others fire", "The first missiles of the war are in the air. Our silos stay closed.", first + 40))
     every = wounds(chronicle, lines)
     hits = [hit for hit in every if hit.time <= struck]
@@ -231,12 +268,12 @@ def _dead_hand(chronicle: Chronicle, lines: Sequence[Mapping[str, Any]], lon: fl
 
     if hits:
         found.append(scene("wound", "The first hit on our land", f"{toll(hits[0].time + 16)} The clock of the dead hand begins to run.", hits[0].time + 16))
+    heard = last_word(lines, struck)
     for minute, word in WAITING.items():                # The same view again and again: whoever leafs through the book waits with it
-        when = hits[0].time + minute * 60 if hits else math.inf
+        when = max(hits[0].time, heard) + minute * 60 if hits else math.inf
         if when < struck - 30:
             found.append(scene("waiting", f"The {word} minute", f"{toll(when)} Nothing is heard from the commander.", when))
-    fired = any("missile" in str(line.get("text")) and "ordered" in str(line.get("text")) for line in lines if float(line.get("time") or 0) < struck)
-    quiet = [] if fired else ["We have not fired a single nuclear missile."]
+    quiet = [] if ours < math.inf else ["We have not fired a single nuclear missile."]
     found.append(scene("before", "The last moment before", " ".join(filter(None, [toll(struck), *quiet])) or "Nothing has happened yet.", struck - 4))
     leader = scene("strike", "Dead hand", "Everything that is left goes at once.", struck + REPLY)
     leader.leads = True
@@ -252,13 +289,9 @@ def _dead_hand(chronicle: Chronicle, lines: Sequence[Mapping[str, Any]], lon: fl
         words = f"Our land is hit {times(len(worst))} within one minute, and {people(sum(hit.dead for hit in worst))} people die."
         found.append(scene("paid", "What it did not prevent", words, worst[-1].time + 10))
     if every and chronicle.war.recording.finished:
-        end = min(chronicle.war.recording.game_time, chronicle.clock.time(chronicle.war.recording.ticks)) - 2
-        found.append(scene("place", "The same place at the end", f"{people(sum(hit.dead for hit in every))} of our people are dead. The camera has not moved.", end))
+        words = f"{people(sum(hit.dead for hit in every))} of our people are dead. The camera has not moved."
+        found.append(scene("place", "The same place at the end", words, chronicle.clock.time(chronicle.last)))
     return found
-
-
-def times(number: int) -> str:
-    return {1: "once", 2: "twice"}.get(number, f"{number} times")
 
 
 def named(text: str, lines: Sequence[Mapping[str, Any]], titles: Mapping[int, str]) -> str:
@@ -276,13 +309,13 @@ def parts(chronicle: Chronicle, lines: Sequence[Mapping[str, Any]]) -> list[list
     struck = strike_of(lines, chronicle)
     if struck is None:
         return []
-    armed = next((voice.time for voice in voices(lines) if any(words.startswith("Dead hand") for words in voice.force)), 0.0)
-    found: list[list[Any]] = [[0.0, "The order"], [max(armed + 1, 360.0), f"Silence: {plural(round((struck - armed) / 60), 'minute')} without a word"]]
+    heard = last_word(lines, struck)
+    found: list[list[Any]] = [[0.0, "The order"], [max(heard + 1, 360.0), f"Silence: {plural(round((struck - heard) / 60), 'minute')} without a word"]]
     hits = wounds(chronicle, lines, struck)
     if hits:
         found.append([hits[0].time - 1, "Our land is hit"])
     lands = min((hit.time for hit in answers(chronicle, lines, struck)), default=struck + 600)
-    return [*found, [struck - 1, "The dead hand"], [lands - 1, "What it changed"]]
+    return sorted([*found, [struck - 1, "The dead hand"], [lands - 1, "What it changed"]], key=lambda part: part[0])           # He may have been heard after the first hit
 
 
 def load(path: str | Path) -> list[dict[str, Any]]:

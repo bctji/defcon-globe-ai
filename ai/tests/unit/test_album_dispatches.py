@@ -91,7 +91,7 @@ def test_the_album_of_the_dead_hand(diary: bool) -> None:
     assert scenes[8].caption == "13.3 million of our people are dead. The camera has not moved."
     assert [scene.kind for scene in scenes if scene.same != "home"] == ["space"] and [scene.kind for scene in scenes if scene.leads] == ["strike"]
     parts = dispatches.parts(chronicle, LOG)
-    assert [title for _, title in parts] == ["The order", "Silence: 35 minutes without a word", "Our land is hit", "The dead hand", "What it changed"]
+    assert [title for _, title in parts] == ["The order", "Silence: 30 minutes without a word", "Our land is hit", "The dead hand", "What it changed"], "as the dead hand says"
     assert [when for when, _ in parts] == sorted(when for when, _ in parts) and parts[3][0] == 2089.0 and parts[4][0] == 2167.0
     assert set(map(id, scenes)) <= set(map(id, plan(chronicle, 5, scenes))), "the scenes of the orders come before all others"
 

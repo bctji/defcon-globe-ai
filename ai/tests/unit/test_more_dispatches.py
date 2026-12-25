@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from defcon_testkit import defect
 from defcon_testkit.album_stage import PLACES, SIDES, war
 
 from defcon_ai import dispatches
@@ -92,14 +91,18 @@ def test_an_answer_that_is_nearly_json_is_told_as_it_came() -> None:
     assert (voice.text, voice.note, voice.answered) == ("{why: We wait.}", "", 1984.0)
 
 
-@defect("dispatches.py:109", "the orders are cut into sentences at every full stop, and the capital of the United States has two in its name: it becomes Washington, D. C.")
 def test_a_name_with_dots_in_an_order_stays_whole() -> None:
     line = {**order(1984.0, 1, "model", first=["c12"]), "words": {"first": "First: c12 Washington, D.C.."}}
     [voice] = dispatches.consultations(asked('{"why": "Their head first."}'), dispatches.voices([line]))
     assert "Washington, D.C." in " ".join(voice.orders)
 
 
-@defect("dispatches.py:45-46", "a long deed is cut after the last full stop in it, which can be the one in a name: the album says that the missiles go at c61 St.")
+@pytest.mark.parametrize("name", ["Washington, D.C.", "St. Louis", "Gen. Turgidson", "Г. Иванов", "Poland 50N 8E"])
+def test_a_sentence_ends_where_it_ends(name: str) -> None:
+    """After a name, too. The letter in a position is none."""
+    assert dispatches.sentences(f"First: {name}. Fighters: stay on the ground.") == [f"First: {name}.", "Fighters: stay on the ground."]
+
+
 def test_a_long_deed_is_not_cut_in_a_name() -> None:
     fired = act(1900.0, "4 missiles ordered from u29, u30, u32: c61 St. Louis 1 (first in 1304 s), c57 Antananarivo 1 (first in 1371 s), c72 Durban 1 (first in 1369 s), "
                         "c80 Johannesburg 1 (first in 1402 s), c81 Cape Town 1 (first in 1411 s). 3 of 6 silos defend.")
@@ -107,13 +110,16 @@ def test_a_long_deed_is_not_cut_in_a_name() -> None:
     assert "St. Louis" in told
 
 
-@defect("dispatches.py:104-105", "an answer without a reason is printed as it came. When the match is over a small model is asked for a last word to the others, which has "
-                                 "none, and the album ends with raw JSON")
 def test_the_last_words_of_a_model_are_words() -> None:
     [voice] = dispatches.consultations([
         {"t": 1.0, "time": 6000.0, "kind": "saw", "text": "THE MATCH IS OVER. You have won.\nSay a last word to the others.", "pictures": []},
         {"t": 5.0, "time": 6000.0, "kind": "reply", "text": '{"say": "Well fought, all of you."}'}])
     assert voice.text == "Well fought, all of you."
+
+
+@pytest.mark.parametrize("answer", ['{"release": "hold"}', '{"say": ""}', "{}"])
+def test_an_answer_without_words_is_told_as_one(answer: str) -> None:
+    assert dispatches.consultations(asked(answer))[0].text == "It says nothing."
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -126,14 +132,19 @@ def test_land_south_of_the_equator_and_west_of_greenwich() -> None:
     assert {scene.lat < 0 for scene in dispatches.scenes(watched(), [order(9.0, 1, release="hold"), placed])} == {True}, "the camera looks at our own land"
 
 
-@defect("dispatches.py:139-142", "only the first line about silos is read, and only if it begins with them. Of silos that were placed in two goes (the first had found no room "
-                                 "for all) half are forgotten, and where the reflexes placed what was left at DEFCON 3 there are no pictures of our land at all")
 @pytest.mark.parametrize("texts", [
     ("Placed 1 silo: u6 Germany 48N 8E. Still to place: 1 silo, 7 radar.", "Placed 1 silo: u9 Poland 50N 21E. Still to place: 7 radar."),
     ("DEFCON 3 is near, placed what was left: Placed 2 silo: u6 Germany 48N 8E, u9 Poland 50N 21E. Still to place: 1 radar. Placed 1 radar: u12 Spain 40N 4W. "
      "Everything is placed.",)])
 def test_all_of_our_silos_are_our_land(texts: tuple[str, ...]) -> None:
     assert dispatches.buildings([act(10.0 * number, text) for number, text in enumerate(texts, 1)]) == [(8.0, 48.0), (21.0, 50.0)]
+
+
+def test_only_what_stands_is_our_land() -> None:
+    """Whoever places by hand also hears how far that is from where he wanted it, and where there is room instead. What is told twice stands once."""
+    told = act(10.0, "Placed 1 silo: u6 Norway 66N 20E (3 degrees from 69N 33E). Still to place: 5 silo. Refused: There is no legal spot for a silo within 5 degrees of 10N 10E. "
+                     "There is room at France 44N 1E (5 degrees away).", "hand")
+    assert dispatches.buildings([told, told]) == [(20.0, 66.0)]
 
 
 def test_the_first_picture_of_our_land_waits_until_something_is_placed() -> None:
@@ -166,31 +177,50 @@ def test_words_about_a_dead_hand_are_not_yet_its_strike() -> None:
     assert dispatches.strike_of(book(), watched(*OURS, tape=Tape([(16, 20.0)], warned))) == 2038.0
 
 
-@defect("dispatches.py:152-153", "nobody asks who has said it. The others answer when they read that our dead hand strikes, and if one does before our logbook has its line, the "
-                                 "strike is dated to his answer: the picture of the last moment before it shows our missiles in the air")
-def test_what_others_say_about_our_dead_hand_is_not_its_strike() -> None:
-    said = [Said(1035, 0, "Dead hand: our land was hit and nobody stopped the clock."), Said(1050, 1, "Dead hand? What dead hand?")]
+@pytest.mark.parametrize("words", ["Dead hand? What dead hand?", "Dead hand: our land was hit and nobody stopped the clock."])
+def test_what_others_say_about_our_dead_hand_is_not_its_strike(words: str) -> None:
+    """They may have one of their own."""
+    said = [Said(1035, 0, "Dead hand: our land was hit and nobody stopped the clock."), Said(1050, 1, words)]
     assert dispatches.strike_of(book(), watched(*OURS, tape=Tape([(16, 20.0)], said))) == 2038.0
 
 
-@pytest.mark.parametrize("fired, silent", [("low on fuel: u177 sent home", True), ("1 missile (launch) ordered from 1 sub at 1 target, 9 left.", False)])
+@pytest.mark.parametrize("fired, silent", [("low on fuel: u177 sent home", True), ("1 missile (launch) ordered from 1 sub at 1 target, 9 left.", False),
+                                           ("4 MIRVs ordered from u3, aimed at c31 Moscow 4. Each splits half-way into 10 warheads.", False)])
 def test_whether_we_have_fired_before_the_strike(fired: str, silent: bool) -> None:
     [before] = [scene for scene in dispatches.scenes(watched(*OURS), book(act(1900.0, fired))) if scene.kind == "before"]
     assert ("We have not fired a single nuclear missile." in before.caption) is silent
 
 
-@defect("dispatches.py:279-280", "the silence is counted from the order that armed the dead hand, also if the commander has spoken since: the chapter tells of 35 minutes "
-                                 "without a word, and the line of the dead hand below it of 10")
+def test_what_the_dead_hand_itself_has_ordered_was_not_fired_before_it() -> None:
+    """The logbook has the moment at which the rules began with it, and the recording their message two seconds later."""
+    chronicle = watched(*OURS, tape=Tape([(16, 20.0)], [Said(1062, 0, "Dead hand: our land was hit and nobody stopped the clock.")]))
+    [before] = [scene for scene in dispatches.scenes(chronicle, book()) if scene.kind == "before"]
+    assert dispatches.strike_of(book(), chronicle) == STRUCK + 2 and "We have not fired a single nuclear missile." in before.caption
+
+
 def test_the_silence_begins_with_the_last_word_of_the_commander() -> None:
     [silence] = [title for _, title in dispatches.parts(watched(*OURS), book(order(1500.0, 2, dead_hand="armed", fleets="home"))) if title.startswith("Silence")]
     assert silence == "Silence: 10 minutes without a word"
 
 
-@defect("dispatches.py:219-221", "nobody asks whose the first missile was. With an armed dead hand and no order to hold our fire it is ours, and the album says: Others fire")
+def test_an_answer_that_has_changed_nothing_was_a_word_too() -> None:
+    """No logbook has it. The dead hand has heard it, and says for how long there was nothing."""
+    lines = [{**line, "text": "DEAD HAND: nothing heard from the commander for 6 minutes, and 2 of our cities are hit."} if line["kind"] == "dead_hand" else line for line in book()]
+    assert [1731.0, "Silence: 6 minutes without a word"] in dispatches.parts(watched(*OURS), lines)
+
+
+def test_a_commander_who_was_heard_after_the_first_hit() -> None:
+    """He has fired something by hand. That stops the clock of the dead hand, and it begins anew: the silence and its minutes are counted from there."""
+    lines = [{**line, "time": 2460.0} if line["time"] == STRUCK else line for line in book(act(2150.0, "f0 sails to Kara Sea 78N 76E, 900 s.", "hand"))]
+    assert [part[1] for part in dispatches.parts(watched(*OURS), lines)] == ["The order", "Our land is hit", "Silence: 5 minutes without a word", "The dead hand", "What it changed"]
+    assert [scene.time for scene in dispatches.scenes(watched(*OURS), lines) if scene.kind == "waiting"] == [2270.0, 2390.0]
+
+
 def test_others_have_not_fired_first_if_we_have() -> None:
     """The stage has the first launch at 1828 s, right after our own order."""
     lines = book(act(1806.0, "32 missiles (mirv) ordered from 4 subs at 19 targets, 0 left."), dead_hand="armed")
     assert "Others fire" not in [scene.title for scene in dispatches.scenes(watched(*OURS), lines)]
+    assert "Others fire" in [scene.title for scene in dispatches.scenes(watched(*OURS), book(act(1900.0, "1 missile (launch) ordered from 1 sub at 1 target, 9 left.")))], "we did it later"
 
 
 def test_after_the_strike_the_orders_of_the_commander_are_not_in_force_any_more() -> None:
@@ -200,7 +230,11 @@ def test_after_the_strike_the_orders_of_the_commander_are_not_in_force_any_more(
     assert hold in before and after == []
 
 
-@defect("dispatches.py:243-247", "the pictures after the strike are not held against the end of the match. If that comes first, the film camera is sent to moments that were "
-                                 "never played")
 def test_no_picture_of_the_strike_is_one_after_the_end() -> None:
     assert [(scene.title, scene.time) for scene in dispatches.scenes(watched(*OURS, end=2140.0), book()) if scene.time > 2140.0] == []
+
+
+def test_an_order_that_the_recording_does_not_reach_has_no_picture() -> None:
+    """The client was ended by force, and whoever has played went on in another one, with the same logbook."""
+    lines = [order(9.0, 1, release="hold"), act(15.0, "Placed 1 silo: u6 Germany 48N 8E. Everything is placed."), order(1500.0, 2, aim="cities")]
+    assert [scene.title for scene in dispatches.scenes(watched(end=1000.0), lines)] == ["Our land under order 1"]

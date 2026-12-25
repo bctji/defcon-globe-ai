@@ -13,6 +13,7 @@ works it out again. Numbers are little-endian.
 
 from __future__ import annotations
 
+import math
 import struct
 import zlib
 from bisect import bisect_right
@@ -81,13 +82,15 @@ class Recording:
             raise CinemaError(f"{file} is not a recorded match.")
         try:                                                    # One wrong byte is enough for a text where a number should be, or for two billion teams of two
             facts = directory(head[16:16 + struct.unpack("<I", head[12:16])[0]])[0]
-            winner, count = int(facts.get("Winner", -1)), int(facts.get("Teams", 0))
+            winner, count, time = int(facts.get("Winner", -1)), int(facts.get("Teams", 0)), float(facts.get("GameTime", 0))
             if not 0 <= count < TEAMS:
                 raise ValueError(f"{count} teams")              # A list of two billion takes all the memory of the computer
+            if not math.isfinite(time):
+                raise ValueError(f"{time} seconds")             # No clock can show them
             teams = [RecordedTeam(int(facts.get(f"Team{n}Id", n)), str(facts.get(f"Team{n}Name", "")), bool(facts.get(f"Team{n}AI")), int(facts.get(f"Team{n}Score", 0)),
                                   int(facts.get(f"Team{n}Dead", 0)), int(facts.get(f"Team{n}Kills", 0))) for n in range(count)]
             return cls(Path(file), str(facts.get("Date", "")), str(facts.get("Version", "")), int(facts.get("StartTick", 0)), int(facts.get("Ticks", 0)),
-                       float(facts.get("GameTime", 0)), bool(facts.get("Finished")), winner if any(team.id == winner for team in teams) else None, int(facts.get("Dead", 0)), teams)
+                       time, bool(facts.get("Finished")), winner if any(team.id == winner for team in teams) else None, int(facts.get("Dead", 0)), teams)
         except (ValueError, OverflowError, RecursionError) as error:
             raise Damaged(f"{file} is damaged: its head makes no sense.") from error
 
@@ -186,9 +189,10 @@ class Tape:
         wishes = {team.id: BEGINS for team in recording.teams if not team.computer}
         try:
             for tick, letter in letters(recording.file):
-                what, team = letter.get("c"), letter.get("db")
-                if what == "cp" and isinstance(team, int) and "do" in letter:           # The slowest wish counts, also of those who have not said a word
-                    wishes[team] = float(letter["do"])
+                what, team, wish = letter.get("c"), letter.get("db"), letter.get("do")
+                # The slowest wish counts, also of those who have not said a word. A newer version may write something else than a speed there, and that is no wish
+                if what == "cp" and isinstance(team, int) and isinstance(wish, (int, float)) and 0 <= wish < math.inf:
+                    wishes[team] = float(wish)
                     if not tape.speeds or tape.speeds[-1][1] != min(wishes.values()):
                         tape.speeds.append((max(tick, recording.start_tick), min(wishes.values())))
                 elif what == "cs" and isinstance(team, int) and letter.get("dq") == EVERYBODY and str(letter.get("dr") or "").strip():
@@ -218,9 +222,11 @@ class Tape:
 class Clock:
     """Which tick of a recording is which moment of the match. With a tape it is right to within two seconds: compared with 288 hits in a match that stood still 42 times,
     with 30 orders in one that never did, and with the game's own clock in one with four people, who did not ask for a speed at once. Without a tape the way from one known
-    moment to the next is taken as straight: `known` has ticks with their game time."""
+    moment to the next is taken as straight: `known` has ticks with their game time. `end`: the game time at which the match was over. The clock of the game stands still from
+    then on, and so does this one, however long the recording goes on."""
 
-    def __init__(self, known: Iterable[tuple[int, float]] = (), tape: Tape | None = None, start: int = 0) -> None:
+    def __init__(self, known: Iterable[tuple[int, float]] = (), tape: Tape | None = None, start: int = 0, end: float = math.inf) -> None:
+        self.end = end
         self._run = tape.run(start) if tape and tape.speeds else [(0, 0.0, 0.1)]
         self._ticks = [piece[0] for piece in self._run]
         self.known: list[tuple[int, float]] = []
@@ -231,9 +237,12 @@ class Clock:
 
     @classmethod
     def of(cls, recording: Recording, tape: Tape | None = None) -> "Clock":
-        """From the beginning of a match to its end. With a tape the end is not needed, and could mislead: a recording goes on for a while when the match is over."""
-        start, end = recording.start_tick, max(recording.ticks, recording.start_tick + 1)
-        return cls([(start, 0.0)] if tape and tape.speeds else [(start, 0.0), (end, recording.game_time)], tape, start)
+        """From the beginning of a match to its end. With a tape nobody has to know at which tick the end was. The last tick could mislead: a recording goes on for a while when
+        the match is over."""
+        start, last = recording.start_tick, max(recording.ticks, recording.start_tick + 1)
+        if tape and tape.speeds:
+            return cls([(start, 0.0)], tape, start, recording.game_time or math.inf)            # Where a head has broken off nobody knows the end
+        return cls([(start, 0.0), (last, recording.game_time)], tape, start)
 
     def _pace(self, tick: float) -> float:
         """Game seconds by the tape alone."""
@@ -251,10 +260,11 @@ class Clock:
             later, then = self.known[after]
             whole = self._pace(later) - self._pace(before)
             way = (then - seconds) * (way / whole if whole > 0 else (tick - before) / (later - before))
-        return round(seconds + way, 3)
+        return round(min(self.end, seconds + way), 3)
 
     def tick(self, seconds: float) -> int:
-        """The first tick at which so much game time has passed."""
+        """The first tick at which so much game time has passed. For what comes after the end of the match it is the one of the end."""
+        seconds = min(seconds, self.end)
         low, high = self.known[0][0], self.known[-1][0] + 1
         while self.time(high) < seconds and high < 1 << 30:
             low, high = high, high * 2

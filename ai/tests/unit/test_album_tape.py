@@ -128,7 +128,7 @@ def test_who_has_won(tmp_path: Path, winner: int, found: int | None) -> None:
     assert head.winner == found and [(team.name, team.computer) for team in head.teams] == [("Tester", False), ("Player 1", True)]
 
 
-@pytest.mark.parametrize("facts", [{"Teams": 100_000}, {"Teams": -1}, {"Teams": "two"}, {"Winner": "nobody"}, {"Ticks": float("inf")}])
+@pytest.mark.parametrize("facts", [{"Teams": 100_000}, {"Teams": -1}, {"Teams": "two"}, {"Winner": "nobody"}, {"Ticks": float("inf")}, {"GameTime": float("nan")}])
 def test_a_head_that_makes_no_sense(tmp_path: Path, facts: dict[str, Any]) -> None:
     """One wrong byte makes two billion teams of two, and a list of them takes all the memory of the computer. Here there are a hundred thousand. Whoever looks through a whole
     archive leaves such a file out."""

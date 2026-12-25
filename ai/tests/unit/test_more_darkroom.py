@@ -12,7 +12,6 @@ from types import SimpleNamespace
 from typing import Any, Iterator, Sequence
 
 import pytest
-from defcon_testkit import defect
 from defcon_testkit.album_stage import HITS, PLACES, SIDES, war
 
 from defcon_ai import geo, launcher
@@ -156,7 +155,6 @@ def test_printing_leaves_the_game_and_its_archive_alone(printed: SimpleNamespace
     assert list((printed.folder / "home" / "darkroom").iterdir()) == [], "the proofs are thrown away"
 
 
-@defect("darkroom.py:207", "the events of our own losses (`lost`) name no team, because they are always ours. They are passed over, so that only the others seem to lose ships")
 def test_our_own_ships_are_mourned_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The events are those of the tape `match`, where two carriers of ours went down for one of theirs."""
     lost = [Event("lost", 124, 739.5, {"id": 75, "type": "carrier", "lon": -43.43, "lat": 39.08, "fleet": 5, "by": 1}),
@@ -193,6 +191,15 @@ def test_ships_that_go_down_elsewhere_are_no_part_of_a_fight() -> None:
              Event("destroyed", 2, 772.0, {"type": "sub", "team": 1, "lon": 150.0, "lat": 30.0})]
     fight = scene_of("fight", Chronicle(war(HITS, [Deed(400, "sunk", -30.0, 45.0), Deed(402, "sunk", -31.0, 45.0)]), PLACES, SIDES, diary))
     assert fight.caption.endswith(". Russia loses a carrier.")
+
+
+@pytest.mark.parametrize("seen, whose", [((1, 2), "Europe"), ((1,), "Our side")])
+def test_our_side_has_its_name_where_the_diary_leaves_no_doubt(seen: tuple[int, ...], whose: str) -> None:
+    """Whoever has come into sight was somebody else. `by` says nothing: our own guns hit our ships as well."""
+    diary = [*(Event("sighted", team, 361.0, {"type": "silo", "team": team, "lon": 90.0, "lat": 60.0}) for team in seen),
+             Event("lost", 9, 770.0, {"type": "carrier", "lon": -30.0, "lat": 45.0, "by": 0})]
+    sunk = [Deed(400, "sunk", -30.0, 45.0), Deed(402, "sunk", -31.0, 45.0)]
+    assert scene_of("fight", Chronicle(war(HITS, sunk), PLACES, {**SIDES, 2: "Africa"}, diary)).caption.endswith(f". {whose} loses a carrier.")
 
 
 def test_the_quiet_minute_is_before_the_first_missile_and_silos_are_no_submarines() -> None:
@@ -235,8 +242,6 @@ def test_the_last_picture_is_of_the_end_and_not_of_what_was_recorded_after_it() 
     assert {scene.kind: scene.tick for scene in plan(Chronicle(over, PLACES)) if scene.kind in ("end", "fallout")} == {"end": 3015, "fallout": 3015}
 
 
-@defect("darkroom.py:244, 281, 291", "nothing holds the moments of the scenes against the length of the recording. The film camera is sent to a moment that was never played, "
-                                     "and the caption tells of one after the end")
 @pytest.mark.parametrize("ticks, seconds, launches", [(100, 200.0, []), (904, 1808.0, [900, 901, 902])])
 def test_no_picture_is_of_a_moment_after_the_end(ticks: int, seconds: float, launches: list[int]) -> None:
     """A match that was left after three minutes, and one whose client was ended by force when the first missiles had just risen."""
@@ -244,8 +249,13 @@ def test_no_picture_is_of_a_moment_after_the_end(ticks: int, seconds: float, lau
     assert [(scene.title, scene.tick, scene.time) for scene in plan(Chronicle(short, PLACES)) if scene.tick > 16 + ticks or scene.time > seconds] == []
 
 
-@defect("darkroom.py:276-281", "the survey of a long match goes in large steps (`War.step`), and a launch may have been half a step before or after the tick that it gives. Four "
-                               "ticks before that the missile can be in the air already, and eight ticks after it the silo can still be closed")
+def test_a_city_that_is_hit_at_the_very_end_burns_in_the_last_picture() -> None:
+    """The game cannot be asked for a moment after a hit that was not played any more. So the camera is told when and where."""
+    late = War(Recording(Path("war.dcrec"), start_tick=16, ticks=3016, game_time=6000.0), [Deed(3010, "hit", 37.6, 55.8, 9e6)])
+    burning = scene_of("hit", Chronicle(late, PLACES))
+    assert burning.tick == 3015 and {(take.at, take.of, take.lon, take.lat) for take in burning.takes} == {("tick 3015", "", 37.6, 55.8)}
+
+
 def test_the_first_launch_is_between_the_quiet_minute_and_its_picture_in_a_long_match_too() -> None:
     """A match of an hour at the table has 36,000 ticks, and a survey goes through it in steps of 23."""
     long = War(Recording(Path("war.dcrec"), start_tick=16, ticks=36016, game_time=7000.0), [Deed(20000, "launch", -20.0, 60.0)], step=23)
@@ -253,8 +263,16 @@ def test_the_first_launch_is_between_the_quiet_minute_and_its_picture_in_a_long_
     assert ticks["quiet"] < 20000 - 11 and ticks["launch"] > 20000 + 11
 
 
-@defect("darkroom.py:314-316", "the minute begins when the film says so, but its hits are counted in the diary, which has them at its own times. Where the two do not agree about "
-                               "a hit (the film counts the dead of the next city, too), the first and worst one falls out")
+@pytest.mark.parametrize("step, late", [(4, 0), (23, 9)])
+def test_every_picture_waits_as_long_as_the_survey_can_be_wrong(step: int, late: int) -> None:
+    """In a match of usual length nothing waits longer than it did. The film has put the warhead for New York beside it, so the game cannot find the moment of this hit by itself."""
+    deeds = [*(Deed(20000, "launch", lon, 60.0, by="silo") for lon in (-20.0, -19.0, -18.0)), Deed(21000, "hit", -71.1, 42.3, 7.5e6)]
+    long = War(Recording(Path("war.dcrec"), start_tick=16, ticks=36016, game_time=18000.0), deeds, step, Tape([(16, 5.0)]))
+    diary = [Event("defcon", 1, 362.0, {"level": 4}), Event("city_hit", 2, 10492.0, {"city": "New York", "deaths": 7500000})]
+    ticks = {scene.kind: scene.tick for scene in plan(Chronicle(long, PLACES, SIDES, diary))}
+    assert ticks == {**ticks, "quiet": 19996 - late, "launch": 20008 + late, "salvo": 20006 + late, "hit": 21008 + late, "minute": 21003 + late}
+
+
 def test_the_worst_minute_has_its_first_hit_in_it() -> None:
     """By the diary 13.9 million die at 1966 s. The film says 15.0 million, two seconds later."""
     hits = [(1966.0, "Moscow", 1.39e7), (1987.0, "Moscow", 7e6), (2007.0, "Paris", 5.5e6), (2009.0, "London", 4.8e6), (2168.0, "New York", 8e6)]
@@ -262,9 +280,23 @@ def test_the_worst_minute_has_its_first_hit_in_it() -> None:
     assert scene_of("minute", Chronicle(war(HITS), PLACES, SIDES, diary)).caption == "Within one minute cities are hit 4 times, and 31.2 million people die."
 
 
-@defect("darkroom.py:317", "a match with a single hit has the caption: cities are hit 1 times")
+def test_the_worst_minute_is_shown_where_film_and_diary_agree_about_nothing() -> None:
+    """The only hit of the war: the film has it two seconds before the diary, and with more dead."""
+    diary = [Event("defcon", 1, 362.0, {"level": 4}), Event("city_hit", 2, 1970.0, {"city": "Moscow", "deaths": 1.39e7})]
+    minute = scene_of("minute", Chronicle(war(HITS[:1]), PLACES, SIDES, diary))
+    assert (minute.caption, round(minute.lon)) == ("One city is hit, and 13.9 million people die.", 38)
+
+
 def test_a_single_hit_is_told_in_plain_words() -> None:
-    assert "1 times" not in scene_of("minute", Chronicle(war(HITS[:1]), PLACES)).caption
+    assert scene_of("minute", Chronicle(war(HITS[:1]), PLACES)).caption == "One city is hit, and 15.0 million people die."
+
+
+def test_the_worst_minute_is_one_that_the_recording_has() -> None:
+    """The client was ended by force before the worst came. The diary went on, but of that there is no picture."""
+    hits = [(1966.0, "Moscow", 1.5e7), (1987.0, "Moscow", 7e6), (2900.0, "Paris", 3e7)]
+    diary = [Event("defcon", 1, 362.0, {"level": 4}), *(Event("city_hit", number, when, {"city": city, "deaths": dead}) for number, (when, city, dead) in enumerate(hits, 2))]
+    minute = scene_of("minute", Chronicle(war(HITS[:2]), PLACES, SIDES, diary))
+    assert (minute.caption, minute.time) == ("Within one minute cities are hit twice, and 22.0 million people die.", 1987.0)
 
 
 @pytest.mark.parametrize("what, kind", [("sunk", "fight"), ("launch", "salvo")])

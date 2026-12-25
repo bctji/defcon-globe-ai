@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from defcon_testkit import defect
 
 from defcon_ai.cinema import recordings
 from defcon_ai.tape import HEAD, CinemaError, Clock, Recording, Said, Tape
@@ -21,7 +20,8 @@ def directory(entries: dict[str, Any], *inner: bytes, name: str = "d") -> bytes:
 
     data = b"<" + text(name) + bytes([len(entries)])
     for key, value in entries.items():
-        data += text(key) + (b"\x05" + bytes([value]) if isinstance(value, bool) else b"\x01" + struct.pack("<i", value) if isinstance(value, int) else b"\x04" + text(value))
+        data += text(key) + (b"\x05" + bytes([value]) if isinstance(value, bool) else b"\x01" + struct.pack("<i", value) if isinstance(value, int) else
+                             b"\x07" + struct.pack("<d", value) if isinstance(value, float) else b"\x04" + text(value))
     return data + bytes([len(inner)]) + b"".join(inner) + b">"
 
 
@@ -84,8 +84,7 @@ def test_a_recording_may_break_off_anywhere(tmp_path: Path) -> None:
     assert found == {(False, 0, 0), (True, 0, 0), (True, 1, 0), (True, 1, 1), (True, 1, 2), (True, 1, 3)}
 
 
-@pytest.mark.parametrize("case", ["the time is a text", "the winner is a text", pytest.param("a speed is a text", marks=defect("tape.py:76-81, 191", "numbers are taken for numbers without a look. If a newer version writes a text there, or a single byte is wrong, that is a ValueError, and nobody expects "
-    "one: such a head in the archive ends `defcon-album list`, and after every match the search for its recording", raises=ValueError, at="recordings([tmp_path])"))])
+@pytest.mark.parametrize("case", ["the time is a text", "the winner is a text", "a speed is a text"])
 def test_a_strange_recording_is_no_trouble_for_the_others(case: str, tmp_path: Path) -> None:
     facts = {"the time is a text": {"GameTime": "01:40:00"}, "the winner is a text": {"Winner": "nobody"}}.get(case, {})
     speed: Any = "full" if case == "a speed is a text" else 20
@@ -93,6 +92,12 @@ def test_a_strange_recording_is_no_trouble_for_the_others(case: str, tmp_path: P
     written(tmp_path, letter(22, c="cp", db=0, do=20), name="good.dcrec")
     assert [Tape.read(found).speeds for found in recordings([tmp_path]) if found.file.name == "good.dcrec"] == [[(22, 20.0)]]
     assert all(isinstance(Tape.read(found), Tape) for found in recordings([tmp_path]))
+
+
+@pytest.mark.parametrize("strange", ["full", float("nan"), float("inf"), -1])
+def test_what_is_no_speed_does_not_change_it(strange: Any, tmp_path: Path) -> None:
+    wishes = [letter(tick, c="cp", db=0, do=speed) for tick, speed in ((22, 20), (222, strange), (300, 5))]
+    assert Tape.read(Recording.read(written(tmp_path, *wishes))).speeds == [(22, 20.0), (300, 5.0)]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -118,10 +123,16 @@ def test_who_has_chosen_which_land(tmp_path: Path) -> None:
         0: ["north_america"], 1: ["south_america"], 2: ["europe"], 3: ["russia"], 4: ["south_asia"], 5: ["africa"]}
 
 
-@defect("tape.py:209-215, 232-241", "a recording goes on for a while when the match is over, and so does this clock, at the last speed, although that of the game stands still. `Well "
-                                    "played.`, said a minute after the end, stands in the album 20 minutes later")
 def test_the_clock_stands_still_when_the_match_is_over(tmp_path: Path) -> None:
     recorded = Recording.read(written(tmp_path, letter(16, c="cp", db=0, do=20), said(3616, 0, "Well played.")))
     tape = Tape.read(recorded)
     clock = Clock.of(recorded, tape)
     assert clock.time(3016) == recorded.game_time == 6000 and clock.time(tape.chat[0].tick) == 6000
+
+
+def test_a_moment_after_the_end_is_the_end(tmp_path: Path) -> None:
+    """Where the head breaks off before it says how late it was nobody knows the end, and the clock goes on."""
+    recorded = Recording.read(written(tmp_path, letter(16, c="cp", db=0, do=20)))
+    assert [Clock.of(recorded, Tape.read(recorded)).tick(seconds) for seconds in (5998.0, 6000.0, 9000.0)] == [3015, 3016, 3016]
+    recorded.game_time = 0.0
+    assert Clock.of(recorded, Tape.read(recorded)).time(4000) == 7968.0
