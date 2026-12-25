@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence, TextIO
 
 from .. import __version__, launcher, session
-from ..client import DEFAULT_PORT, GameClient
+from ..client import GameClient
 from ..errors import DefconError
 from ..models import SPEEDS, Status
 from ..report import read_chat
@@ -97,7 +97,8 @@ class Guest:
     @property
     def maker(self) -> str:
         """Who gets to read what this model reads, in one word if there is one."""
-        return self.service if self.address else "Anthropic"
+        service = services.known(self.service)
+        return (service.maker if service else self.service) if self.address else "Anthropic"
 
     @property
     def far(self) -> bool:
@@ -180,7 +181,8 @@ class Table:
     @classmethod
     def read(cls, path: Path) -> "Table":
         try:
-            found = json.loads(path.read_text(encoding="utf-8"))
+            raw = path.read_bytes()                                         # What PowerShell writes behind a ">" is UTF-16, and Notepad may put a mark in front
+            found = json.loads(raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"))
         except OSError as error:
             raise Misuse(f"{path}: {error.strerror or error}.") from None
         except ValueError as error:
@@ -245,10 +247,10 @@ def gather_keys(table: Table, ask: Callable[[str], Secret], finds_one: Callable[
                 raise Misuse(f"The environment variable {variable}, which {guest.name} needs, is not set.")
             if key is None and not (not guest.address and finds_one(guest)):
                 try:
-                    key = ask(f"Key for {place}, for {guest.name}")
-                except ValueError:              # There is no terminal, or nothing was typed
-                    raise Misuse(f"There is no key for {place}, which {guest.name} needs. Set {variable}{', or sign in with `ant auth login`,' if not guest.address else ''} or start this at a "
-                                 "terminal, where it can ask.") from None
+                    key = ask(f"Your key for {place}, for {guest.name}")
+                except ValueError as error:     # There is no terminal, or nothing was typed
+                    elsewhere = "type it when you are asked" if "typed" in str(error) else "start this at a terminal, where it can ask"
+                    raise Misuse(f"There is no key for {place}, which {guest.name} needs. Set {variable}{', or sign in with `ant auth login`,' if not guest.address else ''} or {elsewhere}.") from None
             found[variable] = key
         result.append(found[variable])
     return result
@@ -298,10 +300,12 @@ def see_who_is_there(table: Table, secrets: list[Secret | None], say: Callable[[
     again (`ask`), for all who share it, and so is the name of a model that is not there (`choose`). Raises a Misuse that says who cannot play, and why."""
     for index, guest in enumerate(table.guests):
         for part in ("model", "talk_model"):
+            tried: list[str] = []
             for left in reversed(range(TRIES)):
                 name = getattr(guest, part)
                 if not name or part == "talk_model" and name == guest.model:
                     break
+                tried.append(name)
                 model = _model_of(guest, secrets[index], name)
                 try:
                     say(f"{guest.name}: {_greet(guest, model)}")
@@ -310,16 +314,19 @@ def see_who_is_there(table: Table, secrets: list[Secret | None], say: Callable[[
                         guest.price = price
                     break
                 except ModelFailure as failure:
-                    others = [known for known in services.CLAUDES if known != name] if not guest.address else model.others()          # type: ignore[attr-defined]
-                    others = others if failure.kind in ("gone", "rejected") else []
+                    others = list(services.CLAUDES) if not guest.address else model.others()        # type: ignore[attr-defined]
+                    others = [other for other in others if other not in tried] if failure.kind in ("gone", "rejected") else []
                     if failure.kind == "key" and ask and left:
                         say(f"{guest.name}: {failure.message}")
-                        key = ask(f"Key for {guest.maker} once more, for {guest.name}")
+                        key = ask(f"Your key for {guest.maker} once more, for {guest.name}")
                         secrets[:] = [key if other.variable == guest.variable and other.maker == guest.maker else secret for other, secret in zip(table.guests, secrets)]
                     elif others and choose and left:
                         say(f"{guest.name}: {failure.message}\nThese are there: {', '.join(f'{number} {other}' for number, other in enumerate(others[:OFFERED], 1))}")
                         said = choose(f"Which one for {guest.name}? A number or a name, Enter for the first: ").strip()
-                        setattr(guest, part, others[int(said) - 1] if said.isdigit() and 0 < int(said) <= len(others[:OFFERED]) else said or others[0])
+                        chosen = others[int(said) - 1] if said.isdigit() and 0 < int(said) <= len(others[:OFFERED]) else said or others[0]
+                        setattr(guest, part, chosen)
+                        if part == "model" and guest.price == services.PRICES.get(name):            # Another one has another price, and we may not know it
+                            guest.price, guest.max_cost = services.PRICES.get(chosen, ""), None if guest.max_cost == table.max_cost else guest.max_cost
                     else:
                         there = f" These are there: {', '.join(others[:OFFERED])}." if others else ""
                         later = " Try again later, or start all the same with --no-check: the built-in rules play for it until it can be reached." if failure.kind == "away" and guest.far else \
@@ -344,7 +351,7 @@ def introduce(guest: Guest) -> str:
     character = guest.personality if guest.personality in persona.PERSONALITIES else "with a character of its own"
     local = not guest.far and guest.max_cost is None and guest.max_tokens is None
     limit = f"${guest.max_cost:g}" if guest.max_cost else f"{guest.max_tokens:,} tokens" if guest.max_tokens else f"${DEFAULT_COST:g}" if _priced(guest) else f"{DEFAULT_TOKENS:,} tokens"
-    return f"{guest.name}: {guest.model} of {guest.service}, {character}{'' if local else f', at most {limit} for the match'}"
+    return f"{guest.name}: {guest.model} of {guest.maker}, {character}{'' if local else f', at most {limit} for the match'}"
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -431,7 +438,8 @@ class Evening:
             pass
 
     def _news(self, index: int) -> None:
-        """Tells when a model is away and when it is back. That is no secret, and whoever waits for an answer from it wants to know."""
+        """Tells when a model is away and when it is back. That is no secret, and whoever waits for an answer from it wants to know. And what it says to all, if nobody else is there
+        from whom we could hear it (`_talk`)."""
         guest = self.table.guests[index]
         path = next((path for path in sorted(self.log.glob(f"????????-??????-{file_name(guest.name)}.jsonl")) if path.name >= self._began), None)      # Others may be from another evening
         if path is None or self.spoil:
@@ -442,15 +450,17 @@ class Evening:
                 if not line.endswith(b"\n"):            # It is being written
                     break
                 self._told[index] += len(line)
-                record = json.loads(line) if b'"switch"' in line else {}
+                record = json.loads(line) if b'"switch"' in line or b'"talk"' in line else {}
                 if record.get("kind") == "switch" and (record.get("to") == "autopilot" or "is back" in str(record.get("why"))):
                     self.say(f"({guest.name}: {record.get('why')})")
+                elif record.get("kind") == "talk" and record.get("to") == "all" and record.get("say") and len(self.table.guests) == 1:
+                    self.say(f"{guest.name}: {record['say']}")
 
     def open(self) -> None:
         """A game client for each model, all of them in the lobby of one match."""
         table, address = self.table, self.table.join
         for index, guest in enumerate(table.guests):
-            port = launcher.free_port(DEFAULT_PORT + 1)     # The usual one is for the window of whoever plays here
+            port = launcher.free_port(0)                    # Any but the usual one, which is for the window of whoever plays here. Two tables may be laid at the same moment
             info = launcher.start(name=guest.name, port=port, eyes=False if guest.eyes.lower() in ("off", "no", "0") else None, by="defcon-table")
             launcher._tie(info.pid)
             self.clients.append(info)
@@ -673,7 +683,7 @@ def main(words: Sequence[str] | None = None) -> int:
         print("\n".join(filter(None, [*map(introduce, table.guests), at_most(table.guests)])), flush=True)
         readers = list(dict.fromkeys(guest.maker for guest in table.guests if guest.far))
         if readers:
-            print(f"What is said in the chat of the match goes to {' and '.join(readers)}, where the models that hear it run. Tell your guests.", flush=True)
+            print(f"What is said in the chat of the match goes to {' and '.join(filter(None, [', '.join(readers[:-1]), readers[-1]]))}, where the models that hear it run. Tell your guests.", flush=True)
         if table.dead_hand:
             print("The dead hand of every model is armed: whoever hits its land and silences it gets everything that it has left. All of them know that.", flush=True)
         evening = Evening(table, secrets, arguments.spoil, arguments.log, password)

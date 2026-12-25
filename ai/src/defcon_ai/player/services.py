@@ -19,20 +19,21 @@ class Service:
     key: str = ""                       # The variable. "" for a server on this computer, which wants none
     model: str = ""                     # Which one it is if nobody says more: one that sees, thinks and uses tools
     called: str = ""                    # Its name at a table
+    maker: str = ""                     # Who reads what it is told
 
 
 # The models are those of December 2026. Names are gone after a year or so, and then `defcon-table` shows what there is instead
 SERVICES: dict[str, Service] = {
-    "openai": Service("https://api.openai.com/v1", "OPENAI_API_KEY", "gpt-6.2-sol", "GPT"),
-    "openrouter": Service("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),        # One key for the models of nearly everybody
-    "google": Service("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "gemini-3.8-flash", "Gemini"),
-    "xai": Service("https://api.x.ai/v1", "XAI_API_KEY", "grok-4.7", "Grok"),
-    "mistral": Service("https://api.mistral.ai/v1", "MISTRAL_API_KEY", "mistral-large-latest", "Mistral"),
-    "deepseek": Service("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY", "deepseek-flash", "DeepSeek"),
-    "groq": Service("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
-    "ollama": Service("http://127.0.0.1:11434/v1"),
-    "lmstudio": Service("http://127.0.0.1:1234/v1"),
-    "llamacpp": Service("http://127.0.0.1:8080/v1"),
+    "openai": Service("https://api.openai.com/v1", "OPENAI_API_KEY", "gpt-6.2-sol", "GPT", "OpenAI"),
+    "openrouter": Service("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", maker="OpenRouter"),        # One key for the models of nearly everybody
+    "google": Service("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "gemini-3.8-flash", "Gemini", "Google"),
+    "xai": Service("https://api.x.ai/v1", "XAI_API_KEY", "grok-4.7", "Grok", "xAI"),
+    "mistral": Service("https://api.mistral.ai/v1", "MISTRAL_API_KEY", "mistral-large-latest", "Mistral", "Mistral"),
+    "deepseek": Service("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY", "deepseek-flash", "DeepSeek", "DeepSeek"),
+    "groq": Service("https://api.groq.com/openai/v1", "GROQ_API_KEY", maker="Groq"),
+    "ollama": Service("http://127.0.0.1:11434/v1", maker="Ollama"),
+    "lmstudio": Service("http://127.0.0.1:1234/v1", maker="LM Studio"),
+    "llamacpp": Service("http://127.0.0.1:8080/v1", maker="llama.cpp"),
 }
 
 

@@ -8,7 +8,7 @@ what a human could do. These commands sit down there:
 |---|---|
 | `defcon` | You play from a terminal, or a script does. Every command takes `--json`. |
 | `defcon-player` | A language model plays on its own: one on your own computer, or Claude with your own key. You can talk with it in the chat of the game while it tries to beat you. |
-| `defcon-table` | Several language models and people at one table, each model with its own key: [docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md). |
+| `defcon-table` | Several language models and people at one table, each model with its own key: [docs/TABLE.md](docs/TABLE.md). |
 | `defcon-mcp` | An MCP server. In Claude Desktop, Claude Code or any other MCP client, a model plays or helps you play. |
 | `defcon-album` | Tells a match in pictures. |
 | `defcon-arena` | Plays many matches at once and says which way of playing is better. |
@@ -275,11 +275,12 @@ said in the chat goes to the service of every model that hears it.
 ## Several of them, and you
 
 ```
-defcon-table claude gpt-5@openai qwen3.5:9b@ollama      # opens a match, seats the three, and waits for you
+defcon-table claude openai google                       # opens a match, seats the three, and waits for you
+defcon-table claude qwen3.5:9b@ollama --people 2        # Claude, a model on this computer, and two people
 ```
 
 Each has its own key, its own character and its own memory, and all of them can talk with you and with each other. People and models can be mixed as you like, up to six.
-[docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md) has the rest.
+[docs/TABLE.md](docs/TABLE.md) has the rest.
 
 ## What a match leaves behind
 

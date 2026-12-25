@@ -229,13 +229,17 @@ class ChatCompletions:
         return f"{self.name} at {self.host} is ready{about}."
 
     def others(self) -> list[str]:
-        """What the service has instead, if it has said so and does not have this one: names that look like it first, then the newest."""
-        names = [entry["id"] for entry in self._listed]
-        if self.name in names or self.server.kind in ("llama.cpp", "hearth"):
+        """What the service has besides this one, if it has said so: the same with another number first, then what is only written a little differently, then the newest."""
+        if self.server.kind in ("llama.cpp", "hearth"):
             return []
+
+        def version(name: str) -> list[float]:
+            return [float(number) for number in re.findall(r"\d+(?:\.\d+)?", name)[:2]]
+
         talkers = [entry for entry in self._listed if not _NO_TALKER.search(entry["id"])] or self._listed
-        newest = [entry["id"] for entry in sorted(talkers, key=lambda entry: -float(entry.get("created") or 0))]
-        return list(dict.fromkeys([*difflib.get_close_matches(self.name, newest, 3, 0.75), *newest]))
+        newest = [entry["id"] for entry in sorted(talkers, key=lambda entry: (float(entry.get("created") or 0), version(entry["id"])), reverse=True)]       # Google tells no dates
+        kin = sorted((name for name in newest if re.sub(r"[\d.]+", "", name) == re.sub(r"[\d.]+", "", self.name)), key=version, reverse=True)
+        return [name for name in dict.fromkeys([*kin, *difflib.get_close_matches(self.name, newest, 3, 0.75), *newest]) if name != self.name]
 
     def warm_up(self, timeout: float = 900.0) -> str:
         """Has the server load the model, and measures how fast it reads and writes. Returns a sentence about it for the user."""

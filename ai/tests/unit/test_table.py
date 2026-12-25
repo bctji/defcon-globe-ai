@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -12,7 +13,6 @@ from typing import Any, Callable
 import pytest
 
 from defcon_ai import launcher
-from defcon_ai.errors import DefconError
 from defcon_ai.launcher import ClientInfo
 from defcon_ai.models import Event, Status
 from defcon_ai.player import keys, services, table
@@ -54,7 +54,7 @@ def test_the_name_of_a_service_is_enough() -> None:
     """Nobody has to know what its models are called this year."""
     made = asked("claude", "openai", "Vera=google", "xAI", "gpt-6.2-astra@openai")
     assert [(guest.name, guest.model) for guest in made.guests] == [("Claude", "claude-opus-5-6"), ("GPT", "gpt-6.2-sol"), ("Vera", "gemini-3.8-flash"), ("Grok", "grok-4.7"), ("GPT 2", "gpt-6.2-astra")]
-    assert [bool(guest.price) for guest in made.guests] == [False, True, True, True, False] and introduce(made.guests[1]) == "GPT: gpt-6.2-sol of openai, general, at most $5 for the match"
+    assert [bool(guest.price) for guest in made.guests] == [False, True, True, True, False] and introduce(made.guests[1]) == "GPT: gpt-6.2-sol of OpenAI, general, at most $5 for the match"
     for service in services.SERVICES.values():
         assert not service.model or Prices.parse(services.PRICES[service.model]).output > 0, "what is played with by default has a limit in dollars"
 
@@ -81,6 +81,32 @@ def test_the_example_is_a_table(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert [guest.name for guest in made.guests] == ["Claude", "Vera", "Quinn"] and (made.people, made.computer_players, made.speed, made.riddle) == (1, 1, 5, False)
     assert made.guests[1].personality == EXAMPLE["players"][1]["personality"] and made.guests[0].territory == "europe"      # type: ignore[index]
     assert asked(str(tmp_path / "evening.json"), "--people", "2", "--speed", "1", "--riddle").people == 2, "the command line counts more"
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
+def test_a_file_as_windows_writes_it(encoding: str, tmp_path: Path) -> None:
+    """PowerShell writes UTF-16 behind a ">", and Notepad may put a mark in front."""
+    (tmp_path / "evening.json").write_bytes(json.dumps({"players": [{"name": "Zoë", "model": "claude"}]}, ensure_ascii=False).encode(encoding))
+    assert asked(str(tmp_path / "evening.json")).guests[0].name == "Zoë"
+
+
+def test_every_command_of_the_pages_is_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Somebody will type them as they stand there."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "evening.json").write_text(json.dumps(EXAMPLE), encoding="utf-8")
+    root, found = Path(table.__file__).parents[3], 0
+    for page in ("README.md", "docs/TABLE.md", "defcon-table.bat"):
+        for line in re.findall(r"(?:ai\\\\)?defcon-table((?: [\w./:@=-]+)+)(?=`|\s*#|\s*$|\. )", (root / page).read_text(encoding="utf-8"), re.MULTILINE):
+            words = line.split()
+            if words[0] not in ("alone", "for") and "MODEL" not in line:
+                found += 1
+                if words != ["--example"]:
+                    assert asked(*words).guests, line
+    assert found > 12
+    text = (root / "docs/TABLE.md").read_text(encoding="utf-8")
+    for name, service in services.SERVICES.items():
+        assert not service.model or f"| `{name}` | {service.model} | `{service.key}` |" in text, "the page and the program name the same models"
+    assert json.loads(text.partition("```json")[2].partition("```")[0]) == EXAMPLE
 
 
 @pytest.mark.parametrize("content, says", [
@@ -145,7 +171,7 @@ def test_whoever_shares_a_service_is_asked_about_once(monkeypatch: pytest.Monkey
     made = asked("claude", "claude", "gpt-6.2-sol@openai", "grok@xai", "m@ollama", "--people", "1")
     found = [key.reveal() if key else None for key in gather_keys(made, ask, lambda guest: False)]
     assert found == ["typed-1", "typed-1", KEY, "typed-2", None]
-    assert len(questions) == 2 and "Anthropic" in questions[0] and questions[1] == "Key for xai, for Grok"
+    assert len(questions) == 2 and "Anthropic" in questions[0] and questions[1] == "Your key for xAI, for Grok"
     assert gather_keys(asked("claude"), ask, lambda guest: True) == [None] and len(questions) == 2, "whoever is signed in already is not asked"
 
 
@@ -370,6 +396,20 @@ def test_a_model_that_is_away_is_announced(house: House, tmp_path: Path) -> None
     assert "Hit the person" not in text and "goes to work" not in text and "another evening" not in text and "being wri" not in text
 
 
+@pytest.mark.parametrize("guests, shown", [(["claude"], 1), (["claude", "claude"], 0)])
+def test_what_a_model_says_to_all_is_shown_also_when_it_is_the_only_one(house: House, tmp_path: Path, guests: list[str], shown: int) -> None:
+    """The game tells nobody what he has said himself, so the second one hears the first. Without a second one it stands in his log."""
+    house.talk = []
+    party, out = evening(house, asked(*guests), tmp_path, [None] * len(guests))
+    (tmp_path / "logs").mkdir()
+    said = [{"kind": "talk", "to": "all", "say": "Good evening."}, {"kind": "talk", "to": "t1", "say": "This is for you alone."}, {"kind": "talk", "to": "all", "say": "", "thought": "I say nothing."}]
+    (tmp_path / "logs" / f"{party._began}-Claude.jsonl").write_text("".join(json.dumps(record) + "\n" for record in said), encoding="utf-8")
+    party.play()
+    party.close()
+    text = out.getvalue()
+    assert text.count("Claude: Good evening.\n") == shown and "for you alone" not in text and "I say nothing" not in text
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Whether everybody can play
 
@@ -412,7 +452,7 @@ def test_everybody_is_asked_before_anything_begins(monkeypatch: pytest.MonkeyPat
     shop, made = Shop(monkeypatch), asked("claude", "google/gemini-3.8-flash@openrouter", "qwen3.5:9b@ollama")
     made.guests[0].talk_model = "claude-haiku-5-5"
     shop.look(made, [None, Secret(KEY), None])
-    assert shop.said == ["Claude: claude-opus-5-6 of Anthropic is there.", "Claude: claude-haiku-5-5 of Anthropic is there.", "gemini-3.8-flash: google/gemini-3.8-flash of openrouter is there.",
+    assert shop.said == ["Claude: claude-opus-5-6 of Anthropic is there.", "Claude: claude-haiku-5-5 of Anthropic is there.", "gemini-3.8-flash: google/gemini-3.8-flash of OpenRouter is there.",
                          "qwen3.5: qwen3.5:9b is ready. It reads 4,600 tokens per second here."]
     assert made.guests[1].price == "2,10" and introduce(made.guests[1]).endswith("at most $5 for the match"), "whoever says his price gets a limit in dollars"
 
@@ -424,7 +464,7 @@ def test_a_wrong_key_is_asked_for_again(monkeypatch: pytest.MonkeyPatch) -> None
     secrets: list[Secret | None] = [Secret("sk-wrong"), Secret("sk-wrong"), Secret("claudes")]
     typed = iter(["sk-wrong-again", KEY])
     shop.look(made, secrets, ask=lambda what: shop.said.append(what) or Secret(next(typed)))            # type: ignore[func-returns-value]
-    assert [key.reveal() for key in secrets if key] == [KEY, KEY, "claudes"] and shop.said.count("Key for openai once more, for Vera") == 2
+    assert [key.reveal() for key in secrets if key] == [KEY, KEY, "claudes"] and shop.said.count("Your key for OpenAI once more, for Vera") == 2
     assert shop.asked == [("gpt-6.2-sol", "sk-wrong"), ("gpt-6.2-sol", "sk-wrong-again"), ("gpt-6.2-sol", KEY), ("gpt-6.2-astra", KEY), ("claude-opus-5-6", "claudes")]
     for here in ({}, {"ask": lambda what: Secret("sk-wrong")}):
         shop.trouble["Vera"] = [wrong() for _ in range(9)]
@@ -442,7 +482,14 @@ def test_another_name_can_be_chosen(monkeypatch: pytest.MonkeyPatch, typed: str,
     assert words_for(made, 0, 5031, None, False, None)[words_for(made, 0, 5031, None, False, None).index("--model") + 1] == name
     shop.trouble["Vera"] = [gone()]
     with pytest.raises(Misuse, match="Vera cannot play.* These are there: gpt-6.2-sol, gpt-6.2-astra. Nothing has been started"):
-        shop.look(made, [Secret(KEY)])
+        shop.look(asked("Vera=gpt-5@openai"), [Secret(KEY)])
+
+
+def test_another_model_has_another_price(monkeypatch: pytest.MonkeyPatch) -> None:
+    shop, made = Shop(monkeypatch, GPT=[ModelFailure("It is gone.", "gone")]), asked("openai", "--max-cost", "2")
+    shop.look(made, [Secret(KEY)], choose=lambda what: "gpt-6.2-astra")
+    made.settle()
+    assert (made.guests[0].price, made.guests[0].max_cost) == ("", None) and introduce(made.guests[0]).endswith("at most 3,000,000 tokens for the match")
 
 
 def test_a_service_that_is_down(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -498,7 +545,7 @@ def test_the_program_says_what_is_wrong_and_leaves_nothing_behind(house: House, 
     monkeypatch.setattr(table.launcher, "start", fail)
     assert table.main(["claude", "claude"]) == 1
     said = capsys.readouterr()
-    assert "There is no game here." in said.err and "Claude: claude-opus-5-6 of anthropic, diplomat, at most $5 for the match" in said.out
+    assert "There is no game here." in said.err and "Claude: claude-opus-5-6 of Anthropic, diplomat, at most $5 for the match" in said.out
     assert "What is said in the chat of the match goes to Anthropic, where the models that hear it run." in said.out
     assert house.stopped == [5101], "the one that was there already is stopped"
 

@@ -122,7 +122,7 @@ def test_a_key_that_may_do_little(monkeypatch: pytest.MonkeyPatch) -> None:
     with OpenAI(obey) as service:
         monkeypatch.setattr(service, "wrong_key", lambda: refuse(403, "You have insufficient permissions for this operation. Missing scopes: api.model.read.") if not service.requests else None)
         model = service.client()
-        assert "does not say which models it has" in str(model.check()) and model.others() == []
+        assert "does not say which models it has" in str(model.check()) and not model.others()
         assert model.ask("", Message(text="?"), 5).text == "Yes."
 
 
@@ -151,13 +151,15 @@ def test_a_name_that_is_not_there() -> None:
         assert "does not list a model gpt-6.1-sol. It has: gpt-6.2-sol, " in str(model.check())
         assert model.others() == ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-5.6-terra"], "pictures, vectors and code are nothing to play with"
         model.name = "gpt-6.2-sol"
-        assert model.check() and model.others() == []
+        assert model.check() and model.others() == ["gpt-6.2-astra", "gpt-5.6-terra"], "it may be listed and still not be for us"
     with Google(obey) as google:
         model = google.client()
         assert "is ready" in str(model.check()), "models/ stands in front of all names there"
         model.name = "gemini-2.5-pro"
         model.check()
-        assert set(model.others()) == {"gemini-3.8-flash", "gemini-3.6-flash"}
+        assert model.others() == ["gemini-3.8-flash", "gemini-3.6-flash"], "no dates there, so the numbers count"
+        model.name = "gemini-3.7-flash"
+        assert model.others()[0] == "gemini-3.8-flash"
 
 
 def test_openrouter_says_what_it_costs() -> None:
