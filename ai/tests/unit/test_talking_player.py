@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import random
 import sys
 import time
 from pathlib import Path
@@ -22,7 +23,7 @@ from defcon_ai.player.journal import Journal, Replay
 from defcon_ai.player.keys import Secret
 from defcon_ai.player.voice import EAR, Voice
 
-from .local_endpoint import Endpoint, call, refuse, say
+from .local_endpoint import Endpoint, call, obey, refuse, say
 from .small_game import SmallGame
 from .test_local_player import Table
 from .test_small_commander import Desk
@@ -280,6 +281,51 @@ def test_a_commander_whose_voice_is_gone_speaks_himself() -> None:
         assert desk.moment() == "chat"
         desk.turn()
         assert "say" in desk.schema
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_a_whole_match_with_talk_of_every_kind(seed: int) -> None:
+    """Every answer that the forms allow, and lines at every moment. Nothing of it may stop the match, or go wrong in silence."""
+    dice, game = random.Random(seed), SmallGame(defcon=5, time=0.0, humans=True)
+    with Endpoint(lambda body, number: obey(body, number, seed)) as server:
+        desk = Desk(game, server, stay=0.0)
+        player, board = desk.player, desk.player.cockpit.board
+        now = [0.0]
+        voice = Voice(player.cockpit, ChatCompletions("local", server.url, effort="none"), player.budget, name="Qwen", beside=False, knows={"Blue": "a language model like you"} if seed % 2 else None)
+        voice.clock, player.voice = lambda: now[0], voice
+        plain = player.cockpit.client.ceasefire
+
+        def ceasefire(team: int, on: bool = True) -> None:
+            plain(team, on)
+            next(entry for entry in game.teams if entry["id"] == team)["we_ceasefire"] = on
+
+        game.ceasefire = ceasefire                                                                  # type: ignore[attr-defined]
+
+        def tick(_: float) -> None:
+            game.time, now[0] = game.time + 10.0, now[0] + 2.0
+            game.defcon = 5 if game.time < 360 else 4 if game.time < 720 else 3 if game.time < 1200 else 2 if game.time < 1800 else 1
+            game.soon = {5: 360, 4: 720, 3: 1200, 2: 1800, 1: 0}[game.defcon] - game.time if game.defcon > 1 else None
+            happens = dice.random()
+            if happens < 0.12:
+                who = dice.choice([1, 2, None])
+                game.happen("chat", **{"from": who, "name": "Tom" if who is None else "x", "to": dice.choice(["public", "private", "alliance"]) if who else "spectators", "text": dice.choice(["Hi", "Truce?", "Liar!", "x" * 119, "\u00a7 {} %s \n"])})
+            elif happens < 0.15 and game.defcon == 1:
+                game.hit(dice.choice([0, 1]), 1.0, by=dice.choice([1, 2]))
+            elif happens < 0.17:
+                game.teams[dice.randrange(2)]["ally"] = dice.random() < 0.5
+            elif happens < 0.18:
+                game.votes = [{"vote": 7, "by": 1, "what": "join"}] if not game.votes else []
+            if game.time > 3000:
+                game.phase = "finished"
+            board.refresh()
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr("defcon_ai.player.commander.time.sleep", tick)
+            assert player.play().phase == "finished"
+    log = desk.log.getvalue()
+    talks = sum('"to"' in str(request["messages"][-1]["content"]) for request in server.requests)
+    assert talks > 15 and "stumbled" not in log and "no usable answer" not in log and "AUTOPILOT" not in log
+    assert "TALKS to" in log and "DEALS" in log and "NOTES" in log and "WHY YOU ARE ASKED: You have talked with the others" in "".join(str(request["messages"][-1]["content"]) for request in server.requests)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
