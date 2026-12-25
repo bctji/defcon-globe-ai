@@ -95,16 +95,21 @@ class TapeServer:
 
     def open(self) -> None:
         """Listens, at the same port as before."""
-        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", self.port))
-        listener.listen(16)
-        self.port = int(listener.getsockname()[1])
-        self._listener = listener
-        threading.Thread(target=self._accept, args=(listener,), name="tape-server", daemon=True).start()
+        self._listener = self._listener or self._at_our_port()
+        self._listener.listen(16)
+        self._door = threading.Thread(target=self._accept, args=(self._listener,), name="tape-server", daemon=True)
+        self._door.start()
 
-    def refuse(self) -> None:
-        """Does not listen any more. Connections that are there go on."""
+    def _at_our_port(self) -> socket.socket:
+        """Does not listen yet, so whoever comes is refused. But nobody else gets the port."""
+        place = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        place.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        place.bind(("127.0.0.1", self.port))
+        self.port = int(place.getsockname()[1])
+        return place
+
+    def refuse(self, for_good: bool = False) -> None:
+        """Does not listen any more. Connections that are there go on. Unless it is for good the port stays ours: other tests that run at the same time would soon have it, and answer there."""
         listener, self._listener = self._listener, None
         if listener:
             try:
@@ -112,6 +117,9 @@ class TapeServer:
             except OSError:
                 pass
             listener.close()
+            self._door.join(5.0)                                # As long as it waits there, the port is not free on Windows
+        if not for_good:
+            self._listener = self._at_our_port()
 
     def cut(self) -> None:
         """Breaks all connections. Who connects again is welcome."""
@@ -121,7 +129,7 @@ class TapeServer:
             link.hang_up()
 
     def close(self) -> None:
-        self.refuse()
+        self.refuse(for_good=True)
         with self._news:
             self._held.clear()
             self._news.notify_all()
