@@ -42,6 +42,14 @@ def test_messages_as_they_arrive(text: str, shown: list[str]) -> None:
     assert tidy_chat(text) == shown
 
 
+def test_a_short_sentence_may_stand_alone() -> None:
+    """The last word of an answer stood alone in its line, because the sentence before it was too short to end one."""
+    text = "Anna, your proposal seems so noble! Let us pause this moment of reflection before we discuss the details of our alliance."
+    assert len(text) > CHAT_LIMIT and tidy_chat(text) == [text[:35], text[36:]]
+    long = "No. " + "word " * 80
+    assert len(tidy_chat(long)[0]) > 100, "but not if there would be no room for the rest"
+
+
 def test_every_line_can_be_shown() -> None:
     for text in messages(1):
         for line in tidy_chat(text):
