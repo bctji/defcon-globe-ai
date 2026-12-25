@@ -166,11 +166,12 @@ def test(environment: Environment, number: int) -> None:
     out.mkdir(parents=True, exist_ok=True)
     log, notes = out / f"{environment.name}.{number}.log", out / f"{environment.name}.{number}.xml"
     windows = [f"--basetemp=C:/t/{number}", f"--junitxml=Z:{notes}"] if environment.variables else [f"--junitxml={notes}"]
+    house = f"C:/t/house-{number}" if environment.variables else str(environment.home / "houses" / f"{environment.name}.{number}")      # Several runs at once must not meet in one
     notes.unlink(missing_ok=True)
     found: dict[str, Any] = {"order": number, "passed": 0, "failed": 0, "skipped": 0, "xfailed": 0, "seconds": 0.0, "names": []}
     environment.runs.append(found)
     try:
-        done = environment.run("-m", "pytest", *order_of(number), "-q", "-rsfExX", "-p", "no:cacheprovider", *windows)
+        done = environment.run("-m", "pytest", *order_of(number), "-q", "-rsfExX", "-p", "no:cacheprovider", *windows, DEFCON_AI_HOME=house)
         log.write_bytes(done.stdout + done.stderr)
         suite = next(ElementTree.parse(notes).getroot().iter("testsuite"))
     except (OSError, subprocess.TimeoutExpired, ElementTree.ParseError):
