@@ -10,10 +10,12 @@ It changes nothing, shows no key, and asks nobody but this computer: the program
 
 from __future__ import annotations
 
+import http.client
 import importlib.metadata
 import json
 import os
 import platform
+import re
 import shutil
 import sys
 import time
@@ -25,11 +27,12 @@ from typing import Any, Literal
 
 from . import __version__, launcher
 from .client import PROTOCOL, GameClient
-from .errors import DefconError
+from .errors import ApiError, DefconError
 
 Mark = Literal["ok", "bad", "note"]
 LOCAL_SERVERS = (("hearth", "http://127.0.0.1:8811/v1"), ("Ollama", "http://localhost:11434/v1"), ("LM Studio", "http://localhost:1234/v1"),
                  ("llama.cpp", "http://localhost:8080/v1"), ("vLLM", "http://localhost:8000/v1"))
+OTHER_VERSION = f"This package speaks version {PROTOCOL} of the agent API. Take the folder \"ai\" from the same package as the game."
 KEYS = (("Anthropic", "ANTHROPIC_API_KEY"), ("OpenAI", "OPENAI_API_KEY"), ("OpenRouter", "OPENROUTER_API_KEY"))
 
 
@@ -119,7 +122,7 @@ def game_clients(start: bool = True) -> list[Finding]:
         else:
             found.append(Finding("note", "The game itself (Defcon.exe) was not found, so models get the map as text instead of pictures.",
                                  "It is found next to the headless client, or set DEFCON_GAME to its full path."))
-    data = os.environ.get("DEFCON_DATA") or (launcher.data_near((program or game or [""])[-1]) if program or game else None)
+    data = _data_folder((program or game or [""])[-1])
     if program or game:
         if data and (Path(data) / "data").is_dir():
             found.append(Finding("ok", f"The folder of the game, with its data: {data}", data={"folder": data}))
@@ -132,6 +135,14 @@ def game_clients(start: bool = True) -> list[Finding]:
     return found
 
 
+def _data_folder(program: str) -> str | None:
+    """The folder of the game that has its data in it, as a full path: what DEFCON_DATA names, read as the launcher reads it, or what is near a program of the game."""
+    named = os.environ.get("DEFCON_DATA")
+    if named:
+        return str(Path(named).expanduser().resolve())
+    return launcher.data_near(program) if program else None
+
+
 def _try(eyes: bool) -> Finding:
     """Starts a client, asks it who it is, and stops it."""
     name = "The game itself" if eyes else "The headless client"
@@ -139,6 +150,9 @@ def _try(eyes: bool) -> Finding:
     try:
         info = launcher.start(name="Doctor", eyes=eyes, timeout=40.0)
     except DefconError as error:
+        why = error.__cause__               # What the launcher heard last from the client that it was waiting for
+        if isinstance(why, ApiError) and why.code == "protocol_mismatch":
+            return Finding("bad", f"{name} starts, but it belongs to another version of this package: {why.message}", OTHER_VERSION)
         return Finding("bad", f"{name} does not start: {error.message}",
                        "On Windows, look whether the firewall or the virus scanner asked about it. The log that the message names says more.")
     try:
@@ -147,7 +161,7 @@ def _try(eyes: bool) -> Finding:
         took = time.monotonic() - began
         said = f"{name} starts in {took:.1f} s and answers: {hello.game if hello else '?'} {hello.version if hello else '?'}, agent API version {hello.protocol if hello else '?'}"
         if hello is None or hello.protocol != PROTOCOL:
-            return Finding("bad", said, f"This package speaks version {PROTOCOL} of the agent API. Take the folder \"ai\" from the same package as the game.")
+            return Finding("bad", said, OTHER_VERSION)
         if eyes and not status.can_see:
             return Finding("note", f"{said}. It cannot draw on this computer, so models get the map as text.",
                            "It needs a display and OpenGL. On a server without a screen that is as it should be.")
@@ -171,7 +185,7 @@ def running_clients() -> list[Finding]:
             phase = "does not answer"
         plays = launcher.sitter(info.port)
         found.append(Finding("note", f"A game client is running on port {info.port} (process {info.pid}): {phase}" + (f". {plays} plays in it" if plays else ""),
-                             "Stop it with: defcon client stop --all" if phase == "idle" and not plays else ""))
+                             f"Stop it with: {launcher.typed('defcon')} client stop --all" if phase == "idle" and not plays else ""))
     if launcher.DEFAULT_PORT not in ours:
         usual = launcher.whose()
         if usual:
@@ -187,24 +201,39 @@ def network() -> list[Finding]:
                     data={"addresses": [address for address, _ in addresses]})]
 
 
-def models_at(base_url: str, timeout: float = 1.0) -> list[str] | None:
-    """The models that an OpenAI-style server lists. None if nothing answers there."""
+class _StayHere(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
+        """Nobody is followed: he could lead to another computer."""
+
+
+def _asked(url: str, timeout: float) -> Any:
+    """What a program on this computer answers, read as JSON. None if nobody is there, or if it is somebody who speaks of something else: at a usual port of a model server there
+    can be anything. It is asked directly, also where the environment names a proxy, which would look for the server on its own computer."""
+    asks = urllib.request.build_opener(urllib.request.ProxyHandler({}), _StayHere())
     try:
-        with urllib.request.urlopen(urllib.request.Request(f"{base_url}/models", headers={"Accept": "application/json", "User-Agent": "defcon-ai"}), timeout=timeout) as answer:  # noqa: S310
-            listed = json.loads(answer.read().decode("utf-8"))
-    except (urllib.error.URLError, OSError, ValueError):
+        with asks.open(urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "defcon-ai"}), timeout=timeout) as answer:
+            return json.loads(answer.read().decode("utf-8"))
+    except (OSError, ValueError, http.client.HTTPException):         # A URLError is an OSError, and what is no JSON or no UTF-8 a ValueError
         return None
-    entries = listed.get("data") if isinstance(listed, dict) else None
-    return [str(entry.get("id")) for entry in entries or [] if isinstance(entry, dict) and entry.get("id")]
+
+
+def models_at(base_url: str, timeout: float = 1.0) -> list[str] | None:
+    """The models that an OpenAI-style server lists. None if nothing of the kind answers there."""
+    listed = _asked(f"{base_url}/models", timeout)
+    if not isinstance(listed, dict) or not isinstance(listed.get("data", ""), (list, type(None))):       # Ollama says null as long as it has none
+        return None
+    return [str(entry["id"]) for entry in listed["data"] or [] if isinstance(entry, dict) and entry.get("id")]
 
 
 def is_healthy(base_url: str, timeout: float = 1.0) -> bool:
     """Whether a server of the llama.cpp kind says that it is up. It may not list its models before the first one is loaded."""
-    try:
-        with urllib.request.urlopen(urllib.request.Request(base_url.removesuffix("/v1") + "/health", headers={"User-Agent": "defcon-ai"}), timeout=timeout) as answer:  # noqa: S310
-            return bool(json.loads(answer.read().decode("utf-8")).get("status") == "ok")
-    except (urllib.error.URLError, OSError, ValueError, AttributeError):
-        return False
+    said = _asked(base_url.removesuffix("/v1") + "/health", timeout)
+    return isinstance(said, dict) and said.get("status") == "ok"
+
+
+def _that_talks(models: list[str]) -> str:
+    """The first model of a list that can play. Servers also list those that only turn texts into numbers, or speech into text."""
+    return next((model for model in models if not re.search(r"embed|rerank|whisper|\bbge-|\btts\b", model, re.IGNORECASE)), models[0])
 
 
 def model_servers() -> list[Finding]:
@@ -244,16 +273,21 @@ def suggestions(findings: list[Finding]) -> list[str]:
     They are spelled as this computer needs them (`launcher.typed`): in the folder of the game the Command Prompt of Windows takes the bare word
     `defcon` for Defcon.exe and starts the game. And no `&&` and no remark behind a command: PowerShell 5.1 knows neither."""
     said = " ".join(finding.what for finding in findings)
-    if not any(finding.mark == "ok" and finding.what.startswith("The headless game client") for finding in findings) \
-            and not any(finding.mark == "ok" and finding.what.startswith("The game itself") for finding in findings):
+
+    def works(found: str, tried: str) -> bool:
+        """It is there, and nobody has just seen it fail."""
+        return any(finding.mark == "ok" and finding.what.startswith(found) for finding in findings) and not any(finding.mark == "bad" and finding.what.startswith(tried) for finding in findings)
+
+    headless = works("The headless game client", "The headless client")
+    if not headless and not works("The game itself", "The game itself"):
         return []
     defcon, player = launcher.typed("defcon"), launcher.typed("defcon-player")
-    lines = ["Watch the built-in rules play a match:", f"    {defcon} client start", f"    {defcon} host --ai 2 --territory europe --ready", f"    {defcon} autopilot",
+    lines = ["Watch the built-in rules play a match:", f"    {defcon} client start{'' if headless else ' --eyes'}", f"    {defcon} host --ai 2 --territory europe --ready", f"    {defcon} autopilot",
              "Command them from a second window while they play:", f"    {defcon} orders --words", f"    {defcon} orders release=hold dead_hand=armed"]
     for finding in findings:
         if finding.data.get("models"):
             lines += [f'{finding.data["server"]} plays, a model on this computer:',
-                      f'    {player} --host --ai 2 --provider openai --base-url {finding.data["base_url"]} --model {finding.data["models"][0]}']
+                      f'    {player} --host --ai 2 --provider openai --base-url {finding.data["base_url"]} --model {_that_talks(finding.data["models"])}']
     if "Anthropic SDK" in said and "A key for Anthropic" in said:
         lines += ["Claude plays, with your key:", f"    {player} --host --ai 2 --territory europe"]
     if "defcon-mcp can run" in said:
@@ -265,21 +299,21 @@ def mcp_config() -> dict[str, Any]:
     """The entry for an MCP client's configuration. Desktop programs do not know the shell's PATH, so everything is a full path."""
     # On Windows `which` also finds a defcon-mcp.bat in the current folder, as ".\\defcon-mcp.BAT": no full path, and nothing a desktop program can start
     script = None if os.name == "nt" else shutil.which("defcon-mcp")
-    entry: dict[str, Any] = {"command": script} if script else {"command": sys.executable, "args": ["-m", "defcon_ai.mcp_server"]}
+    entry: dict[str, Any] = {"command": os.path.abspath(script)} if script else {"command": sys.executable, "args": ["-m", "defcon_ai.mcp_server"]}
     environment: dict[str, str] = {}
     try:
         game = launcher.find_game()
     except DefconError:
         game = None
-    if game and len(game) == 1:
-        environment["DEFCON_GAME"] = game[0]
+    if game:                                                            # A program for Windows is named by itself. The launcher knows when it takes Wine
+        environment["DEFCON_GAME"] = game[-1]
     try:
         program = launcher.find_program()
         # DEFCON_HEADLESS says "always the client without pictures" to the launcher: with it in the entry, `look` gave no pictures in Claude Desktop.
         # The launcher finds that client next to the game by itself, so it is only named where there is no game that can draw
-        if len(program) == 1 and "DEFCON_GAME" not in environment:      # Through Wine, the launcher finds it again by itself
-            environment["DEFCON_HEADLESS"] = program[0]
-        data = os.environ.get("DEFCON_DATA") or launcher.data_near(program[-1])
+        if not game:
+            environment["DEFCON_HEADLESS"] = program[-1]
+        data = _data_folder(program[-1])
         if data:
             environment["DEFCON_DATA"] = data
     except DefconError:
