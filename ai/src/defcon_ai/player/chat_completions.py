@@ -68,11 +68,15 @@ class _StayHere(urllib.request.HTTPRedirectHandler):
     """Follows a redirect only within the address that the user gave. Python sends the key along to wherever a server points, and a key for one
     service must never get to another."""
 
+    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302          # Python 3.10 does not know this code yet, and would take it for an error
+
     def redirect_request(self, request: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> urllib.request.Request | None:
         if _origin(newurl) != _origin(request.full_url):
             scheme, host, port = _origin(newurl)
             raise ModelFailure(f"{_origin(request.full_url)[1]} sends us on to {scheme}://{host}:{port}. We do not follow, because the key is not meant for that address. "
                                "If it is the right one, give it with --base-url.", "gone")
+        if code == 308 and request.get_method() == "GET":
+            code = 307                          # The same for a GET, and known to Python 3.10
         return super().redirect_request(request, fp, code, msg, headers, newurl)
 
 

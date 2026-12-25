@@ -292,13 +292,13 @@ def test_the_key_does_not_follow_to_another_address(code: int) -> None:
         assert server.keys and "sk-the" in str(server.keys[0])
 
 
-def test_a_server_may_send_us_on_within_itself() -> None:
+@pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
+def test_a_server_may_send_us_on_within_itself(code: int) -> None:
     with Endpoint() as server:
-        model = ChatCompletions("local", server.url)
+        server.moved = (code, "/moved")
         look_up = server.look_up
-        server.look_up = lambda path, body: look_up(path.replace("/moved", ""), body)       # type: ignore[method-assign]
-        model.base_url = server.url.replace("/v1", "/moved/v1")
-        assert "is ready" in str(model.check())
+        server.look_up = lambda path, body: look_up(path.removeprefix("/moved"), body)      # type: ignore[method-assign]
+        assert "is ready" in str(ChatCompletions("local", server.url).check())
 
 
 def test_a_server_at_home_is_not_asked_through_a_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
