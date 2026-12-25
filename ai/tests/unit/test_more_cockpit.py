@@ -148,8 +148,8 @@ def test_every_match_that_we_enter_is_watched_and_played_from_its_beginning(sit:
         assert not watch.is_alive()
 
 
-@defect("cockpit.py:177-185", "the seat goes on believing that it is in the match that it has left. When somebody opens the next one in the window of the game, its lobby does not look like "
-                              "that of another match, and the autopilot does nothing for as long as the first one lasted")
+@defect("cockpit.py:177-185", "the seat goes on believing that it is in the match that it has left. When somebody opens the next one in the window of the game, its lobby does not look "
+                              "like that of another match, and the autopilot does nothing for as long as the first one lasted")
 def test_a_match_that_somebody_opens_after_we_have_left_one_is_played_from_its_beginning(sit: Sit) -> None:
     game = Table()
     cockpit = sit(game, mode="full")
@@ -185,7 +185,8 @@ def test_what_is_chosen_in_the_lobby_reaches_the_game(sit: Sit, monkeypatch: pyt
 # What acts by itself
 
 
-@pytest.mark.parametrize("mode, promise", [("off", "nothing happens by itself"), ("reflexes", "silos go back to defence when missiles come in"), ("full", "the built-in rules play the whole match")])
+@pytest.mark.parametrize("mode, promise", [("off", "nothing happens by itself"), ("reflexes", "silos go back to defence when missiles come in"),
+                                           ("full", "the built-in rules play the whole match")])
 def test_each_mode_does_what_models_read_about_it(sit: Sit, mode: Any, promise: str) -> None:
     game = Table("playing")
     game.units[0]["state"] = "launch"
@@ -226,7 +227,7 @@ def test_the_watch_looks_twice_a_second_and_outlives_our_mistakes(monkeypatch: p
 
 
 def test_there_is_never_more_than_one_watch(sit: Sit) -> None:
-    """`host_match` asks for one, and so does `autopilot`. A second one would go on when the match is left."""
+    """`host_match` asks for one, and so does `autopilot`. Of two, one would go on when the match is left."""
     cockpit = sit(Table("playing"))
     cockpit.watch()
     first = cockpit._watch
@@ -309,8 +310,9 @@ def test_neither_list_of_names_outlives_its_match(sit: Sit, order: str) -> None:
     assert cockpit.autopilot.doctrine == cockpit.doctrine == Doctrine(release="hold")
 
 
-@defect("mcp_server.py:260-261, autopilot.py:132-134", "the number is noted in the autopilot of this match, which has made orders of it when the match began and never looks at it again. A model that hands "
-                                                       "over the match with fierceness=0, \"waits to be attacked\", sees its missiles fly at the next look")
+@defect("mcp_server.py:260-261, autopilot.py:132-134", "the number is noted in the autopilot of this match, which has made orders of it when the match began and never looks at it "
+                                                       "again. A model that hands over the match with fierceness=0, \"waits to be attacked\", has its missiles fly "
+                                                       "at the next look")
 def test_a_match_is_handed_over_with_the_fierceness_that_was_asked_for(sit: Sit) -> None:
     game = Table("playing")
     cockpit = sit(game)
@@ -319,8 +321,8 @@ def test_a_match_is_handed_over_with_the_fierceness_that_was_asked_for(sit: Sit)
     assert game.missiles() == [], "nobody has attacked us"
 
 
-@defect("mcp_server.py:184-223", "only `host_match`, `join_match` and `autopilot` ask for the watch. In a match that was there already, which somebody has opened in the window of the game, or from before "
-                                 "the server was started anew, no reflexes run, although the model reads that they do")
+@defect("mcp_server.py:184-223", "only `host_match`, `join_match` and `autopilot` ask for the watch. In a match that was there already, which somebody has opened in the window of the "
+                                 "game, or from before the server was started anew, no reflexes run, although the model reads that they do")
 def test_a_match_that_was_there_already_is_watched_too(sit: Sit) -> None:
     cockpit = sit(Table("playing"))
     MatchTools(cockpit).wait()
