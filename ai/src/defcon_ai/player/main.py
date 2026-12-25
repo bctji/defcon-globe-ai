@@ -39,7 +39,7 @@ from .budget import Budget, Prices
 from .commander import Commander
 from .keys import Secret
 from .model import Model, ModelFailure
-from .voice import Voice
+from .voice import Voice, programs_of
 
 DEFAULT_COST = 5.0                  # Dollars for one match, unless --max-cost says otherwise
 DEFAULT_TOKENS = 3_000_000          # Tokens for one match with a model whose price we do not know
@@ -106,6 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("--system-prompt", metavar="FILE", help="a text file with what this player shall know, or be, in your own words. It stands before everything else that the model is told")
     play.add_argument("--knows", action="append", default=[], metavar="NAME=WHAT", help="what another player is, such as \"Vera=a language model like you (gpt-5)\". The game only tells its own "
                       "computer players from everybody else")
+    play.add_argument("--riddle", action="store_true", help="do not tell the model what --knows says. Only the program goes by it: two models among themselves would talk for ever")
     play.add_argument("--no-staff", action="store_true", help="for --profile full: the model gives every order itself. Usually the built-in rules play by its standing orders, and it does by hand "
                       "what it wants to do by hand")
     play.add_argument("--no-chat", action="store_true", help="do not talk in the game's chat")
@@ -193,7 +194,7 @@ def make_voice(arguments: argparse.Namespace, model: Model | None, cockpit: Cock
         return None
     home = getattr(model, "at_home", False)
     talker = model.beside(arguments.talk_model, arguments.talk_effort or ("none" if home else "low"))
-    return Voice(cockpit, talker, budget, name=settings.name, personality=settings.personality, knows=settings.knows, own=settings.own, beside=not home,
+    return Voice(cockpit, talker, budget, name=settings.name, personality=settings.personality, knows=settings.knows, programs=programs_of(known_of(arguments)), own=settings.own, beside=not home,
                  timeout=settings.turn_timeout if home else 60.0, priced_as=talker.name if talker.name != model.name else "")
 
 
@@ -476,7 +477,7 @@ def main(words: Sequence[str] | None = None) -> int:
                             eyes_every=int(eyes) if eyes.isdigit() else 0 if eyes else 1 if profile == "commander" else 4,
                             turn_timeout=arguments.turn_timeout or (600.0 if getattr(model, "at_home", False) else 120.0),
                             context_limit=limit_of(arguments.context_limit, model), hands_over=hasattr(model, "ask"), orders=orders, picture=picture_of(arguments),
-                            staff=staff, knows=known_of(arguments), own=own_words_of(arguments))
+                            staff=staff, knows=None if arguments.riddle else known_of(arguments), own=own_words_of(arguments))
         folder = folder_of(arguments)
         cockpit = Cockpit(arguments.api, may_start=not arguments.no_start, player=name, program="defcon-player", fierceness=arguments.fierceness)
         voice = make_voice(arguments, model, cockpit, budget, settings)

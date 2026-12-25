@@ -353,6 +353,12 @@ def test_who_gets_a_voice() -> None:
     assert voice and (voice.model.name, voice.model.effort, voice.priced_as) == ("quick", "medium", "quick") and cloud.name == "big"
 
 
+def test_a_riddle_is_kept_from_the_model_and_not_from_the_program() -> None:
+    arguments = options("--knows", "Vera=a language model like you", "--knows", "Max=a person", "--riddle")
+    voice = program.make_voice(arguments, ChatCompletions("big", "https://api.openai.com/v1"), object(), Budget(), Settings(name="Qwen", knows=None))      # type: ignore[arg-type]
+    assert voice and voice.knows is None and voice.programs == {"vera"}
+
+
 def test_a_transcript_has_no_voice(tmp_path: Path) -> None:
     (tmp_path / "match.jsonl").write_text("", encoding="utf-8")
     assert made_voice(Replay(tmp_path / "match.jsonl")) is None

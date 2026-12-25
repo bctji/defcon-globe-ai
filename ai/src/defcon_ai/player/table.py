@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence, TextIO
 
 from .. import __version__, launcher, session
-from ..client import GameClient
+from ..client import DEFAULT_PORT, GameClient
 from ..errors import DefconError
 from ..models import SPEEDS, Status
 from ..report import read_chat
@@ -167,7 +167,7 @@ class Table:
         _no_keys_in(found, str(path))
         given = {**found, "guests": [_record(Guest, entry, f"{path}, player {number}") for number, entry in enumerate(found["players"], 1)]}
         del given["players"]
-        table = _record(cls, given, str(path))
+        table: Table = _record(cls, given, str(path))
         for guest in table.guests:                                          # Beside the file, and not where the command was started
             if guest.system_prompt:
                 guest.system_prompt = str(path.parent / Path(guest.system_prompt).expanduser())
@@ -210,7 +210,7 @@ def gather_keys(table: Table, ask: Callable[[str], Secret], finds_one: Callable[
 
     `finds_one`: whether Anthropic's SDK has a key for this guest that is in no variable, from `ant auth login`."""
     found: dict[str, Secret | None] = {}
-    result = []
+    result: list[Secret | None] = []
     for guest in table.guests:
         variable, place = guest.variable, guest.maker
         if not variable:
@@ -275,10 +275,9 @@ def words_for(table: Table, index: int, port: int, key: Secret | None, spoil: bo
                           ("--eyes", guest.eyes), ("--profile", guest.profile), ("--price", guest.price), ("--system-prompt", guest.system_prompt), ("--alliance", guest.alliance),
                           ("--max-cost", guest.max_cost), ("--max-tokens", guest.max_tokens), ("--log", log)):
         words += [option, str(value)] if value not in (None, "") else []
-    if not table.riddle:
-        for other in table.guests:
-            words += ["--knows", f"{other.name}={other.about}"] if other is not guest else []
-    return [*words, *(["--key-stdin"] if key else []), *([] if spoil else ["--quiet"]), *guest.options]
+    for other in table.guests:
+        words += ["--knows", f"{other.name}={other.about}"] if other is not guest else []
+    return [*words, *(["--riddle"] if table.riddle else []), *(["--key-stdin"] if key else []), *([] if spoil else ["--quiet"]), *guest.options]
 
 
 class Evening:
@@ -324,7 +323,7 @@ class Evening:
         """A game client for each model, all of them in the lobby of one match."""
         table, address = self.table, self.table.join
         for index, guest in enumerate(table.guests):
-            port = launcher.free_port(launcher.DEFAULT_PORT + 1)        # The usual one is for the window of whoever plays here
+            port = launcher.free_port(DEFAULT_PORT + 1)     # The usual one is for the window of whoever plays here
             info = launcher.start(name=guest.name, port=port, eyes=False if guest.eyes.lower() in ("off", "no", "0") else None, by="defcon-table")
             launcher._tie(info.pid)
             self.clients.append(info)

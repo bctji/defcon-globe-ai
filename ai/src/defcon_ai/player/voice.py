@@ -20,7 +20,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Collection, Mapping, Sequence
 
 from ..board import Board
 from ..cockpit import Cockpit
@@ -53,6 +53,11 @@ RETRY = (15.0, 300.0)           # Real seconds until a model that is away is ask
 PROGRAM = re.compile(r"\b(model|program|machine|bot|ai)\b", re.IGNORECASE)      # How `knows` calls whatever is no person
 
 
+def programs_of(knows: Mapping[str, str] | None) -> list[str]:
+    """Those of whom somebody has said that they are no people."""
+    return [name for name, what in (knows or {}).items() if PROGRAM.search(what)]
+
+
 @dataclass
 class Line:
     """Something that was said."""
@@ -83,15 +88,18 @@ class Turn:
 
 class Voice:
     """`model` answers single questions (`ask`). `knows`: what the others are, by their names in the match (persona.seats). `own`: what somebody has written for this player.
+    `programs`: the names of those who are no people, also where the model shall not know that: with them the talk has to come to an end by itself.
     `priced_as`: the name of the model, if it is another one than the budget has its prices for.
 
     `intends`: gives the lines in which the playing part says what it is up to. It sets this itself."""
 
     def __init__(self, cockpit: Cockpit, model: Any, budget: Budget, journal: Journal | None = None, *, name: str = "Claude", personality: str = persona.DEFAULT,
-                 knows: Mapping[str, str] | None = None, own: str = "", beside: bool = True, timeout: float = 60.0, share: float = SHARE, priced_as: str = "") -> None:
+                 knows: Mapping[str, str] | None = None, programs: Collection[str] = (), own: str = "", beside: bool = True, timeout: float = 60.0, share: float = SHARE,
+                 priced_as: str = "") -> None:
         self.cockpit, self.model, self.budget = cockpit, model, budget
         self.name, self.personality, self.knows, self.own = name, personality, knows, own
         self.beside, self.timeout, self.share, self.priced_as = beside, timeout, share, priced_as
+        self.programs = {name.strip().lower() for name in [*programs, *programs_of(knows)]}
         self.intends: Callable[[], Sequence[str]] = lambda: ()
         self.clock: Callable[[], float] = time.monotonic        # Real seconds
         self.off: str | None = None         # Why it will not speak again in this match
@@ -265,9 +273,8 @@ class Voice:
 
     def _program(self, who: str) -> bool:
         """Whether this is no person, as far as we know."""
-        known = {name.strip().lower(): words for name, words in (self.knows or {}).items()}
         name = next((seat.name for seat in self.cockpit.board.status.teams if f"t{seat.id}" == who), who)
-        return bool(PROGRAM.search(known.get(name.strip().lower(), "")))
+        return name.strip().lower() in self.programs
 
     def _called(self, text: str) -> bool:
         """Whether a line names us."""
@@ -297,7 +304,7 @@ class Voice:
         self._answers = [at for at in self._answers if now - at < BUSY[1]]
         many = max(0, len(self._answers) - BUSY[0])
         if all(self._program(line.who) for line in lines):
-            return last.at + AGAIN * 2 ** min(20, self._chain)
+            return last.at + AGAIN * float(2 ** min(20, self._chain))
         crowd = self._crowd if last.to == "all" and not any(self._called(line.text) for line in lines) else 0.0
         return min(last.at + EAR, first.begun + PATIENCE) + crowd + (AGAIN * 2 ** min(20, many) if many else 0.0)
 
@@ -389,7 +396,8 @@ class Voice:
     def _war(self, board: Board) -> list[str]:
         """How the war stands, in a few lines."""
         harm = brief.losses(board, 0)
-        kinds = {seat.id: "a language model" for seat in board.status.teams if seat.kind == "human" and self._program(f"t{seat.id}")}
+        told = {name.strip().lower() for name in programs_of(self.knows)}
+        kinds = {seat.id: "a language model" for seat in board.status.teams if seat.kind == "human" and seat.name.strip().lower() in told}
         news = brief.news(board, self._since, 5) if self._since else []
         return [brief.headline(board).removeprefix("BRIEF at "), *brief.standing(board, harm, 0, kinds), brief.incoming(board), brief.Arsenal.of(board).text() if board.state.defcon <= 3 else "",
                 *(what for _, what in self._broken(board)), f"SINCE YOU LAST SPOKE: {'; '.join(news)}." if news else ""]
@@ -538,7 +546,7 @@ class Voice:
         if not found:
             return ""
         action, team, vote = found
-        arguments = {name: value for name, value in (("action", action), ("team", team), ("vote", vote)) if value is not None}
+        arguments: dict[str, Any] = {name: value for name, value in (("action", action), ("team", team), ("vote", vote)) if value is not None}
         try:
             outcome = self.cockpit.toolbox.diplomacy(**arguments).text
             self.cockpit.note_hand("diplomacy", arguments, outcome)

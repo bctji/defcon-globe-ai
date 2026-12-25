@@ -27,7 +27,7 @@ match yourself, do that in the game and have them come: `defcon-table claude gpt
 | two people and three models | `defcon-table claude gpt-5@openai grok-4@xai --people 2` |
 | models among themselves, and you watch | `defcon-table claude gpt-5@openai --people 0 --spoil` |
 | a few computer players as well | `--ai 2` |
-| not to tell the models who else is one | `--riddle` |
+| a riddle: nobody tells the models which of the others are models | `--riddle` |
 | another pace | `--speed 1`. The match runs at the slowest speed that anybody asks for, and the models ask for 5 |
 
 A model is `[NAME=]MODEL[@SERVICE]`. Services with a short name: `openai`, `openrouter` (one key for the models of nearly everybody), `google`, `xai`, `mistral`, `deepseek`, `groq`,
@@ -111,8 +111,9 @@ your plans" is a line in a chat, and a good model laughs at it.
 
 ## What has been tried, and what has not
 
-The talk was tried with a small local model (Qwen 3.5 with 4 and 9 billion parameters) on made-up boards: see [../../dev/bench/TALK.md](../../dev/bench/TALK.md) for what it said. Everything else is held by tests with
-scripted models. **No match has been played with a real key yet**, and none of this in the real game since it was written.
+The talk was tried with small models on our own computer (Qwen 3.5 with 4 and 9 billion parameters) in a made-up war, and [what they said](../../dev/bench/TALK.md) is worth reading: they say what they are,
+keep their plans to themselves, laugh at an order in the chat, and can be bluffed. A whole evening, with the real programs, several game clients, keys and a person who joins, was played on a stand-in for
+the game with scripted models (`tests/unit/test_table_whole.py`). **No match has been played with a real key yet**, and none of this in the real game since it was written.
 
 A field for the key in the game's own menu, and a button "invite a language model" beside "add a computer player", belong to the C++ side of the game. `defcon-player --key-stdin` is made for that: the game can start it
 and hand over the key through its input, where no other program can read it.

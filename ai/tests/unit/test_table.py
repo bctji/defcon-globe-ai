@@ -164,8 +164,11 @@ def test_every_command_is_one_that_the_player_understands(tmp_path: Path) -> Non
 
 
 def test_a_riddle_is_not_told() -> None:
-    made = asked("claude", "gpt-5@openai", "--riddle")
-    assert "--knows" not in words_for(made, 0, 1, None, False, None)
+    """The program has to know it all the same, or two models would talk with each other until the budget is used up."""
+    made = asked("claude", "Vera=gpt-5@openai", "--riddle")
+    arguments = player_parser().parse_args(words_for(made, 0, 1, None, False, None))
+    assert arguments.riddle and arguments.knows == ["Vera=a language model like you (gpt-5)"]
+    assert not player_parser().parse_args(words_for(asked("claude", "claude"), 0, 1, None, False, None)).riddle
 
 
 def test_in_somebody_elses_match_nobody_is_waited_for() -> None:

@@ -74,6 +74,12 @@ class Chair:
         assert len(self.mind.asked) == before + 1, "and nobody waits long"
         return self.mind.asked[-1][1]
 
+    def spoken_later(self, text: str) -> str:
+        """The same for a program, which waits longer."""
+        self.hear(text, to="private")
+        assert not self.look(AGAIN - 0.1) and self.look(0.2)
+        return self.mind.asked[-1][1]
+
     def said(self) -> list[tuple[str, Any]]:
         return [(order[0], order[1]) for order in self.game.given("chat")]
 
@@ -190,6 +196,13 @@ def test_two_programs_do_not_thank_each_other_for_ever() -> None:
     chairs[0].hear("Hello, you two!", who=2, name="Blue")
     more = both(chairs, 60)
     assert more[0] > first[0], "a person brings them back to life"
+
+
+def test_in_a_riddle_only_the_program_knows() -> None:
+    chair = Chair(lambda text: {"to": "t1", "say": f"Thank you {len(text)}"}, programs=["red "])
+    text = chair.spoken_later("Who are you?")
+    assert "a human, holds Africa" in text and "a program with a mind of its own: the game does not say which" in chair.mind.asked[0][0], "the model is not told"
+    assert chair.voice._chain == 1 and chair.voice.people(), "but the talk with him comes to an end. The other one may be a person"
 
 
 def test_an_unknown_program_cannot_talk_us_to_death() -> None:
