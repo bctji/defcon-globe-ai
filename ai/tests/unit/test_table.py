@@ -126,7 +126,7 @@ def test_whoever_shares_a_service_is_asked_about_once(monkeypatch: pytest.Monkey
     made = asked("claude", "claude", "gpt-5@openai", "grok@xai", "m@ollama", "--people", "1")
     found = [key.reveal() if key else None for key in gather_keys(made, ask, lambda guest: False)]
     assert found == ["typed-1", "typed-1", KEY, "typed-2", None]
-    assert len(questions) == 2 and "Anthropic" in questions[0] and "https://api.x.ai/v1" in questions[1]
+    assert len(questions) == 2 and "Anthropic" in questions[0] and questions[1] == "Key for xai, for grok"
     assert gather_keys(asked("claude"), ask, lambda guest: True) == [None] and len(questions) == 2, "whoever is signed in already is not asked"
 
 
@@ -327,7 +327,12 @@ def test_the_program_says_what_is_wrong_and_leaves_nothing_behind(house: House, 
     assert table.main(["claude", "claude"]) == 1
     said = capsys.readouterr()
     assert "There is no game here." in said.err and "Claude: claude-opus-5-6 of anthropic, diplomat, at most $5 for the match" in said.out
+    assert "What is said in the chat of the match goes to Anthropic, where the models that hear it run." in said.out
     assert house.stopped == [5101], "the one that was there already is stopped"
+
+
+def test_at_home_nobody_else_reads_along(house: House, capsys: pytest.CaptureFixture[str]) -> None:
+    assert [guest.far for guest in asked("claude", "m@openrouter", "m@ollama", "m@http://192.168.0.7:8811/v1", "m@https://example.com/v1").guests] == [True, True, False, False, True]
 
 
 def test_a_signal_ends_it_for_everybody(house: House, tmp_path: Path) -> None:

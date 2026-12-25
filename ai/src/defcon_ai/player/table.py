@@ -27,6 +27,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence, TextIO
@@ -39,6 +40,7 @@ from ..report import read_chat
 from . import keys, persona, services
 from .keys import Secret
 from .budget import Prices
+from .chat_completions import is_private
 from .main import DEFAULT_COST, DEFAULT_TOKENS, Misuse, Stopped, _heed_signals
 
 MOST = 6                            # Seats at a table
@@ -82,6 +84,16 @@ class Guest:
     def address(self) -> str:
         """Where it is asked. "" for Claude, whom Anthropic's own SDK finds."""
         return "" if self.service == "anthropic" else services.address_of(self.service)
+
+    @property
+    def maker(self) -> str:
+        """Who gets to read what this model reads, in one word if there is one."""
+        return self.service if self.address else "Anthropic"
+
+    @property
+    def far(self) -> bool:
+        """Whether it is asked over the internet, and not on this computer or in this house."""
+        return not self.address or not is_private(urllib.parse.urlsplit(self.address).hostname or "")
 
     @property
     def variable(self) -> str:
@@ -200,7 +212,7 @@ def gather_keys(table: Table, ask: Callable[[str], Secret], finds_one: Callable[
     found: dict[str, Secret | None] = {}
     result = []
     for guest in table.guests:
-        variable, place = guest.variable, guest.address or "Anthropic"
+        variable, place = guest.variable, guest.maker
         if not variable:
             result.append(None)                 # A server at home, or one that we do not know. If it wants a key after all, "key_env" says where that is
             continue
@@ -242,7 +254,7 @@ def environment_for(guest: Guest, key: Secret | None, environment: Mapping[str, 
 def introduce(guest: Guest) -> str:
     """Who has been invited, and what that may cost."""
     character = guest.personality if guest.personality in persona.PERSONALITIES else "with a character of its own"
-    local = bool(guest.address) and not services.variable_of(guest.address) and not guest.key_env and guest.max_cost is None and guest.max_tokens is None
+    local = not guest.far and guest.max_cost is None and guest.max_tokens is None
     priced = guest.price or not guest.address and Prices.of(guest.model)
     limit = f"${guest.max_cost:g}" if guest.max_cost else f"{guest.max_tokens:,} tokens" if guest.max_tokens else f"${DEFAULT_COST:g}" if priced else f"{DEFAULT_TOKENS:,} tokens"
     return f"{guest.name}: {guest.model} of {guest.service}, {character}{'' if local else f', at most {limit} for the match'}"
@@ -514,6 +526,9 @@ def main(words: Sequence[str] | None = None) -> int:
         secrets = gather_keys(table, keys.ask, _anthropic_finds_a_key)
         password = (getpass.getpass("Password of the match: ") or None) if arguments.ask_password else os.environ.get("DEFCON_PASSWORD") or None
         print("\n".join(map(introduce, table.guests)), flush=True)
+        readers = list(dict.fromkeys(guest.maker for guest in table.guests if guest.far))
+        if readers:
+            print(f"What is said in the chat of the match goes to {' and '.join(readers)}, where the models that hear it run. Tell your guests.", flush=True)
         evening = Evening(table, secrets, arguments.spoil, arguments.log, password)
         return evening.play()
     except (Misuse, ValueError) as error:
