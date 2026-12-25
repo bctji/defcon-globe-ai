@@ -34,8 +34,9 @@ How to read the tables:
 | arena | 35 | 21 | 0 | 14 | 40% | 14 | 0 | 29 | 15 |
 | album | 28 | 3 | 0 | 25 | 89% | 25 | 0 | 27 | 12 |
 | cinema | 28 | 10 | 0 | 18 | 64% | 18 | 0 | 24 | 9 |
+| darkroom | 22 | 12 | 0 | 10 | 45% | 10 | 0 | 14 | 6 |
 | storybook | 34 | 8 | 0 | 26 | 76% | 26 | 0 | 30 | 11 |
-| **all** | 494 | 219 | 25 | 275 | 56% | 273 | 2 | 347 | 108 |
+| **all** | 516 | 231 | 25 | 285 | 55% | 283 | 2 | 361 | 114 |
 
 ## doctrine
 
@@ -737,6 +738,44 @@ Defects found in cinema, each held by a strict expected failure:
 - `cinema.py:373`: the deeds go through a set, whose order is another one in every run. Of the missiles that rise in the same picture any can be told as the first of the war, and the next print of the same match names another (`test_what_is_in_one_picture_of_a_survey_keeps_its_order` in `tests/unit/test_more_cinema.py`)
 - `cinema.py:373`: the set makes one of all deeds that are alike. A silo fires its ten doomsday missiles within ten seconds, all from one place, and a picture of the survey holds eight of them: an album tells of 12 missiles in the air where 60 were launched (`test_every_missile_of_a_silo_counts` in `tests/unit/test_more_cinema.py`)
 - `cinema.py:470-484`: only the first eight bytes are looked at before the picture is unpacked. One that breaks off (the disk was full) ends the album in a traceback (`test_a_damaged_picture_is_said_in_one_line` in `tests/unit/test_more_cinema.py`)
+
+## darkroom
+
+`darkroom.py`: 22 changes, 12 noticed, 10 survived, 10 of these are noticed now.
+
+| # | where | the change | what goes wrong then | noticed before by | now by |
+|--:|---|---|---|---|---|
+| 1 | darkroom.py:29 | `STILL = 0.001` → `STILL = 1.0` | the match runs on while the camera waits for the clouds: every picture shows a later moment than its caption | test_album_darkroom: test_each_city_burns_once_and_the_worst_come_first |  |
+| 2 | darkroom.py:34 | `MOMENT = 20.0` → `MOMENT = 60.0` | a caption counts missiles that come down after the picture was taken | **nobody** | test_a_caption_counts_what_its_picture_can_show |
+| 3 | darkroom.py:83 | `if abs(other.tick - deed.tick) <= ticks and geo.distance(deed.lon, deed.lat,` → `if abs(other.tick - deed.tick) <= ticks or geo.distance(deed.lon, deed.lat,` | ships that sink at the same time in different oceans are told as one fight | test_album_darkroom: test_groups_of_deeds |  |
+| 4 | darkroom.py:111 | `if not war.tape.speeds:` → `if war.tape.speeds:` | where the match stood still for pictures, the times in the captions are minutes off, although somebody has watched it | test_album_darkroom: test_the_diary_knows_when_and_who |  |
+| 5 | darkroom.py:114 | `if began > WATCHED:` → `if began == math.inf:` | if somebody has watched only the end of a match, the album does not tell what was before | test_album_darkroom: test_the_film_fills_in_what_nobody_has_watched |  |
+| 6 | darkroom.py:126 | `and deed.value > 300000:` → `and deed.value > 3000000:` | for all but the worst hits the captions do not say who has fired, although the diary knows | test_album_darkroom: test_the_rounding_of_the_diary_does_not_hide_a_hit |  |
+| 7 | darkroom.py:138 | `if deed.value >= 50000 and when < until:` → `if deed.value >= 50000 and when <= until:` | when an album is printed again, its first hit is told and counted twice | test_album_darkroom: test_every_missile_that_a_label_can_count_is_named |  |
+| 8 | darkroom.py:164 | `for when, whose, dead in losses if whose == side and when <= now)` → `for when, whose, dead in losses if when <= now)` | in the charts everybody loses the dead of all sides | test_album_darkroom: test_the_living_of_a_match_that_nobody_watched |  |
+| 9 | darkroom.py:183 | `abs(event.time - time) < 200 \ and geo.distance(lon, lat, float(data.get("lon") or 0), float(data.get("lat") …` → `abs(event.time - time) < 200:` | ships that were lost at the same time on the other side of the world are told as lost in this fight | **nobody** | test_ships_that_go_down_elsewhere_are_no_part_of_a_fight |
+| 10 | darkroom.py:200 | `for rank, deed in enumerate(hits, 1):` → `for rank, deed in enumerate(hits):` | every picture of a burning city shows another city than its caption says | test_album_darkroom: test_each_city_burns_once_and_the_worst_come_first |  |
+| 11 | darkroom.py:204 | `abs(scene.time - when) < TWINS[1] and geo.distance(` → `abs(scene.time - when) < TWINS[1] or geo.distance(` | of all cities that burn at about the same time only one gets a picture | test_album_darkroom: test_every_war_gets_its_story |  |
+| 12 | darkroom.py:232 | `tick = max(deed.tick for deed in fight)` → `tick = min(deed.tick for deed in fight)` | the picture of a fight shows its first loss, while the caption counts them all | test_album_darkroom: test_the_war_at_sea_is_shown_before_the_missiles |  |
+| 13 | darkroom.py:249 | `quiet = max(war.recording.start_tick, first - 4)` → `quiet = max(war.recording.start_tick, first + 4)` | in the picture of the last quiet minute the first missile is in the air already | **nobody** | test_the_quiet_minute_is_before_the_first_missile_and_silos_are_no_submarines |
+| 14 | darkroom.py:260 | `if is_land(deed.lon, deed.lat) == land]` → `if is_land(deed.lon, deed.lat) != land]` | silos that fire are told as submarines, and submarines as silos | **nobody** | test_every_picture_shows_the_moment_that_its_caption_tells and 1 more |
+| 15 | darkroom.py:288 | `chronicle.toll(begins, begins + 60)` → `chronicle.toll(begins, begins + 600)` | the hits and the dead of ten minutes are told as those of the worst one | test_album_darkroom: test_the_worst_minute |  |
+| 16 | darkroom.py:297 | `last = min(recording.ticks, chronicle.clock.tick(recording.game_time)` → `last = max(recording.ticks, chronicle.clock.tick(recording.game_time)` | the last picture is asked for at a moment after the end of the match | **nobody** | test_the_last_picture_is_of_the_end_and_not_of_what_was_recorded_after_it |
+| 17 | darkroom.py:329 | `next(pictures) scores` → `scores` | not the side is printed that shows most, but the one beside it | test_album_darkroom: test_the_side_that_shows_most_is_printed |  |
+| 18 | darkroom.py:338 | `living=False, settings={"RecordMatches": 0})` → `living=False)` | every look at an old match is recorded as a new one, which pushes a real one out of the archive | **nobody** (no test runs this line) | test_printing_leaves_the_game_and_its_archive_alone |
+| 19 | darkroom.py:355 | `glow = {"RenderRadiation": 1} if fallout else {}` → `glow = {"RenderRadiation": 1} if not fallout else {}` | the radiation is drawn in all pictures but in that of the fallout | **nobody** (no test runs this line) | test_only_the_picture_of_the_fallout_has_the_radiation_in_it |
+| 20 | darkroom.py:358 | `takes = [replace(take, seconds=UNFOLD) for take in scout(` → `takes = [replace(take, seconds=1.0) for take in scout(` | the large pictures are taken before the cloud over a city has unfolded | **nobody** (no test runs this line) | test_every_picture_shows_the_moment_that_its_caption_tells |
+| 21 | darkroom.py:360 | `-film-{slug(scene.title)}.png` → `-film-{scene.kind}.png` | of two cities that burn in the same second one picture is lost, and the other stands above both captions | **nobody** (no test runs this line) | test_every_burning_city_is_the_one_of_its_caption |
+| 22 | darkroom.py:365 | `shutil.rmtree(work, ignore_errors=True)` → `shutil.rmtree(folder, ignore_errors=True)` | when the last picture is printed, the album is deleted instead of the proofs | **nobody** (no test runs this line) | test_our_own_ships_are_mourned_too and 4 more |
+
+Defects found in darkroom, each held by a strict expected failure:
+
+- `darkroom.py:183`: the events of our own losses (`lost`) name no team, because they are always ours. They are passed over, so that only the others seem to lose ships (`test_our_own_ships_are_mourned_too` in `tests/unit/test_more_darkroom.py`)
+- `darkroom.py:217, 254, 263`: nothing holds the moments of the scenes against the length of the recording. The film camera is sent to a moment that was never played, and the caption tells of one after the end (`test_no_picture_is_of_a_moment_after_the_end` in `tests/unit/test_more_darkroom.py`)
+- `darkroom.py:249-254`: the survey of a long match goes in large steps (`War.step`), and a launch may have been half a step before or after the tick that it gives. Four ticks before that the missile can be in the air already, and eight ticks after it the silo can still be closed (`test_the_first_launch_is_between_the_quiet_minute_and_its_picture_in_a_long_match_too` in `tests/unit/test_more_darkroom.py`)
+- `darkroom.py:286-288`: the minute begins when the film says so, but its hits are counted in the diary, which has them at its own times. Where the two do not agree about a hit (the film counts the dead of the next city, too), the first and worst one falls out (`test_the_worst_minute_has_its_first_hit_in_it` in `tests/unit/test_more_darkroom.py`)
+- `darkroom.py:289`: a match with a single hit has the caption: cities are hit 1 times (`test_a_single_hit_is_told_in_plain_words` in `tests/unit/test_more_darkroom.py`)
+- `darkroom.py:231-238, 262-266`: the place is named after the middle between the ships, which can be on land although none of them is: ships fight in Florida (`test_ships_and_submarines_are_at_sea` in `tests/unit/test_more_darkroom.py`)
 
 ## storybook
 
