@@ -337,22 +337,22 @@ submarines  Where our submarines wait for DEFCON 1
     home               hidden near home
 fleets  Where our battleships and carriers go
     coasts             to the enemy's coast, to fight there and to see his silos
-    between            between us and the nearest enemy  (as usual)
-    home               along our own coast
+    between            together to a place between us and the nearest enemy  (as usual)
+    home               where submarines come up to fire at us, and the carriers look for them there
 fighters  What our fighters do
     scout              look for enemy silos  (as usual)
     guard              shoot down bombers that come near
     stay               stay on the ground
 bombers  What our bombers do
     strike             carry nuclear missiles to the enemy  (as usual)
-    ships              hunt ships
+    ships              one at every enemy ship that we see in their reach
     stay               stay on the ground
 ending  What to do when the match is about to end
     fire_everything    fire all that is left  (as usual)
     keep_defending     the silos go on defending
 dead_hand  What happens if our land is hit and nothing is heard from you
     off                nothing by itself  (as usual)
-    armed              armed. If nuclear weapons have hit our land and the commander is silent for 5 minutes of the match, all that is left goes at those who hit us, whatever else is ordered. Silos defend first while many missiles come in
+    armed              If nuclear weapons have hit our land and the commander is silent for 5 minutes of the match, all that is left goes at those who hit us, whatever else is ordered. Silos defend first while many missiles come in
 first  whom and what to hit before everything else, in this order: first=t2,c31
 spare  whom and what nothing is fired at: spare=t1    An empty value takes the order back: spare=
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import socket
 import time
@@ -14,7 +15,7 @@ import pytest
 from defcon_ai import geo
 from defcon_ai.client import GameClient
 from defcon_ai.errors import ApiError
-from defcon_testkit import DATA, record
+from defcon_testkit import DATA, golden, record
 from defcon_testkit.proxy import RecordingProxy
 from defcon_testkit.server import TapeServer
 from defcon_testkit.tape import ENDING, Tape, tape, thin
@@ -353,3 +354,34 @@ def test_thinning_leaves_out_only_what_was_asked_again_and_again() -> None:
     assert kept == [0.0, 300.0, 510.0, 520.0, 530.0, 600.0, 900.0], "one per 300 seconds, and everything while the match stood still"
     assert len(thinned.events) == 3
     assert [exchange.method for exchange in thinned.exchanges if exchange.method == "place"] == ["place"]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Golden texts
+
+
+def test_a_text_that_has_changed_is_shown_and_can_be_written_anew(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(golden, "GOLDEN", tmp_path)
+    monkeypatch.delenv(golden.UPDATE, raising=False)
+    with pytest.raises(pytest.fail.Exception, match=r"There is no golden file report/first\.txt.*golden --write"):
+        golden.check_golden("report/first.txt", "SITUATION\nall quiet")
+    monkeypatch.setenv(golden.UPDATE, "1")
+    golden.check_golden("report/first.txt", "SITUATION\nall quiet   ")
+    monkeypatch.delenv(golden.UPDATE)
+    golden.check_golden("report/first.txt", "SITUATION\nall quiet")
+    with pytest.raises(pytest.fail.Exception) as failed:
+        golden.check_golden("report/first.txt", "SITUATION\n3 missiles at you")
+    assert "\n-all quiet\n+3 missiles at you" in str(failed.value)
+
+
+def test_the_command_that_writes_them_anew(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same words in every shell. Windows has no way to set a variable for one command."""
+    asked: list[list[str]] = []
+    monkeypatch.setenv(golden.UPDATE, "")
+    monkeypatch.setattr(pytest, "main", lambda words: asked.append(words) or os.environ[golden.UPDATE] == "1" and 0)
+    assert golden.main(["--write", "-k", "doctrines"]) == 0
+    assert asked == [[str(DATA.parent), "-q", "-k", "doctrines"]]
+
+
+def test_no_golden_text_is_left_over() -> None:
+    assert golden.main() == 0

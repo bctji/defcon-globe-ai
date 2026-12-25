@@ -85,6 +85,7 @@ rem      nobody has made that part for it yet, then what can be had. The tools t
 echo   Installing. The first time this takes a minute or two and loads about 20 MB from the internet ...
 set "NOCLAUDE="
 set "NOMCP="
+if exist "%LOG%" del "%LOG%"
 rem      The pip that came with Python 3.10.0 to 3.10.2 cannot install a folder like this one.
 "%INSIDE%" -c "import pip, sys; sys.exit(int(pip.__version__.split('.')[0]) < 22)" >nul 2>nul
 if errorlevel 1 "%INSIDE%" -m pip install --disable-pip-version-check --upgrade pip >>"%LOG%" 2>&1
@@ -112,8 +113,17 @@ echo   NOT INSTALLED:
 if defined NOCLAUDE echo     - what Claude needs to play with a key of your own: the package "anthropic"
 if defined NOMCP echo     - what Claude Desktop, Claude Code and other MCP clients need: the package "mcp"
 echo   Everything else works without them, also a model on your own computer.
+rem Windows takes no path of more than 259 characters unless it is told to, and the files of these parts lie deep
+"%INSIDE%" -c "import sys; sys.exit('long path' in open(sys.argv[1], errors='replace').read().lower())" "%LOG%"
+if errorlevel 1 goto toolong
 echo   Is there no internet? Then start install.bat again when there is. Otherwise this Python may be too new for these
 echo   parts. Then get Python 3.15 as well, and start in a terminal in the folder of the game:  ai\install 3.15
+echo   What went wrong is in "%LOG%"
+echo.
+goto done
+:toolong
+echo   The reason: the path of this folder is too long for Windows. Move the folder of the game nearer to the top of a drive,
+echo   for example to C:\DEFCON, and start install.bat there again.
 echo   What went wrong is in "%LOG%"
 echo.
 :done

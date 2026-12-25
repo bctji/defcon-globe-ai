@@ -27,6 +27,10 @@ def test_every_switch_changes_its_own_part(option: str, on: str, off: str) -> No
     assert with_it.replace(on, "") == without.replace(off, "")
 
 
+def test_without_a_word_a_model_sees_and_talks_and_the_match_does_not_wait() -> None:
+    assert system_prompt("Claude") == system_prompt("Claude", chat=True, sees=True, pauses=False)
+
+
 def test_the_prompt_is_the_same_every_time() -> None:
     """The cache of the provider depends on it."""
     assert system_prompt("Claude", "general", False, True, True) == system_prompt("Claude", "general", False, True, True)

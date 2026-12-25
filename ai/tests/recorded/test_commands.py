@@ -25,7 +25,7 @@ from defcon_testkit.golden import check_golden
 from defcon_testkit.record import command
 from defcon_testkit.server import TapeServer
 from defcon_testkit.tape import Call, tape
-from defcon_testkit.world import Clock, World
+from defcon_testkit.world import MOST_EVENTS, Clock, World
 
 Shell = Callable[..., "Printed"]
 
@@ -163,17 +163,21 @@ def test_positions_west_of_greenwich_are_no_options(server: Callable[..., TapeSe
 # Watching
 
 
+def first_match() -> list[dict[str, Any]]:
+    everything = tape("match").events
+    return everything[:next(index for index, event in enumerate(everything) if event["event"] == "finished") + 1]
+
+
 def test_watching_a_match_to_its_end(server: Callable[..., TapeServer], shell: Shell) -> None:
     """Every event of a real match, as `defcon watch` prints it."""
-    everything = tape("match").events
-    end = next(index for index, event in enumerate(everything) if event["event"] == "finished") + 1
-    game = server("match", "finished", events=everything[:end])
-    game.answers["subscribe"] = lambda params: (game.happen(end), {"result": {}})[1]        # All of it happens as soon as somebody listens
+    everything = first_match()[-MOST_EVENTS:]                       # The game remembers no more
+    game = server("match", "finished", events=everything)
+    game.answers["subscribe"] = lambda params: (game.happen(len(everything)), {"result": {}})[1]        # All of it happens as soon as somebody listens
     printed = shell(game, "watch")
     assert printed.code == 0
     title, *lines = printed.out.splitlines()
     assert title.startswith("Watching. Ctrl+C ends this")
-    assert len(lines) == end, "one line for every event"
+    assert len(lines) == len(everything), "one line for every event"
     seen: Counter[tuple[Any, ...]] = Counter()
     shown = []
     for event, text in zip(everything, lines):                      # Two of each kind are enough to read
@@ -185,10 +189,10 @@ def test_watching_a_match_to_its_end(server: Callable[..., TapeServer], shell: S
 
 
 def test_watching_only_some_events_as_json(server: Callable[..., TapeServer], shell: Shell) -> None:
-    everything = tape("match").events
-    end = next(index for index, event in enumerate(everything) if event["event"] == "finished") + 1
-    game = server("match", "finished", events=everything[:end])
-    game.answers["subscribe"] = lambda params: (game.happen(end), {"result": {}})[1]
+    chosen = [event for index, event in enumerate(first_match()) if index < 500 or event["event"] in ("defcon", "victory_timer", "finished")]
+    everything = [{**event, "seq": number} for number, event in enumerate(chosen, 1)]
+    game = server("match", "finished", events=everything)
+    game.answers["subscribe"] = lambda params: (game.happen(len(everything)), {"result": {}})[1]
     printed = shell(game, "--json", "watch", "--only", "defcon", "victory_timer", "finished")
     lines = [json.loads(text) for text in printed.out.splitlines()]
     assert [entry["event"] for entry in lines] == ["defcon"] * 4 + ["victory_timer", "finished"]

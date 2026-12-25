@@ -138,12 +138,24 @@ only what had happened, it stopped the strike once. Told that it could still sto
 | `--effort` | `none`: the model answers at once | `high` lets it think first. That takes hundreds to thousands of tokens for every answer |
 | `--context-limit` | what the server holds, less room for the next report, 60,000 at most. 24,000 if it does not say | lower, if a model gets confused in long conversations. Only for `--profile full` |
 | `--eyes` | a picture with every question for the commander, with every fourth report for the full player | `off` saves about 1,100 tokens each time |
+| `--look` | `auto`: a commander with 6 billion parameters or more chooses his own view, see below | `on` for a smaller one, `off` for the whole world every time |
 | `--picture WxH` | 1456x728, only for the commander | `1092x546` on a computer without a graphics card, see below |
 | `--turn-timeout` | 600 seconds. While the match stands still for the model, a late answer is asked for again at once, with three times as long | |
 | `--think-speed` | 0 with `--host`: against computer players the match stands still while the model thinks | `1`: the war goes on in real time meanwhile |
 | `--max-tokens` | no limit | |
 | `--personality` | `sporting` | `general`, `diplomat`, `machine`, `gambler`, `silent`, or your own words. This is what you notice most in the chat |
 | `--wait-for N` | 1 without `--ai`, otherwise 0 | how many friends must have joined before the match begins |
+
+### Where the commander stands when he looks
+
+Every question comes with a picture, and the brief says in one line what it shows. Usually that is the whole world on the flat map. But the war is on a
+globe, and where one stands decides what one sees: on the map Russia and North America lie at opposite ends of the world, and from above the pole they
+face each other across the Arctic Ocean. So the commander may say with each answer what he wants to see with the next question: a land, a city, or the
+way between his land and another one, on the map or from above on the globe, and with one thing drawn in: what his radar sees, where nuclear weapons
+are left, or where people live. The transcript keeps every picture together with what was asked for, so a match can be told through its eyes.
+
+`--look auto`, the default, offers that to every model but those at home with fewer than 6 billion parameters. Each field of an answer is one more thing
+to keep in mind, and they have enough of them. `--look on` offers it to them as well.
 
 ### How large a picture has to be
 

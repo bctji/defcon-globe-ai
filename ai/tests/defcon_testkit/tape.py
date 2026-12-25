@@ -13,7 +13,7 @@ tape is and which game was recorded. Every other line is one thing that passed b
     {"t": 5.000, "call": {"tool": "place", "arguments": {...}}}                the recorded program begins to carry this out
     {"t": 5.900, "call": null}                                                 ... and is done with it
 
-`python -m defcon_testkit.tape FILE...` tells what is on a tape.
+`python -m defcon_testkit.tape FILE...` tells what is on a tape. `python -m defcon_testkit.tape --known [NAME...]` writes down that the tests which know a match by heart know the one that is on it now.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-from . import DATA
+from . import DATA, KNOWN, sum_of
 
 FORMAT = 1
 ENDING = ".tape.xz"
@@ -251,6 +251,12 @@ def main(words: Sequence[str]) -> int:
     if not words:
         print(__doc__)
         return 2
+    if words[0] == "--known":           # The tests that know a match by heart are in line with these tapes
+        sums = json.loads(KNOWN.read_text(encoding="utf-8")) if KNOWN.exists() else {}
+        sums |= {name: sum_of(name) for name in words[1:] or sorted(path.name.removesuffix(ENDING) for path in DATA.glob(f"*{ENDING}"))}
+        KNOWN.write_text(json.dumps(sums, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"{KNOWN}: {', '.join(sums)}")
+        return 0
     for word in words:
         path = Path(word) if Path(word).exists() else DATA / f"{word}{ENDING}"
         print(f"{path.name}: {path.stat().st_size:,} bytes")

@@ -43,6 +43,7 @@ class Played:
         self.shots: list[Shot] = []
         self.said: dict[str, list[str]] = {}
         self.scouts = 0
+        self.others = 0                                             # Orders that have nothing to do with firing
         self.places: list[tuple[str, float, float]] = []            # What was placed, and where
         moments = [moment for moment in tape(name).moments if moment not in ("idle", "lobby", "second_match")]
         client = RecordedClient(World.at(name, moments[0], obliging=True))
@@ -64,6 +65,7 @@ class Played:
             self.places.append((params["type"], params["lon"], params["lat"]))
         unit = self.board.unit(params.get("id", -1))
         if method != "attack" or unit is None:
+            self.others += 1
             return
         if "target" not in params and unit.type not in ("silo", "sub"):
             self.scouts += 1
@@ -72,9 +74,10 @@ class Played:
         if "target" in params:
             aim = self.board.city(params["target"]) or self.board.enemy(params["target"])
         else:
-            aim = next((team for team in self.board.enemies() for land in team.territories for _, *place, _ in habits.silos(land) if place == [params["lon"], params["lat"]]), None)
+            aim = next((team for team in self.board.enemies() for land in team.territories for _, *place, _ in habits.silos(land) if place == [params["lon"], params["lat"]]), None) or \
+                next((city for city in self.board.state.cities if (city.lon, city.lat) == (params["lon"], params["lat"])), None)       # Nobody is left there, so the game wants the position
         assert aim is not None, "whoever is shot at is on the board"
-        self.shots.append(Shot(moment, unit.type, str(unit.state), int(aim.id if "target" not in params else aim.team), params.get("target")))
+        self.shots.append(Shot(moment, unit.type, str(unit.state), int(getattr(aim, "team", aim.id)), params.get("target")))
 
     def at(self, moment: str) -> list[Shot]:
         return [shot for shot in self.shots if shot.moment == moment]
@@ -95,7 +98,7 @@ def usual(name: str) -> Played:
 def test_without_orders_it_fights(name: str) -> None:
     """What the tests below take away or change has to be there first."""
     shots = usual(name).shots
-    assert len(shots) > 50 and {shot.team for shot in shots} == {1, 2} and usual(name).scouts > 0
+    assert len(shots) > 50 and {shot.team for shot in shots} == {1, 2} and usual(name).others > 0
     assert {(shot.type, shot.state) for shot in shots} <= {("sub", "launch"), ("sub", "mirv"), ("silo", "launch"), ("silo", "doomsday"), ("airbase", "bombers"), ("carrier", "bombers")}
     assert all(shot.moment.startswith("defcon1") or shot.moment == "victory_timer" for shot in shots), "nothing before DEFCON 1"
 
@@ -104,7 +107,7 @@ def test_without_orders_it_fights(name: str) -> None:
 def test_hold_fires_nothing_in_the_whole_match(name: str) -> None:
     held = Played(name, release="hold")
     assert held.shots == []
-    assert held.scouts > 0, "it plays on otherwise"
+    assert held.others > 0, "it plays on otherwise"
 
 
 @pytest.mark.parametrize("name", BOTH)

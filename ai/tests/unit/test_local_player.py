@@ -82,6 +82,15 @@ def test_a_model_at_home_commands_and_who_wants_all_tools_hears_what_speaks_agai
         assert chosen == "full" and warning in why and bool(why) == bool(warning), "whoever says what he wants gets it"
 
 
+@pytest.mark.parametrize("asked, parameters, looks", [("auto", 4.2e9, False), ("auto", 9.0e9, True), ("on", 4.2e9, True), ("off", 9.0e9, False)])
+def test_who_may_choose_what_it_looks_at(asked: str, parameters: float, looks: bool) -> None:
+    with Endpoint(parameters=parameters) as server:
+        model = ChatCompletions("local", server.url)
+        model.check()
+        assert program.looks_of(asked, model) is looks
+    assert program.looks_of("auto", ChatCompletions("gpt", "https://api.openai.com/v1")) is True
+
+
 def test_others_play_as_before() -> None:
     assert program.profile_of("auto", ChatCompletions("gpt", "https://api.openai.com/v1")) == ("full", "")
     assert program.limit_of(None, None) == 60000 and program.limit_of(9000, None) == 9000
@@ -112,9 +121,13 @@ def test_thinking_is_off_at_home_unless_it_is_asked_for() -> None:
 
 
 def test_a_server_that_does_not_run_is_noticed_before_the_match() -> None:
+    said: list[str] = []
     with pytest.raises(program.Misuse) as caught:
-        program.get_ready(ChatCompletions("local", "http://127.0.0.1:9/v1"), lambda _: None)
-    assert "Is the server running" in str(caught.value) and "--no-check" in str(caught.value)
+        program.get_ready(ChatCompletions("local", "http://127.0.0.1:9/v1"), said.append)
+    told = str(caught.value)
+    assert "Is the server running at http://127.0.0.1:9/v1" in told and "--no-check" in told, "whoever has mistyped the port can see it"
+    assert not said, "nobody is there, so it is not about models"
+    assert "refused. Is the server" in told
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -550,7 +563,8 @@ place.on_look = lambda: print("looking", flush=True)
 program.Cockpit = lambda *_, **__: place
 sys.exit(program.main(["--autopilot", "--host", "--no-log"]))
 ''', encoding="utf-8")
-    process = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    # With the usual signals: who runs the tests with `nohup` hands down that a closed terminal is no reason to end, and the program heeds that
+    process = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, preexec_fn=lambda: signal.signal(getattr(signal, name), signal.SIG_DFL))
     timer = threading.Timer(30, process.kill)
     timer.start()
     assert process.stdout

@@ -22,7 +22,7 @@ import time
 from collections import defaultdict, deque
 from typing import Any, Callable, Mapping, Sequence
 
-from .world import Answer, NotRecorded, World
+from .world import MOST_EVENTS, Answer, NotRecorded, World
 
 
 class Trouble(enum.Enum):
@@ -232,7 +232,7 @@ class TapeServer:
     def _events(self, params: Mapping[str, Any]) -> Answer:
         since, limit = int(params.get("since", 0)), int(params.get("limit", 100))
         newest = self._past[-1]["seq"] if self._past else 0
-        found = [event for event in self._past if event["seq"] > since][:limit]
+        found = [event for event in self._past if event["seq"] > max(since, newest - MOST_EVENTS)][:limit]
         return {"result": {"events": found, "last": found[-1]["seq"] if found else newest, "newest": newest}}
 
     def _wait(self, params: Mapping[str, Any]) -> Answer:

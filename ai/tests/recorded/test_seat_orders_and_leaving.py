@@ -11,6 +11,7 @@ from defcon_ai import launcher
 from defcon_ai.cockpit import Cockpit
 from defcon_ai.launcher import InUse
 from defcon_ai.tooling import ToolFailure
+from defcon_testkit import knows
 from defcon_testkit.server import TapeServer
 from defcon_testkit.world import World
 
@@ -34,6 +35,7 @@ def sit(clock: object, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Itera
         seat.close()
 
 
+@knows("match")
 def test_a_target_that_was_destroyed_does_not_stand_in_the_way_of_later_orders(server: Serve, sit: Callable[..., Cockpit]) -> None:
     """The silo e32 of the recorded match is destroyed after 2569 seconds, by our missiles, which is what it was named for."""
     game = server("match", "defcon1_cities_hit")
