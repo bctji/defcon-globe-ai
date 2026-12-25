@@ -54,7 +54,7 @@ def test_weapons_whose_range_is_not_told_reach_everything(told: dict[str, Any]) 
 
     game = NoRanges()
     tools = Toolbox(board_of(game), confirm_for=0.0)
-    assert "state launch: 20 left, reaches everywhere, ready 35 s after switching" in tools.options("u1").text
+    assert "state launch: 20 left, reaches everywhere, first 35 s after switching" in tools.options("u1").text
     assert tools.strike(["Omsk"], 1, units=["u1"]).text.startswith("1 missile ordered from u1: c27 Omsk 1")
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Sequence
@@ -186,8 +187,8 @@ def test_a_game_that_is_gone_is_given_up(play: Play) -> None:
         play(game, NOTHING, until=2500.0, plan={2000.0: end})
 
 
-@defect("player/commander.py:98-99", "the first look that fails while the connection is gone ends the match. What is raised here is a plain DefconError and none of those that `play` has "
-                                     "patience with (brain.py:147), so that a game client which is away for a few seconds costs the match, although `game_patience` allows a minute",
+@defect("player/commander.py:143-144", "the first look that fails while the connection is gone ends the match. What is raised here is a plain DefconError and none of those that `play` has "
+                                     "patience with (brain.py:154), so that a game client which is away for a few seconds costs the match, although `game_patience` allows a minute",
         raises=DefconError)
 def test_a_game_that_was_gone_for_a_moment_is_waited_for(play: Play) -> None:
     game = quiet()
@@ -206,8 +207,8 @@ def test_a_game_that_was_gone_for_a_moment_is_waited_for(play: Play) -> None:
     assert game.phase == "finished" and match.asked[-1].at > 2050.0, "it is asked as before"
 
 
-@defect("player/commander.py:92-107", "only a connection that is gone ends the pause. A game client that hangs keeps its connection and answers nothing, and the "
-                                      "commander waits for it for ever. The full player gives it up after `game_patience`, a minute")
+@defect("player/commander.py:137-157", "only a connection that is gone ends the pause. A game client that hangs keeps its connection and answers nothing, and the "
+                                      "commander waits for it for ever. The full player gives it up after `game_patience`, a minute", raises=pytest.fail.Exception)
 def test_a_game_that_hangs_is_given_up_too(play: Play) -> None:
     game = quiet()
 
@@ -218,7 +219,7 @@ def test_a_game_that_hangs_is_given_up_too(play: Play) -> None:
         play(game, NOTHING, until=2500.0, plan={2000.0: lambda: setattr(game, "status", silence)})
 
 
-@defect("player/commander.py:86-87", "the game tells of every vote twice, when it is opened and when it is decided. The second time the model reads that there is a "
+@defect("player/commander.py:113-114", "the game tells of every vote twice, when it is opened and when it is decided. The second time the model reads that there is a "
                                      "vote, too, and there is none")
 def test_a_vote_that_is_over_is_no_reason_to_ask(play: Play) -> None:
     game = quiet(humans=True)
@@ -246,7 +247,7 @@ def test_nobody_who_is_at_peace_with_us_can_be_named_as_a_target(play: Play, fri
     game = quiet()
     game.teams[0][friendship] = True
     question = play(game, NOTHING, until=1950.0).asked[0]
-    assert question.answers["first"]["items"]["enum"] == ["t2", "c25", "c26", "c27"]
+    assert question.answers["first"]["items"]["enum"] == ["t2", "c25", "c26", "c27", "none"]
 
 
 @pytest.mark.parametrize("silence", [{"chat": False}, {"personality": "silent"}], ids=["no chat", "silent"])
@@ -284,7 +285,7 @@ def test_the_second_try_has_the_whole_question_in_it(play: Play) -> None:
     assert second.answers == first.answers
 
 
-@defect("player/commander.py:136, brief.py:205-211", "when two players have spoken in private since the last question, both are in the brief, and the answer goes to the "
+@defect("player/commander.py:188, brief.py:238-244", "when two players have spoken in private since the last question, both are in the brief, and the answer goes to the "
                                                      "last one. The question says `the other player`, so that what the model tells Red about Blue is read by Blue")
 def test_the_question_says_who_will_read_the_answer(play: Play) -> None:
     game = quiet(humans=True)
@@ -312,8 +313,6 @@ def test_its_orders_are_kept_beside_the_log_of_the_match(play: Play, tmp_path: P
     assert [(entry["by"], entry["changed"]) for entry in orders] == [("model", {"first": ["t2"], "aim": "cities"})]
 
 
-@defect("player/commander.py:71-72", "without a log there is no path beside it, and a logbook without a path goes into the folder `seats` of the home of this package: "
-                                     "`defcon-player --no-log`, `write no files`, writes one")
 def test_who_wants_no_files_gets_none(play: Play, tmp_path: Path) -> None:
     play(quiet(), {**NOTHING, "first": ["t2"]}, until=1950.0)
     assert [str(path.relative_to(tmp_path)) for path in tmp_path.rglob("*") if path.is_file()] == []
@@ -336,13 +335,10 @@ def before_the_war() -> tuple[SmallGame, dict[float, Callable[[], object]]]:
 def test_an_answer_that_changes_nothing_holds_the_dead_hand_back(play: Play) -> None:
     game, plan = before_the_war()
     match = play(game, ARMED, NOTHING, until=2250.0, plan={**plan, 2150.0: words(game, 1, "Give up!")}, personality="silent")
-    assert [question.at for question in match.asked] == [1700.0, 1900.0, 2150.0]
+    assert [question.at for question in match.asked] == [1700.0, 1900.0, 2080.0, 2150.0], "two minutes before the dead hand would strike it is asked in any case"
     assert "DEAD HAND" not in match.log and match.orders.release == "hold" and game.missiles() == [], "it was heard less than five minutes ago"
 
 
-@defect("player/commander.py:75-90", "that the dead hand counts is told once in a match, and after an answer that changes nothing the next question can take ten "
-                                     "minutes. The dead hand strikes after five: it fires everything that the commander has ordered to hold back, although he has "
-                                     "answered every question at once")
 def test_the_dead_hand_does_not_strike_beside_a_commander_who_answers_every_question(play: Play) -> None:
     game, plan = before_the_war()
     match = play(game, ARMED, NOTHING, until=2400.0, plan=plan, personality="silent")
@@ -359,7 +355,7 @@ def test_names_that_nobody_knows_take_no_order_back(play: Play, said: Any) -> No
     assert len(match.asked) == 2 and match.orders.first == ["t2"]
 
 
-@defect("player/commander.py:226", "what is in force already is taken out of the answer before its two lists are compared, so that nobody sees the contradiction. A "
+@defect("player/commander.py:305", "what is in force already is taken out of the answer before its two lists are compared, so that nobody sees the contradiction. A "
                                    "model that gives the same answer again and again has t1 hit first, then spared, then hit first")
 def test_a_team_in_both_lists_of_an_answer_is_in_neither_whatever_was_in_force(play: Play) -> None:
     game = quiet(humans=True)
@@ -367,7 +363,7 @@ def test_a_team_in_both_lists_of_an_answer_is_in_neither_whatever_was_in_force(p
     assert len(match.asked) == 2 and (match.orders.first, match.orders.spare) == ([], [])
 
 
-@defect("player/commander.py:243", "a line that was said once is never said again, not even to somebody else: the second player who asks gets no answer, and the log "
+@defect("player/commander.py:322", "a line that was said once is never said again, not even to somebody else: the second player who asks gets no answer, and the log "
                                    "does not tell")
 def test_the_same_answer_to_somebody_else_is_said_too(play: Play) -> None:
     game = quiet(humans=True)
@@ -401,7 +397,7 @@ def test_an_answer_without_a_note_leaves_the_one_before(play: Play) -> None:
     game = quiet(humans=True)
     plan = {2000.0: words(game, 1, "Hello?"), 2100.0: words(game, 1, "Hello?")}
     questions = play(game, {**NOTHING, "note": "Blue first, then Red."}, NOTHING, until=2150.0, plan=plan).asked
-    assert len(questions) == 3 and 'YOUR NOTE from last time: "Blue first, then Red."' in questions[2].text
+    assert len(questions) == 3 and re.search('YOUR NOTE from last time.*: "Blue first, then Red."', questions[2].text)
 
 
 def test_when_the_money_is_gone_the_rules_play_on_and_nobody_is_promised_anything_else(play: Play) -> None:

@@ -22,7 +22,7 @@ CITIES = [(0, "London", 0, 0.0, 52.0, 9.9), (1, "Paris", 0, 2.0, 49.0, 11.9), (2
 
 
 class SmallGame:
-    host, port, connected = "127.0.0.1", 0, True
+    host, port, connected, timeout = "127.0.0.1", 0, True, 10.0
 
     def __init__(self, defcon: int = 1, time: float = 1900.0, humans: bool = False) -> None:
         self.orders: list[tuple[str, dict[str, Any]]] = []
@@ -81,6 +81,9 @@ class SmallGame:
     def targets(self, id: int, state: str | None = None, limit: int | None = None) -> list[Target]:
         return []
 
+    def options(self) -> list[dict[str, Any]]:
+        return []
+
     def can_move_fleet(self, fleet: int, lon: float, lat: float) -> dict[str, Any]:
         return {"ok": True, "eta": 500.0}
 
@@ -116,6 +119,19 @@ class SmallGame:
             except ApiError as error:
                 results.append(error)
         return results
+
+    def request(self, method: str, parameters: dict[str, Any] | None = None) -> Any:
+        """The answer as it comes from the game. The toolbox gives its orders like this, because it wants to hear more than whether they were refused."""
+        if method != "batch":
+            return getattr(self, method)(**(parameters or {}))
+        results: list[dict[str, Any]] = []
+        for order in (parameters or {})["orders"]:
+            try:
+                answer = getattr(self, order["method"])(**order["params"])
+                results.append({"result": answer if isinstance(answer, dict) else {}})
+            except ApiError as error:
+                results.append({"error": {"code": error.code, "message": error.message}})
+        return {"results": results}
 
     def __getattr__(self, name: str) -> Any:
         """Any other order is just written down: chat, ceasefire, propose, vote, move_fleet."""

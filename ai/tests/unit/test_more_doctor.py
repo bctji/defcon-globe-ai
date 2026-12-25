@@ -238,7 +238,7 @@ def test_the_entry_for_mcp_clients_starts_our_server(computer: Path) -> None:
 # What is wrong today
 
 
-@defect("doctor.py:187-190, 199", "a program that speaks no HTTP (ssh, gRPC), an answer that breaks off and JSON that means something else raise what is not caught here, "
+@defect("doctor.py:197-200, 209", "a program that speaks no HTTP (ssh, gRPC), an answer that breaks off and JSON that means something else raise what is not caught here, "
         "and the doctor ends in a traceback", raises=(HTTPException, TypeError))
 @pytest.mark.parametrize("answer", [b"SSH-2.0-OpenSSH_9.9\r\n", bytes.fromhex("00000c040000000000000300000064000400100000"), page('{"data": []}')[:-5], page('{"data": 5}')],
                          ids=["ssh", "gRPC", "breaks off", "another JSON"])
@@ -248,7 +248,7 @@ def test_whatever_is_at_a_usual_port_does_not_end_the_doctor(computer: Path, mon
         assert [finding.mark for finding in doctor.model_servers()] == ["note"]
 
 
-@defect("doctor.py:185, 196", "where the environment names a proxy the doctor asks that one for the servers of this computer, and finds none of them. It says of itself that "
+@defect("doctor.py:195, 206", "where the environment names a proxy the doctor asks that one for the servers of this computer, and finds none of them. It says of itself that "
         "it asks nobody else, and `defcon-player` leaves the proxy out")
 def test_a_server_on_this_computer_is_not_asked_through_a_proxy(computer: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("http_proxy", "HTTP_PROXY", "all_proxy"):
@@ -260,7 +260,7 @@ def test_a_server_on_this_computer_is_not_asked_through_a_proxy(computer: Path, 
         assert doctor.models_at(server.url) == ["qwen3.5:4b"]
 
 
-@defect("doctor.py:239-241", "a client that was found counts, also if it did not start a moment ago: the report ends with commands that the doctor has just seen fail")
+@defect("doctor.py:249-251", "a client that was found counts, also if it did not start a moment ago: the report ends with commands that the doctor has just seen fail")
 def test_no_match_is_recommended_where_no_client_starts(computer: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def start(**_: Any) -> None:
         raise LaunchFailure("The client ended at once with code 1. It said: nothing")
@@ -269,7 +269,7 @@ def test_no_match_is_recommended_where_no_client_starts(computer: Path, monkeypa
     assert [line for line in doctor.suggestions(doctor.examine()) if " client start" in line or " host " in line] == []
 
 
-@defect("doctor.py:114-116, 268-270", "DEFCON_DATA is taken as it is written. With ~, which the launcher understands, the data is said to be missing where everything works. "
+@defect("doctor.py:124-126, 284-286", "DEFCON_DATA is taken as it is written. With ~, which the launcher understands, the data is said to be missing where everything works. "
         "A path that begins in the current folder goes into the entry for Claude Desktop, which starts the server in another one")
 @pytest.mark.parametrize("written", ["~/DEFCON", "DEFCON"])
 def test_the_folder_of_the_game_may_be_written_short(computer: Path, monkeypatch: pytest.MonkeyPatch, written: str) -> None:
@@ -280,8 +280,6 @@ def test_the_folder_of_the_game_may_be_written_short(computer: Path, monkeypatch
     assert found.mark == "ok" and Path(doctor.mcp_config()["mcpServers"]["defcon"]["env"]["DEFCON_DATA"]).expanduser() == computer
 
 
-@defect("doctor.py:266-267", "a client that runs through Wine is left out of the entry, in the belief that the launcher finds it again. It does so only if it is started in the "
-        "folder of the game, or this package lies in there. The path of the .exe would do: the launcher adds Wine by itself", raises=LaunchFailure)
 def test_the_entry_leads_to_a_client_that_runs_through_wine(through_wine: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     program = launcher.find_program()
     environment = doctor.mcp_config()["mcpServers"]["defcon"]["env"]

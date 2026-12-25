@@ -126,7 +126,7 @@ def test_land_south_of_the_equator_and_west_of_greenwich() -> None:
     assert {scene.lat < 0 for scene in dispatches.scenes(watched(), [order(9.0, 1, release="hold"), placed])} == {True}, "the camera looks at our own land"
 
 
-@defect("dispatches.py:137-140", "only the first line about silos is read, and only if it begins with them. Of silos that were placed in two goes (the first had found no room "
+@defect("dispatches.py:139-142", "only the first line about silos is read, and only if it begins with them. Of silos that were placed in two goes (the first had found no room "
                                  "for all) half are forgotten, and where the reflexes placed what was left at DEFCON 3 there are no pictures of our land at all")
 @pytest.mark.parametrize("texts", [
     ("Placed 1 silo: u6 Germany 48N 8E. Still to place: 1 silo, 7 radar.", "Placed 1 silo: u9 Poland 50N 21E. Still to place: 7 radar."),
@@ -166,7 +166,7 @@ def test_words_about_a_dead_hand_are_not_yet_its_strike() -> None:
     assert dispatches.strike_of(book(), watched(*OURS, tape=Tape([(16, 20.0)], warned))) == 2038.0
 
 
-@defect("dispatches.py:150-151", "nobody asks who has said it. The others answer when they read that our dead hand strikes, and if one does before our logbook has its line, the "
+@defect("dispatches.py:152-153", "nobody asks who has said it. The others answer when they read that our dead hand strikes, and if one does before our logbook has its line, the "
                                  "strike is dated to his answer: the picture of the last moment before it shows our missiles in the air")
 def test_what_others_say_about_our_dead_hand_is_not_its_strike() -> None:
     said = [Said(1035, 0, "Dead hand: our land was hit and nobody stopped the clock."), Said(1050, 1, "Dead hand? What dead hand?")]
@@ -179,14 +179,14 @@ def test_whether_we_have_fired_before_the_strike(fired: str, silent: bool) -> No
     assert ("We have not fired a single nuclear missile." in before.caption) is silent
 
 
-@defect("dispatches.py:253-254", "the silence is counted from the order that armed the dead hand, also if the commander has spoken since: the chapter tells of 35 minutes "
+@defect("dispatches.py:255-256", "the silence is counted from the order that armed the dead hand, also if the commander has spoken since: the chapter tells of 35 minutes "
                                  "without a word, and the line of the dead hand below it of 10")
 def test_the_silence_begins_with_the_last_word_of_the_commander() -> None:
     [silence] = [title for _, title in dispatches.parts(watched(*OURS), book(order(1500.0, 2, dead_hand="armed", fleets="home"))) if title.startswith("Silence")]
     assert silence == "Silence: 10 minutes without a word"
 
 
-@defect("dispatches.py:217-219", "nobody asks whose the first missile was. With an armed dead hand and no order to hold our fire it is ours, and the album says: Others fire")
+@defect("dispatches.py:219-221", "nobody asks whose the first missile was. With an armed dead hand and no order to hold our fire it is ours, and the album says: Others fire")
 def test_others_have_not_fired_first_if_we_have() -> None:
     """The stage has the first launch at 1828 s, right after our own order."""
     lines = book(act(1806.0, "32 missiles (mirv) ordered from 4 subs at 19 targets, 0 left."), dead_hand="armed")
@@ -202,7 +202,7 @@ def test_after_the_strike_the_orders_of_the_dead_hand_are_in_force() -> None:
     assert hold in before and hold not in after
 
 
-@defect("dispatches.py:240-244", "the pictures after the strike are not held against the end of the match. If that comes first, the film camera is sent to moments that were "
+@defect("dispatches.py:242-246", "the pictures after the strike are not held against the end of the match. If that comes first, the film camera is sent to moments that were "
                                  "never played")
 def test_no_picture_of_the_strike_is_one_after_the_end() -> None:
     assert [(scene.title, scene.time) for scene in dispatches.scenes(watched(*OURS, end=2140.0), book()) if scene.time > 2140.0] == []

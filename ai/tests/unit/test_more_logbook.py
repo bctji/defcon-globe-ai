@@ -18,7 +18,6 @@ from defcon_ai.client import GameClient
 from defcon_ai.doctrine import Doctrine
 from defcon_ai.logbook import Logbook
 from defcon_ai.models import City, Enemy, Seat, State, Status, Team
-from defcon_testkit import defect
 
 
 def board(now: float = 100.0, me: int | None = 0) -> Board:
@@ -119,8 +118,6 @@ def test_a_trouble_that_is_over_is_not_told_any_more(tmp_path: Path) -> None:
     assert book.trouble is None and written(folder / "book.jsonl")[-1]["text"] == "Fleet f1 sails."
 
 
-@defect("logbook.py:86-101", "the line of the match counts as written before it is. If that one time the disk is full or the folder is not there, the match has no line of its own for ever, and "
-                             "`read(last_match=True)` gives its orders to the match before it")
 def test_a_match_whose_first_line_could_not_be_written_gets_it_later(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "book.jsonl"
     book, opened = Logbook(path), Path.open
@@ -145,8 +142,6 @@ def test_what_is_broken_is_left_out_and_the_rest_is_read(tmp_path: Path) -> None
     assert logbook.read(path) == [{"kind": "match", "time": 1}, {"kind": "act", "text": "Fleet f1 sails."}]
 
 
-@defect("logbook.py:124-127", "only what cannot be opened is forgiven. A line that was cut off in the middle of a letter that takes two bytes (a disk that was full, a name such as Zoë) is no UTF-8, and "
-                              "`read` ends with a UnicodeDecodeError, and the album with it, although all lines before it are whole", raises=UnicodeDecodeError)
 def test_a_line_that_ends_in_the_middle_of_a_letter_is_left_out(tmp_path: Path) -> None:
     path = tmp_path / "book.jsonl"
     path.write_bytes('{"kind": "match", "time": 1}\n{"kind": "act", "text": "Zoë'.encode()[:-1])

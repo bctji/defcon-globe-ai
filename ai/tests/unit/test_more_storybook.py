@@ -178,7 +178,7 @@ def test_what_came_of_an_order_is_told_however_many_there_are(number: int, tmp_p
 
 
 @defect("storybook.py:617-622", "the page shows what a model was asked, what it answered and what it ordered, but not what the rules made of that. It stands in "
-                                "album.md alone: the consultation takes the place of the order (dispatches.py:128-132), and the deeds are lost with it")
+                                "album.md alone: the consultation takes the place of the order (dispatches.py:130-134), and the deeds are lost with it")
 def test_what_came_of_the_orders_of_a_model_is_told_too(tmp_path: Path) -> None:
     deed = "00:12:30 32 missiles ordered."
     album = album_of(tmp_path, moment("hit", 1900.0), voices=[answer(700.0, FIRE, orders=[FIRE], acts=[deed])])
@@ -365,7 +365,7 @@ def test_half_a_line_in_the_diary_is_no_reason_to_give_up_the_album(cut_off: Pat
 
 
 @defect("storybook.py:283-286", "the diary is read as a whole or not at all. With one broken line all of it is dropped without a word, and the pages tell a war in "
-                                "which no city was hit and no ship was lost, while a logbook (logbook.py:121-138) loses only that line")
+                                "which no city was hit and no ship was lost, while a logbook (logbook.py:139-157) loses only that line")
 def test_half_a_line_in_the_diary_costs_only_that_line(cut_off: Path) -> None:
     assert [event.data["city"] for event in Album.load(cut_off).diary] == ["Moscow", "Paris"]
 

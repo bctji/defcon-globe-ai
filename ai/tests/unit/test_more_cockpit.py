@@ -13,9 +13,8 @@ from defcon_ai.cockpit import MODES, Cockpit
 from defcon_ai.doctrine import Doctrine
 from defcon_ai.errors import NotReachable
 from defcon_ai.mcp_server import MatchTools
-from defcon_ai.models import Status
+from defcon_ai.models import State, Status
 from defcon_ai.tooling import Outcome, ToolFailure
-from defcon_testkit import defect
 from defcon_testkit.world import Clock
 
 from .small_game import SmallGame
@@ -31,6 +30,7 @@ class Table(SmallGame):
     def __init__(self, phase: str = "idle", **moment: Any) -> None:
         super().__init__(**moment)
         self.phase = phase
+        self.course: dict[str, float] | None = None         # Where our fleet sails to
 
     def host_game(self, name: str | None = None, password: str | None = None, max_teams: int | None = None, options: dict[str, Any] | None = None) -> int:
         self.orders.append(("host", {"name": name, "password": password, "max_teams": max_teams, "options": options}))
@@ -52,7 +52,17 @@ class Table(SmallGame):
     def close(self) -> None: ...
 
     def begin(self, defcon: int, time: float) -> None:
-        self.phase, self.defcon, self.time, self.soon = "playing", defcon, time, 300.0
+        self.phase, self.defcon, self.time, self.soon, self.course = "playing", defcon, time, 300.0, None
+
+    def move_fleet(self, fleet: int, lon: float, lat: float) -> None:
+        """It sails at once. A fleet that does not is told a second time."""
+        self.orders.append(("move_fleet", {"fleet": fleet, "lon": lon, "lat": lat}))
+        self.course = {"lon": lon, "lat": lat}
+
+    def state(self, *sections: str) -> State:
+        state = super().state(*sections)
+        state.fleets[0].moving, state.fleets[0].target = self.course is not None, self.course
+        return state
 
     def told(self, kind: str) -> list[list[Any]]:
         """The same as `given`, for orders whose values say enough."""
@@ -148,8 +158,6 @@ def test_every_match_that_we_enter_is_watched_and_played_from_its_beginning(sit:
         assert not watch.is_alive()
 
 
-@defect("cockpit.py:177-185", "the seat goes on believing that it is in the match that it has left. When somebody opens the next one in the window of the game, its lobby does not look "
-                              "like that of another match, and the autopilot does nothing for as long as the first one lasted")
 def test_a_match_that_somebody_opens_after_we_have_left_one_is_played_from_its_beginning(sit: Sit) -> None:
     game = Table()
     cockpit = sit(game, mode="full")
@@ -265,10 +273,10 @@ def test_nothing_acts_by_itself_in_the_middle_of_an_order(sit: Sit) -> None:
 def test_nobody_launches_before_defcon_1_unless_the_seat_was_told_that_it_may(sit: Sit) -> None:
     order = {"units": ["u1"], "action": "set_state", "state": "launch"}
     game = Table("playing", defcon=3, time=800.0)
-    with pytest.raises(ToolFailure, match="House rule: no nuclear launches before DEFCON 1"):
+    with pytest.raises(ToolFailure, match="No nuclear weapons before DEFCON 1"):
         use(sit(game), "order", **order)
     assert game.given("set_state") == []
-    assert "u1 in state launch" in use(sit(game, allow_early_nukes=True), "order", **order).text
+    assert "In state launch: u1" in use(sit(game, allow_early_nukes=True), "order", **order).text and game.given("set_state") == [{"id": 1, "state": "launch"}]
 
 
 def test_the_dead_hand_waits_for_a_model_that_only_looks(sit: Sit) -> None:
@@ -310,19 +318,18 @@ def test_neither_list_of_names_outlives_its_match(sit: Sit, order: str) -> None:
     assert cockpit.autopilot.doctrine == cockpit.doctrine == Doctrine(release="hold")
 
 
-@defect("mcp_server.py:260-261, autopilot.py:132-134", "the number is noted in the autopilot of this match, which has made orders of it when the match began and never looks at it "
-                                                       "again. A model that hands over the match with fierceness=0, \"waits to be attacked\", has its missiles fly "
-                                                       "at the next look")
-def test_a_match_is_handed_over_with_the_fierceness_that_was_asked_for(sit: Sit) -> None:
+@pytest.mark.parametrize("orders, fires", [({}, True), ({"release": "when_attacked"}, False), ({"release": "hold"}, False)])
+def test_a_match_is_handed_over_with_the_orders_that_were_given_before(sit: Sit, orders: dict[str, Any], fires: bool) -> None:
+    """Nobody has attacked us. A model that says so first and hands over the match then does not have its missiles fly at the next look."""
     game = Table("playing")
     cockpit = sit(game)
-    MatchTools(cockpit).autopilot("full", fierceness=0.0)
+    tools = MatchTools(cockpit)
+    tools.command(**orders)
+    tools.autopilot("full")
     cockpit.tick()
-    assert game.missiles() == [], "nobody has attacked us"
+    assert bool(game.missiles()) is fires
 
 
-@defect("mcp_server.py:184-223", "only `host_match`, `join_match` and `autopilot` ask for the watch. In a match that was there already, which somebody has opened in the window of the "
-                                 "game, or from before the server was started anew, no reflexes run, although the model reads that they do")
 def test_a_match_that_was_there_already_is_watched_too(sit: Sit) -> None:
     cockpit = sit(Table("playing"))
     MatchTools(cockpit).wait()
@@ -344,7 +351,7 @@ def test_the_logbook_has_what_was_done_by_hand_and_no_looks(sit: Sit, tmp_path: 
     order = {"units": ["u1"], "action": "set_state", "state": "launch"}
     use(cockpit, "order", **order)
     match, hand = logbook.read(book.path)
-    assert (hand["kind"], hand["tool"], hand["arguments"]) == ("hand", "order", order) and hand["text"].startswith("u1 in state launch")
+    assert (hand["kind"], hand["tool"], hand["arguments"]) == ("hand", "order", order) and hand["text"].startswith("In state launch: u1")
     assert {tool.name for tool in cockpit.tools() if tool.read_only} == {"situation", "look", "options"}, "these need nobody's permission"
 
 

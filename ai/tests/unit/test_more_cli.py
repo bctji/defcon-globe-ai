@@ -11,7 +11,7 @@ from typing import Any, Iterator
 
 import pytest
 
-from defcon_ai import cli, doctor, launcher, session
+from defcon_ai import cli, doctor, launcher, session, toolbox
 from defcon_ai.doctor import Finding
 from defcon_ai.doctrine import Doctrine
 from defcon_ai.errors import ApiError
@@ -57,7 +57,7 @@ def test_only_what_was_meant_is_stopped(clients: Clients, capsys: pytest.Capture
     assert (printed.out + printed.err).strip() == said
 
 
-@defect("cli.py:588-603", "when no client has the port that was named, the answer is that none runs at all, and the exit code says that all is well. The client that was meant "
+@defect("cli.py:590-605", "when no client has the port that was named, the answer is that none runs at all, and the exit code says that all is well. The client that was meant "
                           "runs on")
 def test_a_port_that_no_client_has_is_not_stopped(clients: Clients, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["client", "stop", "--port", "5032"]) == 1
@@ -119,7 +119,7 @@ class Paused(SmallGame):
         self.units.append({"id": 100 + len(self.units), "type": type, "lon": lon, "lat": lat, "state": "defend", "nukes": 20, "queue": 0, "life": 25})
 
 
-@defect("cli.py:476", "the reflexes are asked in a match that stands still, too, as neither the seat nor the autopilot is. Every order is refused then: somebody reads that what "
+@defect("cli.py:478", "the reflexes are asked in a match that stands still, too, as neither the seat nor the autopilot is. Every order is refused then: somebody reads that what "
                       "was left has been placed, followed by five refusals, and the reflexes, which count them, never place anything again")
 def test_nothing_is_ordered_at_a_shell_while_the_match_stands_still(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     monkeypatch.setenv("DEFCON_AI_HOME", str(tmp_path))
@@ -133,6 +133,7 @@ def test_nothing_is_ordered_at_a_shell_while_the_match_stands_still(monkeypatch:
 
     story = meanwhile()
     monkeypatch.setattr(cli, "time", SimpleNamespace(sleep=lambda _: next(story)))
+    monkeypatch.setattr(toolbox, "time", Clock())   # It waits until the game shows what was ordered
     commands = cli.Commands(cli.build_parser().parse_args(["autopilot"]), cli.Printer(False, "never"))
     commands._client = game                         # type: ignore[assignment]
     assert commands.autopilot() == 0 and game.units_left == {"silo": 0}

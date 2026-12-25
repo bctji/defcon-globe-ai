@@ -110,7 +110,7 @@ def test_with_several_clients_a_command_goes_to_the_one_that_is_free(two_clients
     assert shell("status").out.startswith("Not in a match.") and two_clients[1].asked("status")
 
 
-@defect("cli.py:430-433", "a seat is known by the port of its client alone. While somebody plays in the client at port 5030 of this computer, an autopilot for port 5030 of another "
+@defect("cli.py:432-435", "a seat is known by the port of its client alone. While somebody plays in the client at port 5030 of this computer, an autopilot for port 5030 of another "
                           "one is refused", raises=ToolFailure)
 def test_a_client_on_another_computer_is_not_the_one_that_is_taken_here(taken: Callable[[int], int], clock: Clock) -> None:
     """`launcher.connect_or_start` tells them apart: of a client on another computer we know nothing."""
@@ -134,7 +134,7 @@ TYPED: list[tuple[str, str, str, list[dict[str, Any]]]] = [
     ("lobby", "host --game-name Friday --option SlowestSpeed=0", "host", [{"name": "Friday", "password": "sesame", "options": {"SlowestSpeed": 0}}]),
     ("lobby", "join 10.0.0.7:5011", "join", [{"host": "10.0.0.7", "port": 5011, "password": "sesame"}]),
     ("defcon3_scouting", "chat --to t1 Duck and cover", "chat", [{"text": "Duck and cover", "to": 1}]),
-    ("defcon5_empty", "place silo --near -3.7,40.4", "suggest_placement", [{"type": "silo", "count": 1, "near": {"lon": -3.7, "lat": 40.4}}]),
+    ("defcon5_empty", "place silo --near -3.7,40.4", "can_place", [{"type": "silo", "lon": -3.7, "lat": 40.4}]),
 ]
 
 
@@ -146,6 +146,7 @@ def test_the_game_hears_what_was_typed(server: Serve, shell: Shell, monkeypatch:
     for order in ("ready", "set_name", "host", "join", "chat"):
         game.answers[order] = lambda params: {"result": {}}
     game.answers["suggest_placement"] = lambda params: {"result": {"places": [{"lon": -4.0, "lat": 40.0}]}}
+    game.answers["can_place"] = lambda params: {"result": {"ok": True}}
     assert shell(*typed.split(), game=game).code == 0
     assert game.asked(method) == heard
 
@@ -163,7 +164,7 @@ def test_only_those_fire_who_were_named(server: Serve, shell: Shell) -> None:
     assert attacks(game) == [(26, 100001)] * 3
 
 
-@defect("cli.py:167-176, session.py:53-62", "the match is opened before anybody looks whether there is such a territory. It is left behind with nobody in it who is ready, and the next "
+@defect("cli.py:167-176, session.py:88-97", "the match is opened before anybody looks whether there is such a territory. It is left behind with nobody in it who is ready, and the next "
                                             "try, with the right word, hears that there is a match already")
 def test_a_wrong_word_opens_no_match(server: Serve, shell: Shell) -> None:
     game = server("lobby", "lobby")
@@ -192,14 +193,14 @@ def test_a_script_hears_whether_it_has_worked(server: Serve, shell: Shell, words
     assert json.loads(printed.out).get("trouble", False) is (code == 1 and method == "batch")
 
 
-@defect("cli.py:946-948", "a wrong address is answered with a bare text, also with --json. The first lines of the module and the README promise {\"error\": {\"code\", \"message\"}} "
+@defect("cli.py:952-954", "a wrong address is answered with a bare text, also with --json. The first lines of the module and the README promise {\"error\": {\"code\", \"message\"}} "
                           "for every error", raises=ValueError)
 def test_errors_are_json_where_json_was_asked_for(shell: Shell) -> None:
     printed = shell("--json", "status", "--api", "localhost:http")
     assert printed.code == 2 and "is not a port number" in json.loads(printed.err)["error"]["message"]
 
 
-@defect("cli.py:927-948", "nothing prepares the output for letters that the code page of a file does not have, as defcon-player does it. The first name or chat line with such a "
+@defect("cli.py:933-954", "nothing prepares the output for letters that the code page of a file does not have, as defcon-player does it. The first name or chat line with such a "
                           "letter ends `defcon watch` and `defcon autopilot` in the middle of the match, and that as wrong usage")
 def test_a_foreign_letter_does_not_end_a_command(server: Serve, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`defcon status > file` on a Windows computer in Russia, and one of the players has an accent in his name."""
@@ -230,14 +231,14 @@ def test_an_enemy_on_the_radar_is_told_from_a_memory(server: Serve, shell: Shell
     assert "42 s ago" in lines["e101"] and "on radar" in lines["e102"]
 
 
-@defect("cli.py:299-311, 857", "the kind of unit is not checked, as it is for `defcon units`. With a word that is none, such as the plural, every enemy is left out, and the answer is "
+@defect("cli.py:299-311, 859", "the kind of unit is not checked, as it is for `defcon units`. With a word that is none, such as the plural, every enemy is left out, and the answer is "
                                "that nothing was found yet")
 def test_a_kind_of_enemy_that_does_not_exist_is_not_said_to_be_unknown(server: Serve, shell: Shell) -> None:
     """Four enemy silos are known at this moment."""
     assert "Nothing found yet" not in shell("enemies", "silos", game=server("match", "defcon3_fighting")).out
 
 
-@defect("cli.py:317-319, 859", "our own team is only found as \"me\". Its number and its name are looked for among the others, although the help names both. For the host of a "
+@defect("cli.py:317-319, 861", "our own team is only found as \"me\". Its number and its name are looked for among the others, although the help names both. For the host of a "
                                "match, who is t0, the very example of the help is refused: There is no other team t0")
 def test_our_own_cities_are_found_by_our_number_too(server: Serve, shell: Shell) -> None:
     game = server("match", "defcon3_scouting")
@@ -281,7 +282,7 @@ def test_the_history_is_what_happened_last(monkeypatch: pytest.MonkeyPatch, caps
     assert told(26) == ["00:30:21 Player 2 launches missiles from Mid-Atlantic", "Watching. Ctrl+C ends this, the match goes on."]
 
 
-@defect("cli.py:379-391", "the past is asked for after the subscription, so that what happens in between is in both, and is told twice")
+@defect("cli.py:381-393", "the past is asked for after the subscription, so that what happens in between is in both, and is told twice")
 def test_an_event_between_the_past_and_the_present_is_told_once(server: Serve, shell: Shell, monkeypatch: pytest.MonkeyPatch) -> None:
     game = server("match", "defcon3_fighting")
     game.answers["subscribe"] = lambda params: (game.happen(1), {"result": {}})[1]
@@ -390,14 +391,14 @@ def test_ctrl_c_ends_it_without_a_fuss(evening: Evening, shell: Shell, monkeypat
     assert (printed.code, printed.err) == (130, "\n") and launcher.sitter(evening.game.port) is None
 
 
-@defect("cli.py:461-489", "the mark that an autopilot plays is only taken away when the match is over, not when somebody stops it, which is the usual way. For half a minute `defcon "
+@defect("cli.py:463-491", "the mark that an autopilot plays is only taken away when the match is over, not when somebody stops it, which is the usual way. For half a minute `defcon "
                           "orders` does not say that nobody follows the orders any more, and with --json it says that somebody does")
 def test_an_autopilot_that_was_stopped_follows_no_orders(evening: Evening) -> None:
     assert evening.autopilot(then=(stop,)).code == 130
     assert "No autopilot plays in this seat now." in evening.orders("release=hold").out
 
 
-@defect("cli.py:476-482", "the orders of the dead hand are written over whatever is in the file by then. Somebody who types release=hold while the strike is being ordered, which takes "
+@defect("cli.py:478-484", "the orders of the dead hand are written over whatever is in the file by then. Somebody who types release=hold while the strike is being ordered, which takes "
                           "seconds, reads that his order is in force, and it is never read")
 def test_an_order_that_is_typed_while_the_dead_hand_strikes_is_not_lost(evening: Evening) -> None:
     file = evening.file("orders-{}.json")
@@ -413,13 +414,13 @@ def test_an_order_that_is_typed_while_the_dead_hand_strikes_is_not_lost(evening:
     assert Doctrine.load(file).release == "hold"
 
 
-@defect("cli.py:439-460, 492-498", "names in --order and --doctrine are not held against the match, as `defcon orders` does it. Whoever writes spare=t9 for t2 sees t2 burn")
+@defect("cli.py:441-462, 494-500", "names in --order and --doctrine are not held against the match, as `defcon orders` does it. Whoever writes spare=t9 for t2 sees t2 burn")
 def test_a_name_that_nobody_has_is_refused_at_the_start_too(evening: Evening) -> None:
     printed = evening.autopilot("--order", "spare=t9")
     assert printed.code == 1 and "I know nothing called t9" in printed.err
 
 
-@defect("cli.py:518-522", "all names that are in force are looked up again with every order, also those that the order does not touch. Once a building that was named has been "
+@defect("cli.py:520-524", "all names that are in force are looked up again with every order, also those that the order does not touch. Once a building that was named has been "
                           "destroyed, which is what it was named for, `defcon orders release=hold` is refused, and the autopilot goes on firing")
 def test_a_target_that_is_destroyed_does_not_stand_in_the_way_of_orders_from_a_shell(evening: Evening) -> None:
     """The silo e32 of the recorded match is destroyed after 2569 seconds, by our missiles."""
@@ -429,7 +430,7 @@ def test_a_target_that_is_destroyed_does_not_stand_in_the_way_of_orders_from_a_s
     assert "Nuclear weapons: not until this order is changed." in evening.orders("release=hold").out
 
 
-@defect("cli.py:442-460, logbook.py:80-93", "every start of the autopilot writes the line with which a match begins, also in the middle of one. `read(last_match=True)`, from which the "
+@defect("cli.py:444-462, logbook.py:82-94", "every start of the autopilot writes the line with which a match begins, also in the middle of one. `read(last_match=True)`, from which the "
                                             "album tells the match, then has nothing of what was ordered and done before")
 def test_an_autopilot_that_is_started_again_goes_on_with_its_logbook(evening: Evening) -> None:
     evening.at("defcon4_sailing")
@@ -440,7 +441,7 @@ def test_an_autopilot_that_is_started_again_goes_on_with_its_logbook(evening: Ev
     assert (told[0]["kind"], told[0]["time"]) == ("match", 385.5)
 
 
-@defect("cli.py:452-453, 674-688", "orders cannot be written where nothing can be written (a disk that is full, a container that may only read), and that ends the autopilot with a "
+@defect("cli.py:454-455, 676-690", "orders cannot be written where nothing can be written (a disk that is full, a container that may only read), and that ends the autopilot with a "
                                    "traceback, at the start or when the dead hand strikes. The seat and the logbook do without", raises=OSError)
 def test_the_autopilot_plays_also_where_nothing_can_be_written(evening: Evening, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     (tmp_path / "file").write_text("", encoding="utf-8")

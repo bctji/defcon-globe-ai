@@ -10,8 +10,6 @@ import pytest
 from defcon_ai import launcher
 from defcon_ai.cockpit import Cockpit
 from defcon_ai.launcher import InUse
-from defcon_ai.tooling import ToolFailure
-from defcon_testkit import defect
 from defcon_testkit.server import TapeServer
 from defcon_testkit.world import World
 
@@ -35,9 +33,6 @@ def sit(clock: object, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Itera
         cockpit.close()
 
 
-@defect("cockpit.py:200-203", "all names that are in force are looked up again with every order, also those that the order does not touch. Once a building that was named has been "
-                              "destroyed, which is what it was named for, no order gets through any more, not even release=hold, until the commander finds out that he has to "
-                              "take the dead name out", raises=ToolFailure)
 def test_a_target_that_is_destroyed_does_not_stand_in_the_way_of_other_orders(server: Serve, sit: Callable[..., Cockpit]) -> None:
     """The silo e32 of the recorded match is destroyed after 2569 seconds, by our missiles."""
     game = server("match", "defcon1_cities_hit")
@@ -50,8 +45,6 @@ def test_a_target_that_is_destroyed_does_not_stand_in_the_way_of_other_orders(se
     assert "Nuclear weapons: not until this order is changed." in cockpit.command({"release": "hold"})
 
 
-@defect("cockpit.py:177-184", "the watch is stopped before the game is asked, and nobody starts it again when that is refused: the match goes on without reflexes and without the "
-                              "autopilot, although the mode still says `full`")
 def test_a_match_that_is_not_ours_to_leave_is_still_watched(server: Serve, sit: Callable[..., Cockpit], monkeypatch: pytest.MonkeyPatch) -> None:
     """Somebody plays in the window of the game and has handed his match over to the rules."""
     game = server("match", "defcon3_scouting")

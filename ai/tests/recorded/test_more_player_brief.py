@@ -10,7 +10,6 @@ import pytest
 
 from defcon_ai.arsenal import Magazine
 from defcon_ai.player import brief
-from defcon_testkit import defect
 from defcon_testkit.tape import tape
 from defcon_testkit.threats import Scene
 
@@ -48,23 +47,16 @@ def test_without_a_threat_board_the_first_hit_is_told_as_it_came() -> None:
     assert looks == 4
 
 
-@defect("player/brief.py:132-133", "in a game without a threat board all foreign missiles are counted as COMING AT YOU, also those that are known to come down on "
-                                   "somebody else")
 def test_without_a_threat_board_only_what_may_be_for_us_is_counted() -> None:
     """Of these 16 missiles 11 came down on us and 3 on others. What became of two nobody knows."""
     told = re.search(r"COMING AT YOU: (\d+) missiles", brief.incoming(Scene("lost", silent=True).look_at(3750)))
     assert told and 11 <= int(told[1]) <= 13
 
 
-@defect("player/brief.py:136-138", "in a game without a threat board a missile can have a fleet as its aim (board.py:365), and a fleet has no `type`: the brief cannot "
-                                   "be written, and the program of the commander ends with a traceback in the middle of the war", raises=AttributeError)
 def test_a_missile_at_our_fleet_does_not_end_the_match() -> None:
     assert brief.incoming(Scene("mirv", silent=True).look_at(2102)).startswith("COMING AT YOU: ")
 
 
-@defect("player/brief.py:47-63", "`nukes` counts only the first magazine of silos and submarines (arsenal.py). The commander reads `nothing. All your nuclear weapons "
-                                 "are used up`, although the orders `mirv` and `doomsday` are his to give, and nobody asks him any more how to go on, because "
-                                 "`total` is 0 (commander.py:88)")
 @pytest.mark.parametrize("source, mirvs", [("match", 80), ("russia", 110)])
 def test_the_missiles_of_the_second_magazine_are_not_forgotten(seat: Seat, source: str, mirvs: int) -> None:
     """The last 45 minutes begin, and in the submarines there are MIRVs for the whole world, ten warheads each."""
@@ -74,8 +66,6 @@ def test_the_missiles_of_the_second_magazine_are_not_forgotten(seat: Seat, sourc
     assert "used up" not in arsenal.text() and str(mirvs) in arsenal.text() and arsenal.total > 0
 
 
-@defect("player/brief.py:172-173, 188", "the game tells of everything that is destroyed before our eyes and says by whom, and the brief says `you destroyed` to all of "
-                                        "it: a commander who has sunk nothing hears of victories, and does not hear that his enemies fight each other")
 def test_only_what_we_have_destroyed_ourselves_is_told_as_ours(seat: Seat) -> None:
     """In the first 48 minutes of this match 29 ships and buildings of the others were destroyed, 8 of them by us and 21 by each other."""
     board = seat("match", "defcon1_late").board
@@ -86,9 +76,7 @@ def test_only_what_we_have_destroyed_ourselves_is_told_as_ours(seat: Seat) -> No
     assert sum(map(int, told)) == 8
 
 
-@defect("player/brief.py:176-177", "the event `alliance` also comes when an ally begins to share his radar, and when it is we who have left him. The brief makes `joined "
-                                   "alliance` of all of them: the same is told twice, and t1, who has not moved, seems to have changed sides")
 def test_an_alliance_is_told_when_somebody_changes_it(seat: Seat) -> None:
     """t2 was let in, shared its radar half a second later, and left again. Then we left t1, with whom we had begun."""
     news = brief.news(seat("seats", "alone").board, 0, most=99)
-    assert [line for line in news if "joined" in line] == ["t2 joined alliance 0", "t2 joined alliance 1", "you joined alliance 2"]
+    assert [line for line in news if "alliance" in line] == ["t2 is in alliance 1, not in yours", "you are in an alliance with nobody now", "t1 is in alliance 0, not in yours"]

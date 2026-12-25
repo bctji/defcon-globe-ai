@@ -95,13 +95,13 @@ def test_short_keys_are_taken_out_as_well(tmp_path: Path, token: str) -> None:
         assert token not in text and "401: [key] is wrong" in text
 
 
-@defect("player/keys.py:66-68", "keys are taken out in the order in which they stand in the environment. Where one is the beginning of another, only that beginning "
+@defect("player/keys.py:103-105", "keys are taken out in the order in which they stand in the environment. Where one is the beginning of another, only that beginning "
                                 "becomes [key], and the rest of the longer one is written down")
 def test_a_key_that_begins_like_another_is_taken_out_whole() -> None:
     assert redact("401: tester:not-a-password is wrong", [Secret("tester"), Secret("tester:not-a-password")]) == "401: [key] is wrong"
 
 
-@defect("player/keys.py:58", "whoever ends the question for the key with Ctrl+D instead of a key gets a traceback", raises=EOFError)
+@defect("player/keys.py:95", "whoever ends the question for the key with Ctrl+D instead of a key gets a traceback", raises=EOFError)
 def test_whoever_types_no_key_hears_that_there_is_none(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     def ended(prompt: str) -> str:
         raise EOFError

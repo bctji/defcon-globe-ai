@@ -48,10 +48,10 @@ not_through_wine = pytest.mark.skipif(_through_wine(), reason="many connections 
                                                               "program of the same prefix, other people's game clients too")
 
 
-def defect(where: str, what: str, raises: type[BaseException] | tuple[type[BaseException], ...] = (AssertionError, pytest.fail.Exception)) -> pytest.MarkDecorator:
+def defect(where: str, what: str, raises: type[BaseException] | tuple[type[BaseException], ...] = AssertionError) -> pytest.MarkDecorator:
     """Marks a test that shows a mistake which is still there: the test says how it should be, and is expected to fail. When the mistake
     is mended the test passes, pytest says so (`strict`), and the mark has to go. `raises`: how the test fails, so that a mistake in the
-    test itself does not pass for the one that it is about."""
+    test itself does not pass for the one that it is about. If it fails because nothing was raised, that is `pytest.fail.Exception`."""
     return pytest.mark.xfail(strict=True, raises=raises, reason=f"{where}: {what}")
 
 

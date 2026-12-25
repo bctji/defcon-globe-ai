@@ -79,7 +79,7 @@ def test_on_windows_our_commands_are_spelled_so_that_they_can_be_typed(computer:
     """In the folder of the game the word alone starts the game, and PowerShell does not look into the current folder by itself."""
     monkeypatch.setattr(launcher, "_WINDOWS", False)
     assert launcher.typed("defcon-player") == "defcon-player"
-    package = computer / "DEFCON Globe" / "ai"
+    package = computer / "Games\\DEFCON Globe" / "ai"             # A path from there always has a backslash in it, here too
     install(package / "defcon.bat")
     monkeypatch.setattr(launcher, "_WINDOWS", True)
     monkeypatch.setattr(launcher, "__file__", str(package / "src" / "defcon_ai" / "launcher.py"))
@@ -124,7 +124,7 @@ def test_a_client_that_is_only_linked_into_the_path_belongs_to_the_folder_that_i
 
 
 @posix
-@defect("launcher.py:387-390", "the game is looked for next to the headless client as `defcon`, which is also the name of our own command. Where both lie in one folder, "
+@defect("launcher.py:391-394", "the game is looked for next to the headless client as `defcon`, which is also the name of our own command. Where both lie in one folder, "
                                "/usr/local/bin or that of a virtual environment, we start ourselves: `defcon client start --eyes` ends with the usage of our own command "
                                "line, the doctor finds a game that can draw, and `defcon doctor --mcp` writes ourselves down as DEFCON_GAME")
 def test_our_own_command_is_not_taken_for_the_game(computer: Path) -> None:
@@ -135,7 +135,7 @@ def test_our_own_command_is_not_taken_for_the_game(computer: Path) -> None:
 
 
 @pytest.mark.parametrize("port", [65536, 503000, -5030])
-@defect("launcher.py:420-427", "a number that is no port ends `defcon client start --port` in a traceback", raises=OverflowError)
+@defect("launcher.py:424-431", "a number that is no port ends `defcon client start --port` in a traceback", raises=OverflowError)
 def test_a_number_that_is_no_port_is_refused_in_words(port: int, computer: Path) -> None:
     with pytest.raises((LaunchFailure, ValueError), match=str(port)):
         launcher.start(program=str(install(computer / "client.py")), port=port, eyes=False)

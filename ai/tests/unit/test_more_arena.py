@@ -142,6 +142,9 @@ class Program:
         self.table = self.house.tables[port]
         self.table.chairs.append(Chair(self))
 
+    def options(self) -> list[dict[str, Any]]:
+        return []
+
     def leave(self) -> None:
         self.chair.program, self.table = None, None
 

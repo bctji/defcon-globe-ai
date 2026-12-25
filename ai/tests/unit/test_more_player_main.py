@@ -192,7 +192,8 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> Sent:
 
 
 def at(server: Endpoint) -> tuple[str, ...]:
-    return "--provider", "openai", "--base-url", server.url, "--model", "local"
+    """A model at home, with all tools. If nobody says otherwise it commands."""
+    return "--provider", "openai", "--base-url", server.url, "--model", "local", "--profile", "full"
 
 
 def waits(body: dict[str, Any], number: int) -> Any:
@@ -242,7 +243,7 @@ def test_a_key_that_a_service_repeats_is_not_shown(run: Run, monkeypatch: pytest
     assert evening.code == 1 and "127.0.0.1 does not accept the key (401): Incorrect API key provided: [key]." in evening.err and KEY not in evening.err
 
 
-@defect("player/main.py:171-172, 374-376", "what a server says when the model is loaded becomes part of another message, which is printed as it is. A server at home "
+@defect("player/main.py:179-180, 423-425", "what a server says when the model is loaded becomes part of another message, which is printed as it is. A server at home "
                                            "that lists its models for everybody and repeats the key when it refuses it has it shown on the terminal")
 def test_a_key_that_is_refused_only_when_the_model_is_loaded_is_not_shown(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HEARTH_SECRET", KEY)
@@ -301,7 +302,7 @@ def test_a_model_at_home_has_ten_minutes_for_an_answer(run: Run) -> None:
     assert player is not None and player.settings.turn_timeout == 600.0
 
 
-@pytest.mark.parametrize("said, every", [((), 4), (("--profile", "commander"), 1), (("--eyes", "3"), 3), (("--eyes", "off"), 0), (("--eyes", "No"), 0), (("--eyes", "0"), 0)])
+@pytest.mark.parametrize("said, every", [((), 1), (("--profile", "full"), 4), (("--eyes", "3"), 3), (("--eyes", "off"), 0), (("--eyes", "No"), 0), (("--eyes", "0"), 0)])
 @pytest.mark.usefixtures("sent")
 def test_how_often_it_gets_a_picture(run: Run, said: tuple[str, ...], every: int) -> None:
     player = run(Client(), *TWO, *AWAY, *said).player
@@ -330,7 +331,7 @@ def test_a_window_that_is_too_small_does_not_end_the_match(run: Run, window: int
     assert evening.code == 0 and told in evening.err and isinstance(evening.player, Commander)
 
 
-@defect("player/main.py:340-359, journal.py:152-179", "whoever plays recorded answers again waits for calls of tools, and a commander has made none: `3 answers are "
+@defect("player/main.py:385-408, journal.py:152-179", "whoever plays recorded answers again waits for calls of tools, and a commander has made none: `3 answers are "
                                                       "played again`, says the program, and nobody gives an order in the whole match")
 def test_the_answers_of_a_commander_are_played_again_as_orders_or_not_at_all(run: Run, tmp_path: Path) -> None:
     with Endpoint(lambda body, number: say(json.dumps({"why": "Blue has more people.", "note": "", "first": ["t2"]}))) as server:
@@ -340,13 +341,13 @@ def test_the_answers_of_a_commander_are_played_again_as_orders_or_not_at_all(run
     assert evening.code == 2 or evening.player is not None and evening.player.cockpit.doctrine is not None and evening.player.cockpit.doctrine.first == ["t2"]
 
 
-@defect("player/main.py:128-131, 374-379", "nobody expects there that a file cannot be read: a transcript that is not there ends in a traceback", raises=FileNotFoundError)
+@defect("player/main.py:136-139, 423-428", "nobody expects there that a file cannot be read: a transcript that is not there ends in a traceback", raises=FileNotFoundError)
 def test_a_transcript_that_is_not_there_is_told_in_a_sentence(run: Run, tmp_path: Path) -> None:
     evening = run(Client(), *TWO, "--provider", "replay", "--transcript", str(tmp_path / "match.jsonl"))
     assert evening.code in (1, 2) and "match.jsonl" in evening.err
 
 
-@defect("player/main.py:312-317", "a file that is no text, such as the recording of a match, ends in a traceback", raises=UnicodeDecodeError)
+@defect("player/main.py:357-362", "a file that is no text, such as the recording of a match, ends in a traceback", raises=UnicodeDecodeError)
 def test_a_file_that_is_no_transcript_is_told_in_a_sentence(run: Run, tmp_path: Path) -> None:
     (tmp_path / "match.dcrec").write_bytes(bytes(range(256)))
     evening = run(Client(), "--replay", str(tmp_path / "match.dcrec"))
@@ -376,7 +377,7 @@ def test_a_command_that_makes_no_sense_is_told_before_there_is_a_match(run: Run,
     assert not {"host", "join"} & set(client.done)
 
 
-@defect("player/main.py:354-355", "the folder for the log is made when the match has begun, and nobody expects that it cannot be made: where there is a file of that "
+@defect("player/main.py:403-404", "the folder for the log is made when the match has begun, and nobody expects that it cannot be made: where there is a file of that "
                                   "name, or where we may not write, the program ends with a traceback, and as the host it ends the match for everybody",
                                   raises=FileExistsError)
 def test_a_log_that_cannot_be_written_is_noticed_before_the_match(run: Run, tmp_path: Path) -> None:
@@ -476,7 +477,7 @@ def test_ctrl_c_ends_it_in_good_order(run: Run, tmp_path: Path, words: tuple[str
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows ends a process without asking")
-@defect("player/main.py:290, brain.py:427, claude.py:264", "`Stopped` is an `Exception`, and whoever catches every exception to keep the match going catches it too. In "
+@defect("player/main.py:335, brain.py:443, claude.py:249", "`Stopped` is an `Exception`, and whoever catches every exception to keep the match going catches it too. In "
                                                            "the middle of an order `kill` only makes a line in the log, `The tool failed, which is not your mistake: "
                                                            "Stopped: SIGTERM`, and while the default model thinks, which is most of the time, it has the question asked "
                                                            "once more")
@@ -494,7 +495,7 @@ def test_being_told_to_end_in_the_middle_of_an_order_ends_it_too(run: Run) -> No
 
 
 @pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="there is no such signal here")
-@defect("player/main.py:294-304", "the program takes every SIGHUP for an order to end, also when it was started with the order to ignore it: a player that was started "
+@defect("player/main.py:339-349", "the program takes every SIGHUP for an order to end, also when it was started with the order to ignore it: a player that was started "
                                   "with `nohup` leaves the match when the terminal is closed")
 def test_a_player_that_was_started_with_nohup_outlives_its_terminal(run: Run) -> None:
     signal.signal(signal.SIGHUP, signal.SIG_IGN)                            # What `nohup` does

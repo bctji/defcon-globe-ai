@@ -37,10 +37,10 @@ def test_everybody_is_told_for_what_he_is() -> None:
                     for index, (team, state) in enumerate(states)]
     assert brief.standing(look(game), {2: 4e6}) == [
         "YOU hold Europe: 0 points, 22 of 22 million people alive.",
-        't1 "Red", a human, holds Africa, you have a ceasefire with him: 0 points, 28 of 28 million alive. He has killed none of yours. You know 3 of his silos, '
-        "2 of them fire and cannot defend him. His largest cities: c66 Cairo 15, c67 Lagos 10, c68 Durban 2 million.",
-        't2 "Blue" holds Russia, enemy: 0 points, 48 of 48 million alive. He killed 4.0 million of yours. You know 1 of his silos, '
-        "all of them defend him. His largest cities: c25 Moscow 32, c26 Saint Petersburg 14, c27 Omsk 3 million."]
+        't1 "Red", a human, holds Africa, you have a ceasefire with him: 0 points, 28 of 28 million alive. He has killed none of yours. Nobody has seen him launch a missile. '
+        "You have seen 3 silos of his, 2 of them fire and cannot defend him. His largest cities: c66 Cairo 15, c67 Lagos 10, c68 Durban 2 million.",
+        't2 "Blue" holds Russia, enemy: 0 points, 48 of 48 million alive. He killed 4.0 million of yours. Nobody has seen him launch a missile. '
+        "You have seen 1 silo of his, none of them fires. His largest cities: c25 Moscow 32, c26 Saint Petersburg 14, c27 Omsk 3 million."]
 
 
 def test_the_cities_that_are_named_are_those_where_most_people_are_left() -> None:
@@ -102,7 +102,7 @@ def test_what_has_been_told_is_no_news_any_more() -> None:
     assert brief.losses(board, told) == {1: 1_000_000} and brief.news(board, told) == ["t1 hit your city London, 1.0 million dead"]
 
 
-@defect("player/brief.py:88, board.py:21", "the dead are counted in the events, and the board keeps the last 2,000 of those. The tape of a match of three teams has "
+@defect("player/brief.py:88-90, board.py:21, 528-534", "the dead are counted in the events, and the board keeps the last 2,000 of those. The tape of a match of three teams has "
                                            "1,636, so in a larger one the first exchange drops out, and the commander reads of the one who has done him the "
                                            "most harm: He has killed none of yours")
 def test_what_an_enemy_has_done_is_not_forgotten_in_a_long_match() -> None:
@@ -153,7 +153,7 @@ def test_what_the_commander_agrees_to_is_what_the_game_hears() -> None:
 
 @pytest.mark.parametrize("vote, whom", [({"what": "kick", "by": 1, "team": 2}, "t2"), ({"what": "join", "by": 0, "alliance": 1}, "you")],
                          ids=["somebody is to be thrown out", "we have asked"])
-@defect("player/brief.py:179", "`vote 3 by t1: kick, open` does not say who is to be thrown out, and the commander has to vote yes or no on it. What he has proposed "
+@defect("player/brief.py:181", "`vote 3 by t1: kick, open` does not say who is to be thrown out, and the commander has to vote yes or no on it. What he has proposed "
                                "himself is told as the wish of a t0 of whom he has never heard: nobody tells him that this is he")
 def test_a_vote_says_whom_it_is_about(vote: dict[str, Any], whom: str) -> None:
     game = SmallGame(humans=True)

@@ -148,7 +148,7 @@ def test_more_that_leaves_no_doubt(tool: str, arguments: Any, meaning: dict[str,
     ("place", {"what": "silo", "count": "all"}, 'count was "all": I used 40, which is the most.'),
     ("place", {"what": "radar", "reason": "to see more"}, "There is no parameter reason, so I left it out. Parameters: what, count, near, ships."),
     ("situation", {"x": 1, "y": 2}, "There is no parameter x, y, so I left them out. Parameters: full."),
-    ("strike", {"targets": ["c1"], "missiles_each": 99, "why": "revenge"}, "There is no parameter why, so I left it out. Parameters: targets, missiles_each, weapons, units, all_out. "
+    ("strike", {"targets": ["c1"], "missiles_each": 99, "why": "revenge"}, "There is no parameter why, so I left it out. Parameters: targets, missiles_each, missiles, weapons, units, all_out. "
                                                                           "missiles_each was 99, the most is 10: I used 10."),
 ])
 def test_what_is_not_done_as_it_was_written_is_told_first(tool: str, arguments: dict[str, Any], told: str) -> None:
@@ -174,7 +174,7 @@ def test_who_cannot_tell_must_refuse() -> None:
     """Without a list for the changes nobody would hear of them, so there are none."""
     schema = SCHEMAS["strike"]
     for arguments, text in (({"targets": ["c1"], "missiles_each": 12}, "missiles_each must be from 1 to 10."), ({"targets": ["c1"], "missiles_each": "all"}, 'missiles_each must be a whole number, not "all".'),
-                            ({"targets": ["c1"], "why": "x"}, "There is no parameter why. Parameters: targets, missiles_each, weapons, units, all_out.")):
+                            ({"targets": ["c1"], "why": "x"}, "There is no parameter why. Parameters: targets, missiles_each, missiles, weapons, units, all_out.")):
         with pytest.raises(ToolFailure) as refused:
             check(arguments, schema)
         assert refused.value.message == text

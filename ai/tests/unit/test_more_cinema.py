@@ -136,7 +136,7 @@ def test_a_logbook_gets_the_recording_of_its_own_match(home: Path, tmp_path: Pat
     assert (tmp_path / "album" / "match.dcrec").read_bytes() == first.read_bytes()
 
 
-@defect("cinema.py:62-77", "every client without a window that we start keeps its matches in the folder `replays` of our own one (launcher.py:527-531), which is not looked "
+@defect("cinema.py:62-77", "every client without a window that we start keeps its matches in the folder `replays` of our own one (launcher.py:531-535), which is not looked "
                            "into. `defcon-album war` finds no recording of the match that it has led itself, so there are no prints, and `defcon-album list` does not know it")
 def test_what_our_own_clients_have_recorded_is_found(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     told: list[dict[str, str]] = []
@@ -216,7 +216,7 @@ def test_a_studio_that_cannot_be_made_is_said_in_one_line(home: Path, installati
 
 
 @defect("cinema.py:183-186", "only the number of the numbers is looked at. 26.9.1983, as many write it, is a day of the year 26, and goes to the game as it is: the match begins under "
-                             "another sky than the one that was meant, and nobody hears of it")
+                             "another sky than the one that was meant, and nobody hears of it", raises=pytest.fail.Exception)
 @pytest.mark.parametrize("words", ["2026-13-01", "1983-09-31 00:15", "1983-09-26 25:70"])
 def test_a_moment_that_never_was_is_refused(words: str, installation: Path, tmp_path: Path) -> None:
     with pytest.raises(CinemaError, match="is not a moment"):
@@ -282,7 +282,7 @@ def test_a_film_that_breaks_off_has_no_pictures(camera: Camera, tmp_path: Path) 
 
 
 @defect("cinema.py:255-259, 352-354", "the game is started in the folder of the studio. If DEFCON_AI_HOME is a path from where we are, so are those of its script and of that "
-                                      "folder, and the game finds neither (launcher.py:516 makes such paths whole)", raises=CinemaError)
+                                      "folder, and the game finds neither (launcher.py:520 makes such paths whole)", raises=CinemaError)
 def test_our_folder_may_be_named_from_where_we_are(camera: Camera, installation: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("DEFCON_AI_HOME", "files")

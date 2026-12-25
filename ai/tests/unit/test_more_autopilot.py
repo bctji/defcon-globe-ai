@@ -275,7 +275,7 @@ def test_warships_turn_to_the_enemy_with_most_people_left() -> None:
     assert way(places[1], CAIRO) < way(places[2], CAIRO) and way(places[2], MOSCOW) < way(places[1], MOSCOW)
 
 
-@defect("autopilot.py:336-341", "a fleet counts as sent before the order is given. When the game refuses it (the match was paused in that moment), nobody ever sends this fleet again, and it "
+@defect("autopilot.py:358-363", "a fleet counts as sent before the order is given. When the game refuses it (the match was paused in that moment), nobody ever sends this fleet again, and it "
                                 "stays in port for the whole match, although `_due` says that a refusal is no reason to give up")
 def test_a_fleet_is_sent_again_when_the_game_has_refused_it_once() -> None:
     game = ocean(Field(defcon=4, time=800.0), (1, -30.0, 45.0))
@@ -327,7 +327,7 @@ def test_scouts_fly_again_when_every_city_was_seen(monkeypatch: pytest.MonkeyPat
     assert flights == [[(38.0, 56.0)], [(31.0, 30.0)], [(38.0, 56.0)], [(31.0, 30.0)], [(38.0, 56.0)], [(31.0, 30.0)]]
 
 
-@defect("autopilot.py:400-403", "the second round of the scouts waits until every city of the enemy was flown over, also those that no fighter reaches. In the recorded matches these are 19 to 41 of 50, "
+@defect("autopilot.py:422-425", "the second round of the scouts waits until every city of the enemy was flown over, also those that no fighter reaches. In the recorded matches these are 19 to 41 of 50, "
                                 "so that every city in reach is looked at once, and then nobody looks for silos any more")
 def test_scouts_fly_again_although_one_city_is_out_of_reach(monkeypatch: pytest.MonkeyPatch) -> None:
     flights = round_of_scouts(monkeypatch, ["London", "Moscow", "Cairo", "Durban"])           # Durban is 80 degrees from our airbase, and a fighter flies 44
@@ -453,7 +453,7 @@ def test_the_same_orders_read_once_more_are_no_sign_of_life() -> None:
     assert pilot.heard is None
 
 
-@defect("autopilot.py:470-479", "once the dead hand has struck, `everything` is true for the rest of the match, whatever is ordered later. A commander who is back and says `silos=defend` reads that all "
+@defect("autopilot.py:492-501", "once the dead hand has struck, `everything` is true for the rest of the match, whatever is ordered later. A commander who is back and says `silos=defend` reads that all "
                                 "silos defend, and they go on firing")
 def test_the_silos_defend_again_when_the_commander_is_back_and_says_so() -> None:
     game = SmallGame()

@@ -21,7 +21,7 @@ from defcon_testkit.world import Clock
 from defcon_ai import album as command
 from defcon_ai import cinema, darkroom, launcher, photographer
 from defcon_ai.album import main
-from defcon_ai.cinema import Deed
+from defcon_ai.cinema import Deed, Take
 from defcon_ai.client import GameClient
 from defcon_ai.darkroom import Chronicle, Print, Scene
 from defcon_ai.doctrine import Doctrine
@@ -58,7 +58,7 @@ class Client(Stage):
         self.leaves, self.lobby, self.name = leaves, lobby, "Tester"
         self.calls: list[str] = []
         self.room: int | None = None
-        self.looks = 0
+        self.looks, self.timeout = 0, 10.0
 
     def __enter__(self) -> "Client":
         return self
@@ -81,6 +81,9 @@ class Client(Stage):
     def host_game(self, name: str | None = None, password: str | None = None, max_teams: int | None = None, options: dict[str, Any] | None = None) -> int:
         self.room = max_teams
         return 5010
+
+    def options(self) -> list[dict[str, Any]]:
+        return []
 
     def add_ai(self, count: int = 1) -> None:
         pass
@@ -153,8 +156,14 @@ def printer(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
             (folder / f"film-{number}.png").write_bytes(png(8, 4))
         return [Print(scene, scene.takes[0], folder / f"film-{number}.png") for number, scene in enumerate(scenes)]
 
+    def series(chronicle: Chronicle, folder: Path, work: Path, sky: Any, style: Any, say: Any) -> list[tuple[float, Path, Take]]:
+        folder.mkdir()
+        (folder / "0001.png").write_bytes(png(4, 4))
+        return [(0.0, folder / "0001.png", Take("planet", "tick 16", lon=10.0, lat=40.0))]
+
     monkeypatch.setattr(darkroom, "examine", examine)
     monkeypatch.setattr(darkroom, "develop", develop)
+    monkeypatch.setattr(darkroom, "series", series)
     return seen
 
 
@@ -248,7 +257,7 @@ def test_the_recording_is_copied_when_the_game_has_written_all_that_comes(ends: 
     assert file.is_file() and file.read_bytes() == copy.read_bytes()
 
 
-@defect("album.py:332", "the speed of the match is read while everybody is still in the lobby, where there is none, and 20 is taken for it. The first picture makes a match that "
+@defect("album.py:335", "the speed of the match is read while everybody is still in the lobby, where there is none, and 20 is taken for it. The first picture makes a match that "
                         "begins at speed 5 four times as fast")
 def test_a_match_that_was_followed_from_the_lobby_keeps_its_speed(follow: Callable[..., tuple[int, Album]]) -> None:
     client = Client(lobby=True, end=900)
@@ -266,7 +275,7 @@ def test_a_match_that_is_over_is_photographed_as_it_has_ended(follow: Callable[.
     assert kinds(album) == ["end"] and album.result["dead"] == 9000000
 
 
-@defect("album.py:213, 328", "the name of the player becomes a part of the path as it is. Tester 1/2 gets an album in a folder in a folder, and on Windows a name with a bar, a star or a "
+@defect("album.py:216, 331", "the name of the player becomes a part of the path as it is. Tester 1/2 gets an album in a folder in a folder, and on Windows a name with a bar, a star or a "
                              "question mark, which clans like, ends the command in a traceback before the first picture", raises=(AssertionError, OSError))
 def test_every_name_of_a_player_makes_a_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     client = Client(end=100)
@@ -319,7 +328,7 @@ def test_a_match_without_a_recording_has_an_album_too(started: Callable[..., Sim
 
 
 @pytest.mark.parametrize("trouble", [KeyboardInterrupt(), CinemaError("The game did not finish the film within 1200 seconds.")])
-@defect("album.py:279-287", "that the recording is in the album is written down only after the prints. Whoever stops those, or whose game cannot make them, has match.dcrec in the "
+@defect("album.py:282-290", "that the recording is in the album is written down only after the prints. Whoever stops those, or whose game cannot make them, has match.dcrec in the "
                             "folder, and hears from `defcon-album print ALBUM` that the album has no recording")
 def test_prints_that_did_not_come_can_be_made_later(trouble: BaseException, started: Callable[..., SimpleNamespace], printer: SimpleNamespace, tmp_path: Path,
                                                     monkeypatch: pytest.MonkeyPatch) -> None:
@@ -449,7 +458,7 @@ def test_a_logbook_is_enough_wherever_one_lives(printer: SimpleNamespace, tmp_pa
     assert voice.picture == "" and missing(tmp_path / "album") == []
 
 
-@defect("album.py:362, 408", "a seat writes all its matches into one logbook, and only the last of them is read. A recording of an earlier one is told with the orders of a match that "
+@defect("album.py:381, 427", "a seat writes all its matches into one logbook, and only the last of them is read. A recording of an earlier one is told with the orders of a match that "
                              "others have played")
 def test_a_recording_is_told_with_the_orders_of_its_own_match(printer: SimpleNamespace, tmp_path: Path) -> None:
     file = recording(tmp_path / "war.dcrec", Date="2026-12-25 18:00", written=EVENING + 1800)
@@ -459,7 +468,7 @@ def test_a_recording_is_told_with_the_orders_of_its_own_match(printer: SimpleNam
     assert orders(tmp_path / "album") == ["Not yet."]
 
 
-@defect("album.py:349-356", "in the journal of an album the pictures are called seen/0001.png, and are looked for beside the album's own folder. They are not found, and the journal is "
+@defect("album.py:368-375", "in the journal of an album the pictures are called seen/0001.png, and are looked for beside the album's own folder. They are not found, and the journal is "
                             "written anew without them. In the folder itself the copy has the same place as the original, and that is a SameFileError", raises=(AssertionError, OSError))
 @pytest.mark.parametrize("folder", [".", "album"])
 def test_the_journal_of_an_album_can_be_named_again(folder: str, printer: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -474,7 +483,7 @@ def test_the_journal_of_an_album_can_be_named_again(folder: str, printer: Simple
 
 
 @pytest.mark.parametrize("land", ["T1=africa", "1=africa", "t7=africa"])
-@defect("album.py:366", "what does not begin with a small t, and a side that has not played, is passed over without a word. The captions then speak of Player 1, and nobody says "
+@defect("album.py:385", "what does not begin with a small t, and a side that has not played, is passed over without a word. The captions then speak of Player 1, and nobody says "
                         "why")
 def test_a_land_for_nobody_is_not_passed_over(land: str, printer: SimpleNamespace, tmp_path: Path) -> None:
     code = main(["print", str(recording(tmp_path / "war.dcrec")), "--land", land, "--out", "album", "-q"])
@@ -498,7 +507,7 @@ def full(stage: Client, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("case", ["a file has that name", "the recording is there already", "the disk is full"])
-@defect("album.py:438-459", "only errors of the game are caught. What the disk refuses ends in a traceback: at once if --out is a file or has the recording in it, and in the middle of a "
+@defect("album.py:457-478", "only errors of the game are caught. What the disk refuses ends in a traceback: at once if --out is a file or has the recording in it, and in the middle of a "
                             "match if the disk is full", raises=OSError)
 def test_what_cannot_be_written_is_said_in_one_line(case: str, printer: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     file = recording(tmp_path / "match.dcrec")
@@ -512,7 +521,7 @@ def test_what_cannot_be_written_is_said_in_one_line(case: str, printer: SimpleNa
     assert code == 0 and case == "the recording is there already" or code == 1 and capsys.readouterr().err.startswith("defcon-album: ")
 
 
-@defect("album.py:213-216", "the name of a folder has only minutes in it, and whether it is taken is seen by its album.json, which comes with the first picture. Two matches that a script "
+@defect("album.py:216-219", "the name of a folder has only minutes in it, and whether it is taken is seen by its album.json, which comes with the first picture. Two matches that a script "
                             "begins in the same minute share one folder, and each writes over what the other has noted")
 def test_two_matches_of_the_same_minute_have_two_albums(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: Waiting) -> None:
     second = Client(end=100)
