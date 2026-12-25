@@ -1,0 +1,96 @@
+> options(unit='silo')
+u3 silo at Germany 48N 8E, state defend, busy for 4 s
+  state launch: 20 left, reaches everywhere, ready 35 s after switching, then every 30 s - NOT NOW: 'launch' is possible from DEFCON 1 on, and that is in 789 seconds. It is DEFCON 3 now.
+  state defend: no limit, reaches 30 degrees, ready 340 s after switching, then every 60 s
+  state doomsday: 10 left, reaches everywhere, ready 1 s after switching, then every 1 s
+Best targets in state defend:
+  e201 fighter at Spain of t2: 16 degrees, 31 s, 10% to hit
+  e222 fighter at Waters off Portugal of t2: 22 degrees, 43 s, 10% to hit
+  e199 fighter at Morocco of t2: 23 degrees, 46 s, 10% to hit
+  e209 fighter at Mauritania of t2: 28 degrees, 57 s, 10% to hit
+
+> options(unit='radar')
+u14 radar at Morocco 36N 5W, state scan, ready
+  state scan: no limit, reaches 0 degrees, ready 0 s after switching, then every 0 s
+No targets in state scan.
+
+> options(unit='airbase')
+u26 airbase at Western Mediterranean 38N 1E, state fighters, ready
+  state fighters: 3 left, reaches 65 degrees, ready 18 s after switching, then every 20 s
+  state bombers: 5 left, reaches 140 degrees, ready 120 s after switching, then every 120 s
+Best targets in state fighters:
+  e261 bomber at Mid-Atlantic of t2: 33 degrees, 333 s, 30% to hit
+  e242 bomber at Northwest Atlantic of t1: 33 degrees, 334 s, 30% to hit
+  e240 bomber at Northwest Atlantic of t1: 34 degrees, 341 s, 30% to hit
+  e243 bomber at Northwest Atlantic of t1: 36 degrees, 359 s, 30% to hit
+  e241 bomber at Northwest Atlantic of t1: 40 degrees, 400 s, 30% to hit
+  e128 carrier at Mid-Atlantic of t2: 29 degrees, 286 s, 10% to hit
+  e146 carrier at Mid-Atlantic of t1: 31 degrees, 313 s, 10% to hit
+  e150 battleship at Mid-Atlantic of t2: 24 degrees, 238 s, 10% to hit
+  e129 carrier at Mid-Atlantic of t2: 33 degrees, 333 s, 10% to hit
+  e127 carrier at Mid-Atlantic of t2: 35 degrees, 349 s, 10% to hit
+
+> options(unit='sub')
+u36 sub at Mid-Atlantic 26N 25W, state passive, ready
+  state passive: no limit, reaches 5 degrees, ready 240 s after switching, then every 20 s
+  state active: no limit, reaches 8 degrees, ready 20 s after switching, then every 15 s
+  state launch: 10 left, reaches everywhere, ready 20 s after switching, then every 10 s - NOT NOW: 'launch' is possible from DEFCON 1 on, and that is in 789 seconds. It is DEFCON 3 now.
+  state mirv: 10 left, reaches everywhere, ready 10 s after switching, then every 10 s
+Best targets in state passive:
+  e150 battleship at Mid-Atlantic of t2: 1 degrees, 41 s, 20% to hit
+  e149 battleship at Mid-Atlantic of t2: 2 degrees, 63 s, 20% to hit
+  e128 carrier at Mid-Atlantic of t2: 6 degrees, 208 s, 20% to hit
+  e126 battleship at Mid-Atlantic of t2: 6 degrees, 202 s, 20% to hit
+  e129 carrier at Mid-Atlantic of t2: 11 degrees, 380 s, 20% to hit
+  e127 carrier at Mid-Atlantic of t2: 12 degrees, 382 s, 20% to hit
+  e125 battleship at Mid-Atlantic of t2: 9 degrees, 305 s, 20% to hit
+  e124 battleship at Mid-Atlantic of t2: 9 degrees, 308 s, 20% to hit
+  e146 carrier at Mid-Atlantic of t1: 20 degrees, 652 s, 20% to hit
+  e116 carrier at Tropical Atlantic of t2: 20 degrees, 653 s, 20% to hit
+
+> options(unit='battleship')
+u56 battleship at Greenland Sea 74N 9W, state attack, ready
+  state attack: no limit, reaches 10 degrees, ready 60 s after switching, then every 20 s
+Best targets in state attack:
+  e111 carrier at Northwest Atlantic of t1: 34 degrees, 1128 s, 20% to hit
+  e135 carrier at Northwest Atlantic of t1: 35 degrees, 1155 s, 20% to hit
+  e146 carrier at Mid-Atlantic of t1: 37 degrees, 1223 s, 20% to hit
+  e147 carrier at Northwest Atlantic of t1: 38 degrees, 1262 s, 20% to hit
+  e242 bomber at Northwest Atlantic of t1: 35 degrees, 1164 s, 20% to hit
+  e243 bomber at Northwest Atlantic of t1: 35 degrees, 1169 s, 20% to hit
+  e240 bomber at Northwest Atlantic of t1: 35 degrees, 1180 s, 20% to hit
+  e128 carrier at Mid-Atlantic of t2: 48 degrees, 1592 s, 20% to hit
+  e129 carrier at Mid-Atlantic of t2: 49 degrees, 1619 s, 20% to hit
+  e241 bomber at Northwest Atlantic of t1: 37 degrees, 1245 s, 20% to hit
+
+> options(unit='carrier')
+u59 carrier at Norwegian Sea 69N 13W, state fighters, ready
+  state fighters: 5 left, reaches 45 degrees, ready 10 s after switching, then every 20 s
+  state bombers: 2 left, reaches 140 degrees, ready 120 s after switching, then every 120 s
+  state antisub: no limit, reaches 5 degrees, ready 240 s after switching, then every 60 s
+Best targets in state fighters:
+  e242 bomber at Northwest Atlantic of t1: 31 degrees, 306 s, 30% to hit
+  e243 bomber at Northwest Atlantic of t1: 31 degrees, 311 s, 30% to hit
+  e240 bomber at Northwest Atlantic of t1: 31 degrees, 312 s, 30% to hit
+  e241 bomber at Northwest Atlantic of t1: 34 degrees, 337 s, 30% to hit
+  e261 bomber at Mid-Atlantic of t2: 44 degrees, 436 s, 30% to hit
+  e111 carrier at Northwest Atlantic of t1: 30 degrees, 300 s, 10% to hit
+  e135 carrier at Northwest Atlantic of t1: 31 degrees, 306 s, 10% to hit
+  e146 carrier at Mid-Atlantic of t1: 32 degrees, 322 s, 10% to hit
+  e147 carrier at Northwest Atlantic of t1: 34 degrees, 337 s, 10% to hit
+  e106 battleship at Northwest Atlantic of t1: 27 degrees, 270 s, 10% to hit
+
+> options(unit='fighter')
+u250 fighter at Northeast Atlantic 45N 23W, state attack, busy for 13 s
+  state attack: no limit, reaches 12 degrees, ready 40 s after switching, then every 15 s
+Best targets in state attack:
+  e242 bomber at Northwest Atlantic of t1: 15 degrees, 149 s, 30% to hit
+  e240 bomber at Northwest Atlantic of t1: 16 degrees, 156 s, 30% to hit
+  e243 bomber at Northwest Atlantic of t1: 17 degrees, 173 s, 30% to hit
+  e261 bomber at Mid-Atlantic of t2: 20 degrees, 205 s, 30% to hit
+  e241 bomber at Northwest Atlantic of t1: 21 degrees, 214 s, 30% to hit
+  e146 carrier at Mid-Atlantic of t1: 13 degrees, 133 s, 10% to hit
+  e135 carrier at Northwest Atlantic of t1: 17 degrees, 170 s, 10% to hit
+  e147 carrier at Northwest Atlantic of t1: 18 degrees, 175 s, 10% to hit
+  e111 carrier at Northwest Atlantic of t1: 18 degrees, 176 s, 10% to hit
+  e128 carrier at Mid-Atlantic of t2: 18 degrees, 183 s, 10% to hit

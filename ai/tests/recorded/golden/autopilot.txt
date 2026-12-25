@@ -1,0 +1,20 @@
+The autopilot plays. Ctrl+C takes the controls back. Its orders change with: defcon orders NAME=VALUE
+ORDERS IN FORCE
+Nuclear weapons: not until this order is changed.
+Fighters: stay on the ground.
+Bombers: stay on the ground.
+Everything else: as the rules think best.
+00:30:01 low on fuel: u340 sent home
+(in another window) $ defcon orders release=at_once spare=t2 mirv=never
+ORDERS IN FORCE
+Do not fire at: t2 Player 2.
+MIRVs: never fire them.
+Fighters: stay on the ground.
+Bombers: stay on the ground.
+Everything else: as the rules think best.
+00:30:53 New orders. Nuclear weapons: as soon as DEFCON 1 allows it. Do not fire at: t2 Player 2. MIRVs: never fire them.
+00:33:59 30 missiles (launch) ordered from 6 subs at 20 targets, 0 left.
+02:03:25  DEFCON 1  speed 0x on 127.0.0.1:43159  FINISHED
+  t0 Tester                 247  europe <- you WINNER
+  t1 Player 1                32  north_america computer
+  t2 Player 2                -3  africa computer

@@ -1,0 +1,10 @@
+BRIEFING
+You are t0 "Tester", you hold Europe (Atlantic to Ukraine).
+YOUR CITIES, millions of people at the start, position:
+c16 Istanbul 16.1 41N 29E; c15 Paris 11.9 49N 2E; c14 London 9.9 52N 0E; c13 Madrid 7.1 40N 4W; c17 Barcelona 6.0 41N 2E; c12 Rome 4.6 42N 12E; c11 Berlin 3.9 53N 13E; c10 Athens 3.5 38N 24E; c18 Milan 3.4 45N 9E; c8 Lisbon 3.2 39N 9W; c9 Kyiv 3.2 50N 31E; c19 Manchester 2.9 53N 2W; c6 Minsk 2.2 54N 28E; c7 Brussels 2.2 51N 4E; c5 Vienna 2.1 48N 16E; c4 Bucharest 2.0 44N 26E; c20 Hamburg 2.0 54N 10E; c3 Warsaw 1.9 52N 21E; c21 Lyon 1.8 46N 5E; c22 Glasgow 1.8 56N 4W; c2 Stockholm 1.7 59N 18E; c23 Marseille 1.7 43N 5E; c24 Munich 1.6 48N 12E; c1 Belgrade 1.5 45N 20E; c0 Copenhagen 1.4 56N 13E
+
+SITUATION at 00:00:00 (0 s) DEFCON 5, DEFCON 4 in 360 s | speed paused
+SCORE you 0 (100M of 100M alive)
+NOT PLACED YET 6 silo, 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub (lost at DEFCON 3)
+CHAT, said by other players
+  the game or a spectator to all: "Tester has joined the game"

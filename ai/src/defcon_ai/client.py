@@ -1,0 +1,586 @@
+"""Client for the agent API of the game (docs/AGENT_API.md). Standard library only.
+
+    with GameClient() as game:
+        print(game.status().phase)
+        for event in game.iter_events():
+            print(event)
+
+One client can be used by several threads. It keeps one connection, answers arrive on a thread of their own, and `wait` uses a
+second connection so that it holds nobody up. When the connection breaks, the next request connects again. Requests that only
+look are repeated, orders never are: whoever gave one hears `ConnectionLost` and can look whether it was carried out.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import threading
+import time
+from collections import deque
+from typing import Any, Callable, Iterator, Sequence
+
+from .errors import ApiError, ConnectionLost, DefconError, NotReachable, RequestTimeout
+from .models import Event, Hello, Impact, Listing, Picture, Spot, State, Status, Target, UnitDetails, Waited
+
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 5030
+PROTOCOL = 1
+
+MAX_REQUEST = 1024 * 1024               # What the game accepts, bytes per line
+MAX_ANSWER = 16 * 1024 * 1024
+MAX_BATCH = 100                         # The game takes 200 orders at once
+
+LOOKING = frozenset({"hello", "help", "options", "status", "state", "unit", "targets", "can_place", "suggest_placement", "can_move_fleet", "measure",
+                     "coverage", "impact", "events", "subscribe", "find_games", "screenshot"})
+
+
+def parse_address(text: str, default_port: int = DEFAULT_PORT) -> tuple[str, int]:
+    """Splits "host", "host:port", "[v6]:port" or a bare v6 address."""
+    text = text.strip()
+    host, port = text, ""
+    if text.startswith("["):
+        host, _, rest = text[1:].partition("]")
+        port = rest.removeprefix(":")
+    elif text.count(":") == 1:
+        host, _, port = text.partition(":")
+    if not host:
+        raise ValueError(f'"{text}" is not an address. Use HOST or HOST:PORT.')
+    if port and not (port.isdigit() and 0 < int(port) < 65536):
+        raise ValueError(f'"{port}" is not a port number.')
+    return host, int(port) if port else default_port
+
+
+class _Reply:
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.result: Any = None
+        self.error: DefconError | None = None
+
+
+class _Link:
+    """One TCP connection: matches answers to requests and passes events on."""
+
+    def __init__(self, host: str, port: int, connect_timeout: float, on_event: Callable[[Event], None],
+                 on_lost: Callable[["_Link"], None]) -> None:
+        try:
+            self._socket = socket.create_connection((host, port), timeout=connect_timeout)
+        except OSError as error:
+            raise NotReachable(f"No DEFCON client answers at {host}:{port} ({error.strerror or error}). "
+                               "Start one with: defcon client start") from error
+        self._socket.settimeout(None)
+        self._socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self._on_event = on_event
+        self._on_lost = on_lost
+        self._lock = threading.Lock()
+        self._send_lock = threading.Lock()
+        self._pending: dict[int, _Reply] = {}
+        self._next_id = 0
+        self.alive = True
+        threading.Thread(target=self._read, name="defcon-api", daemon=True).start()
+
+    def call(self, method: str, params: dict[str, Any] | None, timeout: float) -> Any:
+        reply = _Reply()
+        with self._lock:
+            if not self.alive:
+                raise ConnectionLost(f"The connection to the game is gone, {method} was not sent.")
+            self._next_id += 1
+            number = self._next_id
+            self._pending[number] = reply
+        try:
+            request: dict[str, Any] = {"id": number, "method": method}
+            if params:
+                request["params"] = params
+            line = json.dumps(request, separators=(",", ":"), allow_nan=False).encode("utf-8") + b"\n"
+            if len(line) > MAX_REQUEST:
+                raise ApiError(f"The request is {len(line)} bytes long, the game accepts {MAX_REQUEST}.", "bad_request")
+            try:
+                with self._send_lock:
+                    self._socket.sendall(line)
+            except OSError as error:
+                self.close(f"The connection to the game broke: {error}")
+            if not reply.done.wait(timeout):
+                raise RequestTimeout(f"The game did not answer {method} within {timeout:g} seconds.")
+        finally:
+            with self._lock:
+                self._pending.pop(number, None)
+        if reply.error:
+            raise reply.error
+        return reply.result
+
+    def close(self, why: str = "The connection was closed.") -> None:
+        with self._lock:
+            if not self.alive:
+                return
+            self.alive = False
+            orphans = list(self._pending.values())
+            self._pending.clear()
+        try:
+            self._socket.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        self._socket.close()
+        for reply in orphans:
+            reply.error = ConnectionLost(why)
+            reply.done.set()
+        self._on_lost(self)
+
+    def _read(self) -> None:
+        why = "The game closed the connection."
+        try:
+            with self._socket.makefile("rb") as stream:
+                while True:
+                    line = stream.readline(MAX_ANSWER)
+                    if not line:
+                        break
+                    if not line.endswith(b"\n") and len(line) >= MAX_ANSWER:
+                        why = "The game sent an answer that is too long."
+                        break
+                    if line.strip():
+                        self._handle(json.loads(line))
+        except (OSError, ValueError) as error:          # JSON and UTF-8 errors are ValueErrors
+            why = f"The connection to the game broke: {error}"
+        self.close(why)
+
+    def _handle(self, message: Any) -> None:
+        if not isinstance(message, dict):
+            raise ValueError("the game sent something that is not a JSON object")
+        if "event" in message:
+            self._on_event(Event.read(message))
+            return
+        with self._lock:
+            reply = self._pending.pop(message.get("id") or 0, None)     # None: the answer to a request that timed out. There is no request 0
+        if reply is None:
+            return
+        error = message.get("error")
+        if error is not None:
+            details = error if isinstance(error, dict) else {}
+            reply.error = ApiError(str(details.get("message") or error), str(details.get("code") or "internal"))
+        else:
+            reply.result = message.get("result")
+        reply.done.set()
+
+
+class GameClient:
+    """Typed access to every method of the agent API."""
+
+    def __init__(self, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, token: str | None = None, name: str = "defcon-ai",
+                 timeout: float = 10.0, connect_timeout: float = 5.0, reconnect_for: float = 15.0) -> None:
+        """`reconnect_for`: how many seconds a request tries to get a broken connection back before it gives up."""
+        self.host, self.port = host, port
+        self.name = name
+        self.timeout, self.connect_timeout, self.reconnect_for = timeout, connect_timeout, reconnect_for
+        self.server: Hello | None = None
+        self._token = token
+        self._lock = threading.RLock()
+        self._link: _Link | None = None
+        self._was_connected = False
+        self._closed = False
+        self._waiter: GameClient | None = None
+
+        self._subscribed = False
+        self._last_seq = 0
+        self._last_event: Event | None = None
+        self._catching_up = False
+        self._held: list[Event] = []
+        self._events: deque[Event] = deque(maxlen=5000)
+        self._news = threading.Condition()
+
+    @classmethod
+    def from_environment(cls, address: str | None = None, **options: Any) -> "GameClient":
+        """Uses DEFCON_API (host:port) and DEFCON_API_TOKEN where nothing else is given."""
+        host, port = parse_address(address or os.environ.get("DEFCON_API") or f"{DEFAULT_HOST}:{DEFAULT_PORT}")
+        options.setdefault("token", os.environ.get("DEFCON_API_TOKEN") or None)
+        return cls(host, port, **options)
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Connection
+
+    def __enter__(self) -> "GameClient":
+        self.connect()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    @property
+    def connected(self) -> bool:
+        link = self._link
+        return link is not None and link.alive
+
+    def connect(self) -> Hello:
+        """Connects now and does not try for long. Without it, the first request connects."""
+        self._ready_link(patience=0.0)
+        assert self.server is not None
+        return self.server
+
+    def close(self) -> None:
+        self._closed = True             # First, so that a thread that is busy connecting again lets go of the lock
+        with self._lock:
+            link, self._link = self._link, None
+            waiter, self._waiter = self._waiter, None
+        if link:
+            link.close()
+        if waiter:
+            waiter.close()
+        with self._news:
+            self._news.notify_all()
+
+    def _ready_link(self, patience: float | None = None) -> _Link:
+        """The live connection, or a new one."""
+        with self._lock:
+            if self._link and self._link.alive:
+                return self._link
+            if patience is None:
+                patience = self.reconnect_for if self._was_connected else 0.0
+            give_up = time.monotonic() + patience
+            pause = 0.1
+            while True:
+                if self._closed:
+                    raise ConnectionLost("This client was closed.")
+                try:
+                    return self._open()
+                except (NotReachable, ConnectionLost, RequestTimeout) as error:
+                    if time.monotonic() + pause > give_up:
+                        raise error
+                    time.sleep(pause)
+                    pause = min(pause * 2, 2.0)
+
+    def _open(self) -> _Link:
+        link = _Link(self.host, self.port, self.connect_timeout, self._take_event, self._link_lost)
+        try:
+            params = {"client": self.name}
+            if self._token:
+                params["token"] = self._token
+            self.server = Hello.read(link.call("hello", params, self.timeout) or {})
+            if self.server.protocol != PROTOCOL:
+                raise ApiError(f"The game speaks version {self.server.protocol} of the agent API, this program version {PROTOCOL}. "
+                               "Update the older one.", "protocol_mismatch")
+            self._link = link
+            self._was_connected = True
+            if self._subscribed:
+                self._catch_up(link)
+        except DefconError:
+            link.close()
+            raise
+        return link
+
+    def _link_lost(self, link: _Link) -> None:
+        """Somebody who only listens for events makes no request that would connect again, so do it for them."""
+        if self._subscribed and not self._closed and link is self._link:
+            threading.Thread(target=self._come_back, name="defcon-api-reconnect", daemon=True).start()
+
+    def _come_back(self) -> None:
+        try:
+            self._ready_link(patience=self.reconnect_for)
+        except DefconError:
+            with self._news:
+                self._news.notify_all()
+
+    def request(self, method: str, params: dict[str, Any] | None = None, timeout: float | None = None) -> Any:
+        """Calls any method, also ones that this class does not know. Raises a `DefconError` when it fails."""
+        repeat = method in LOOKING
+        while True:
+            link = self._ready_link()
+            try:
+                return link.call(method, params, self.timeout if timeout is None else timeout)
+            except ConnectionLost:
+                if not repeat:
+                    raise
+                repeat = False
+
+    def _order(self, method: str, **params: Any) -> Any:
+        return self.request(method, {key: value for key, value in params.items() if value is not None})
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Events
+
+    def subscribe(self, on: bool = True) -> None:
+        """Has events pushed to this connection from now on. They survive a broken connection without a gap."""
+        with self._lock:
+            link = self._ready_link()
+            if on and not self._subscribed:
+                past = self._fetch_events(link, 0)
+                self._last_event = past[-1] if past else None
+                self._last_seq = past[-1].seq if past else 0
+                self._subscribed = True
+                self._catch_up(link)
+            elif not on and self._subscribed:
+                self._subscribed = False
+                link.call("subscribe", {"on": False}, self.timeout)
+
+    def _fetch_events(self, link: _Link, since: int, limit: int = 500) -> list[Event]:
+        """Everything after `since`. Does not rely on `last`, which could mean the last one there is or the last one returned."""
+        found: list[Event] = []
+        while True:
+            answer = link.call("events", {"since": since, "limit": limit}, self.timeout) or {}
+            batch = [event for event in map(Event.read, answer.get("events") or []) if event.seq > since]
+            if not batch:
+                return found
+            found += batch
+            since = batch[-1].seq
+
+    def _catch_up(self, link: _Link) -> None:
+        """Subscribes and fetches what happened since the last event. Events that are pushed meanwhile are held back."""
+        with self._news:
+            self._catching_up = True
+        missed: list[Event] = []
+        try:
+            link.call("subscribe", {"on": True}, self.timeout)
+            if self._last_event and not self._still_there(link, self._last_event):
+                self._last_event, self._last_seq = None, 0
+            missed = self._fetch_events(link, self._last_seq)
+        finally:
+            with self._news:
+                held, self._held = self._held, []
+                self._catching_up = False
+        for event in sorted(missed + held, key=lambda event: event.seq):
+            self._take_event(event)
+
+    def _still_there(self, link: _Link, event: Event) -> bool:
+        """False if the game client was started anew, so that it numbers its events from the beginning again."""
+        answer = link.call("events", {"since": event.seq - 1, "limit": 1}, self.timeout) or {}
+        found = [Event.read(entry) for entry in answer.get("events") or []]
+        if not found:
+            return False
+        return found[0].seq > event.seq or (found[0].event == event.event and found[0].time == event.time)
+
+    def _take_event(self, event: Event) -> None:
+        with self._news:
+            if self._catching_up:
+                self._held.append(event)
+            elif event.seq > self._last_seq or not event.seq:
+                if event.seq:
+                    self._last_event, self._last_seq = event, event.seq
+                self._events.append(event)
+                self._news.notify_all()
+
+    def next_event(self, timeout: float | None = None) -> Event | None:
+        """The next pushed event, None after `timeout` seconds without one."""
+        if not self._subscribed:
+            self.subscribe()
+        until = None if timeout is None else time.monotonic() + timeout
+        with self._news:
+            while not self._events:
+                if self._closed:
+                    return None
+                left = None if until is None else until - time.monotonic()
+                if left is not None and left <= 0:
+                    return None
+                self._news.wait(1.0 if left is None else min(left, 1.0))
+            return self._events.popleft()
+
+    def iter_events(self) -> Iterator[Event]:
+        """Events for ever. Ends when this client is closed, raises when the game is gone for good."""
+        while True:
+            event = self.next_event(timeout=1.0)
+            if event:
+                yield event
+            elif self._closed:
+                return
+            elif not self.connected:
+                self._ready_link()
+
+    def events(self, since: int = 0, limit: int = 100) -> tuple[list[Event], int]:
+        """Past events and the number of the latest one."""
+        answer = self.request("events", {"since": since, "limit": limit}) or {}
+        return [Event.read(event) for event in answer.get("events") or []], int(answer.get("last") or 0)
+
+    def wait(self, seconds: float | None = None, until: Sequence[str] | None = None, timeout_real: float = 30.0, since: int | None = None) -> Waited:
+        """Waits for game time to pass or for one of the events. Uses a connection of its own.
+
+        `since`: number of an event. Those that came after it count too, so that nothing is missed between two calls.
+        """
+        with self._lock:
+            if self._closed:
+                raise ConnectionLost("This client was closed.")
+            if self._waiter is None:
+                self._waiter = GameClient(self.host, self.port, self._token, f"{self.name} (waiting)", self.timeout,
+                                          self.connect_timeout, self.reconnect_for)
+            waiter = self._waiter
+        params: dict[str, Any] = {"timeout_real": timeout_real}
+        if seconds is not None:
+            params["seconds"] = seconds
+        if until:
+            params["until"] = list(until)
+        if since is not None:
+            params["since"] = since
+        return Waited.read(waiter.request("wait", params, timeout=timeout_real + self.timeout) or {})
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Session
+
+    def status(self) -> Status:
+        return Status.read(self.request("status") or {})
+
+    def host_game(self, name: str | None = None, password: str | None = None, max_teams: int | None = None,
+                  options: dict[str, Any] | None = None, lan: bool | None = None) -> int:
+        """Starts a match and returns its port."""
+        return int((self._order("host", name=name, password=password, max_teams=max_teams, options=options, lan=lan) or {}).get("port") or 0)
+
+    def join(self, host: str, port: int | None = None, password: str | None = None) -> None:
+        """Starts to join. Watch `status().phase`, or use `wait_for_phase`."""
+        self._order("join", host=host, port=port, password=password)
+
+    def leave(self) -> None:
+        self._order("leave")
+
+    def quit(self) -> None:
+        """Ends the game client."""
+        self._order("quit")
+
+    def find_games(self, seconds: float = 2.0) -> list[Listing]:
+        answer = self.request("find_games", {"seconds": seconds}, timeout=seconds + self.timeout) or {}
+        return [Listing.read(game) for game in answer.get("games") or []]
+
+    def wait_for_phase(self, *phases: str, timeout: float = 30.0) -> Status:
+        """Polls until the client is in one of the phases, and has its seat. Raises when joining failed or it takes too long."""
+        started = time.monotonic()
+        was_connecting = False
+        while True:
+            status = self.status()
+            has_seat = status.team is not None or status.spectator or status.phase in ("idle", "connecting")
+            if status.phase in phases and has_seat:         # The lobby opens a moment before we get a team
+                return status
+            waited = time.monotonic() - started
+            was_connecting = was_connecting or status.phase == "connecting"
+            # Right after `join` the client can still be idle, with the error of an earlier attempt
+            if status.phase == "idle" and (was_connecting or (status.error and waited > 2.0)):
+                raise ApiError(status.error or "The connection to the match was lost.", "not_connected")
+            if waited > timeout:
+                raise RequestTimeout(f"Still in phase {status.phase} after {timeout:g} seconds, waited for {' or '.join(phases)}.")
+            time.sleep(0.2)
+
+    def set_name(self, name: str) -> None:
+        self._order("set_name", name=name)
+
+    def options(self) -> list[dict[str, Any]]:
+        """Options of the match: `name`, `value`, `min`, `max`, `default`, `choices` and `editable`."""
+        return list((self.request("options") or {}).get("options") or [])
+
+    def set_option(self, name: str, value: Any) -> None:
+        self._order("set_option", name=name, value=value)
+
+    def add_ai(self, count: int = 1) -> None:
+        self._order("add_ai", count=count)
+
+    def remove_ai(self, team: int) -> None:
+        self._order("remove_ai", team=team)
+
+    def set_territory(self, territory: str, on: bool = True) -> None:
+        self._order("set_territory", territory=territory, on=on)
+
+    def set_alliance(self, alliance: int) -> None:
+        self._order("set_alliance", alliance=alliance)
+
+    def ready(self, on: bool = True) -> None:
+        self._order("ready", on=on)
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Looking
+
+    def state(self, *sections: str) -> State:
+        """What our side knows. All sections (me, teams, units, fleets, allies, enemies, nukes, cities, votes, threats) if none is named."""
+        return State.read(self.request("state", {"sections": list(sections)} if sections else None) or {})
+
+    def unit(self, id: int) -> UnitDetails:
+        return UnitDetails.read(self.request("unit", {"id": id}) or {})
+
+    def targets(self, id: int, state: str | None = None, limit: int | None = None) -> list[Target]:
+        """What a unit can attack, best first."""
+        answer = self._order("targets", id=id, state=state, limit=limit) or {}
+        return [Target.read(target) for target in answer.get("targets") or []]
+
+    def can_place(self, type: str, lon: float, lat: float) -> tuple[bool, str]:
+        answer = self.request("can_place", {"type": type, "lon": lon, "lat": lat}) or {}
+        return bool(answer.get("ok")), str(answer.get("reason") or "")
+
+    def suggest_placement(self, type: str, count: int = 1, near: tuple[float, float] | None = None) -> list[Spot]:
+        params: dict[str, Any] = {"type": type, "count": count}
+        if near:
+            params["near"] = {"lon": near[0], "lat": near[1]}
+        return [Spot.read(spot) for spot in (self.request("suggest_placement", params) or {}).get("places") or []]
+
+    def can_move_fleet(self, fleet: int, lon: float, lat: float) -> dict[str, Any]:
+        """`ok`, `distance`, `eta` and `reason`."""
+        return dict(self.request("can_move_fleet", {"fleet": fleet, "lon": lon, "lat": lat}) or {})
+
+    def measure(self, start: tuple[float, float], end: tuple[float, float]) -> dict[str, Any]:
+        """`distance`, `km`, `bearing`, and times for missiles, aircraft and ships. `ship_time` is None if ships cannot get there."""
+        return dict(self.request("measure", {"from": {"lon": start[0], "lat": start[1]}, "to": {"lon": end[0], "lat": end[1]}}) or {})
+
+    def coverage(self, lon: float, lat: float) -> dict[str, Any]:
+        """`radar`, `silos` and `enemy_silos_known`."""
+        return dict(self.request("coverage", {"lon": lon, "lat": lat}) or {})
+
+    def impact(self, id: int) -> Impact:
+        """One missile, ours or foreign: where and when it comes down, how sure that is, and the way ahead of it."""
+        return Impact.read(self.request("impact", {"id": id}) or {})
+
+    def screenshot(self, view: str | None = None, lon: float | None = None, lat: float | None = None, zoom: float | None = None,
+                   width: int | None = None, height: int | None = None, marks: bool | None = None, layers: Sequence[str] | None = None,
+                   interface: bool | None = None, timeout: float | None = None) -> Picture:
+        """A picture of what this seat sees. Raises an `ApiError` with the code `no_graphics` if the client cannot draw."""
+        params = {"view": view, "lon": lon, "lat": lat, "zoom": zoom, "width": width, "height": height, "marks": marks,
+                  "layers": list(layers) if layers is not None else None, "interface": interface}
+        answer = self.request("screenshot", {name: value for name, value in params.items() if value is not None},
+                              timeout=max(self.timeout, 30.0) if timeout is None else timeout)
+        return Picture.read(answer or {})
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Acting
+
+    def place(self, type: str, lon: float, lat: float) -> None:
+        self._order("place", type=type, lon=lon, lat=lat)
+
+    def place_fleet(self, ships: Sequence[str], lon: float, lat: float) -> int:
+        """Returns the id of the new fleet."""
+        return int((self._order("place_fleet", ships=list(ships), lon=lon, lat=lat) or {}).get("fleet", -1))
+
+    def set_state(self, id: int, state: str) -> None:
+        self._order("set_state", id=id, state=state)
+
+    def attack(self, id: int, target: int | None = None, lon: float | None = None, lat: float | None = None) -> None:
+        self._order("attack", id=id, target=target, lon=lon, lat=lat)
+
+    def move(self, id: int, lon: float, lat: float) -> None:
+        self._order("move", id=id, lon=lon, lat=lat)
+
+    def land(self, id: int, target: int) -> None:
+        self._order("land", id=id, target=target)
+
+    def move_fleet(self, fleet: int, lon: float, lat: float) -> None:
+        self._order("move_fleet", fleet=fleet, lon=lon, lat=lat)
+
+    def clear_orders(self, id: int, last: bool | None = None) -> None:
+        self._order("clear_orders", id=id, last=last)
+
+    def set_speed(self, speed: int) -> None:
+        self._order("set_speed", speed=speed)
+
+    def chat(self, text: str, to: str | int = "public") -> None:
+        self._order("chat", text=text, to=to)
+
+    def ceasefire(self, team: int, on: bool = True) -> None:
+        self._order("ceasefire", team=team, on=on)
+
+    def share_radar(self, team: int, on: bool = True) -> None:
+        self._order("share_radar", team=team, on=on)
+
+    def propose(self, what: str, team: int | None = None) -> None:
+        self._order("propose", what=what, team=team)
+
+    def vote(self, vote: int, answer: str) -> None:
+        self._order("vote", vote=vote, answer=answer)
+
+    def batch(self, orders: Sequence[tuple[str, dict[str, Any]]]) -> list[DefconError | None]:
+        """Gives many orders at once. One entry per order: None if it is on its way, or why it was refused."""
+        results: list[DefconError | None] = []
+        for start in range(0, len(orders), MAX_BATCH):
+            part = [{"method": method, "params": params} for method, params in orders[start:start + MAX_BATCH]]
+            for result in (self.request("batch", {"orders": part}) or {}).get("results") or []:
+                error = result.get("error") if isinstance(result, dict) else None
+                results.append(ApiError(str(error.get("message") or ""), str(error.get("code") or "internal")) if isinstance(error, dict) else None)
+            missing = min(start + MAX_BATCH, len(orders)) - len(results)
+            results += [ApiError("The game gave no answer to this order.", "internal")] * max(0, missing)
+        return results

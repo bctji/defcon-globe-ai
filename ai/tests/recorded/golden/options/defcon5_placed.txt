@@ -1,0 +1,37 @@
+> options(unit='silo')
+u3 silo at Germany 48N 8E, state defend, ready
+  state launch: 20 left, reaches everywhere, ready 35 s after switching, then every 30 s - NOT NOW: 'launch' is possible from DEFCON 1 on, and that is in 1695 seconds. It is DEFCON 5 now.
+  state defend: no limit, reaches 30 degrees, ready 340 s after switching, then every 60 s
+  state doomsday: 10 left, reaches everywhere, ready 1 s after switching, then every 1 s
+No targets in state defend.
+
+> options(unit='radar')
+u14 radar at Morocco 36N 5W, state scan, ready
+  state scan: no limit, reaches 0 degrees, ready 0 s after switching, then every 0 s
+No targets in state scan.
+
+> options(unit='airbase')
+u26 airbase at Western Mediterranean 38N 1E, state fighters, ready
+  state fighters: 5 left, reaches 65 degrees, ready 18 s after switching, then every 20 s
+  state bombers: 5 left, reaches 140 degrees, ready 120 s after switching, then every 120 s - NOT NOW: 'bombers' is possible from DEFCON 3 on, and that is in 615 seconds. It is DEFCON 5 now.
+No targets in state fighters.
+
+> options(unit='sub')
+u36 sub at Waters off Portugal 38N 19W, state passive, ready
+  state passive: no limit, reaches 5 degrees, ready 240 s after switching, then every 20 s
+  state active: no limit, reaches 8 degrees, ready 20 s after switching, then every 15 s - NOT NOW: 'active' is possible from DEFCON 3 on, and that is in 615 seconds. It is DEFCON 5 now.
+  state launch: 10 left, reaches everywhere, ready 20 s after switching, then every 10 s - NOT NOW: 'launch' is possible from DEFCON 1 on, and that is in 1695 seconds. It is DEFCON 5 now.
+  state mirv: 10 left, reaches everywhere, ready 10 s after switching, then every 10 s
+No targets in state passive.
+
+> options(unit='battleship')
+u56 battleship at Northeast Atlantic 58N 28W, state attack, ready
+  state attack: no limit, reaches 10 degrees, ready 60 s after switching, then every 20 s
+No targets in state attack.
+
+> options(unit='carrier')
+u59 carrier at Northeast Atlantic 54N 31W, state fighters, ready
+  state fighters: 5 left, reaches 45 degrees, ready 10 s after switching, then every 20 s
+  state bombers: 2 left, reaches 140 degrees, ready 120 s after switching, then every 120 s - NOT NOW: 'bombers' is possible from DEFCON 3 on, and that is in 615 seconds. It is DEFCON 5 now.
+  state antisub: no limit, reaches 5 degrees, ready 240 s after switching, then every 60 s - NOT NOW: 'antisub' is possible from DEFCON 3 on, and that is in 615 seconds. It is DEFCON 5 now.
+No targets in state fighters.

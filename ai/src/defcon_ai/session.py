@@ -1,0 +1,110 @@
+"""Getting into a match and out of it: what the command line, the MCP server and the player do in the lobby."""
+
+from __future__ import annotations
+
+import time
+from typing import Any, Sequence
+
+from .client import GameClient, parse_address
+from .errors import ApiError
+from .launcher import own_addresses
+from .models import TERRITORY_NAMES, Status
+from .places import TERRITORIES
+from .tooling import ToolFailure
+
+GAME_PORT = 5010
+
+
+def territory_name(text: str) -> str:
+    """Accepts "Europe", "north america" and "asia"."""
+    key = text.strip().lower().replace(" ", "_").replace("-", "_")
+    key = {"asia": "south_asia", "southern_asia": "south_asia", "usa": "north_america", "america": "north_america"}.get(key, key)
+    if key not in TERRITORY_NAMES:
+        raise ToolFailure(f'There is no territory "{text}". Territories: {", ".join(TERRITORY_NAMES)}.')
+    return key
+
+
+def join(client: GameClient, address: str, password: str | None = None, timeout: float = 30.0) -> Status:
+    """Joins a match by address or host name and waits for the lobby, or for the match if it is running already."""
+    try:
+        host, port = parse_address(address, GAME_PORT)
+    except ValueError as error:
+        raise ToolFailure(str(error)) from None
+    if client.status().phase == "finished":
+        client.leave()
+        client.wait_for_phase("idle")
+    client.join(host, port, password)
+    return client.wait_for_phase("lobby", "playing", timeout=timeout)
+
+
+def host(client: GameClient, name: str | None = None, password: str | None = None, computer_players: int = 0, options: dict[str, Any] | None = None,
+         max_teams: int | None = None) -> tuple[Status, int]:
+    """Opens a match on this computer. Returns the status and the port."""
+    if client.status().phase == "finished":
+        client.leave()
+        client.wait_for_phase("idle")
+    port = client.host_game(name, password, max_teams, options)
+    client.wait_for_phase("lobby")
+    if computer_players:
+        client.add_ai(computer_players)
+    return client.status(), port
+
+
+def enter_lobby(client: GameClient, name: str | None = None, territories: Sequence[str] = (), alliance: int | None = None, ready: bool | None = None) -> list[str]:
+    """Sets what is given. Returns remarks on what did not work, and goes on: a taken territory is no reason to stay away."""
+    remarks = []
+    status = client.status()
+    if status.phase != "lobby":
+        return ["The match is running already, so nothing can be changed any more."] if name or territories or alliance is not None else []
+    if name:
+        client.set_name(name[:47])
+    mine = next((seat.territories for seat in status.teams if seat.kind == "me"), [])
+    wanted = [territory_name(territory) for territory in territories]
+    if wanted:
+        for territory in mine:
+            if territory not in wanted:
+                client.set_territory(territory, False)
+        for territory in wanted:
+            if territory not in mine:
+                try:
+                    client.set_territory(territory)
+                except ApiError as error:
+                    remarks.append(error.message)
+    if alliance is not None:
+        client.set_alliance(alliance)
+    if ready is not None:
+        client.ready(ready)
+    give_up = time.monotonic() + 2.0            # The server decides twice a second, so wait until it has told everybody
+    while time.monotonic() < give_up:
+        time.sleep(0.1)
+        now = client.status()
+        seat = next((seat for seat in now.teams if seat.kind == "me"), None)
+        if now.phase != "lobby" or seat is None:
+            break
+        if (not name or seat.name == name[:47]) and (remarks or set(wanted) <= set(seat.territories)) and (alliance is None or seat.alliance == alliance) \
+                and (ready is None or seat.ready == ready):
+            break
+    return remarks
+
+
+def describe_lobby(status: Status) -> str:
+    """Who is there, and what they have chosen."""
+    lines = []
+    for seat in status.teams:
+        kind = {"me": "you", "cpu": "computer", "human": "human"}.get(seat.kind, seat.kind)
+        lands = ", ".join(seat.territories) or "no territory yet"
+        lines.append(f'  t{seat.id} "{seat.name}" ({kind}): {lands}, alliance {seat.alliance}, {"ready" if seat.ready else "not ready"}')
+    taken = {name for seat in status.teams for name in seat.territories}
+    free = [name for name in TERRITORIES if name not in taken]
+    if free:
+        lines.append(f"  free: {', '.join(free)}")
+    return "\n".join(lines)
+
+
+def invitation(port: int, password: bool = False) -> str:
+    """What to tell friends."""
+    addresses = own_addresses()
+    if not addresses:
+        return f"This computer has no network address that others could use. The match runs on port {port}."
+    where = ", ".join(f"{address}{'' if port == GAME_PORT else f':{port}'} ({network})" for address, network in addresses)
+    return f"Friends can join at {where}{', with the password' if password else ''}. The port is {port}, UDP."

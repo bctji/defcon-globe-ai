@@ -1,0 +1,406 @@
+"""The `defcon-player` command: a language model plays DEFCON, with your own key.
+
+    defcon-player --host --ai 2                             Claude opens a match against two computer players
+    defcon-player --join 100.64.0.7 --territory russia      Claude joins your friend's match
+    defcon-player --host --ai 2 --provider openai --base-url http://127.0.0.1:8811/v1 --model local
+                                                            a model on your own computer plays, see docs/LOCAL_MODELS.md
+
+The key comes from the environment (ANTHROPIC_API_KEY, or what `ant auth login` stored; for other endpoints the variable that --key-env
+names) or from --ask-key, which asks without showing what is typed. It is never stored, logged or shown, and no option takes one.
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import os
+import signal
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+from typing import Any, Callable, Sequence
+
+from .. import __version__, launcher, session
+from ..cockpit import Cockpit
+from ..errors import DefconError, NotReachable
+from ..models import SPEEDS, Status
+from . import journal as journals
+from . import keys, persona
+from .brain import Player, Settings
+from .budget import Budget, Prices
+from .commander import Commander
+from .keys import Secret
+from .model import Model, ModelFailure
+
+DEFAULT_COST = 5.0                  # Dollars for one match, unless --max-cost says otherwise
+DEFAULT_TOKENS = 3_000_000          # Tokens for one match with a model whose price we do not know
+KEY_VARIABLES = {"api.openai.com": "OPENAI_API_KEY", "openrouter.ai": "OPENROUTER_API_KEY"}
+
+# What the player with all tools needs from a server at home. Its first request has 7,000 tokens at the start of a match and 10,000 in the war,
+# a picture takes about 1,100 more, and there has to be room for a few turns on top
+FULL_WINDOW = 14_000
+FULL_REQUEST = 8_500
+SLOWEST_TURN = 60.0                 # Seconds for that request and an answer. Slower than this, and nobody wants to watch
+SMALLEST_FULL = 6.0                 # Billions of parameters
+LONGEST_CONVERSATION = 60_000       # Tokens. Beyond it the old reports only stand in the way
+UNKNOWN_CONVERSATION = 24_000       # Where a server does not tell its window. If that is too much it says so, and the player makes it shorter
+
+
+class Misuse(Exception):
+    """The command was used wrongly. The text says how to do it right."""
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="defcon-player", description="A language model plays DEFCON with your own key. It joins a match like a human player.",
+                                     epilog="Keys are read from the environment or asked for with --ask-key. They are never given on the command line.")
+    parser.add_argument("--version", action="version", version=f"defcon-ai {__version__}")
+    match = parser.add_argument_group("the match")
+    match.add_argument("--join", metavar="HOST[:PORT]", help="join the match at this address or host name")
+    match.add_argument("--host", action="store_true", help="open a match on this computer")
+    match.add_argument("--ai", type=int, default=0, metavar="N", help="with --host: number of computer players")
+    match.add_argument("--wait-for", type=int, metavar="N", help="with --host: begin only when N other people have joined and are ready (default: 1 without --ai, otherwise 0)")
+    match.add_argument("--game-name", metavar="NAME", help="with --host: name of the match")
+    match.add_argument("--option", action="append", default=[], metavar="NAME=VALUE", help="with --host: a game option from data/gameoptions.txt")
+    match.add_argument("--ask-password", action="store_true", help="ask for the password of the match (or set DEFCON_PASSWORD)")
+    match.add_argument("--name", help="the player's name in the match (default: Claude, or the name of the model)")
+    match.add_argument("--territory", action="append", default=[], metavar="NAME", help="north_america, south_america, europe, russia, south_asia or africa")
+    match.add_argument("--alliance", type=int, choices=range(6), metavar="0-5", help="players with the same number are allies")
+    match.add_argument("--speed", type=int, choices=SPEEDS, default=20, help="speed to ask for while playing. The match runs at the slowest wish (default 20: leave it to the others)")
+    match.add_argument("--think-speed", type=int, choices=SPEEDS, help="speed to ask for while the model thinks, 0 to stop the match for that long. Only used when no "
+                       "other human plays. Default: 0 with --host, otherwise the match just goes on")
+    match.add_argument("--api", metavar="HOST:PORT", help="game client to use (default: DEFCON_API, the usual port, or a headless client that is started here)")
+    match.add_argument("--no-start", action="store_true", help="never start a headless game client")
+
+    mind = parser.add_argument_group("the model")
+    mind.add_argument("--provider", choices=("anthropic", "openai", "replay"), help="anthropic (default), openai for any endpoint that speaks its chat completions, "
+                      "replay for the answers of a transcript")
+    mind.add_argument("--model", help="default: claude-opus-5-6")
+    mind.add_argument("--base-url", metavar="URL", help="for --provider openai, such as http://localhost:11434/v1 or https://openrouter.ai/api/v1")
+    mind.add_argument("--key-env", metavar="NAME", help="name of the environment variable that holds the key (not the key itself)")
+    mind.add_argument("--ask-key", action="store_true", help="ask for the key at the terminal, without showing it")
+    mind.add_argument("--effort", choices=("none", "low", "medium", "high", "xhigh", "max"), help="how hard the model thinks. More is slower and costs more. Claude: default "
+                      "medium, never none. A model on your own computer: default none, it answers at once; anything else lets it think first. Other endpoints only hear of it when you say something")
+    mind.add_argument("--no-fallback", action="store_true", help="Claude: do not let another model answer when the chosen one declines")
+    mind.add_argument("--transcript", metavar="FILE", help="for --provider replay")
+    mind.add_argument("--autopilot", action="store_true", help="no model at all: the built-in rules play")
+    mind.add_argument("--no-check", action="store_true", help="do not ask the provider whether key and model are fine before joining, nor how long a conversation may be")
+    mind.add_argument("--turn-timeout", type=float, metavar="S", help="real seconds to wait for one answer (default 120, 600 for a model on your own computer)")
+    mind.add_argument("--context-limit", type=int, metavar="TOKENS", help="begin a new conversation when this one has grown so long (default 60000. For a model on your own computer: "
+                      "as much as its server holds, up to that)")
+    mind.add_argument("--profile", choices=("auto", "full", "commander"), default="auto", help="full: the model gets all tools and gives every order. commander: it is asked at the moments that matter "
+                      "and gives standing orders, which the built-in rules carry out. auto (default): commander for small models, small windows and slow computers, otherwise full")
+
+    play = parser.add_argument_group("how it plays")
+    play.add_argument("--personality", default=persona.DEFAULT, metavar="TEXT", help=f"one of {', '.join(persona.PERSONALITIES)}, or a description in your own words")
+    play.add_argument("--no-chat", action="store_true", help="do not talk in the game's chat")
+    play.add_argument("--eyes", metavar="N|off", help="send a picture of the map with every Nth report, for models that can see (default 4, 1 for --profile commander)")
+    play.add_argument("--fierceness", type=float, default=0.5, help="of the autopilot, when it has to take over: 0 waits to be attacked, 1 strikes at once")
+
+    money = parser.add_argument_group("the budget, for one match")
+    money.add_argument("--max-cost", type=float, metavar="DOLLARS", help=f"default {DEFAULT_COST:g} where the price is known, 0 for no limit")
+    money.add_argument("--max-tokens", type=int, metavar="N", help=f"input and output together. Default: none where --max-cost applies or the model runs on your own computer, else {DEFAULT_TOKENS:,}. 0 for no limit")
+    money.add_argument("--price", metavar="IN,OUT[,CACHED]", help="dollars per million tokens, if the built-in list is out of date or does not know the model. 0,0 for your own")
+
+    record = parser.add_argument_group("the record")
+    record.add_argument("--log", metavar="DIR", help="folder for the log and the transcript of the match (default: the matches folder of defcon-ai)")
+    record.add_argument("--no-log", action="store_true", help="write no files")
+    record.add_argument("--keep-pictures", action="store_true", help="save the pictures that the model saw next to the transcript")
+    record.add_argument("--quiet", "-q", action="store_true", help="do not tell the match on the terminal while it runs")
+    record.add_argument("--replay", metavar="FILE", help="tell the story of a transcript and do nothing else")
+    return parser
+
+
+def make_model(arguments: argparse.Namespace) -> tuple[Model | None, list[Secret | None]]:
+    """The model that was asked for, and every key that this process knows, so that none of them can get into a file."""
+    if arguments.autopilot:
+        return None, []
+    known: list[Secret | None] = [Secret(os.environ[name]) for name in os.environ if name.endswith(("_API_KEY", "_AUTH_TOKEN", "_TOKEN")) and os.environ[name].strip()]
+    for value in (arguments.key_env, arguments.model, arguments.name):
+        if value and keys.looks_like_a_key(value):
+            raise Misuse("That looks like a key. Keys do not belong on a command line: other programs can read it there, and it stays in the history of "
+                        "the shell. Put the key into an environment variable and give its name with --key-env, or use --ask-key.")
+    provider = arguments.provider or ("openai" if arguments.base_url else "anthropic")
+    named, variable = keys.from_environment([arguments.key_env]) if arguments.key_env else (None, None)
+    if arguments.key_env and not named:
+        raise Misuse(f"The environment variable {arguments.key_env} is not set.")
+
+    if provider == "replay":
+        if not arguments.transcript:
+            raise Misuse("--provider replay needs --transcript FILE.")
+        return journals.Replay(Path(arguments.transcript).expanduser()), known
+
+    if provider == "anthropic":
+        if arguments.base_url:
+            raise Misuse("--base-url is for --provider openai. Claude is reached through Anthropic's SDK, which reads ANTHROPIC_BASE_URL if you need another address.")
+        try:
+            from .claude import DEFAULT_MODEL, Claude
+        except ImportError:
+            raise Misuse("Playing with Claude needs Anthropic's SDK: pip install 'defcon-ai[anthropic]'") from None
+        key = keys.ask("Anthropic API key") if arguments.ask_key else named
+        if arguments.effort == "none":
+            raise Misuse("Claude always thinks. The least is --effort low.")
+        return Claude(arguments.model or DEFAULT_MODEL, key, arguments.effort or "medium", fallback=not arguments.no_fallback), [*known, key]
+
+    from .chat_completions import DEFAULT_URL, ChatCompletions
+    if not arguments.model:
+        raise Misuse("--provider openai needs --model: the name under which the endpoint knows it.")
+    base = arguments.base_url or os.environ.get("OPENAI_BASE_URL") or DEFAULT_URL
+    parts = urllib.parse.urlsplit(base)
+    if parts.username or parts.password:
+        raise Misuse("The address of the endpoint must not contain a user name or a password. Put the key into an environment variable and name it with --key-env.")
+    key = keys.ask(f"Key for {parts.hostname}") if arguments.ask_key else named
+    if key is None:                     # Only the key that belongs to this address. A key for one service is never sent to another
+        usual = next((name for host, name in KEY_VARIABLES.items() if parts.hostname and (parts.hostname == host or parts.hostname.endswith("." + host))), None)
+        key = keys.from_environment([usual])[0] if usual else None
+    model = ChatCompletions(arguments.model, base, key, sees=(arguments.eyes or "").strip().lower() not in ("off", "0", "no"), effort=arguments.effort)
+    if model.at_home and arguments.effort is None:
+        model.effort = "none"           # Models that think do it for minutes on a computer at home, about every move
+    return model, [*known, key]
+
+
+def get_ready(model: Model, say: Callable[[str], None]) -> None:
+    """Asks whether key and model are fine, and has a server at home load the model, so that the match does not begin with waiting for it."""
+    remark = model.check()
+    if remark:
+        say(remark)
+    if not getattr(model, "at_home", False):
+        return
+    try:
+        say(model.warm_up())                                                    # type: ignore[attr-defined]
+    except ModelFailure as failure:
+        raise Misuse(f"{failure.message} Is the server running, and is {model.name} the name of a model that it has? To play without asking it first, use --no-check.") from None
+
+
+def profile_of(asked: str, model: Model | None) -> tuple[str, str]:
+    """How the model plays, "full" or "commander", and why, if that needs an explanation."""
+    if asked != "auto" or not getattr(model, "at_home", False):
+        return ("full" if asked == "auto" else asked), ""
+    server, reads, writes = model.server, model.reads, model.writes             # type: ignore[union-attr]
+    if server.window and server.window < FULL_WINDOW:
+        return "commander", f"the server holds only {server.window:,} tokens, and the full set of tools needs about 16,000. {server.remedy(32768)}"
+    seconds = FULL_REQUEST / reads + 200 / writes if reads and writes else 0.0
+    if seconds > SLOWEST_TURN:
+        return "commander", f"with the full set of tools it would take about {seconds:.0f} seconds to begin a conversation on this computer"
+    if server.billions and server.billions < SMALLEST_FULL:
+        return "commander", f"it has only {server.billions:.1f} billion parameters"
+    return "full", ""
+
+
+def limit_of(asked: int | None, model: Model | None) -> int:
+    """Tokens after which a new conversation is begun: what the server holds, less room for a report, a picture and an answer."""
+    if asked:
+        return asked
+    if model is None or model.provider != "openai":
+        return LONGEST_CONVERSATION
+    window = getattr(model, "window", None)
+    if not window:
+        return UNKNOWN_CONVERSATION
+    return max(4000, min(LONGEST_CONVERSATION, window - max(4500, window // 5)))
+
+
+def make_budget(arguments: argparse.Namespace, model: Model | None) -> Budget:
+    if model is None or model.provider == "replay":
+        return Budget()
+    try:
+        prices = Prices.parse(arguments.price) if arguments.price else Prices.of(model.name) if model.provider == "anthropic" else None
+    except ValueError as error:
+        raise Misuse(str(error)) from None
+    if arguments.max_cost and prices is None:
+        raise Misuse(f"I do not know what {model.name} costs, so I cannot hold --max-cost. Give --price IN,OUT in dollars per million tokens (0,0 for a "
+                    "model of your own), or use --max-tokens.")
+    cost = (DEFAULT_COST if arguments.max_cost is None else arguments.max_cost) if prices else 0.0
+    free = getattr(model, "at_home", False)                 # Your own computer sends no bill
+    tokens = arguments.max_tokens if arguments.max_tokens is not None else (0 if cost or free else DEFAULT_TOKENS)
+    return Budget(max(0, tokens), max(0.0, cost), prices)
+
+
+def password_of(arguments: argparse.Namespace) -> str | None:
+    if arguments.ask_password:
+        return getpass.getpass("Password of the match: ") or None
+    return os.environ.get("DEFCON_PASSWORD") or None
+
+
+def think_speed_of(arguments: argparse.Namespace) -> int | None:
+    """A match that we host ourselves waits for the model, unless we were told otherwise."""
+    return 0 if arguments.think_speed is None and arguments.host and not arguments.autopilot else arguments.think_speed
+
+
+def options_of(arguments: argparse.Namespace) -> dict[str, Any]:
+    options: dict[str, Any] = {"SlowestSpeed": 0} if arguments.host and think_speed_of(arguments) == 0 else {}
+    for pair in arguments.option:
+        name, equals, value = pair.partition("=")
+        if not equals:
+            raise Misuse(f"--option {pair} is not NAME=VALUE.")
+        try:
+            options[name] = float(value) if "." in value else int(value)
+        except ValueError:
+            options[name] = value
+    return options
+
+
+def enter(cockpit: Cockpit, arguments: argparse.Namespace, say: Callable[[str], None], entered: list[str]) -> None:
+    """Hosts or joins as asked. `entered` gets a word as soon as there is a match that this run has to leave again: one that was running before is
+    none of our business, and least of all ours to end."""
+    client = cockpit.connect()
+    phase = client.status().phase
+    password = password_of(arguments) if arguments.host or arguments.join else None
+    if (arguments.host or arguments.join) and phase not in ("idle", "finished"):
+        raise Misuse(f"This game client is in a match already ({phase}). To play in that match, leave out {'--host' if arguments.host else '--join'}. Otherwise leave it first "
+                     "(defcon leave), or name another client with --api.")
+    if arguments.host:
+        entered.append("hosted")
+        _, port = cockpit.host(arguments.game_name, password, arguments.ai, options_of(arguments) or None)
+        say(f"The match is open on port {port}. {session.invitation(port, bool(password))}")
+    elif arguments.join:
+        entered.append("joined")
+        cockpit.join(arguments.join, password)
+    elif phase not in ("lobby", "playing"):
+        raise Misuse("The game client is not in a match. Use --host to open one, or --join ADDRESS.")
+    else:
+        cockpit.watch()
+
+
+def take_seat(cockpit: Cockpit, arguments: argparse.Namespace, name: str, say: Callable[[str], None]) -> Status:
+    """Takes the seat, says ready, and waits for the match to begin."""
+    client = cockpit.client
+    guests = arguments.wait_for if arguments.wait_for is not None else 1 if arguments.host and not arguments.ai else 0
+    waiting = arguments.host and guests > 0
+    for remark in cockpit.take_seat(name, arguments.territory, arguments.alliance, ready=not waiting):
+        say(remark)
+    shown = ""
+    while True:
+        status = client.status()
+        if status.phase == "playing":
+            return status
+        if status.phase not in ("lobby", "connecting"):
+            raise DefconError(f"The match did not begin: {status.error or f'the phase is {status.phase}'}.")
+        here = sum(1 for seat in status.other_humans if seat.ready)
+        lobby = session.describe_lobby(status)
+        if lobby != shown:
+            shown = lobby
+            say((f"Waiting in the lobby for {guests} other {'person' if guests == 1 else 'people'}, {here} ready so far (--wait-for 0 begins without anybody):\n" if waiting
+                 else "Waiting in the lobby until everybody is ready:\n") + lobby)
+        if waiting and here >= guests:
+            waiting = False
+            client.ready(True)
+        time.sleep(0.5)
+
+
+class Stopped(Exception):
+    """The system or the terminal asks this program to end."""
+
+
+def _heed_signals() -> None:
+    """Being told to end, by `kill` or by a window that is closed, must reach the `finally` that leaves the match and stops the game client."""
+    def stop(number: int, _: Any) -> None:
+        raise Stopped(signal.Signals(number).name)
+
+    for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):      # The last one is what Windows makes of a closed console
+        if hasattr(signal, name):
+            try:
+                signal.signal(getattr(signal, name), stop)
+            except ValueError:                          # Not in the main thread: somebody else is in charge
+                return
+
+
+def main(words: Sequence[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):             # A Windows code page has no place for every letter of a chat. A file gets all of them
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace") if stream.isatty() else stream.reconfigure(encoding="utf-8", errors="replace")
+    arguments = build_parser().parse_args(words)
+    if arguments.replay:
+        try:
+            return 0 if journals.tell(Path(arguments.replay).expanduser(), sys.stdout) else 1
+        except OSError as error:
+            print(f"{arguments.replay}: {error.strerror}", file=sys.stderr)
+            return 1
+
+    def say(text: str) -> None:
+        if not arguments.quiet:
+            print(text, file=sys.stderr, flush=True)
+
+    cockpit: Cockpit | None = None
+    journal: journals.Journal | None = None
+    secrets: list[Secret | None] = []
+    entered: list[str] = []
+    _heed_signals()
+    try:
+        if arguments.host and arguments.join:
+            raise Misuse("--host and --join exclude each other.")
+        eyes = (arguments.eyes or "").strip().lower()
+        if eyes not in ("", "off", "no") and not eyes.isdigit():
+            raise Misuse("--eyes is a number (a picture with every so many reports) or off.")
+        model, secrets = make_model(arguments)
+        budget = make_budget(arguments, model)
+        name = arguments.name or ("Claude" if model is not None and model.provider == "anthropic" else "Autopilot" if model is None else model.name.split("/")[-1].split(":")[0][:20])
+        if model is not None and not arguments.no_check:
+            get_ready(model, say)
+        profile, why = profile_of(arguments.profile, model)
+        if profile == "commander" and not hasattr(model, "ask"):
+            raise Misuse("--profile commander is for models behind an OpenAI-style endpoint (--provider openai).")
+        if profile == "commander":
+            say(f"{model.name if model else 'The model'} plays as the commander: it gives standing orders, the built-in rules carry them out"
+                + (f", because {why.rstrip('.')}" if why else "") + "." + (" (--profile full gives it all tools.)" if why else ""))
+
+        settings = Settings(name=name, personality=arguments.personality, chat=not arguments.no_chat, speed=arguments.speed, think_speed=think_speed_of(arguments),
+                            eyes_every=int(eyes) if eyes.isdigit() else 0 if eyes else 1 if profile == "commander" else 4,
+                            turn_timeout=arguments.turn_timeout or (600.0 if getattr(model, "at_home", False) else 120.0),
+                            context_limit=limit_of(arguments.context_limit, model), hands_over=hasattr(model, "ask"))
+        cockpit = Cockpit(arguments.api, may_start=not arguments.no_start, player=name, program="defcon-player", fierceness=arguments.fierceness)
+        enter(cockpit, arguments, say, entered)
+        take_seat(cockpit, arguments, name, say)
+
+        folder = None if arguments.no_log else Path(arguments.log).expanduser() if arguments.log else launcher.home() / "matches"
+        journal = journals.Journal(folder, name, secrets, None if arguments.quiet else sys.stderr, arguments.keep_pictures)
+        journal.write("start", name=name, provider=model.provider if model else "autopilot", model=model.name if model else "the built-in rules", profile=profile if model else "",
+                      personality=arguments.personality, budget=budget.line().split("budget: ")[-1] if budget.max_cost or budget.max_tokens else "",
+                      version=__version__)
+        player = (Commander if profile == "commander" else Player)(cockpit, model, budget, journal, settings)
+        status = player.play()
+        if player.too_small and status.phase == "playing":
+            journal.write("switch", cockpit.board.time, cockpit.board.state.defcon, to="model", why=f"{player.too_small} The model goes on as the commander, with short reports.")
+            settings.hands_over = False
+            status = Commander(cockpit, model, budget, journal, settings).play()
+        if journal.log_path:
+            say(f"The log is {journal.log_path}, the transcript {journal.transcript_path}.")
+        if status.phase != "finished":
+            print(f"defcon-player: the match ended before its time: {status.error or 'the host has left, or the connection to him was lost'}.", file=sys.stderr)
+            return 1
+        mine = next((seat for seat in status.teams if seat.kind == "me"), None)
+        print(f"{name} {'won' if mine and status.winner == mine.id else 'played'}: " + ", ".join(f"{seat.name} {seat.score:g}" for seat in sorted(status.teams, key=lambda seat: -seat.score))
+              + f". {budget.line()}", flush=True)
+        return 0
+    except Misuse as error:
+        print(f"defcon-player: {error}", file=sys.stderr)
+        return 2
+    except ValueError as error:
+        print(f"defcon-player: {error}", file=sys.stderr)
+        return 2
+    except ModelFailure as failure:
+        print(keys.redact(f"defcon-player: {failure.message}", secrets), file=sys.stderr)
+        return 1
+    except DefconError as error:
+        if journal:
+            journal.write("end", text=f"The match is over for us: {error.message}")
+        print(f"defcon-player: {error.message}", file=sys.stderr)
+        return 3 if isinstance(error, NotReachable) else 1
+    except (KeyboardInterrupt, Stopped) as stop:
+        if journal:
+            journal.write("end", text="The program was told to stop.")
+        print("\ndefcon-player: leaving the match." if entered else "\ndefcon-player: stopped. The match goes on without us.", file=sys.stderr)
+        return 143 if isinstance(stop, Stopped) else 130
+    finally:
+        if journal:
+            journal.close()
+        if cockpit:
+            try:
+                if entered:
+                    cockpit.leave()
+            except DefconError:
+                pass
+            cockpit.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

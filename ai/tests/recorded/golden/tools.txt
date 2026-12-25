@@ -1,0 +1,739 @@
+> situation()
+! There is no match running, the phase is idle.
+
+> order(units=['all silos'], action='cancel')
+! You are not in a match.
+
+> place(what='silo')
+! The match has not started yet.
+
+> chat(text='Hello! Who are you two?')
+Said to all: Hello! Who are you two?
+
+> situation(full=True)
+BRIEFING
+You are t0 "Tester", you hold Europe (Atlantic to Ukraine).
+t1 is "Player 1", the computer, holds Africa: enemy.
+t2 is "Player 2", the computer, holds South America (Mexico to Patagonia): enemy.
+YOUR CITIES, millions of people at the start, position:
+c41 Istanbul 16.1 41N 29E; c40 Paris 11.9 49N 2E; c39 London 9.9 52N 0E; c38 Madrid 7.1 40N 4W; c42 Barcelona 6.0 41N 2E; c37 Rome 4.6 42N 12E; c36 Berlin 3.9 53N 13E; c35 Athens 3.5 38N 24E; c43 Milan 3.4 45N 9E; c33 Lisbon 3.2 39N 9W; c34 Kyiv 3.2 50N 31E; c44 Manchester 2.9 53N 2W; c31 Minsk 2.2 54N 28E; c32 Brussels 2.2 51N 4E; c30 Vienna 2.1 48N 16E; c29 Bucharest 2.0 44N 26E; c45 Hamburg 2.0 54N 10E; c28 Warsaw 1.9 52N 21E; c46 Lyon 1.8 46N 5E; c47 Glasgow 1.8 56N 4W; c27 Stockholm 1.7 59N 18E; c48 Marseille 1.7 43N 5E; c49 Munich 1.6 48N 12E; c26 Belgrade 1.5 45N 20E; c25 Copenhagen 1.4 56N 13E
+CITIES OF t1 (centre 47 degrees from yours: missiles take 369 s, bombers 938 s, ships 1564 s), millions of people at the start, position:
+c66 Cairo 15.4 30N 31E; c67 Lagos 10.3 6N 3E; c65 Kinshasa 10.1 4S 15E; c64 Luanda 6.0 9S 13E; c68 Dar Es Salaam 4.6 7S 39E; c63 Khartoum 4.2 16N 33E; c69 Johannesburg 4.2 26S 28E; c62 Abidjan 3.8 5N 4W; c59 Nairobi 3.4 1S 37E; c60 Addis Ababa 3.4 9N 39E; c61 Cape Town 3.4 34S 19E; c70 Kano 2.9 12N 9E; c58 Yaounde 2.8 4N 12E; c71 Casablanca 2.8 34N 8W; c72 Durban 2.4 30S 31E; c56 Kampala 2.3 0N 33E; c57 Antananarivo 2.3 19S 48E; c55 Abuja 2.2 9N 7E; c54 Algiers 2.1 37N 3E; c73 Port Harcourt 2.1 5N 7E; c50 Accra 1.9 6N 0E; c51 Bamako 1.9 13N 8W; c52 Lusaka 1.9 15S 28E; c53 Ouagadougou 1.9 12N 2W; c74 Mbuji-Mayi 1.8 6S 24E
+CITIES OF t2 (centre 85 degrees from yours: missiles take 671 s, bombers 1708 s, ships 2847 s), millions of people at the start, position:
+c8 Mexico City 13.2 19N 99W; c9 Sao Paulo 13.2 24S 47W; c7 Buenos Aires 9.1 35S 58W; c10 Rio De Janeiro 8.1 23S 43W; c6 Bogota 6.4 5N 74W; c5 Lima 6.3 12S 77W; c4 Santiago 4.1 33S 71W; c11 Belo Horizonte 3.6 20S 44W; c12 Guadalajara 3.1 21N 103W; c13 Monterrey 2.9 26N 100W; c3 Brasilia 2.7 16S 48W; c14 Porto Alegre 2.5 30S 51W; c15 Recife 2.5 8S 35W; c16 Fortaleza 2.4 4S 39W; c17 Medellin 2.4 6N 76W; c18 Salvador 2.3 13S 38W; c19 Curitiba 2.2 25S 49W; c2 Asuncion 2.0 25S 58W; c1 Caracas 1.8 11N 67W; c20 Guayaquil 1.8 2S 80W; c0 Guatemala City 1.7 15N 91W; c21 Cali 1.7 3N 77W; c22 Belem 1.4 1S 48W; c23 Barranquilla 1.4 11N 75W; c24 Maracaibo 1.3 11N 72W
+
+SITUATION at 00:00:00 (0 s) DEFCON 5, DEFCON 4 in 360 s | speed 1x
+SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+NOT PLACED YET 6 silo, 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub (lost at DEFCON 3)
+CHAT, said by other players
+  the game or a spectator to all: "Tester has joined the game"
+
+> options(unit='u1')
+! You have no unit u1. It may have been destroyed.
+
+> options(unit='silo')
+! You have no "silo" at the moment.
+
+> place(what='silo', count=2, near='Paris')
+Placed 2 silo: u1 France 48N 6E, u2 France 46N 1W. Still to place: 4 silo, 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
+
+> place(what='silo', count=9)
+Placed 4 silo: u3 Italy 44N 17E, u4 Poland 54N 19E, u5 Poland 50N 21E, u6 Western Mediterranean 40N 15E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub. You had only 4.
+
+> place(what='silo')
+! You have no silo left to place. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
+
+> place(what='radar', count=3, near='c1; c2; c3')
+Placed 3 radar: u7 Waters off Portugal 36N 7W, u8 Spain 42N 7W, u9 Spain 38N 1W. Still to place: 4 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
+
+> place(what='radar', near='Atlantis')
+! I do not know a place called "Atlantis". Did you mean one of: Balkans, Levant, Mid-Atlantic, Patagonia, South Atlantic?
+
+> place(what='radar', near='Moscow', count=2)
+Placed 2 radar: u10 Belarus 54N 32E, u11 Baltic Sea 60N 27E. Still to place: 2 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
+
+> place(what='radar', count=40)
+Placed 2 radar: u12 Denmark Strait 64N 24W, u13 Balkans 40N 22E. Still to place: 4 airbase, 12 battleship, 12 carrier, 12 sub. You had only 2.
+
+> place(what='airbase', count=4, near='Britain; Poland')
+Placed 4 airbase: u14 Ireland 52N 7W, u15 Britain 58N 3W, u16 Ukraine 48N 28E, u17 Norway 58N 12E. Still to place: 12 battleship, 12 carrier, 12 sub.
+
+> place(what='silo', ships=['sub'])
+! ships is only for fleets.
+
+> place(what='fleet')
+! Say which 1 to 6 ships a fleet has, for example ships=["battleship","battleship","carrier"].
+
+> place(what='fleet', ships=['battleship', 'battleship', 'battleship', 'battleship', 'battleship', 'battleship', 'battleship'])
+! Say which 1 to 6 ships a fleet has, for example ships=["battleship","battleship","carrier"].
+
+> place(what='fleet', ships=['sub', 'sub'], near='Norwegian Sea')
+Placed 1 fleet of 2 sub: f0 Norwegian Sea 67N 1E. Still to place: 12 battleship, 12 carrier, 10 sub.
+
+> place(what='fleet', count=2, ships=['battleship', 'battleship', 'carrier'], near='Mid-Atlantic; Bay of Biscay')
+Placed 2 fleets of 2 battleship, 1 carrier: f1 Mid-Atlantic 33N 37W, f2 Northeast Atlantic 45N 15W. Still to place: 8 battleship, 10 carrier, 10 sub.
+
+> place(what='fleet', count=3, ships=['carrier', 'carrier', 'carrier', 'battleship'], near='10,40')
+Placed 3 fleets of 3 carrier, 1 battleship: f3 Northeast Atlantic 54N 18W, f4 Mid-Atlantic 39N 22W, f5 Northeast Atlantic 46N 28W. Still to place: 5 battleship, 1 carrier, 10 sub.
+
+> place(what='fleet', count=9, ships=['sub', 'sub', 'sub', 'sub', 'sub'])
+Placed 2 fleets of 5 sub: f6 Mid-Atlantic 41N 39W, f7 Mid-Atlantic 36N 30W. Still to place: 5 battleship, 1 carrier. Refused: not enough ships, you have only 0 sub left
+
+> place(what='fleet', count=9, ships=['battleship'])
+Placed 5 fleets of 1 battleship: f8 Waters off Portugal 40N 15W, f9 Northeast Atlantic 49N 22W, f10 Northeast Atlantic 54N 28W, f11 Northeast Atlantic 58N 24W, f12 Greenland Sea 73N 10E. Still to place: 1 carrier. Refused: not enough ships, you have only 0 battleship left
+
+> place(what='fleet', ships=['carrier'])
+Placed 1 fleet of 1 carrier: f13 Greenland Sea 72N 9W. Everything is placed.
+
+> situation()
+Only what changed. Anything that is not mentioned is as before.
+SITUATION at 00:00:04 (5 s) DEFCON 5, DEFCON 4 in 355 s | speed 1x
+SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+YOUR FORCES
+  silos defending: u1 20, u2 20, u3 20, u4 20, u5 20, u6 20 missiles, and 10 doomsday missiles each
+  radars: u7 u8 u9 u10 u11 u12 u13
+  u14 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Ireland
+  u15 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Britain
+  u16 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Ukraine
+  u17 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Norway
+  f0 2 sub at Norwegian Sea 67N 1E; subs u18 u19: 20 missiles and 20 MIRVs, passive
+  f1 2 battleship, 1 carrier at Mid-Atlantic 33N 37W; carriers u23 5 fighters 2 bombers 6 nukes, set to fighters
+  f2 2 battleship, 1 carrier at Northeast Atlantic 45N 15W; carriers u26 5 fighters 2 bombers 6 nukes, set to fighters
+  f3 3 carrier, 1 battleship at Northeast Atlantic 54N 18W; carriers u27 5 fighters 2 bombers 6 nukes, set to fighters, u28 5 fighters 2 bombers 6 nukes, set to fighters, u29 5 fighters 2 bombers 6 nukes, set to fighters
+  f4 3 carrier, 1 battleship at Mid-Atlantic 39N 22W; carriers u31 5 fighters 2 bombers 6 nukes, set to fighters, u32 5 fighters 2 bombers 6 nukes, set to fighters, u33 5 fighters 2 bombers 6 nukes, set to fighters
+  f5 3 carrier, 1 battleship at Northeast Atlantic 46N 28W; carriers u35 5 fighters 2 bombers 6 nukes, set to fighters, u36 5 fighters 2 bombers 6 nukes, set to fighters, u37 5 fighters 2 bombers 6 nukes, set to fighters
+  f6 5 sub at Mid-Atlantic 41N 39W; subs u39 u40 u41 u42 u43: 50 missiles and 50 MIRVs, passive
+  f7 5 sub at Mid-Atlantic 36N 30W; subs u44 u45 u46 u47 u48: 50 missiles and 50 MIRVs, passive
+  f8 1 battleship at Waters off Portugal 40N 15W
+  f9 1 battleship at Northeast Atlantic 49N 22W
+  f10 1 battleship at Northeast Atlantic 54N 28W
+  f11 1 battleship at Northeast Atlantic 58N 24W
+  f12 1 battleship at Greenland Sea 73N 10E
+  f13 1 carrier at Greenland Sea 72N 9W; carriers u55 5 fighters 2 bombers 6 nukes, set to fighters
+
+> options(unit='airbase')
+u14 airbase at Ireland 52N 7W, state fighters, ready
+  state fighters: 5 left, reaches 65 degrees, ready 18 s after switching, then every 20 s
+  state bombers: 5 left, reaches 140 degrees, ready 120 s after switching, then every 120 s - NOT NOW: 'bombers' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now.
+No targets in state fighters.
+
+> options(unit='battleship')
+u21 battleship at Mid-Atlantic 32N 38W, state attack, ready
+  state attack: no limit, reaches 10 degrees, ready 60 s after switching, then every 20 s
+No targets in state attack.
+
+> options(unit='carrier')
+u23 carrier at Mid-Atlantic 32N 35W, state fighters, ready
+  state fighters: 5 left, reaches 45 degrees, ready 10 s after switching, then every 20 s
+  state bombers: 2 left, reaches 140 degrees, ready 120 s after switching, then every 120 s - NOT NOW: 'bombers' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now.
+  state antisub: no limit, reaches 5 degrees, ready 240 s after switching, then every 60 s - NOT NOW: 'antisub' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now.
+No targets in state fighters.
+
+> options(unit='sub')
+u18 sub at Norwegian Sea 67N 1W, state passive, ready
+  state passive: no limit, reaches 5 degrees, ready 240 s after switching, then every 20 s
+  state active: no limit, reaches 8 degrees, ready 20 s after switching, then every 15 s - NOT NOW: 'active' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now.
+  state launch: 10 left, reaches everywhere, ready 20 s after switching, then every 10 s - NOT NOW: 'launch' is possible from DEFCON 1 on, and that is in 1795 seconds. It is DEFCON 5 now.
+  state mirv: 10 left, reaches everywhere, ready 10 s after switching, then every 10 s
+No targets in state passive.
+
+> options(unit='radar')
+u7 radar at Waters off Portugal 36N 7W, state scan, ready
+  state scan: no limit, reaches 0 degrees, ready 0 s after switching, then every 0 s
+No targets in state scan.
+
+> options(unit='silo')
+u1 silo at France 48N 6E, state defend, ready
+  state launch: 20 left, reaches everywhere, ready 35 s after switching, then every 30 s - NOT NOW: 'launch' is possible from DEFCON 1 on, and that is in 1795 seconds. It is DEFCON 5 now.
+  state defend: no limit, reaches 30 degrees, ready 340 s after switching, then every 60 s
+  state doomsday: 10 left, reaches everywhere, ready 1 s after switching, then every 1 s
+No targets in state defend.
+
+> order(units=['f0'], action='move', to='Norwegian Sea')
+f0 sails to Norwegian Sea 67N 1E, 1 s.
+
+> order(units=['f1', 'f2'], action='move', to='Moscow')
+! Refused: f1 cannot go there. That is land, or water too narrow for ships. Seas near there: Barents Sea, Norwegian Sea, Greenland Sea. Refused: f2 cannot go there. That is land, or water too narrow for ships. Seas near there: Barents Sea, Norwegian Sea, Greenland Sea.
+
+> order(units=['f1'], action='move', to='-30,45')
+f1 sails to Northeast Atlantic 45N 30W, 429 s.
+
+> order(units=['f77'], action='move', to='North Sea')
+! You have no fleet f77. Your fleets: f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13.
+
+> order(units=['all silos'], action='move', to='North Sea')
+! Only fleets and aircraft in the air can move.
+
+> order(units=['f1'], action='move')
+! Say where to go with `to`.
+
+> order(units=['all silos'], action='set_state', state='launch')
+! Refused 6 times: House rule: no nuclear launches before DEFCON 1. It is DEFCON 5.
+
+> order(units=['all silos'], action='set_state', state='doomsday')
+! Refused 6 times: House rule: no nuclear launches before DEFCON 1. It is DEFCON 5.
+
+> order(units=['all silos'], action='set_state', state='sleep')
+! A silo has the states launch, defend, doomsday.
+
+> order(units=['all silos'], action='set_state')
+! Say which state.
+
+> order(units=['2 subs'], action='set_state', state='active')
+! Refused: Sub 18: 'active' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now. Refused: Sub 19: 'active' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now.
+
+> order(units=['all subs'], action='set_state', state='passive')
+u18, u19, u39, u40, u41, u42, u43, u44, u45, u46, u47, u48 in state passive.
+
+> order(units=['all radars'], action='cancel')
+7 units forgot their waiting orders.
+
+> order(units=['all airbases'], action='set_state', state='bombers')
+! Refused: Airbase 14: 'bombers' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now. Refused: Airbase 15: 'bombers' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now. Refused: Airbase 16: 'bombers' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now. Refused: Airbase 17: 'bombers' is possible from DEFCON 3 on, and that is in 715 seconds. It is DEFCON 5 now.
+
+> order(units=['all airbases'], action='set_state', state='fighters')
+u14, u15, u16, u17 in state fighters.
+
+> order(units=['all silos'], action='attack')
+! Say what to attack with `target`, or where to send aircraft with `to`.
+
+> order(units=['the enemy'], action='cancel')
+! I do not understand the units "the enemy". Use names from the report such as u57 or f3, or "all silos".
+
+> strike(targets=['c30'])
+! Nuclear weapons need DEFCON 1, it is DEFCON 5. Next change in 355 s.
+
+> look()
+The game client runs without graphics. Here is the map as text.
+Map at 00:00:05, DEFCON 5: longitude -180 to 180, latitude -60 to 85, north is up
+                         ....... ..............
+                  .      ..       ..........   C    W                     .......
+.    ......................  ....  .....   R     UU   ..... . ......................................
+     ..    .............    ...            W     A ..A., R................................. . .
+              ............. ......        WWCC .Aoooo,.S.oR...............................   .
+                .................      U CC  WCR S.SooS,.A ....  .......................
+                .............         UUUUUCCW oRRo   S R.o..... ................... .  .
+                   ........            WCUU    o....... ..o.........................
+                    .oo                       .............. .....   ............. .
+                      o.,.                   ..,...........o. ...     ...   ....   .
+                           ..o,,.             ..o,o.o.......o...       .     .
+                            ,o......,              o.o.....oo.               .  ...
+                           ,...........oo            oo.,...o                           ...
+                            o.......o..o              ...,...                         .. .
+                               ......o.               ......  .o                   ........
+                              ...o.oo                 ...oo                       ..........
+                              o..o.                    o                          .    .....
+                             ...                                                          .
+                             ..
+
+S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o , city  . land
+
+> look(at='Paris', zoom=6)
+The game client runs without graphics. Here is the map as text.
+Map at 00:00:05, DEFCON 5: longitude -28 to 32, latitude 37 to 61, north is up
+                                                      ......................       .................
+                                                      ......................,           ...R .......
+      W                             ....A..                    . A........         .  ..............
+                                    .....                  .....  .......        ...................
+               C                    ...,...                .... ...,.            ...................
+                               .....   .....                 ..          ...S. .............o.......
+            C      C           ...A.     .o...            ....o.....o..............................R
+               W                       ......o..     ............................,..................
+                                      ...       .....o..........................................o...
+         W                                 .....................................S...................
+                                      ............o.....S........,.......o..........................
+                    W                    ...S...............................................A.......
+  C                                         ..........,......o...... ...........................
+                 W    C                     ......................     ...S.....,........o....
+                                 .....     ............,..     ......    ....................
+                               ...R................             ..o..       .................
+                               ........o.........o                .......     ....R.......... o    .
+        C            W         ...............             ....       S  .     .....     ...........
+     C      C                 o..............R                                   ....o     .........
+U       W                      .............                        ...          ...       .........
+S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o , city  . land
+
+> look(at='f0', zoom=12, view='globe')
+The game client runs without graphics. Here is the map as text.
+Map at 00:00:05, DEFCON 5: longitude -14 to 16, latitude 61 to 73, north is up
+                                                                                 W
+
+               C
+
+
+
+
+
+                                                                                             .......
+                                                                                             .......
+                                             U         U                                  ..........
+                                                                                          ..........
+                                                                                       .............
+                                                                                   .................
+                                                                                   .................
+                                                                             .......................
+                                                                             .......................
+                                                                   .................................
+                                                               .....................................
+                                                               .....................................
+S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o , city  . land
+
+> look(at='Atlantis')
+! I do not know a place called "Atlantis". Did you mean one of: Balkans, Levant, Mid-Atlantic, Patagonia, South Atlantic?
+
+> place(what='radar', near='9.1,98.2')
+! 9.1,98.2 is not on the globe. Longitude comes first, -180 to 180, then latitude, -90 to 90.
+
+> diplomacy(action='ceasefire', team='t1')
+Done: ceasefire with t1 Player 1.
+
+> diplomacy(action='end_ceasefire', team='t1')
+Done: end ceasefire with t1 Player 1.
+
+> diplomacy(action='share_radar', team='t1')
+! Nobody can choose with whom to share radar in this match (option RadarSharing).
+
+> diplomacy(action='propose_alliance', team='Tester')
+! There is no other team Tester. Teams: t1 Player 1, t2 Player 2.
+
+> diplomacy(action='propose_alliance', team='t2')
+Done: propose alliance with t2 Player 2.
+
+> diplomacy(action='propose_kick', team='t2')
+! Team 2 is not in your alliance, you can only kick your allies.
+
+> diplomacy(action='vote_yes')
+! Say which vote. Open votes: none.
+
+> diplomacy(action='vote_yes', vote=99)
+! There is no vote 99. See 'votes' in state.
+
+> diplomacy(action='ceasefire')
+! Say which team.
+
+> diplomacy(action='leave_alliance')
+! You are the only member of your alliance.
+
+> chat(text='Nobody has to shoot. We are 50% sure that you are bluffing – or are you? “Peace”', to='all')
+Said to all: Nobody has to shoot. We are 50 percent sure that you are bluffing - or are you? "Peace"
+
+> chat(text='Just between us: shall we go for the other one?', to='t1')
+Said to t1: Just between us: shall we go for the other one?
+
+> chat(text='Anybody?', to='allies')
+Said to allies: Anybody?
+
+> chat(text='日本', to='all')
+! There is nothing left to say after removing what the game cannot show.
+
+> chat(text='Hello', to='t9')
+! There is no other team t9. Teams: t1 Player 1, t2 Player 2.
+
+> chat(text='We have watched your fleets for a while now, and we know where they are going. Turn them round before midnight, and nothing will happen. If you do not, there will be no talks and no second warning. We mean it, and you know that we keep our word, for better or worse. Good night, and sleep well.')
+Said to all: We have watched your fleets for a while now, and we know where they are going. Turn them round before midnight, and nothing will happen. If you do not, there will be no talks and no second warning. We mean it, and you know that we keep our word, for better or worse. Good night, and sleep well.
+
+> set_speed(speed=3)
+! The speed can be 0 (pause), 1, 5, 10 or 20, not 3.
+
+> set_speed(speed=0)
+You asked for 0x. The match runs at 0x.
+
+> order(units=['f1'], action='move', to='-32,46')
+! Refused: The game is paused, and nobody can give orders until it goes on. Somebody has asked for speed 0, see speed_requests in status.
+
+> order(units=['all silos'], action='set_state', state='defend')
+u1, u2, u3, u4, u5, u6 in state defend.
+
+> chat(text='A break?')
+Said to all: A break?
+
+> set_speed(speed=20)
+You asked for 20x. The match runs at 20x.
+
+> situation()
+Only what changed. Anything that is not mentioned is as before.
+SITUATION at 00:00:09 (10 s) DEFCON 5, DEFCON 4 in 350 s | speed 20x
+SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+YOUR FORCES
+  f1 2 battleship, 1 carrier at Mid-Atlantic 33N 36W, sailing to Northeast Atlantic 45N 30W, 424 s; carriers u23 5 fighters 2 bombers 6 nukes, set to fighters
+WHAT HAPPENED since the last report
+  vote 0 (t0: join alliance 2) is open
+CHAT, said by other players
+  open vote 0: t0 proposes to join alliance 2
+
+> place(what='silo')
+! You have no silo left to place. Everything is placed.
+
+> situation()
+Only what changed. Anything that is not mentioned is as before.
+SITUATION at 00:12:08 (728 s) DEFCON 3, DEFCON 2 in 472 s | speed 5x
+SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+YOUR FORCES
+  f1 2 battleship, 1 carrier at Northeast Atlantic 44N 30W; carriers u23 5 fighters 2 bombers 6 nukes, set to fighters
+  f4 3 carrier, 1 battleship at Mid-Atlantic 39N 22W; carriers u31 4 fighters 2 bombers 6 nukes, set to fighters, u32 4 fighters 2 bombers 6 nukes, set to fighters, u33 4 fighters 2 bombers 6 nukes, set to fighters
+  fighters in the air: u166 over Mid-Atlantic, fuel 45; u167 over Northeast Atlantic, fuel 45; u168 over Waters off Portugal, fuel 45
+ENEMIES YOU KNOW OF
+  t1 airbase: e83 Arabia, e85 Waters off Portugal
+  t1 battleship: e118 Mid-Atlantic 32N 23W, e119 Mid-Atlantic 26N 23W, e130 Mid-Atlantic 31N 27W, e131 Mid-Atlantic 25N 27W
+  t1 carrier: e122 Mid-Atlantic 30N 20W, e123 Mid-Atlantic 30N 26W, e134 Mid-Atlantic 29N 24W, e135 Mid-Atlantic 29N 30W
+  t1 fighter: e160 Mid-Atlantic 31N 21W, e161 Mid-Atlantic 31N 26W, e162 Mid-Atlantic 30N 24W, e163 Mid-Atlantic 30N 30W
+  t1 radar: e50 Nigeria, e59 Algeria, e63 Egypt, e67 Somalia
+  t1 silo: e69 Ivory Coast defend, e73 Algeria defend, e75 Nigeria defend
+WHAT HAPPENED since the last report
+  DEFCON 3 since 00:12:01
+  nothing left to do for: u31 u32 u33
+  new on radar: 4 radar of t1, 3 silo of t1, 2 airbase of t1, 4 battleship of t1, 4 carrier of t1, 4 fighter of t1
+  arrived: f1
+CHAT, said by other players
+  open vote 0: t0 proposes to join alliance 2
+
+> order(units=['idle airbases'], action='attack', state='fighters', to='Algiers', count=2)
+8 attack orders on Algiers for u14, u15, u16, u17.
+
+> order(units=['f1'], action='attack', state='fighters', to='3.0,36.8')
+1 attack order on 37N 3E for u23.
+
+> order(units=['all fighters'], action='move', to='Algiers')
+u166 flies to Algiers; u167 flies to Algiers; u168 flies to Algiers; u169 flies to Algiers; u170 flies to Algiers; u171 flies to Algiers.
+
+> order(units=['2 fighters'], action='land')
+u166 lands at u31; u167 lands at u32.
+
+> order(units=['all fighters'], action='land', to='airbase')
+u166 lands at u14; u167 lands at u14; u168 lands at u14; u169 lands at u14; u170 lands at u14; u171 lands at u14; u172 lands at u14; u173 lands at u14.
+
+> order(units=['all silos'], action='land')
+! Only aircraft in the air can land.
+
+> order(units=['all battleships'], action='attack', target='c54')
+! Refused: Battleship 21 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 22 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 24 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 25 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 30 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 34 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 38 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 49 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 51 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 52 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 53 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'. Refused: Battleship 54 is in state 'attack' and can only shoot at ships and aircraft that it can see, by 'target'.
+
+> order(units=['all fleets'], action='move', to='Mid-Atlantic')
+f0 sails to Mid-Atlantic 32N 37W, 2075 s; f1 sails to Mid-Atlantic 32N 37W, 443 s; f2 sails to Mid-Atlantic 32N 37W, 710 s; f3 sails to Mid-Atlantic 32N 37W, 847 s; f4 sails to Mid-Atlantic 32N 37W, 454 s; f5 sails to Mid-Atlantic 32N 37W, 517 s; f6 sails to Mid-Atlantic 32N 37W, 435 s; f7 sails to Mid-Atlantic 32N 37W, 347 s; f8 sails to Mid-Atlantic 32N 37W, 648 s; f9 sails to Mid-Atlantic 32N 37W, 683 s; f10 sails to Mid-Atlantic 32N 37W, 747 s; f11 sails to Mid-Atlantic 32N 37W, 917 s; f12 sails to Mid-Atlantic 32N 37W, 1598 s; f13 sails to Mid-Atlantic 32N 37W, 1467 s.
+
+> order(units=['all airbases'], action='attack', target='c25')
+! c25 Copenhagen belongs to you.
+
+> order(units=['all airbases'], action='attack', target='u57')
+! u57 is your own unit.
+
+> order(units=['all airbases'], action='attack', target='e9999')
+! e9999 is not a target that you know of. It may have been destroyed, or you lost sight of it.
+
+> order(units=['all airbases'], action='attack', to='nowhere in particular')
+! I do not know a place called "nowhere in particular". Did you mean one of: Northern Argentina, Northern Australia, Northern Chile, Southern India, Western Pacific?
+
+> order(units=['all airbases'], action='attack', state='bombers', target='e118')
+4 attack orders on e118 battleship for u14, u15, u16, u17.
+
+> strike(targets=['e118'])
+! Nuclear weapons need DEFCON 1, it is DEFCON 3. Next change in 466 s.
+
+> situation()
+Only what changed. Anything that is not mentioned is as before.
+SITUATION at 00:12:14 (735 s) DEFCON 3, DEFCON 2 in 465 s | speed 5x
+SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+YOUR FORCES
+  u14 airbase 4 fighters 5 bombers 10 nukes, set to bombers, 1 queued at Ireland
+  u15 airbase 4 fighters 5 bombers 10 nukes, set to bombers, 1 queued at Britain
+  u16 airbase 4 fighters 5 bombers 10 nukes, set to bombers, 1 queued at Ukraine
+  u17 airbase 4 fighters 5 bombers 10 nukes, set to bombers, 1 queued at Norway
+  f0 2 sub at Norwegian Sea 67N 1E, sailing to Mid-Atlantic 32N 37W, 2071 s; subs u18 u19: 20 missiles and 20 MIRVs, passive
+  f1 2 battleship, 1 carrier at Northeast Atlantic 44N 30W, sailing to Mid-Atlantic 32N 37W, 439 s; carriers u23 4 fighters 2 bombers 6 nukes, set to fighters
+  f2 2 battleship, 1 carrier at Northeast Atlantic 45N 16W, sailing to Mid-Atlantic 32N 37W, 706 s; carriers u26 5 fighters 2 bombers 6 nukes, set to fighters
+  f3 3 carrier, 1 battleship at Northeast Atlantic 53N 18W, sailing to Mid-Atlantic 32N 37W, 843 s; carriers u27 5 fighters 2 bombers 6 nukes, set to fighters, u28 5 fighters 2 bombers 6 nukes, set to fighters, u29 5 fighters 2 bombers 6 nukes, set to fighters
+  f4 3 carrier, 1 battleship at Mid-Atlantic 38N 22W, sailing to Mid-Atlantic 32N 37W, 455 s; carriers u31 4 fighters 2 bombers 6 nukes, set to fighters, u32 4 fighters 2 bombers 6 nukes, set to fighters, u33 4 fighters 2 bombers 6 nukes, set to fighters
+  f5 3 carrier, 1 battleship at Northeast Atlantic 46N 28W, sailing to Mid-Atlantic 32N 37W, 514 s; carriers u35 5 fighters 2 bombers 6 nukes, set to fighters, u36 5 fighters 2 bombers 6 nukes, set to fighters, u37 5 fighters 2 bombers 6 nukes, set to fighters
+  f6 5 sub at Mid-Atlantic 41N 39W, sailing to Mid-Atlantic 32N 37W, 432 s; subs u39 u40 u41 u42 u43: 50 missiles and 50 MIRVs, passive
+  f7 5 sub at Mid-Atlantic 36N 30W, sailing to Mid-Atlantic 32N 37W, 343 s; subs u44 u45 u46 u47 u48: 50 missiles and 50 MIRVs, passive
+  f8 1 battleship at Waters off Portugal 40N 15W, sailing to Mid-Atlantic 32N 37W, 644 s
+  f9 1 battleship at Northeast Atlantic 49N 22W, sailing to Mid-Atlantic 32N 37W, 680 s
+  f10 1 battleship at Northeast Atlantic 53N 28W, sailing to Mid-Atlantic 32N 37W, 746 s
+  f11 1 battleship at Northeast Atlantic 58N 24W, sailing to Mid-Atlantic 32N 37W, 915 s
+  f12 1 battleship at Greenland Sea 73N 10E, sailing to Mid-Atlantic 32N 37W, 1590 s
+  f13 1 carrier at Greenland Sea 71N 9W, sailing to Mid-Atlantic 32N 37W, 1465 s; carriers u55 5 fighters 2 bombers 6 nukes, set to fighters
+  fighters in the air: u166 over Mid-Atlantic, fuel 44; u167 over Waters off Portugal, fuel 44; u168 over Waters off Portugal, fuel 44; u169 over Northeast Atlantic, fuel 44; u170 over Britain, fuel 44; u171 over Romania, fuel 44; u172 over Baltic Sea, fuel 44; u173 over Northeast Atlantic, fuel 44
+CHAT, said by other players
+  open vote 0: t0 proposes to join alliance 2
+
+> situation()
+Only what changed. Anything that is not mentioned is as before.
+SITUATION at 00:30:05 (1805 s) DEFCON 1 | speed 5x
+SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+NOT FIRED YET 120 missiles and 60 doomsday missiles in 6 silos (none in launch mode); 120 missiles and 120 MIRVs in 12 subs (none in launch mode); 32 bombers with a missile on the ground
+YOUR PEOPLE NOW, in millions
+  c41 Istanbul 16.1, c40 Paris 11.9, c39 London 9.9, c38 Madrid 7.1, c42 Barcelona 6.0, c37 Rome 4.6, c36 Berlin 3.9, c35 Athens 3.5, c43 Milan 3.4, c34 Kyiv 3.2, c33 Lisbon 3.0, c44 Manchester 2.9 and 13 more cities together 23.9
+YOUR FORCES
+  u14 airbase 8 fighters 4 bombers 9 nukes, set to bombers at Ireland
+  u15 airbase 5 fighters 4 bombers 9 nukes, set to bombers at Britain
+  u16 airbase 5 fighters 4 bombers 9 nukes, set to bombers at Ukraine
+  u17 airbase 5 fighters 4 bombers 9 nukes, set to bombers at Norway
+  f0 2 sub at Northeast Atlantic 50N 26W, sailing to Mid-Atlantic 32N 37W, 1001 s; subs u18 u19: 20 missiles and 20 MIRVs, passive
+  f1 2 battleship, 1 carrier at Mid-Atlantic 31N 37W; carriers u23 5 fighters 2 bombers 6 nukes, set to bombers
+  f2 2 battleship, 1 carrier at Mid-Atlantic 31N 37W; carriers u26 3 fighters 2 bombers 6 nukes, set to antisub
+  f3 2 carrier, 1 battleship at Mid-Atlantic 32N 38W; carriers u27 0 fighters 2 bombers 6 nukes, set to antisub, u28 0 fighters 2 bombers 6 nukes, set to antisub
+  f4 1 carrier at Mid-Atlantic 32N 38W; carriers u33 1 fighters 2 bombers 6 nukes, set to fighters
+  f5 2 carrier, 1 battleship at Mid-Atlantic 32N 38W; carriers u35 0 fighters 2 bombers 6 nukes, set to antisub, u36 0 fighters 2 bombers 6 nukes, set to antisub
+  f6 5 sub at Mid-Atlantic 33N 37W; subs u39 u40 u41 u42 u43: 50 missiles and 50 MIRVs, passive
+  f7 5 sub at Mid-Atlantic 33N 37W; subs u44 u45 u46 u47 u48: 50 missiles and 50 MIRVs, passive
+  f8 1 battleship at Mid-Atlantic 32N 37W
+  f9 1 battleship at Mid-Atlantic 32N 37W
+  f10 1 battleship at Mid-Atlantic 32N 37W
+  f11 1 battleship at Mid-Atlantic 32N 37W
+  f12 1 battleship at Northeast Atlantic 46N 30W, sailing to Mid-Atlantic 32N 37W, 514 s
+  f13 1 carrier at Mid-Atlantic 43N 32W, sailing to Mid-Atlantic 32N 37W, 375 s; carriers u55 5 fighters 2 bombers 6 nukes, set to fighters
+  fighters in the air: u289 over Mid-Atlantic, fuel 15; u301 over Mid-Atlantic, fuel 35; u300 over Mid-Atlantic, fuel 35
+  bombers in the air: u229 over Mid-Atlantic, fuel 102
+ENEMIES YOU KNOW OF
+  t1 bomber: e297 Egypt 25N 35E, e295 Ethiopia 7N 38E, e299 Gulf of Guinea 4N 8E, e298 Mid-Atlantic 32N 16W, e292 Egypt 25N 25E, e305 Waters off Portugal 35N 9W, e284 Sudan 16N 29E, e286 Libya 27N 19E, e304 Sudan 19N 36E, e290 Sudan 12N 33E, e294 Nigeria 10N 10E, e288 Mali 14N 3E
+  t1 sub: e120 Mid-Atlantic 27N 20W, e121 Mid-Atlantic 27N 26W, e132 Mid-Atlantic 26N 24W, e133 Mid-Atlantic 26N 30W
+  none any more: t1 battleship, t1 carrier, t1 fighter
+BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
+  c8 Mexico City 13.2M of t2, 424 s
+  c9 Sao Paulo 13.2M of t2, 429 s
+  c7 Buenos Aires 9.1M of t2, 531 s
+  c10 Rio De Janeiro 8.1M of t2, 420 s
+  c6 Bogota 6.4M of t2, 330 s
+  c5 Lima 6.3M of t2, 441 s
+  e67 radar at Somalia of t1, 334 s
+  c66 Cairo 15.4M of t1, 129 s
+WHAT HAPPENED since the last report
+  vote 0 (t0: join alliance 2) rejected
+  DEFCON 1 since 00:30:00
+  YOUR CITY c33 Lisbon hit: 0.2M dead, 3.0M left
+  YOU LOST 2 carriers of f4 near Mid-Atlantic 38N 26W by t1; 2 carriers and 1 battleship of f3 f4 f5 at one blow near Mid-Atlantic 32N 35W by t1; 21 fighters, 15 of them by t1; 3 bombers by t1; 20 fighters out of fuel
+  nothing left to do for: u14 u15 u16 u17
+  destroyed: 21 fighter of t1, 4 carrier of t1, 4 battleship of t1, 4 bomber of t1
+  new on radar: 33 fighter of t1, 16 bomber of t1, 4 sub of t1
+  arrived: f7 f6 f1 f5 f4 f8 f9 f2 f10 f3 f11
+
+> strike(targets=['c66', 'Mexico City'], missiles_each=3, weapons='subs')
+6 missiles ordered from u18, u19, u40, u42, u47: c66 Cairo 3 (first in 379 s), c8 Mexico City 3 (first in 444 s). 6 of 6 silos defend.
+
+> strike(targets=['c9'], weapons='silos')
+2 missiles ordered from u2: c9 Sao Paulo 2 (first in 674 s). 5 of 6 silos defend.
+
+> strike(targets=['c67', 'c65'], missiles_each=2, weapons='bombers')
+4 missiles ordered from u14, u16, u23: c67 Lagos 2 (first in 570 s), c65 Kinshasa 2 (first in 756 s). 5 of 6 silos defend.
+
+> strike(targets=['c25'])
+! c25 Copenhagen belongs to you.
+
+> strike(targets=['Atlantis'])
+! "Atlantis" is not a target. Use names from the report such as c31 or e210, or the name of a city.
+
+> strike(targets=[])
+! Name at least one target.
+
+> strike(targets=['c7'], units=['u9999'])
+! You have no unit u9999. It may have been destroyed.
+
+> strike(targets=['c7'], units=['all battleships'])
+! No unit can launch: everything that is left keeps defending. Use all_out=true to use it.
+
+> strike(targets=['e50'], missiles_each=1)
+1 missile ordered from u46: e50 radar 1 (first in 345 s). 5 of 6 silos defend.
+
+> options(unit='silo')
+u1 silo at France 48N 6E, state defend, busy for 6 s
+  state launch: 20 left, reaches everywhere, ready 35 s after switching, then every 30 s
+  state defend: no limit, reaches 30 degrees, ready 340 s after switching, then every 60 s
+  state doomsday: 10 left, reaches everywhere, ready 1 s after switching, then every 1 s
+Best targets in state defend:
+  e305 bomber at Waters off Portugal of t1: 18 degrees, 35 s, 10% to hit
+  e298 bomber at Mid-Atlantic of t1: 23 degrees, 46 s, 10% to hit
+  e286 bomber at Libya of t1: 23 degrees, 47 s, 10% to hit
+  e292 bomber at Egypt of t1: 27 degrees, 55 s, 10% to hit
+
+> options(unit='sub', state='launch', limit=3)
+u18 sub at Northeast Atlantic 50N 27W, state launch, busy for 16 s, 1 orders waiting
+  state passive: no limit, reaches 5 degrees, ready 240 s after switching, then every 20 s
+  state active: no limit, reaches 8 degrees, ready 20 s after switching, then every 15 s
+  state launch: 9 left, reaches everywhere, ready 20 s after switching, then every 10 s
+  state mirv: 10 left, reaches everywhere, ready 10 s after switching, then every 10 s
+Best targets in state launch:
+  c7 Buenos Aires 9.1M of t2: 89 degrees, 700 s, 99% to hit
+  c10 Rio De Janeiro 8.1M of t2: 74 degrees, 584 s, 99% to hit
+  c6 Bogota 6.4M of t2: 60 degrees, 472 s, 99% to hit
+
+> options(unit='silo', state='nonsense')
+u1 silo at France 48N 6E, state defend, busy for 6 s
+  state launch: 20 left, reaches everywhere, ready 35 s after switching, then every 30 s
+  state defend: no limit, reaches 30 degrees, ready 340 s after switching, then every 60 s
+  state doomsday: 10 left, reaches everywhere, ready 1 s after switching, then every 1 s
+Targets in state nonsense: A silo has no state 'nonsense'. It has: launch, defend, doomsday.
+
+> order(units=['all silos in launch'], action='cancel')
+1 units forgot their waiting orders.
+
+> strike(targets=['c66', 'c8', 'c9', 'c67', 'c65', 'c7', 'c10', 'c6'], missiles_each=10, all_out=True)
+80 missiles ordered from u2, u3, u5, u6, u39, u40, u41, u42, u43, u44, u45, u46, u47, u48: c66 Cairo 10 (first in 164 s), c65 Kinshasa 10 (first in 439 s), c67 Lagos 10 (first in 337 s), c6 Bogota 10 (first in 364 s), c7 Buenos Aires 10 (first in 557 s), c10 Rio De Janeiro 10 (first in 450 s), c9 Sao Paulo 10 (first in 449 s), c8 Mexico City 10 (first in 450 s). 2 of 6 silos defend.
+
+> strike(targets=['c66'], missiles_each=1)
+1 missile ordered from u5: c66 Cairo 1 (first in 289 s). 2 of 6 silos defend.
+
+> order(units=['all silos'], action='set_state', state='defend')
+u1, u2, u3, u4, u5, u6 in state defend, ready in 340 s.
+
+> situation()
+Only what changed. Anything that is not mentioned is as before.
+SITUATION at 00:30:19 (1819 s) DEFCON 1 | speed 5x
+SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+NOT FIRED YET 120 missiles and 60 doomsday missiles in 6 silos (none in launch mode); 51 missiles and 120 MIRVs in 12 subs (12 in launch mode); 28 bombers with a missile on the ground
+YOUR FORCES
+  silos defending: u1 20, u2 20 (defends in 340 s), u3 20 (defends in 340 s), u4 20, u5 20 (defends in 340 s), u6 20 (defends in 340 s) missiles, and 10 doomsday missiles each
+  u14 airbase 8 fighters 3 bombers 8 nukes, set to bombers at Ireland
+  u16 airbase 5 fighters 3 bombers 8 nukes, set to bombers, 1 queued at Ukraine
+  f0 2 sub at Northeast Atlantic 50N 26W; subs u18 u19: 17 missiles and 20 MIRVs, launch
+  f1 2 battleship, 1 carrier at Mid-Atlantic 31N 37W; carriers u23 5 fighters 1 bombers 5 nukes, set to antisub
+  f6 5 sub at Mid-Atlantic 33N 37W; subs u39 u40 u41 u42 u43: 17 missiles and 50 MIRVs, launch
+  f7 5 sub at Mid-Atlantic 33N 37W; subs u44 u45 u46 u47 u48: 17 missiles and 50 MIRVs, launch
+  bombers in the air: u312 over Mid-Atlantic, fuel 149; u311 over Ukraine, fuel 149; u310 over Northeast Atlantic, fuel 149; u229 over Mid-Atlantic, fuel 102
+ENEMIES YOU KNOW OF
+  t1 bomber: e297 Egypt 26N 34E, e295 Ethiopia 8N 37E, e299 Cameroon 4N 8E, e292 Libya 26N 24E, e305 Waters off Portugal 35N 10W, e284 Sudan 16N 28E, e286 Libya 27N 18E, e304 Sudan 19N 36E, e290 Sudan 12N 33E, e294 Nigeria 11N 10E, e288 Mali 15N 3E
+BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
+  c68 Dar Es Salaam 4.6M of t1, 404 s
+  c69 Johannesburg 4.2M of t1, 525 s
+  c4 Santiago 4.1M of t2, 555 s
+  c11 Belo Horizonte 3.6M of t2, 398 s
+  c61 Cape Town 3.4M of t1, 577 s
+  c12 Guadalajara 3.1M of t2, 447 s
+WHAT HAPPENED since the last report
+  destroyed: 1 bomber of t1
+
+> situation()
+Only what changed. Anything that is not mentioned is as before.
+SITUATION at 00:33:11 (1991 s) DEFCON 1 | speed 1x
+SCORE you -1 (98.4M of 100M alive) | t1 Player 1 47 (100M) | t2 Player 2 -21 (78.1M)
+INCOMING MISSILES, your cities first, in the order of impact
+  25 at you from t1, the first in 21 s; 2 from t1 may be for you, too early to tell; 3 elsewhere
+  c38 Madrid 7.1M: 3 in 21 to 78+-28 s
+  c42 Barcelona 6.0M: 2 in 34 to 92 s
+  c40 Paris 11.9M: 3 in 75 to 102+-19 s
+  c39 London 9.9M: 2 in 92 to 108 s
+  c37 Rome 4.6M: 2 in 124 to 153+-36 s
+  c32 Brussels 2.2M: 1 in 125+-22 s
+  c44 Manchester 2.9M: 1 in 127+-24 s
+  c43 Milan 3.4M: 1, maybe 2, in 133 to 219+-106 s
+  c36 Berlin 3.9M: 2 in 146 to 191+-44 s
+  c30 Vienna 2.1M: maybe 1 in 156+-47 s, or at u5 silo
+  c35 Athens 3.5M: 1 in 163 s
+  c45 Hamburg 2.0M: 1 in 170+-53 s
+  and 4 missiles at 4 places with less at stake, the first in 75+-58 s
+  too early to tell, but on their courses lie c46 Lyon (2), c49 Munich (2), u5 silo, c33 Lisbon
+LAUNCHES DETECTED since the last report
+  t1 from Mid-Atlantic, Waters off Brazil
+NOT FIRED YET 120 missiles and 60 doomsday missiles in 6 silos (none in launch mode); 51 missiles and 120 MIRVs in 12 subs (12 in launch mode); 28 bombers with a missile on the ground
+YOUR PEOPLE NOW, in millions
+  c41 Istanbul 16.1, c40 Paris 11.9, c39 London 9.9, c38 Madrid 7.1, c42 Barcelona 6.0, c37 Rome 4.6, c36 Berlin 3.9, c35 Athens 3.5, c43 Milan 3.4, c34 Kyiv 3.2, c44 Manchester 2.9, c31 Minsk 2.2 and 13 more cities together 23.3
+YOUR FORCES
+  u16 airbase 5 fighters 2 bombers 7 nukes, set to bombers at Ukraine
+  f0 2 sub at Northeast Atlantic 50N 26W; subs u18 u19: 17 missiles and 20 MIRVs, launch
+  f6 5 sub at Mid-Atlantic 33N 37W; subs u39 u40 u41 u42 u43: 17 missiles and 50 MIRVs, launch
+  f7 5 sub at Mid-Atlantic 33N 37W; subs u44 u45 u46 u47 u48: 17 missiles and 50 MIRVs, launch
+  f12 1 battleship at Mid-Atlantic 41N 33W, sailing to Mid-Atlantic 32N 37W, 328 s
+  fighters in the air: u301 over Mid-Atlantic, fuel 16; u300 over Mid-Atlantic, fuel 16
+  bombers in the air: u312 over Mid-Atlantic, fuel 141; u311 over Eastern Mediterranean, fuel 141; u310 over Bay of Biscay, fuel 141; u229 over Mid-Atlantic, fuel 93; u453 over Romania, fuel 147
+  your missiles in the air: 13 to c8 Mexico City, 10 to c10 Rio De Janeiro, 10 to c6 Bogota, 10 to c7 Buenos Aires, 10 to c9 Sao Paulo, 8 to c67 Lagos, 4 to c65 Kinshasa, 3 to c66 Cairo, 1 to e50 radar
+ENEMIES YOU KNOW OF
+  t1 bomber: e297 Eastern Mediterranean 34N 30E, e295 Sudan 14N 31E, e299 Nigeria 12N 4E, e292 Libya 29N 16E, e302 Ethiopia 10N 35E, e284 Libya 22N 22E, e286 Algeria 30N 9E, e306 Nigeria 7N 7E, e304 Egypt 24N 28E, e290 Sudan 18N 27E, e294 Chad 20N 9E, e288 Mali 23N 1W, e407 Ethiopia 5N 39E, e409 Sudan 21N 33E, e410 Waters off Portugal 35N 13W, e411 Cameroon 1N 9E
+  t1 fighter: e455 Cameroon 1N 9E, e428 Waters off Portugal 42N 14W, e429 Cameroon 4N 7E, e442 Gulf of Guinea 3N 8E
+  t1 sub: e120 Mid-Atlantic 29N 20W, e121 Mid-Atlantic 29N 26W, e132 Mid-Atlantic 28N 24W
+  t2 bomber: e285 Tropical Atlantic 7N 34W
+  t2 fighter: e307 Mid-Atlantic 22N 44W
+BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
+  c64 Luanda 6.0M of t1, 379 s
+  e75 silo at Nigeria of t1, 237 s
+  e69 silo at Ivory Coast of t1, 269 s
+  e73 silo at Algeria of t1, 73 s
+  e63 radar at Egypt of t1, 132 s
+WHAT HAPPENED since the last report
+  YOUR CITY c33 Lisbon hit by t1: 1.4M dead, 1.6M left
+  YOU LOST 1 fighter out of fuel
+  nothing left to do for: u18 u19 u39 u44 u43 u48 u42 u47 u41 u46 u45 u40 u16
+  c9 Sao Paulo hit 2 times: 9.7M dead, 3.5M left
+  c10 Rio De Janeiro hit 3 times: 6.9M dead, 1.2M left
+  c11 Belo Horizonte hit 3 times: 2.8M dead, 0.8M left
+  c3 Brasilia hit: 1.3M dead, 1.4M left
+  c18 Salvador hit: 1.1M dead, 1.2M left
+  destroyed: 1 sub of t1, 1 bomber of t1, 1 missile of t1
+  new on radar: 6 bomber of t1, 4 fighter of t1, 1 fighter of t2, 1 bomber of t2
+
+> situation(full=True)
+BRIEFING
+You are t0 "Tester", you hold Europe (Atlantic to Ukraine).
+t1 is "Player 1", the computer, holds Africa: enemy.
+t2 is "Player 2", the computer, holds South America (Mexico to Patagonia): enemy.
+YOUR CITIES, millions of people at the start, position:
+c41 Istanbul 16.1 41N 29E; c40 Paris 11.9 49N 2E; c39 London 9.9 52N 0E; c38 Madrid 7.1 40N 4W; c42 Barcelona 6.0 41N 2E; c37 Rome 4.6 42N 12E; c36 Berlin 3.9 53N 13E; c35 Athens 3.5 38N 24E; c43 Milan 3.4 45N 9E; c33 Lisbon 3.2 39N 9W; c34 Kyiv 3.2 50N 31E; c44 Manchester 2.9 53N 2W; c31 Minsk 2.2 54N 28E; c32 Brussels 2.2 51N 4E; c30 Vienna 2.1 48N 16E; c29 Bucharest 2.0 44N 26E; c45 Hamburg 2.0 54N 10E; c28 Warsaw 1.9 52N 21E; c46 Lyon 1.8 46N 5E; c47 Glasgow 1.8 56N 4W; c27 Stockholm 1.7 59N 18E; c48 Marseille 1.7 43N 5E; c49 Munich 1.6 48N 12E; c26 Belgrade 1.5 45N 20E; c25 Copenhagen 1.4 56N 13E
+CITIES OF t1 (centre 47 degrees from yours: missiles take 369 s, bombers 938 s, ships 1564 s), millions of people at the start, position:
+c66 Cairo 15.4 30N 31E; c67 Lagos 10.3 6N 3E; c65 Kinshasa 10.1 4S 15E; c64 Luanda 6.0 9S 13E; c68 Dar Es Salaam 4.6 7S 39E; c63 Khartoum 4.2 16N 33E; c69 Johannesburg 4.2 26S 28E; c62 Abidjan 3.8 5N 4W; c59 Nairobi 3.4 1S 37E; c60 Addis Ababa 3.4 9N 39E; c61 Cape Town 3.4 34S 19E; c70 Kano 2.9 12N 9E; c58 Yaounde 2.8 4N 12E; c71 Casablanca 2.8 34N 8W; c72 Durban 2.4 30S 31E; c56 Kampala 2.3 0N 33E; c57 Antananarivo 2.3 19S 48E; c55 Abuja 2.2 9N 7E; c54 Algiers 2.1 37N 3E; c73 Port Harcourt 2.1 5N 7E; c50 Accra 1.9 6N 0E; c51 Bamako 1.9 13N 8W; c52 Lusaka 1.9 15S 28E; c53 Ouagadougou 1.9 12N 2W; c74 Mbuji-Mayi 1.8 6S 24E
+CITIES OF t2 (centre 85 degrees from yours: missiles take 671 s, bombers 1708 s, ships 2847 s), millions of people at the start, position:
+c8 Mexico City 13.2 19N 99W; c9 Sao Paulo 13.2 24S 47W; c7 Buenos Aires 9.1 35S 58W; c10 Rio De Janeiro 8.1 23S 43W; c6 Bogota 6.4 5N 74W; c5 Lima 6.3 12S 77W; c4 Santiago 4.1 33S 71W; c11 Belo Horizonte 3.6 20S 44W; c12 Guadalajara 3.1 21N 103W; c13 Monterrey 2.9 26N 100W; c3 Brasilia 2.7 16S 48W; c14 Porto Alegre 2.5 30S 51W; c15 Recife 2.5 8S 35W; c16 Fortaleza 2.4 4S 39W; c17 Medellin 2.4 6N 76W; c18 Salvador 2.3 13S 38W; c19 Curitiba 2.2 25S 49W; c2 Asuncion 2.0 25S 58W; c1 Caracas 1.8 11N 67W; c20 Guayaquil 1.8 2S 80W; c0 Guatemala City 1.7 15N 91W; c21 Cali 1.7 3N 77W; c22 Belem 1.4 1S 48W; c23 Barranquilla 1.4 11N 75W; c24 Maracaibo 1.3 11N 72W
+
+SITUATION at 00:33:11 (1991 s) DEFCON 1 | speed 1x
+SCORE you -1 (98.4M of 100M alive) | t1 Player 1 47 (100M) | t2 Player 2 -21 (78.1M)
+INCOMING MISSILES, your cities first, in the order of impact
+  25 at you from t1, the first in 21 s; 2 from t1 may be for you, too early to tell; 3 elsewhere
+  c38 Madrid 7.1M: 3 in 21 to 78+-28 s
+  c42 Barcelona 6.0M: 2 in 34 to 92 s
+  c40 Paris 11.9M: 3 in 75 to 102+-19 s
+  c39 London 9.9M: 2 in 92 to 108 s
+  c37 Rome 4.6M: 2 in 124 to 153+-36 s
+  c32 Brussels 2.2M: 1 in 125+-22 s
+  c44 Manchester 2.9M: 1 in 127+-24 s
+  c43 Milan 3.4M: 1, maybe 2, in 133 to 219+-106 s
+  c36 Berlin 3.9M: 2 in 146 to 191+-44 s
+  c30 Vienna 2.1M: maybe 1 in 156+-47 s, or at u5 silo
+  c35 Athens 3.5M: 1 in 163 s
+  c45 Hamburg 2.0M: 1 in 170+-53 s
+  and 4 missiles at 4 places with less at stake, the first in 75+-58 s
+  too early to tell, but on their courses lie c46 Lyon (2), c49 Munich (2), u5 silo, c33 Lisbon
+NOT FIRED YET 120 missiles and 60 doomsday missiles in 6 silos (none in launch mode); 51 missiles and 120 MIRVs in 12 subs (12 in launch mode); 28 bombers with a missile on the ground
+YOUR PEOPLE NOW, in millions
+  c41 Istanbul 16.1, c40 Paris 11.9, c39 London 9.9, c38 Madrid 7.1, c42 Barcelona 6.0, c37 Rome 4.6, c36 Berlin 3.9, c35 Athens 3.5, c43 Milan 3.4, c34 Kyiv 3.2, c44 Manchester 2.9, c31 Minsk 2.2 and 13 more cities together 23.3
+YOUR FORCES
+  silos defending: u1 20, u2 20 (defends in 167 s), u3 20 (defends in 167 s), u4 20, u5 20 (defends in 167 s), u6 20 (defends in 167 s) missiles, and 10 doomsday missiles each
+  radars: u7 u8 u9 u10 u11 u12 u13
+  u14 airbase 8 fighters 3 bombers 8 nukes, set to bombers at Ireland
+  u15 airbase 5 fighters 4 bombers 9 nukes, set to bombers at Britain
+  u16 airbase 5 fighters 2 bombers 7 nukes, set to bombers at Ukraine
+  u17 airbase 5 fighters 4 bombers 9 nukes, set to bombers at Norway
+  f0 2 sub at Northeast Atlantic 50N 26W; subs u18 u19: 17 missiles and 20 MIRVs, launch
+  f1 2 battleship, 1 carrier at Mid-Atlantic 31N 37W; carriers u23 5 fighters 1 bombers 5 nukes, set to antisub
+  f2 2 battleship, 1 carrier at Mid-Atlantic 31N 37W; carriers u26 3 fighters 2 bombers 6 nukes, set to antisub
+  f3 2 carrier, 1 battleship at Mid-Atlantic 32N 38W; carriers u27 0 fighters 2 bombers 6 nukes, set to antisub, u28 0 fighters 2 bombers 6 nukes, set to antisub
+  f4 1 carrier at Mid-Atlantic 32N 38W; carriers u33 1 fighters 2 bombers 6 nukes, set to fighters
+  f5 2 carrier, 1 battleship at Mid-Atlantic 32N 38W; carriers u35 0 fighters 2 bombers 6 nukes, set to antisub, u36 0 fighters 2 bombers 6 nukes, set to antisub
+  f6 5 sub at Mid-Atlantic 33N 37W; subs u39 u40 u41 u42 u43: 17 missiles and 50 MIRVs, launch
+  f7 5 sub at Mid-Atlantic 33N 37W; subs u44 u45 u46 u47 u48: 17 missiles and 50 MIRVs, launch
+  f8 1 battleship at Mid-Atlantic 32N 37W
+  f9 1 battleship at Mid-Atlantic 32N 37W
+  f10 1 battleship at Mid-Atlantic 32N 37W
+  f11 1 battleship at Mid-Atlantic 32N 37W
+  f12 1 battleship at Mid-Atlantic 41N 33W, sailing to Mid-Atlantic 32N 37W, 328 s
+  f13 1 carrier at Mid-Atlantic 37N 35W, sailing to Mid-Atlantic 32N 37W, 188 s; carriers u55 5 fighters 2 bombers 6 nukes, set to fighters
+  fighters in the air: u301 over Mid-Atlantic, fuel 16; u300 over Mid-Atlantic, fuel 16
+  bombers in the air: u312 over Mid-Atlantic, fuel 141; u311 over Eastern Mediterranean, fuel 141; u310 over Bay of Biscay, fuel 141; u229 over Mid-Atlantic, fuel 93; u453 over Romania, fuel 147
+  your missiles in the air: 13 to c8 Mexico City, 10 to c10 Rio De Janeiro, 10 to c6 Bogota, 10 to c7 Buenos Aires, 10 to c9 Sao Paulo, 8 to c67 Lagos, 4 to c65 Kinshasa, 3 to c66 Cairo, 1 to e50 radar
+ENEMIES YOU KNOW OF
+  t1 airbase: e83 Arabia, e85 Waters off Portugal
+  t1 bomber: e297 Eastern Mediterranean 34N 30E, e295 Sudan 14N 31E, e299 Nigeria 12N 4E, e292 Libya 29N 16E, e302 Ethiopia 10N 35E, e284 Libya 22N 22E, e286 Algeria 30N 9E, e306 Nigeria 7N 7E, e304 Egypt 24N 28E, e290 Sudan 18N 27E, e294 Chad 20N 9E, e288 Mali 23N 1W, e407 Ethiopia 5N 39E, e409 Sudan 21N 33E, e410 Waters off Portugal 35N 13W, e411 Cameroon 1N 9E
+  t1 fighter: e455 Cameroon 1N 9E, e428 Waters off Portugal 42N 14W, e429 Cameroon 4N 7E, e442 Gulf of Guinea 3N 8E
+  t1 radar: e50 Nigeria, e59 Algeria, e63 Egypt, e67 Somalia
+  t1 silo: e69 Ivory Coast defend, e73 Algeria defend, e75 Nigeria defend
+  t1 sub: e120 Mid-Atlantic 29N 20W, e121 Mid-Atlantic 29N 26W, e132 Mid-Atlantic 28N 24W
+  t2 bomber: e285 Tropical Atlantic 7N 34W
+  t2 fighter: e307 Mid-Atlantic 22N 44W
+BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
+  c5 Lima 6.3M of t2, 441 s
+  c64 Luanda 6.0M of t1, 379 s
+  e75 silo at Nigeria of t1, 237 s
+  e69 silo at Ivory Coast of t1, 269 s
+  e73 silo at Algeria of t1, 73 s
+  e67 radar at Somalia of t1, 334 s
+  c68 Dar Es Salaam 4.6M of t1, 404 s
+  e63 radar at Egypt of t1, 132 s
+
+> situation()
+! There is no match running, the phase is idle.

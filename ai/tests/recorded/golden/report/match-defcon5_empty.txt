@@ -1,0 +1,16 @@
+BRIEFING
+You are t0 "Tester", you hold Europe (Atlantic to Ukraine).
+t1 is "Player 1", the computer, holds North America (USA and Canada): enemy.
+t2 is "Player 2", the computer, holds Africa: enemy.
+YOUR CITIES, millions of people at the start, position:
+c41 Istanbul 16.1 41N 29E; c40 Paris 11.9 49N 2E; c39 London 9.9 52N 0E; c38 Madrid 7.1 40N 4W; c42 Barcelona 6.0 41N 2E; c37 Rome 4.6 42N 12E; c36 Berlin 3.9 53N 13E; c35 Athens 3.5 38N 24E; c43 Milan 3.4 45N 9E; c33 Lisbon 3.2 39N 9W; c34 Kyiv 3.2 50N 31E; c44 Manchester 2.9 53N 2W; c31 Minsk 2.2 54N 28E; c32 Brussels 2.2 51N 4E; c30 Vienna 2.1 48N 16E; c29 Bucharest 2.0 44N 26E; c45 Hamburg 2.0 54N 10E; c28 Warsaw 1.9 52N 21E; c46 Lyon 1.8 46N 5E; c47 Glasgow 1.8 56N 4W; c27 Stockholm 1.7 59N 18E; c48 Marseille 1.7 43N 5E; c49 Munich 1.6 48N 12E; c26 Belgrade 1.5 45N 20E; c25 Copenhagen 1.4 56N 13E
+CITIES OF t1 (centre 70 degrees from yours: missiles take 548 s, bombers 1396 s, ships 2327 s), millions of people at the start, position:
+c1 New York 15.5 41N 74W; c2 Los Angeles 10.3 34N 118W; c3 Chicago 7.3 42N 88W; c4 Houston 5.0 30N 95W; c5 Dallas 5.0 33N 97W; c6 Toronto 5.0 44N 79W; c7 Miami 5.0 26N 80W; c8 Atlanta 4.6 34N 84W; c0 Washington, D.C. 4.3 39N 77W; c9 Phoenix 3.6 33N 112W; c10 Boston 3.6 42N 71W; c11 Montreal 3.4 46N 74W; c12 Detroit 3.0 42N 83W; c13 Seattle 2.8 48N 122W; c14 San Francisco 2.7 38N 122W; c15 Minneapolis 2.4 45N 93W; c16 Tampa 2.3 28N 82W; c17 Denver 2.3 40N 105W; c18 Las Vegas 2.1 36N 115W; c19 San Antonio 1.8 29N 98W; c20 St. Louis 1.8 39N 90W; c21 Portland 1.7 46N 123W; c22 Charlotte 1.6 35N 81W; c23 Indianapolis 1.4 40N 86W; c24 Pittsburgh 1.4 40N 80W
+CITIES OF t2 (centre 47 degrees from yours: missiles take 369 s, bombers 938 s, ships 1564 s), millions of people at the start, position:
+c66 Cairo 15.4 30N 31E; c67 Lagos 10.3 6N 3E; c65 Kinshasa 10.1 4S 15E; c64 Luanda 6.0 9S 13E; c68 Dar Es Salaam 4.6 7S 39E; c63 Khartoum 4.2 16N 33E; c69 Johannesburg 4.2 26S 28E; c62 Abidjan 3.8 5N 4W; c59 Nairobi 3.4 1S 37E; c60 Addis Ababa 3.4 9N 39E; c61 Cape Town 3.4 34S 19E; c70 Kano 2.9 12N 9E; c58 Yaounde 2.8 4N 12E; c71 Casablanca 2.8 34N 8W; c72 Durban 2.4 30S 31E; c56 Kampala 2.3 0N 33E; c57 Antananarivo 2.3 19S 48E; c55 Abuja 2.2 9N 7E; c54 Algiers 2.1 37N 3E; c73 Port Harcourt 2.1 5N 7E; c50 Accra 1.9 6N 0E; c51 Bamako 1.9 13N 8W; c52 Lusaka 1.9 15S 28E; c53 Ouagadougou 1.9 12N 2W; c74 Mbuji-Mayi 1.8 6S 24E
+
+SITUATION at 00:00:00 (0 s) DEFCON 5, DEFCON 4 in 360 s | speed 20x
+SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+NOT PLACED YET 6 silo, 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub (lost at DEFCON 3)
+CHAT, said by other players
+  the game or a spectator to all: "Tester has joined the game"

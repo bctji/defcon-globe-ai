@@ -1,0 +1,400 @@
+"""`defcon-player` with a model at home: the choice of how it plays, how long conversations get, what the loop does when the model or the game is slow,
+and how a match is entered and left."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+import pytest
+
+from defcon_ai.autopilot import Autopilot, Reflexes
+from defcon_ai.errors import ConnectionLost, RequestTimeout
+from defcon_ai.models import Seat, Status, Waited
+from defcon_ai.player import main as program
+from defcon_ai.player.brain import REMINDER, Player, Settings
+from defcon_ai.player.budget import Budget
+from defcon_ai.player.chat_completions import ChatCompletions
+from defcon_ai.player.commander import Commander
+from defcon_ai.player.journal import Journal
+
+from .local_endpoint import Endpoint, call, obey, refuse, say
+from .small_game import SmallGame, seat
+
+
+class Table:
+    """A full player at a server at home. Time passes when it waits, 30 seconds at a time, and the match ends at `until`."""
+
+    def __init__(self, server: Endpoint, until: float = 2600.0, **settings: Any) -> None:
+        self.game, self.server, self.log = SmallGame(), server, io.StringIO()
+        self.until = until
+        model = ChatCompletions(server.model, server.url, effort="none")
+        model.check()
+        self.cockpit = seat(self.game)
+        self.cockpit._autopilot, self.cockpit._reflexes = Autopilot(self.cockpit.toolbox), Reflexes(self.cockpit.toolbox)
+        self.game.wait = self.wait                                      # type: ignore[method-assign]
+        self.player = Player(self.cockpit, model, Budget(), Journal(None, "test", echo=self.log),
+                             Settings(**{"name": "Qwen", "eyes_every": 0, "linger": 0.0, "retry_first": 0.0, "min_gap": 0.0, "min_game_gap": 0.0, "chat": False, **settings}))
+
+    def wait(self, *_: Any, **__: Any) -> Waited:
+        if self.game.speed == 0:
+            time.sleep(0.01)
+            return Waited(reason="timeout", time=self.game.time)
+        self.game.time += 30.0
+        if self.game.time >= self.until:
+            self.game.phase = "finished"
+        self.cockpit.board.refresh()
+        return Waited(reason="timeout", time=self.game.time, last=len(self.game.happened))
+
+    def play(self) -> Status:
+        return self.player.play()
+
+    def said(self, number: int) -> str:
+        content = self.server.requests[number]["messages"][-1]["content"]
+        return str(content)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# How it plays
+
+
+@pytest.mark.parametrize("window, parameters, reads, writes, how", [
+    (131072, 9.0e9, 4600.0, 85.0, "full"),              # hearth on a graphics card
+    (4096, 9.0e9, 4600.0, 85.0, "commander"),           # Ollama as it comes
+    (16384, 9.0e9, 90.0, 4.0, "commander"),             # The same model on the processor
+    (131072, 4.2e9, 4600.0, 85.0, "commander"),         # A model that is too small for ten tools
+])
+def test_it_chooses_how_to_play_by_what_the_server_is(window: int, parameters: float, reads: float, writes: float, how: str) -> None:
+    with Endpoint(lambda body, number: say("silo50 radar50 fleet50 silo51"), window=window, parameters=parameters, reads=reads, writes=writes) as server:
+        model = ChatCompletions("local", server.url, effort="none")
+        program.get_ready(model, lambda _: None)
+        chosen, why = program.profile_of("auto", model)
+        assert chosen == how and bool(why) == (how == "commander")
+        assert program.profile_of("full", model)[0] == "full", "whoever says what he wants gets it"
+
+
+def test_others_play_as_before() -> None:
+    assert program.profile_of("auto", ChatCompletions("gpt", "https://api.openai.com/v1")) == ("full", "")
+    assert program.limit_of(None, None) == 60000 and program.limit_of(9000, None) == 9000
+
+
+@pytest.mark.parametrize("window, limit", [(262144, 60000), (131072, 60000), (32768, 26215), (16384, 11884), (None, 24000)])
+def test_conversations_are_as_long_as_the_server_holds(window: int | None, limit: int) -> None:
+    with Endpoint(window=window or 5000, kind="llama.cpp" if window else "silent") as server:
+        model = ChatCompletions("local", server.url)
+        model.check()
+        assert model.window == window and program.limit_of(None, model) == limit
+
+
+def test_a_model_at_home_has_no_token_limit() -> None:
+    """3,000,000 tokens are 60 calls with long conversations, and nobody sends a bill for them."""
+    words = program.build_parser().parse_args(["--provider", "openai", "--model", "local"])
+    assert program.make_budget(words, ChatCompletions("local", "http://127.0.0.1:8811/v1")).max_tokens == 0
+    assert program.make_budget(words, ChatCompletions("local", "https://example.com/v1")).max_tokens == program.DEFAULT_TOKENS
+
+
+def test_thinking_is_off_at_home_unless_it_is_asked_for() -> None:
+    def model_for(*words: str) -> Any:
+        return program.make_model(program.build_parser().parse_args(["--provider", "openai", "--model", "m", *words]))[0]
+
+    assert model_for("--base-url", "http://127.0.0.1:8811/v1").effort == "none"
+    assert model_for("--base-url", "http://127.0.0.1:8811/v1", "--effort", "high").effort == "high"
+    assert model_for("--base-url", "https://openrouter.ai/api/v1").effort is None
+
+
+def test_a_server_that_does_not_run_is_noticed_before_the_match() -> None:
+    with pytest.raises(program.Misuse) as caught:
+        program.get_ready(ChatCompletions("local", "http://127.0.0.1:9/v1"), lambda _: None)
+    assert "Is the server running" in str(caught.value) and "--no-check" in str(caught.value)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The loop
+
+
+def test_a_window_that_turns_out_smaller_makes_shorter_conversations() -> None:
+    """The refusal is no reason to give the seat to the autopilot, and no strike against the model."""
+    with Endpoint(lambda body, number: say("", call("situation", full=True), call("wait")), kind="hearth", tells=False, window=7000) as server:
+        table = Table(server, context_limit=60000, until=9000.0)
+        table.play()
+        assert 400 in server.answers and server.answers[-1] == 200 and table.player.gone is None
+        assert table.player.settings.context_limit <= 0.7 * 7000
+        assert "Conversations are kept below" in table.log.getvalue() and "AUTOPILOT" not in table.log.getvalue()
+
+
+def test_a_server_that_forgets_the_beginning_gets_a_new_conversation() -> None:
+    with Endpoint(lambda body, number: say("", call("situation", full=True), call("wait")), kind="old ollama", window=7000) as server:
+        table = Table(server, context_limit=60000, until=9000.0)
+        table.play()
+        assert "has dropped the beginning of the conversation" in table.log.getvalue() and "the server had dropped its beginning" in table.log.getvalue()
+
+
+def test_with_a_window_too_small_for_all_tools_a_commander_takes_over() -> None:
+    with Endpoint(obey, window=4096) as server:
+        table = Table(server, hands_over=True)
+        status = table.play()
+        assert status.phase == "playing" and table.player.too_small and not table.game.given("attack")
+        commander = Commander(table.cockpit, table.player.model, Budget(), Journal(None, "test", echo=table.log), Settings(name="Qwen", eyes_every=0))
+        commander.tools = {tool.name: tool for tool in commander._make_tools()}
+        commander._take_turn()
+        assert server.answers[-1] == 200 and commander.note
+
+
+def test_a_slow_model_gets_more_time_while_the_match_waits_for_it() -> None:
+    """It used to be asked again only after the match had run on for minutes without it, and to start from the beginning."""
+    def script(body: dict[str, Any], number: int) -> Any:
+        time.sleep(0.5 if number < 1 else 0.0)
+        return say("", call("wait"))
+
+    with Endpoint(script) as server:
+        table = Table(server, turn_timeout=0.2, think_speed=0, until=1950.0)
+        began = table.game.time
+        table.player._make_tools()
+        table.player.tools = {tool.name: tool for tool in table.player._make_tools()}
+        table.player._take_turn()
+        assert len(server.requests) == 2 and table.player._patience == pytest.approx(0.6)
+        assert table.player.away_until is None and table.game.time == began and "AUTOPILOT" not in table.log.getvalue()
+
+
+def test_a_model_that_only_talks_is_reminded_and_then_replaced() -> None:
+    with Endpoint(lambda body, number: say("I will place my silos near the largest cities and wait.")) as server:
+        table = Table(server, until=2300.0)
+        table.play()
+        assert table.said(1) == REMINDER and table.said(3) == REMINDER
+        assert "The model only talks and calls no tool" in table.log.getvalue() and table.cockpit.mode == "full"
+
+
+def test_a_model_that_comes_back_to_the_tools_gets_the_seat_back() -> None:
+    with Endpoint(lambda body, number: say("Hm.") if number < 4 else say("", call("wait"))) as server:
+        table = Table(server, until=2500.0)
+        table.play()
+        assert table.cockpit.mode == "reflexes"
+
+
+def test_one_that_has_called_a_tool_may_end_its_turn_with_words() -> None:
+    with Endpoint(lambda body, number: say("", call("situation")) if number % 2 == 0 else say("Nothing to do.")) as server:
+        table = Table(server, until=2100.0)
+        table.play()
+        assert all(REMINDER not in str(message["content"]) for request in server.requests for message in request["messages"])
+
+
+def test_the_plan_survives_when_the_first_message_of_a_conversation_is_lost() -> None:
+    def script(body: dict[str, Any], number: int) -> Any:
+        if number == 0:
+            return say("", call("plan", text="Blue first, then Red."), call("wait"))
+        return refuse(503, "Loading model") if number == 1 else say("", call("wait"))
+
+    with Endpoint(script) as server:
+        table = Table(server, context_limit=1, until=2600.0)
+        table.play()
+        assert server.answers[1] == 503 and "Blue first, then Red." in table.said(2)
+
+
+@pytest.mark.parametrize("error", [RequestTimeout("The game did not answer status within 10 seconds."), ConnectionLost("The game closed the connection.")])
+def test_a_game_client_that_stalls_does_not_end_the_match(error: Exception) -> None:
+    """As host we would end it for everybody."""
+    with Endpoint(lambda body, number: say("", call("wait"))) as server:
+        table = Table(server, until=2300.0)
+        stalls = iter([True, True, False])
+        wait = table.game.wait
+
+        def stumble(*arguments: Any, **options: Any) -> Any:
+            if table.game.time > 2000 and next(stalls, False):
+                raise error
+            return wait(*arguments, **options)
+
+        table.game.wait = stumble                                       # type: ignore[method-assign]
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr("defcon_ai.player.brain.time.sleep", lambda _: None)
+            assert table.play().phase == "finished"
+        assert "The game client does not answer" in table.log.getvalue()
+
+
+def test_a_game_client_that_is_gone_for_good_is_given_up() -> None:
+    with Endpoint(lambda body, number: say("", call("wait"))) as server:
+        table = Table(server, game_patience=0.0)
+        table.game.wait = lambda *_, **__: (_ for _ in ()).throw(ConnectionLost("The game closed the connection."))      # type: ignore[method-assign, assignment]
+        with pytest.raises(ConnectionLost), pytest.MonkeyPatch.context() as patch:
+            patch.setattr("defcon_ai.player.brain.time.sleep", lambda _: None)
+            table.play()
+
+
+def test_a_host_who_leaves_is_told_as_such() -> None:
+    with Endpoint(lambda body, number: say("", call("wait"))) as server:
+        table = Table(server)
+        table.until = 1e9
+        wait = table.game.wait
+
+        def leave(*arguments: Any, **options: Any) -> Any:
+            table.game.phase = "idle" if table.game.time > 2000 else "playing"
+            return wait(*arguments, **options)
+
+        table.game.wait = leave                                         # type: ignore[method-assign]
+        assert table.play().phase == "idle"
+        assert "END The match is over for us, but not finished" in table.log.getvalue()
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Into the match and out of it
+
+
+class Lobby:
+    """A cockpit whose game is a lobby. Guests come when the test lets them."""
+
+    def __init__(self, phase: str = "idle") -> None:
+        self.phase, self.done, self.guests, self.ready = phase, [], [], False       # type: ignore[var-annotated]
+        self.client = self
+        self.on_look: Callable[[], None] = lambda: None
+
+    def connect(self) -> "Lobby":
+        return self
+
+    def status(self) -> Status:
+        self.on_look()
+        if self.phase == "lobby" and self.ready and all(seat.ready for seat in self.guests):
+            self.phase = "playing"
+        return Status(phase=self.phase, team=0, teams=[Seat(id=0, kind="me", name="Qwen", ready=self.ready), *self.guests])
+
+    def host(self, *_: Any, **__: Any) -> tuple[Status, int]:
+        self.done.append("host")
+        self.phase = "lobby"
+        return self.status(), 5010
+
+    def take_seat(self, *_: Any, ready: bool = True, **__: Any) -> list[str]:
+        if ready:
+            self.set_ready()
+        return []
+
+    def set_ready(self, on: bool = True) -> None:
+        self.done.append("ready")
+        self.ready = on
+
+    def watch(self) -> None:
+        self.done.append("watch")
+
+    def leave(self) -> None:
+        self.done.append("leave")
+
+    def close(self) -> None:
+        self.done.append("close")
+
+
+@pytest.fixture
+def lobby(monkeypatch: pytest.MonkeyPatch) -> Lobby:
+    place = Lobby()
+    place.__dict__["ready_order"] = place.set_ready
+    monkeypatch.setattr(program, "Cockpit", lambda *_, **__: place)
+    monkeypatch.setattr(program.time, "sleep", lambda _: None)
+    return place
+
+
+def test_a_match_that_was_running_before_is_neither_hosted_over_nor_left(lobby: Lobby, capsys: pytest.CaptureFixture[str]) -> None:
+    lobby.phase = "playing"
+    assert program.main(["--autopilot", "--host", "--ai", "2", "--no-log"]) == 2
+    assert "leave" not in lobby.done and "host" not in lobby.done and "close" in lobby.done
+    assert "leave out --host" in capsys.readouterr().err
+
+
+def words(*said: str) -> Any:
+    return program.build_parser().parse_args(["--autopilot", *said])
+
+
+def test_a_host_without_opponents_waits_for_somebody(lobby: Lobby) -> None:
+    """Saying ready at once would start a match against nobody."""
+    looks = 0
+
+    def look() -> None:
+        nonlocal looks
+        looks += 1
+        if looks == 3:
+            lobby.guests = [Seat(id=1, kind="human", name="Anna", ready=False)]
+        if looks == 5:
+            assert not lobby.ready, "she is here, but not ready"
+            lobby.guests[0].ready = True
+
+    said: list[str] = []
+    lobby.on_look = look
+    lobby.ready_seen = None                                             # type: ignore[attr-defined]
+    type(lobby).ready_call = None                                       # type: ignore[attr-defined]
+    client = _Client(lobby)
+    lobby.client = client                                               # type: ignore[assignment]
+    program.enter(lobby, words("--host"), said.append, entered := [])   # type: ignore[arg-type]
+    assert entered == ["hosted"]
+    assert program.take_seat(lobby, words("--host"), "Qwen", said.append).phase == "playing"        # type: ignore[arg-type]
+    assert looks >= 5 and any("Waiting in the lobby for 1 other person, 0 ready so far" in text for text in said)
+
+
+class _Client:
+    """What `take_seat` sees of the game: status, and the word ready."""
+
+    def __init__(self, place: Lobby) -> None:
+        self.place = place
+
+    def status(self) -> Status:
+        return self.place.status()
+
+    def ready(self, on: bool = True) -> None:
+        self.place.set_ready(on)
+
+
+@pytest.mark.parametrize("said, waits", [(["--host", "--ai", "2"], False), (["--host", "--wait-for", "0"], False), (["--host", "--ai", "2", "--wait-for", "1"], True), (["--host"], True)])
+def test_who_is_waited_for(lobby: Lobby, said: list[str], waits: bool) -> None:
+    lobby.client = _Client(lobby)                                       # type: ignore[assignment]
+    lobby.phase = "lobby"
+    looks = 0
+
+    def look() -> None:
+        nonlocal looks
+        looks += 1
+        if looks == 4:
+            lobby.guests = [Seat(id=1, kind="human", name="Anna", ready=True)]
+
+    lobby.on_look = look
+    program.take_seat(lobby, words(*said), "Qwen", lambda _: None)      # type: ignore[arg-type]
+    assert (looks >= 4) == waits
+
+
+def test_the_story_of_a_match_fits_into_any_code_page(tmp_path: Path) -> None:
+    transcript = tmp_path / "match.jsonl"
+    transcript.write_text(json.dumps({"t": 0, "time": 10, "defcon": 5, "kind": "reply", "text": "Привет \u2192 \U0001f680"}) + "\n", encoding="utf-8")
+    run = subprocess.run([sys.executable, "-m", "defcon_ai.player.main", "--replay", str(transcript)], capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252"}, timeout=60)
+    assert run.returncode == 0 and "SAYS Привет \u2192 \U0001f680" in run.stdout.decode("utf-8"), run.stderr.decode()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows ends a process without asking")
+@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP])
+def test_being_told_to_end_leaves_the_match(number: signal.Signals, tmp_path: Path) -> None:
+    """Otherwise the game client goes on at full speed with nobody at the controls."""
+    script = tmp_path / "run.py"
+    script.write_text(f'''
+import sys, time
+sys.path.insert(0, {str(Path(__file__).parents[1])!r})
+from unit.test_local_player import Lobby
+from defcon_ai.player import main as program
+place = Lobby()
+def host(*_, **__):
+    place.phase = "lobby"
+    return place.status(), 5010
+place.host, place.leave = host, lambda: print("left", flush=True)
+place.on_look = lambda: print("looking", flush=True)
+program.Cockpit = lambda *_, **__: place
+sys.exit(program.main(["--autopilot", "--host", "--no-log"]))
+''', encoding="utf-8")
+    process = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    timer = threading.Timer(30, process.kill)
+    timer.start()
+    assert process.stdout
+    for _ in range(4):
+        assert "looking" in process.stdout.readline()
+    process.send_signal(number)
+    out, err = process.communicate()
+    timer.cancel()
+    assert "left" in out and process.returncode == 143 and "leaving the match" in err

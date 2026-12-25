@@ -1,0 +1,556 @@
+"""The player: a language model in the seat, for one match.
+
+Two things run side by side. The cockpit's watch looks at the board twice a second and does what cannot wait (see cockpit.py). This
+module's loop gives the model one turn after the other: a report, the model's orders, and a pause until something happens or time has
+passed. The match never waits for the model. Its orders are checked against the game as it is when they arrive, not as it was when the
+model began to think.
+
+When the model cannot play, the autopilot takes the whole seat: for a while if the model is away (no network, too many requests), and for
+the rest of the match if nothing will change (the budget is used up, the key is refused). The match is played to its end in either case.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Annotated, Literal
+
+from ..cockpit import Cockpit, Mode
+from ..errors import ApiError, ConnectionLost, DefconError, NotReachable, RequestTimeout
+from ..eyes import visual_tokens
+from ..models import EVENT_NAMES, Event, Picture, Status
+from ..pace import Pace
+from ..report import clock
+from ..tooling import Doc, Outcome, Tool, ToolFailure, tools_of
+from . import persona
+from .budget import Budget, Usage, estimate_tokens
+from .journal import Journal
+from .model import Message, Model, ModelFailure, Reply, ToolCall, ToolResult
+
+URGENT = ("launch", "defcon", "chat", "city_hit", "lost", "vote", "victory_timer", "finished")
+MODEL_TOOLS = ("situation", "look", "options", "place", "order", "strike", "diplomacy", "chat")
+QUIET = {5: 60.0, 4: 60.0, 3: 120.0, 2: 120.0, 1: 90.0}        # Game seconds between turns when nothing happens, by DEFCON
+ORDERS = ("place", "order", "strike", "diplomacy", "chat")    # A turn without any of these changed nothing
+PLAN_LIMIT = 1500
+AWAY = (ConnectionLost, NotReachable, RequestTimeout)         # The game client does not answer, which can pass
+REMINDER = "You have given no orders. Words alone move nothing: call a tool, or call `wait` to end your turn."
+
+
+@dataclass
+class Settings:
+    name: str = "Claude"
+    personality: str = persona.DEFAULT
+    chat: bool = True
+    speed: int | None = 20              # What we ask for while playing: the match runs at the slowest wish, so 20 leaves the pace to the others
+    think_speed: int | None = None      # What we ask for while the model thinks, 0 to have the match stand still. Only without other humans
+    eyes_every: int = 4                 # A picture with every so many reports, 0 for none
+    context_limit: int = 60000          # Tokens after which a new conversation is begun
+    turn_timeout: float = 120.0         # Real seconds for one answer of the model
+    min_gap: float = 3.0                # Real seconds between two turns at least
+    min_game_gap: float = 20.0          # And game seconds: at speed 1 a war has an event every few seconds
+    max_rounds: int = 8                 # Answers of the model in one turn
+    retry_first: float = 20.0           # Real seconds until a model that is away is asked again. Doubles up to `retry_longest`
+    retry_longest: float = 300.0
+    linger: float = 6.0                 # Real seconds to stay after the end, for the last words
+    longest_turn: float = 3600.0        # A model that is too slow gets more and more time for an answer, up to this, if the match waits for it
+    game_patience: float = 60.0         # Real seconds that the game client may be gone or stand still before we give up the match
+    hands_over: bool = False            # Come back from `play` in the middle of the match when the window is too small, for a commander to take the seat
+
+
+class Player:
+    mode: Mode = "reflexes"                         # What the seat does by itself while the model plays
+
+    def __init__(self, cockpit: Cockpit, model: Model | None, budget: Budget, journal: Journal, settings: Settings | None = None) -> None:
+        """`model` None: the autopilot plays the whole match."""
+        self.cockpit, self.model, self.budget, self.journal = cockpit, model, budget, journal
+        self.settings = settings or Settings()
+        self.turn = 0
+        self.plan_text = ""
+        self.gone: str | None = None if model else "no model was asked for"     # Why the model will not play again in this match
+        self.away_until: float | None = None        # When to ask a model again that is away, on the monotonic clock
+        self.tools: dict[str, Tool] = {}
+        self._retry = self.settings.retry_first
+        self._pending: list[ToolResult] = []        # Answers to tool calls that the model has not had yet
+        self._meanwhile: list[str] = []             # What happened by itself since the model's last report
+        self._reported: list[str] = []              # The part of it that is in the report on its way to the model
+        self._fresh = True                          # The next message starts a new conversation
+        self._why_fresh = ""
+        self._wish: tuple[float | None, list[str] | None] = (None, None)
+        self._seq: int | None = None
+        self._turn_ended = 0.0
+        self._last_output = 600
+        self._refusals = 0
+        self.pace = Pace(cockpit, self.settings.speed)
+        self._slowed = False
+        self._blind_told = False
+        self._missed = False                        # The model did not get its last report, so the next one has to be complete
+        self._undelivered = Message()               # What was being sent when the model failed
+        self._caches = True                         # Whether the model reads the earlier conversation from a cache, as far as we know
+        self._turn_time = 0.0                       # Game time of the last turn
+        self._idle = 0                              # Turns in a row in which the model gave no orders
+        self._patience = self.settings.turn_timeout     # Real seconds for the next answer
+        self.too_small: str | None = None           # Why not even a new conversation fits into the window of the server. The match is still on
+        self._called = False                        # The model has called a tool in this turn
+        self._talked = 0                            # Turns in a row in which it called none at all
+        self._game_gone: float | None = None        # Since when the game client does not answer, on the monotonic clock
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # The tools that are the player's own
+
+    def plan(self, text: Annotated[str, Doc("Your plan in a few sentences: what you intend, why, and what you must not forget")]) -> Outcome:
+        """Writes down your plan, replacing the one before. It is all that you keep when the older part of the conversation is dropped.
+
+        Put in what you would need to go on after forgetting everything else: your intention and the reason for it, what you agreed with other
+        players, what you learned about the enemy, what you are waiting for. Update it when your plan changes, not every turn.
+        """
+        self.plan_text = " ".join(text.split())[:PLAN_LIMIT]
+        if not self.plan_text:
+            raise ToolFailure("The plan is empty.")
+        self.journal.write("plan", *self._now(), text=self.plan_text)
+        return Outcome("Noted.")
+
+    def wait(
+        self,
+        seconds: Annotated[float | None, Doc("Game seconds until your next turn if nothing happens. Without it: one to two minutes, and up to eight when you had nothing to do for a while", 10, 900)] = None,
+        until: Annotated[list[Literal[EVENT_NAMES]] | None, Doc(f"Events that end the wait at once. Without it: {', '.join(URGENT)}")] = None,  # type: ignore[valid-type]
+    ) -> Outcome:
+        """Ends your turn. You get the next report when one of the events happens, or when the game seconds are over.
+
+        Call it as the last tool of every turn, together with your orders. While you wait the match goes on, your units carry out their orders, and
+        your reflexes look after them. When there is nothing for you to do, wait long: the events bring you back at once anyway.
+        """
+        self._wish = (seconds, list(until) if until else None)
+        return Outcome("Time has passed. The report follows.")
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # The match
+
+    def play(self) -> Status:
+        """Plays the match that the cockpit is in until it is over. Returns how it ended."""
+        cockpit, settings = self.cockpit, self.settings
+        self.tools = {tool.name: tool for tool in self._make_tools()}
+        cockpit.mode = "full" if self.gone else self.mode
+        cockpit.watch()
+        status = cockpit.board.refresh()
+        self._ask_speed(settings.speed)
+        if self.gone:
+            self.journal.write("switch", *self._now(), to="autopilot", why=f"The autopilot plays this match: {self.gone}.")
+        try:
+            while status.phase == "playing":
+                try:
+                    if self._model_can_play():
+                        self._take_turn()
+                        if self.too_small and settings.hands_over:
+                            return cockpit.board.status
+                    self._pause()
+                    self._game_gone = None
+                except AWAY as error:
+                    self._bear(error)
+                status = cockpit.board.status
+            if status.phase == "finished":
+                self._last_words(status)
+            else:
+                self.journal.write("end", text=f"The match is over for us, but not finished: {status.error or 'the host has ended it, or the connection to him was lost'}.")
+        finally:
+            self._ask_speed(settings.speed, quietly=True)
+        return cockpit.board.status
+
+    def _bear(self, error: DefconError) -> None:
+        """The game client does not answer. It may be busy, or come back: a host who leaves too early ends the match for everybody."""
+        now = time.monotonic()
+        if self._game_gone is None:
+            self._game_gone = now
+            self.journal.write("note", *self._now(), text=f"The game client does not answer: {error.message} We wait for it.")
+        if now - self._game_gone > self.settings.game_patience:
+            raise error
+        time.sleep(1.0)
+        try:
+            self.cockpit.board.refresh()
+        except AWAY:
+            pass
+
+    def _make_tools(self) -> list[Tool]:
+        return [*self.cockpit.tools(MODEL_TOOLS if self.settings.chat else [name for name in MODEL_TOOLS if name != "chat"]), *tools_of(self, ["plan", "wait"])]
+
+    def _now(self) -> tuple[float | None, int | None]:
+        board = self.cockpit.board
+        return (board.time, board.state.defcon) if board.status.phase in ("playing", "finished") else (None, None)
+
+    def _model_can_play(self) -> bool:
+        if self.gone or self.model is None:
+            return False
+        return self.away_until is None or time.monotonic() >= self.away_until
+
+    def _take_turn(self) -> None:
+        """One turn of the model, and what to do when it fails."""
+        assert self.model is not None
+        self._think(True)
+        message = self._compose()
+        self._called = False
+        try:
+            while True:
+                try:
+                    self._converse(message)
+                    break
+                except ModelFailure as failure:
+                    if failure.usage is not None:
+                        self.budget.add(failure.usage)          # An answer that broke off is paid for as far as it went
+                    if not self._more_time(failure):
+                        raise
+                    message = self._undelivered
+        except ModelFailure as failure:
+            self._model_failed(failure)
+            self._pending = [] if self._fresh else self._undelivered.results    # Still owed to the model, unless its conversation is over
+            if self._undelivered.text:                      # The report did not arrive, so the next one has to say it all again
+                self._missed = True
+                self._meanwhile = [*self._reported, *self._meanwhile]
+        else:
+            if self.away_until is not None or self.cockpit.mode != self.mode and not self._talked:
+                self.journal.write("switch", *self._now(), to="model", why="The model is back and plays again.")
+            self.away_until, self._retry, self._refusals = None, self.settings.retry_first, 0
+            self.cockpit.mode = "full" if self._talked >= 2 else self.mode
+        finally:
+            self._think(False)
+            self._turn_ended, self._turn_time = time.monotonic(), self.cockpit.board.time
+
+    def _model_failed(self, failure: ModelFailure) -> None:
+        if failure.kind == "window":
+            if self._shorten(failure):
+                return
+            self.too_small = failure.message
+            if self.settings.hands_over:
+                return
+            failure = ModelFailure(failure.message, "gone")
+        self.cockpit.mode = "full"
+        if failure.kind in ("key", "gone"):
+            self.gone = failure.message
+            self.journal.write("switch", *self._now(), to="autopilot", why=f"{failure.message} The autopilot plays the rest of the match.")
+            return
+        if failure.kind == "rejected":
+            self._refusals += 1
+            if self._refusals >= 3:
+                self.gone = failure.message
+                self.journal.write("switch", *self._now(), to="autopilot", why=f"{failure.message} That was the third time in a row: the autopilot plays the rest of the match.")
+                return
+            self._fresh, self._why_fresh = True, "the model's last answer could not be used"      # A new conversation may help
+        wait = self._retry if failure.retry_after is None else failure.retry_after
+        self.away_until = time.monotonic() + wait
+        self.journal.write("switch", *self._now(), to="autopilot", why=f"{failure.message} The autopilot plays, the model is asked again in {wait:.0f} s.")
+        if failure.retry_after is None:
+            self._retry = min(self._retry * 2, self.settings.retry_longest)
+
+    def _more_time(self, failure: ModelFailure) -> bool:
+        """A slow model is asked again at once, with more time, as long as nobody but us has to wait for it."""
+        if not failure.slow or not self.pace.still or self._patience >= self.settings.longest_turn:
+            return False
+        self._patience = min(self._patience * 3, self.settings.longest_turn)
+        self.journal.write("note", *self._now(), text=f"{failure.message} The match stands still, so the model gets {self._patience:.0f} seconds from now on.")
+        return True
+
+    def _shorten(self, failure: ModelFailure) -> bool:
+        """The server holds less than we thought: shorter conversations from now on, beginning at once. False if it was a new one that did not fit."""
+        assert self.model is not None
+        grown = self.model.context()
+        if not grown:
+            return False
+        self.settings.context_limit = min(self.settings.context_limit, int(0.7 * (failure.window or grown)))
+        self._fresh, self._why_fresh = True, f"the server holds no more than {failure.window or grown:,} tokens"
+        self.away_until = None
+        self._wish = (0.0, None)
+        self.journal.write("note", *self._now(), text=f"{failure.message} Conversations are kept below {self.settings.context_limit:,} tokens from now on.")
+        return True
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Talking to the model
+
+    def _compose(self) -> Message:
+        """The next message to the model: what it is still owed, what is new, and a picture now and then."""
+        assert self.model is not None
+        cockpit, settings = self.cockpit, self.settings
+        toolbox = cockpit.toolbox
+        toolbox.pictures = self.model.sees and settings.eyes_every > 0
+        if not self._fresh and self.model.context() > settings.context_limit:
+            self._fresh, self._why_fresh = True, f"the conversation had grown to {self.model.context():,} tokens"
+        if not self._fresh and getattr(self.model, "cut", False):
+            settings.context_limit = min(settings.context_limit, int(0.7 * (getattr(self.model, "window", None) or self.model.context())))
+            self._fresh, self._why_fresh = True, "the server had dropped its beginning"
+        self.turn += 1
+        parts: list[str] = []
+        with cockpit.lock:
+            picture = self._picture() if toolbox.pictures and (self.turn - 1) % settings.eyes_every == 0 else None
+            if self._fresh:
+                system = persona.system_prompt(settings.name, settings.personality, settings.chat, toolbox.pictures and toolbox.eyes.can_see(), self.pace.still)
+                self.model.begin(system, list(self.tools.values()))
+                if self.turn == 1:
+                    self.journal.write("system", *self._now(), text=system, tools=list(self.tools))
+                else:
+                    self.journal.write("new_conversation", *self._now(), text=f"A new conversation begins, because {self._why_fresh}.")
+                    parts.append("The older part of this conversation was dropped to keep it short. This is the full situation again.")
+                self._pending = []
+                parts.append(toolbox.situation(full=True).text)
+                if self.plan_text:
+                    parts.append(f"YOUR PLAN, as you wrote it down\n  {self.plan_text}")
+                self._fresh = False
+            else:
+                parts.append(toolbox.situation(full=self._missed).text)
+                if self._missed and self.plan_text:         # What failed may have been the message that had it
+                    parts.append(f"YOUR PLAN, as you wrote it down\n  {self.plan_text}")
+            self._missed = False
+        self._gather()
+        self._reported, self._meanwhile = self._meanwhile, []
+        if self._reported:
+            more = [f"  ({len(self._reported) - 15} earlier things are left out)"] if len(self._reported) > 15 else []
+            parts.append("\n".join(["DONE FOR YOU MEANWHILE", *more, *(f"  {text}" for text in self._reported[-15:])]))
+        if picture:
+            parts.append(toolbox.eyes.caption(picture))
+        results, self._pending = self._pending, []
+        return Message(results, "\n\n".join(parts), [picture] if picture else [])
+
+    def _picture(self) -> Picture | None:
+        eyes = self.cockpit.toolbox.eyes
+        try:
+            picture = eyes.look()
+        except DefconError as error:
+            self.journal.write("note", *self._now(), text=f"No picture this time: {error.message}")
+            return None
+        if picture is None and not self._blind_told:
+            self._blind_told = True
+            self.journal.write("note", *self._now(), text=f"{eyes.blind} The model gets text instead of pictures.")
+        return picture
+
+    def _converse(self, message: Message) -> None:
+        """Sends the message and carries out what the model asks for, until it waits or has nothing more to say."""
+        assert self.model is not None
+        settings = self.settings
+        self._wish = (None, None)
+        self._idle += 1
+        for _ in range(settings.max_rounds):
+            self._undelivered = message
+            self._account(message)
+            if self.pace.still:
+                self.pace.think()                           # Again, after the orders in between
+            began, level = self._now()
+            reply = self.model.send(message, self._patience)
+            self._undelivered = Message()
+            self._heard(reply)
+            if any(call.name in ORDERS for call in reply.calls):
+                self._idle = 0
+            if reply.stop == "refusal":
+                raise ModelFailure("The model declined to answer.", "rejected")
+            if reply.stop == "length":
+                raise ModelFailure("The model's answer was cut off before it was complete.", "rejected")
+            if not reply.calls:
+                if self._called or not getattr(self.model, "at_home", False):
+                    return
+                if message.text == REMINDER:                # Reminded once, and still nothing but words
+                    self._talked += 1
+                    if self._talked == 2:
+                        self.journal.write("switch", *self._now(), to="autopilot", why="The model only talks and calls no tool. The autopilot plays until it does.")
+                    return
+                message = Message([], REMINDER)
+                continue
+            self._called, self._talked = True, 0
+            if any(call.name not in ("plan", "wait") for call in reply.calls):
+                self.pace.act()
+            news = self._news(began, level) if any(call.name in ORDERS for call in reply.calls) else ""
+            results = [self._carry_out(call) for call in reply.calls]
+            if news:
+                results[0].text = f"{news}\n\n{results[0].text}"
+            if any(call.name == "wait" and not result.failed for call, result in zip(reply.calls, results)):
+                self._pending = results
+                return
+            message = Message(results)
+        self._pending = message.results
+        self.journal.write("note", *self._now(), text=f"The model did not end its turn after {settings.max_rounds} answers, so the turn was ended for it.")
+
+    def _news(self, began: float | None, level: int | None) -> str:
+        """What a model that thought for long has to know before it reads how its orders went: they met another situation than the one it saw."""
+        self._gather()
+        time_now, level_now = self._now()
+        done, self._meanwhile = self._meanwhile, []
+        if not done and level_now == level or began is None or time_now is None:
+            self._meanwhile = done
+            return ""
+        self._reported = [*self._reported, *done]
+        begun = f", and DEFCON {level_now} has begun" if level_now != level else ""
+        return "\n".join([f"WHILE YOU WERE THINKING {time_now - began:.0f} game seconds went by{begun}.", *(f"  {text}" for text in done[-15:])])
+
+    def _account(self, message: Message) -> None:
+        """Asks the budget whether the next call may be made, and counts the pictures in it."""
+        assert self.model is not None
+        pictures = [*message.pictures, *(picture for result in message.results for picture in result.pictures)]
+        seen = sum(visual_tokens(picture.width, picture.height) for picture in pictures) if self.model.sees else 0
+        new = estimate_tokens(message.text) + sum(estimate_tokens(result.text) + 20 for result in message.results) + seen
+        before = self.model.context()
+        if not before:
+            new += estimate_tokens(persona.system_prompt(self.settings.name, self.settings.personality, self.settings.chat, self.model.sees))
+            new += sum(estimate_tokens(tool.description) + estimate_tokens(str(tool.schema)) for tool in self.tools.values())
+        refusal = self.budget.refusal(Usage(before + new, self._last_output, cached=before if self._caches else 0, stored=new if self._caches else 0))
+        if refusal:
+            raise ModelFailure(f"The model stops here: {refusal}.", "gone")
+        if self.model.sees:
+            self.budget.pictures += len(pictures)
+            self.budget.picture_tokens += seen
+        if message.text or pictures:
+            self.journal.write("saw", *self._now(), turn=self.turn, text=message.text, results=len(message.results),
+                               pictures=[self.journal.picture(picture, visual_tokens(picture.width, picture.height)) for picture in pictures])
+
+    def _heard(self, reply: Reply) -> None:
+        assert self.model is not None
+        self.budget.add(reply.usage)
+        self._last_output = max(200, reply.usage.output)
+        self._caches = reply.usage.cached > 0 or reply.usage.stored > 0 or self.budget.calls == 1
+        for remark in getattr(self.model, "remarks", []):
+            self.journal.write("note", *self._now(), text=remark)
+        if getattr(self.model, "remarks", None):
+            self.model.remarks.clear()                      # type: ignore[attr-defined]
+        if not self.model.sees:
+            self.cockpit.toolbox.pictures = False
+        self.journal.write("reply", *self._now(), text=reply.text, thoughts=reply.thoughts, stop=reply.stop, served_by=reply.served_by,
+                           calls=[{"id": call.id, "name": call.name, "arguments": call.arguments} for call in reply.calls])
+        self.journal.write("usage", *self._now(), line=self.budget.line(reply.usage), seconds=round(reply.seconds, 1), input=reply.usage.input,
+                           output=reply.usage.output, cached=reply.usage.cached, stored=reply.usage.stored, cost=self.budget.cost)
+
+    def _carry_out(self, call: ToolCall) -> ToolResult:
+        """Runs one tool call against the game as it is now. Whatever goes wrong becomes an answer that the model can act on."""
+        tool = self.tools.get(call.name)
+        pictures: list[Picture] = []
+        try:
+            if tool is None:
+                raise ToolFailure(f"There is no tool {call.name}. Tools: {', '.join(self.tools)}.")
+            if call.broken:
+                raise ToolFailure(f"{call.broken} Call {call.name} again with its arguments as one JSON object.")
+            outcome = tool.call(call.arguments)
+            text, failed, pictures = outcome.text, False, outcome.pictures
+        except DefconError as error:
+            text, failed = error.message, True
+        except Exception as error:  # noqa: BLE001 - a mistake of ours must not end the match
+            text, failed = f"The tool failed, which is not your mistake: {type(error).__name__}: {error}", True
+        if call.name not in ("plan", "wait") or failed:
+            self.journal.write("did", *self._now(), tool=call.name, arguments=call.arguments, result=text, failed=failed)
+        return ToolResult(call, text, failed, pictures)
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Between the turns
+
+    def _think(self, thinking: bool) -> None:
+        """Slows the match down or stops it while the model thinks, if that was asked for and no other human has to wait for it."""
+        wanted = self.settings.think_speed
+        if wanted is None:
+            return
+        status = self.cockpit.board.status
+        if thinking and status.other_humans:
+            if not self._slowed:
+                self._slowed = True
+                self.journal.write("note", *self._now(), text="Other people play in this match, so it is not slowed down while the model thinks.")
+            return
+        if self.pace.still and not thinking:
+            self.pace.go()
+        elif not status.other_humans and not (wanted == 0 and thinking and self.pace.think()):
+            slowest = min(status.speeds_allowed, default=1)             # The options of this match may not allow a pause
+            self._ask_speed(max(wanted, slowest) if thinking else self.settings.speed, quietly=True)
+
+    def _ask_speed(self, speed: int | None, quietly: bool = False) -> None:
+        if speed is None:
+            return
+        try:
+            self.cockpit.client.set_speed(speed)
+        except DefconError as error:
+            if not quietly:
+                self.journal.write("note", *self._now(), text=f"The speed stays as it is: {error.message}")
+
+    def _gather(self) -> None:
+        """Writes down what happened by itself, for the log now and for the model's next report."""
+        who = "reflex" if self.cockpit.mode != "full" else "autopilot" if self.mode != "full" else "staff"
+        for text in self.cockpit.take_notes():
+            self.journal.write("by_itself", *self._now(), who=who, text=text)
+            self._meanwhile.append(text)
+
+    def _pause(self) -> None:
+        """Lets the match run until the model's next turn is due: an event that needs it, the time it asked for, or the moment to try a
+        model again that was away. Without a model it lasts until the match is over."""
+        cockpit, settings = self.cockpit, self.settings
+        board = cockpit.board
+        seconds, until = self._wish
+        # A model that has had nothing to do for a while is asked less often, unless it says itself how long to wait. Events wake it all the same
+        quiet = seconds if seconds is not None else QUIET.get(board.state.defcon, 90.0) * min(4, 1 + self._idle // 2)
+        began = board.time
+        due = False
+        while True:
+            self._gather()
+            if cockpit.trouble and not cockpit.client.connected:
+                raise DefconError(f"The game client is gone: {cockpit.trouble}", "connection_lost")
+            if board.status.phase != "playing":
+                return
+            if self.gone or self.model is None:
+                time.sleep(0.5)
+                continue
+            if self.away_until is not None:
+                if time.monotonic() >= self.away_until:
+                    return
+                time.sleep(0.5)
+                continue
+            left = quiet - (board.time - began)
+            if left <= 0:
+                due = True
+            try:
+                waited = cockpit.client.wait(max(left, 1.0), until or list(URGENT), 1.0, self._seq)
+            except ApiError as error:
+                if error.code in ("wrong_phase", "not_connected"):      # The match has just ended
+                    board.refresh()
+                    continue
+                if error.code != "bad_params" or self._seq is None:
+                    raise
+                waited = cockpit.client.wait(max(left, 1.0), until or list(URGENT), 1.0)       # A game from before `since`
+                time.sleep(0.2)
+            self._seq = waited.last or self._seq
+            wanted = until or URGENT
+            due = due or waited.reason in ("time", "phase") or any(event.event in wanted and (until is not None or self._needs_me(event)) for event in waited.events)
+            rested = time.monotonic() - self._turn_ended >= settings.min_gap and board.time - self._turn_time >= settings.min_game_gap
+            if due and (rested or waited.reason == "phase"):
+                self._gather()
+                return
+
+    def _needs_me(self, event: Event) -> bool:
+        """Whether an event is worth a turn of the model. Our own launches are not, nor are hits on others."""
+        board, data = self.cockpit.board, event.data
+        if event.event == "launch":
+            team = data.get("team")
+            return not data.get("more") and team != board.me and not (isinstance(team, int) and board.is_ally(team))
+        if event.event == "city_hit":
+            return data.get("team") == board.me
+        return True
+
+    def _last_words(self, status: Status) -> None:
+        """The match is over: tell the model, let it say goodbye, and write down the result."""
+        cockpit = self.cockpit
+        self._gather()
+        scores = sorted(status.teams, key=lambda seat: -seat.score)
+        mine = next((seat for seat in status.teams if seat.kind == "me"), None)
+        if status.draw or status.winner is None:
+            verdict = "Nobody has won."
+        else:
+            verdict = "You have won." if mine and status.winner == mine.id else f"{next((seat.name for seat in status.teams if seat.id == status.winner), 'Somebody else')} has won."
+        table = ", ".join(f"{seat.name} {seat.score:g}" for seat in scores)
+        if self._model_can_play() and self.settings.chat and not self._fresh:
+            try:
+                self._farewell(status, verdict, table)
+            except ModelFailure as failure:
+                self.journal.write("note", *self._now(), text=f"No last words: {failure.message}")
+            time.sleep(self.settings.linger)
+        self.journal.write("end", *self._now(), text=f"The match is over after {clock(status.time)} of game time. {verdict.replace('You have', f'{self.settings.name} has')}\n"
+                           f"Scores: {table}\n{self.budget.line()}", winner=status.winner, draw=status.draw,
+                           scores={seat.name: seat.score for seat in status.teams}, tokens=self.budget.spent.total, cost=self.budget.cost)
+
+    def _farewell(self, status: Status, verdict: str, table: str) -> None:
+        assert self.model is not None
+        with self.cockpit.lock:
+            news = self.cockpit.toolbox.situation().text
+        results, self._pending = self._pending, []
+        message = Message(results, f"{news}\n\nTHE MATCH IS OVER. {verdict} Final scores: {table}.\nSay a last word in the chat if you like. There is nothing else left to do.")
+        self._account(message)
+        reply = self.model.send(message, self._patience)
+        self._heard(reply)
+        for call in reply.calls:
+            if call.name == "chat":
+                self._carry_out(call)

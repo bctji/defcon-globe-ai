@@ -1,0 +1,19 @@
+DEFCON 1 since 00:30:01
+few missiles are left in the world, the match ends in 2700 s
+the match is over, you win
+YOUR DEAD 91.0M: c41 Istanbul hit 6 times by t1 and t2: 15.8M dead, 0.3M left; c40 Paris hit 7 times by t1 and t2: 11.8M dead, 0.1M left; c39 London hit 6 times by t1 and t2: 9.8M dead, 0.1M left; c38 Madrid hit 6 times by t1 and t2: 6.9M dead, 0.2M left; c42 Barcelona hit 5 times by t1 and t2: 5.7M dead, 0.3M left; c37 Rome hit 5 times by t1 and t2: 4.4M dead, 0.2M left; c36 Berlin hit 5 times by t1 and t2: 3.8M dead, 0.1M left; c43 Milan hit 4 times by t1 and t2: 3.1M dead, 0.3M left; and 17 more cities, 29.7M dead
+YOU LOST 7 radars u15 u19 u18 u20 u17 u16 u14, 6 of them by t2; 4 airbases u29 u28 u27 u26 by t1 and t2; 6 silos u5 u3 u7 u8 u4 u6 by t1 and t2; 3 carriers, 4 subs and 2 battleships of f5 f1 near Mid-Atlantic 39N 43W by t1; battleship of f5 at Northwest Atlantic 44N 41W; 1 carrier and 1 battleship of f6 near Northeast Atlantic 52N 23W by t1; carrier of f4 at Waters off Portugal 42N 18W by t1; 3 battleships and 2 carriers of f4 near Waters off Portugal 37N 15W by t2; 3 battleships and 1 carrier of f3 near Norwegian Sea 70N 1E by t1; 2 carriers and 2 battleships of f6 near Northeast Atlantic 52N 17W by t2; 2 carriers of f3 near Norwegian Sea 69N 2W by t2; and 4 subs more of f0; 42 fighters, 38 of them by t1 and t2; 24 fighters out of fuel; 25 bombers, 18 of them by t1 and t2; 5 bombers out of fuel
+nothing left to do for: u69 u76 u77 u67 u49 u41 u42 u61
+c1 New York hit 9 times, 6 of them by you: 15.5M dead, 0.0M left
+c66 Cairo hit 7 times by you: 15.3M dead, 0.1M left
+c2 Los Angeles hit 7 times by you: 10.2M dead, 0.1M left
+c65 Kinshasa hit 7 times by you: 10.0M dead, 0.1M left
+c67 Lagos hit 5 times by you: 9.9M dead, 0.4M left
+c3 Chicago hit 8 times by you: 7.3M dead, 0.0M left
+c64 Luanda hit 6 times by you: 6.0M dead, 0.0M left
+c4 Houston hit 7 times by you: 5.0M dead, 0.0M left
+and 42 more cities, 107M dead
+20 missiles of yours shot down
+destroyed: 6 carrier of t1, 30 fighter of t1, 9 battleship of t2, 32 fighter of t2, 20 bomber of t2, 6 carrier of t2, 18 bomber of t1, 5 battleship of t1, 7 missile of t2, 7 missile of t1, 3 silo of t1, 1 airbase of t2, 3 silo of t2, 1 airbase of t1
+new on radar: 5 radar of t2, 4 radar of t1, 6 silo of t2, 5 silo of t1, 3 airbase of t2, 3 airbase of t1, 12 battleship of t2, 12 carrier of t2, 6 battleship of t1, 6 carrier of t1, 50 fighter of t1, 71 fighter of t2, 30 bomber of t1, 57 bomber of t2, 3 sub of t2, 6 sub of t1
+arrived: f4 f6 f3 f1 f3

@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "defcon-ai"
+version = "0.1.0"
+description = "Play DEFCON from a shell, from any MCP client, or let a language model play it"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=2,<3"]
+mcp = ["mcp>=2,<3; python_version >= '3.11'"]
+all = ["anthropic>=2,<3", "mcp>=2,<3; python_version >= '3.11'"]
+test = ["pytest>=8"]
+
+[project.scripts]
+defcon = "defcon_ai.cli:main"
+defcon-album = "defcon_ai.album:main"
+defcon-arena = "defcon_ai.arena:main"
+defcon-mcp = "defcon_ai.mcp_server:main"
+defcon-player = "defcon_ai.player.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+defcon_ai = ["py.typed", "texts/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+markers = [
+    "live: needs a real game client (defcon-headless or the game itself), skipped where none can be started",
+]

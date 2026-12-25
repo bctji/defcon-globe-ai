@@ -1,0 +1,90 @@
+BRIEFING
+You are t0 "Tester", you hold Europe (Atlantic to Ukraine).
+t1 is "Player 1", the computer, holds North America (USA and Canada): enemy.
+t2 is "Player 2", the computer, holds Africa: enemy.
+YOUR CITIES, millions of people at the start, position:
+c41 Istanbul 16.1 41N 29E; c40 Paris 11.9 49N 2E; c39 London 9.9 52N 0E; c38 Madrid 7.1 40N 4W; c42 Barcelona 6.0 41N 2E; c37 Rome 4.6 42N 12E; c36 Berlin 3.9 53N 13E; c35 Athens 3.5 38N 24E; c43 Milan 3.4 45N 9E; c33 Lisbon 3.2 39N 9W; c34 Kyiv 3.2 50N 31E; c44 Manchester 2.9 53N 2W; c31 Minsk 2.2 54N 28E; c32 Brussels 2.2 51N 4E; c30 Vienna 2.1 48N 16E; c29 Bucharest 2.0 44N 26E; c45 Hamburg 2.0 54N 10E; c28 Warsaw 1.9 52N 21E; c46 Lyon 1.8 46N 5E; c47 Glasgow 1.8 56N 4W; c27 Stockholm 1.7 59N 18E; c48 Marseille 1.7 43N 5E; c49 Munich 1.6 48N 12E; c26 Belgrade 1.5 45N 20E; c25 Copenhagen 1.4 56N 13E
+CITIES OF t1 (centre 70 degrees from yours: missiles take 548 s, bombers 1396 s, ships 2327 s), millions of people at the start, position:
+c1 New York 15.5 41N 74W; c2 Los Angeles 10.3 34N 118W; c3 Chicago 7.3 42N 88W; c4 Houston 5.0 30N 95W; c5 Dallas 5.0 33N 97W; c6 Toronto 5.0 44N 79W; c7 Miami 5.0 26N 80W; c8 Atlanta 4.6 34N 84W; c0 Washington, D.C. 4.3 39N 77W; c9 Phoenix 3.6 33N 112W; c10 Boston 3.6 42N 71W; c11 Montreal 3.4 46N 74W; c12 Detroit 3.0 42N 83W; c13 Seattle 2.8 48N 122W; c14 San Francisco 2.7 38N 122W; c15 Minneapolis 2.4 45N 93W; c16 Tampa 2.3 28N 82W; c17 Denver 2.3 40N 105W; c18 Las Vegas 2.1 36N 115W; c19 San Antonio 1.8 29N 98W; c20 St. Louis 1.8 39N 90W; c21 Portland 1.7 46N 123W; c22 Charlotte 1.6 35N 81W; c23 Indianapolis 1.4 40N 86W; c24 Pittsburgh 1.4 40N 80W
+CITIES OF t2 (centre 47 degrees from yours: missiles take 369 s, bombers 938 s, ships 1564 s), millions of people at the start, position:
+c66 Cairo 15.4 30N 31E; c67 Lagos 10.3 6N 3E; c65 Kinshasa 10.1 4S 15E; c64 Luanda 6.0 9S 13E; c68 Dar Es Salaam 4.6 7S 39E; c63 Khartoum 4.2 16N 33E; c69 Johannesburg 4.2 26S 28E; c62 Abidjan 3.8 5N 4W; c59 Nairobi 3.4 1S 37E; c60 Addis Ababa 3.4 9N 39E; c61 Cape Town 3.4 34S 19E; c70 Kano 2.9 12N 9E; c58 Yaounde 2.8 4N 12E; c71 Casablanca 2.8 34N 8W; c72 Durban 2.4 30S 31E; c56 Kampala 2.3 0N 33E; c57 Antananarivo 2.3 19S 48E; c55 Abuja 2.2 9N 7E; c54 Algiers 2.1 37N 3E; c73 Port Harcourt 2.1 5N 7E; c50 Accra 1.9 6N 0E; c51 Bamako 1.9 13N 8W; c52 Lusaka 1.9 15S 28E; c53 Ouagadougou 1.9 12N 2W; c74 Mbuji-Mayi 1.8 6S 24E
+
+SITUATION at 00:33:59 (2040 s) DEFCON 1 | speed paused
+SCORE you 36 (90.5M of 100M alive) | t1 Player 1 -10 (89.1M) | t2 Player 2 -7 (88.8M)
+INCOMING MISSILES, your cities first, in the order of impact
+  62 at you from t2 and t1, the first in 2 s; 1 from t1 may be for you, too early to tell; 23 elsewhere
+  c40 Paris 11.9M: 7 from t2 and t1 in 2 to 148+-31 s
+  c39 London 9.9M: 6 from t1 and t2 in 45 to 131+-28 s
+  c37 Rome 4.6M: 4, maybe 5, from t2 and t1 in 49 to 202+-58 s
+  c42 Barcelona 3.1M: 4 from t1 and t2 in 67 to 148+-26 s
+  c38 Madrid 2.0M: 4 from t1 in 68 to 156+-52 s
+  c43 Milan 3.4M: 3 from t2 and t1 in 72 to 168+-30 s
+  c44 Manchester 2.9M: 3 from t1 and t2 in 75 to 118+-25 s
+  c36 Berlin 3.9M: 5 from t2 and t1 in 92 to 193+-55 s
+  c32 Brussels 2.2M: 3 from t1 and t2 in 110 to 137+-29 s
+  c35 Athens 3.5M: 1 from t2 in 130 s
+  c30 Vienna 2.1M: 3 from t2 and t1 in 143 to 201+-63 s
+  c45 Hamburg 2.0M: 3 from t1 and t2 in 162 to 176 s
+  and 15 missiles at 8 places with less at stake, the first in 22 s
+  too early to tell, but on its course lies c43 Milan
+LAUNCHES DETECTED since the last report
+  t2 from Mid-Atlantic
+  t1 from Northwest Atlantic
+NOT FIRED YET 8 missiles and 60 doomsday missiles in 6 silos (6 in launch mode); 30 missiles and 90 MIRVs in 9 subs (6 in launch mode); 20 bombers with a missile on the ground
+YOUR PEOPLE NOW, in millions
+  c41 Istanbul 16.1, c40 Paris 11.9, c39 London 9.9, c37 Rome 4.6, c36 Berlin 3.9, c35 Athens 3.5, c43 Milan 3.4, c34 Kyiv 3.2, c42 Barcelona 3.1, c44 Manchester 2.9, c31 Minsk 2.2, c32 Brussels 2.2 and 13 more cities together 23.2
+YOUR FORCES
+  silos in launch mode (cannot defend): u3 13 (2 free, 11 queued, next launch in 10 s), u4 13 (2 free, 11 queued, next launch in 10 s), u5 13 (0 free, 13 queued, next launch in 12 s), u6 13 (3 free, 10 queued, next launch in 12 s), u7 13 (1 free, 12 queued, next launch in 12 s), u8 13 (0 free, 13 queued, next launch in 12 s) missiles, and 10 doomsday missiles each
+  radars: u14 u16 u17 u18 u19 u20
+  u26 airbase 2 fighters 4 bombers 9 nukes, set to bombers, 1 queued at Western Mediterranean
+  u27 airbase 2 fighters 5 bombers 10 nukes, set to fighters at Baltic states
+  u28 airbase 6 fighters 5 bombers 10 nukes, set to fighters at Britain
+  u29 airbase 2 fighters 5 bombers 10 nukes, set to bombers, 2 queued at Southern Russia
+  f0 4 sub at Tropical Atlantic 10N 29W; subs u36 u37 u38 u39: 10 missiles and 40 MIRVs, launch, passive
+  f1 1 sub at Northwest Atlantic 40N 50W; subs u43: 10 MIRVs, passive
+  f2 4 sub at Northeast Atlantic 48N 15W; subs u47 u48 u49 u50: 20 missiles and 40 MIRVs, launch
+  f3 3 battleship, 3 carrier at Norwegian Sea 67N 1E; carriers u59 1 fighters 1 bombers 5 nukes, set to bombers, u60 0 fighters 1 bombers 5 nukes, set to bombers, u61 0 fighters 1 bombers 5 nukes, set to bombers
+  f4 1 battleship, 1 carrier at Waters off Portugal 42N 14W; carriers u68 0 fighters 1 bombers 5 nukes, set to bombers
+  f6 2 battleship, 2 carrier at Northeast Atlantic 49N 19W; carriers u83 0 fighters 0 bombers 4 nukes, set to antisub, u84 0 fighters 0 bombers 4 nukes, set to antisub
+  fighters in the air: u572 over North Sea, fuel 40; u355 over Algeria, fuel 19; u348 over Eastern Mediterranean, fuel 12; u347 over Eastern Mediterranean, fuel 10; u339 over Turkey, fuel 0; u340 over Turkey, fuel 2; u356 over Algeria, fuel 21; u561 over Low Countries, fuel 38
+  bombers in the air: u586 over Norwegian Sea, fuel 148; u375 over Northeast Atlantic, fuel 140; u374 over Northeast Atlantic, fuel 140; u549 over Algeria, fuel 146; u559 over Northeast Atlantic, fuel 146; u560 over Northeast Atlantic, fuel 146; u587 over Norwegian Sea, fuel 148; u588 over Norwegian Sea, fuel 148 and 1 more
+  your missiles in the air: 8 to c67 Lagos, 7 to c65 Kinshasa, 7 to c3 Chicago, 7 to c2 Los Angeles, 7 to c64 Luanda, 7 to c4 Houston, 6 to c66 Cairo, 5 to c1 New York, 2 to c72 Durban, 2 to e32 silo, 2 to c56 Kampala, 2 to c70 Kano
+ENEMIES YOU KNOW OF
+  t1 airbase: e71 Labrador, e79 Arctic Canada, e87 Arctic Canada
+  t1 battleship: e106 Northwest Atlantic 47N 48W, e107 Northwest Atlantic 42N 50W, e130 Mid-Atlantic 35N 38W, e142 Northwest Atlantic 46N 43W, e143 Mid-Atlantic 40N 43W
+  t1 bomber: e354 Quebec 55N 69W, e337 Northwest Atlantic 42N 59W, e353 Northwest Atlantic 44N 48W, e346 Labrador Sea 53N 43W, e345 Northwest Atlantic 38N 45W, e326 Mid-Atlantic 32N 30W, e433 Newfoundland 49N 54W, e434 Greenland 70N 47W
+  t1 carrier: e111 Northwest Atlantic 45N 45W, e146 Northwest Atlantic 45N 40W, e147 Northwest Atlantic 45N 46W
+  t1 fighter: e398 Baffin Bay 65N 57W, e360 Greenland 75N 31W, e379 Greenland 73N 47W
+  t1 radar: e12 Arctic Canada, e23 Hudson Bay
+  t1 silo: e53 Quebec defend
+  t1 sub: e108 Northwest Atlantic 42N 46W, e109 Northwest Atlantic 45N 51W, e132 Mid-Atlantic 32N 35W, e133 Mid-Atlantic 33N 38W, e144 Mid-Atlantic 42N 40W, e145 Northwest Atlantic 42N 46W
+  t2 airbase: e62 West Africa, e78 Nigeria, e86 Somalia
+  t2 battleship: e88 Mid-Atlantic 21N 49W, seen 44 s ago, e90 Tropical Atlantic 16N 46W, seen 76 s ago, e149 Mid-Atlantic 23N 27W
+  t2 bomber: e335 Mauritania 24N 10W, e344 Sudan 16N 28E, e350 Cameroon 1N 10E, e349 Mid-Atlantic 27N 16W, e351 Mali 14N 3W, e341 Mali 22N 3E, e323 Chad 20N 11E, e334 Chad 14N 12E, e342 Nigeria 7N 8E, e333 Mid-Atlantic 34N 32W, e343 Mauritania 17N 8W, e336 Libya 23N 24E, e352 Sudan 16N 35E, e324 Mid-Atlantic 31N 12W, e429 Tropical Atlantic 20N 20W, e431 Chad 11N 13E, e432 Arabia 17N 46E, e500 Mid-Atlantic 20N 49W, seen 32 s ago, e503 Northwest Atlantic 37N 59W, e506 Mid-Atlantic 22N 40W, e507 Mid-Atlantic 20N 47W
+  t2 carrier: e92 Mid-Atlantic 19N 46W, e115 Tropical Atlantic 13N 40W, e116 Tropical Atlantic 16N 34W, e117 Tropical Atlantic 16N 40W
+  t2 fighter: e465 Mid-Atlantic 23N 26W, e466 Congo 2N 18E, e467 Mali 19N 6E, e497 Tropical Atlantic 21N 25W, e498 Chad 17N 11E, e530 Mauritania 23N 15W, e531 Chad 15N 10E
+  t2 radar: e1 Ivory Coast, e11 Algeria, e13 Ethiopia, e24 Congo, e30 Egypt
+  t2 silo: e32 Nigeria defend, e34 Mali defend, e46 Algeria defend
+  t2 sub: e151 Mid-Atlantic 24N 28W, e152 Mid-Atlantic 27N 23W, e153 Mid-Atlantic 27N 29W
+BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
+  e12 radar at Arctic Canada of t1, 340 s
+  e13 radar at Ethiopia of t2, 277 s
+  e86 airbase at Somalia of t2, 309 s
+  e23 radar at Hudson Bay of t1, 245 s
+  e24 radar at Congo of t2, 331 s
+  e71 airbase at Labrador of t1, 126 s
+  e79 airbase at Arctic Canada of t1, 233 s
+  e87 airbase at Arctic Canada of t1, 292 s
+WHAT HAPPENED since the last report
+  DEFCON 1 since 00:30:01
+  YOUR DEAD 9.5M: c38 Madrid hit 2 times by t2: 5.1M dead, 2.0M left; c42 Barcelona hit by t2: 2.9M dead, 3.1M left; c33 Lisbon hit by t2: 1.5M dead, 1.7M left
+  YOU LOST radar u15 at Denmark Strait 64N 18W; 3 carriers, 3 subs and 2 battleships of f5 f1 near Mid-Atlantic 39N 43W by t1; battleship of f5 at Northwest Atlantic 44N 41W; 1 carrier and 1 battleship of f6 near Northeast Atlantic 52N 23W by t1; carrier of f4 at Waters off Portugal 42N 18W by t1; 2 battleships and 1 carrier of f4 near Waters off Portugal 37N 15W by t2; 40 fighters, 36 of them by t1 and t2; 18 fighters out of fuel
+  nothing left to do for: u27 u28 u49 u50 u47 u48
+  c66 Cairo hit 2 times by you: 11.3M dead, 4.1M left
+  c1 New York hit 2 times by you: 10.9M dead, 4.6M left
+  2 missiles of yours shot down
+  destroyed: 3 carrier of t1, 26 fighter of t1, 5 battleship of t2, 21 fighter of t2, 5 bomber of t2, 3 carrier of t2, 10 bomber of t1, 1 battleship of t1
+  new on radar: 5 radar of t2, 2 radar of t1, 3 silo of t2, 1 silo of t1, 3 airbase of t2, 3 airbase of t1, 12 battleship of t2, 11 carrier of t2, 6 battleship of t1, 6 carrier of t1, 40 fighter of t1, 50 fighter of t2, 18 bomber of t1, 27 bomber of t2, 3 sub of t2, 6 sub of t1
+  arrived: f4 f6 f3 f1 f3
+CHAT, said by other players
+  the game or a spectator to all: "Tester has joined the game"

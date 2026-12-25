@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs the Windows headless client of the imported package through Wine. Paths after --data and --verify are translated.
+: "${DEFCON_PACKAGE:=/home/user/DEFCON-Globe-preview-5b}"
+: "${XDG_RUNTIME_DIR:=/run/user/0}"; export XDG_RUNTIME_DIR; mkdir -p "$XDG_RUNTIME_DIR"
+: "${WINEDEBUG:=-all}"; export WINEDEBUG
+: "${WINEDLLOVERRIDES:=mscoree,mshtml=}"; export WINEDLLOVERRIDES
+: "${DISPLAY:=:95}"; export DISPLAY
+n=$#; i=0; translate=0
+while [ $i -lt $n ]; do
+    a=$1; shift; i=$((i + 1))
+    if [ $translate = 1 ]; then a=$(winepath -w "$a" 2>/dev/null || printf '%s' "$a"); translate=0
+    elif [ "$a" = "--data" ] || [ "$a" = "--verify" ]; then translate=1; fi
+    set -- "$@" "$a"
+done
+exec wine "$DEFCON_PACKAGE/defcon-headless.exe" "$@"

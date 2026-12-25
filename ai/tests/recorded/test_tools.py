@@ -1,0 +1,238 @@
+"""The tools that language models play with, against the real game: a whole session of tool calls, and looks at chosen moments.
+
+The session was recorded with the toolbox itself in the seat. Here every call is made again, and the game gives the answers that it gave
+then. The orders that a tool sends have to be the same, or the test fails (then the tape has to be made anew, see record.py); what the
+tool says to the model is compared with a golden file, which reads like the diary of a match.
+"""
+
+from __future__ import annotations
+
+import re
+from types import SimpleNamespace
+from typing import Any, Callable, Iterator
+
+import pytest
+
+from defcon_ai import toolbox
+from defcon_ai.board import Board, city_ref
+from defcon_ai.cockpit import GAME_TOOLS
+from defcon_ai.errors import DefconError
+from defcon_ai.places import SEAS
+from defcon_ai.toolbox import Toolbox
+from defcon_ai.tooling import ToolFailure, tools_of
+from defcon_testkit import defect
+from defcon_testkit.golden import check_golden
+from defcon_testkit.tape import Call, tape
+from defcon_testkit.world import Clock, RecordedClient, World
+
+Seat = Callable[..., SimpleNamespace]
+
+
+def words(call: Call) -> str:
+    return f"{call.what['tool']}({', '.join(f'{name}={value!r}' for name, value in call.what['arguments'].items())})"
+
+
+class Session:
+    """The recorded session, played once more."""
+
+    def __init__(self) -> None:
+        self.calls = tape("tools").calls
+        client = RecordedClient(World.during("tools", self.calls[0]))
+        tools = {tool.name: tool for tool in tools_of(Toolbox(Board(client)), GAME_TOOLS)}
+        self.answers: list[tuple[Call, str, bool]] = []            # The call, what the tool said, and whether it refused
+        self.orders: list[list[tuple[str, dict[str, Any]]]] = []
+        for call in self.calls:
+            world = World.during("tools", call)
+            client.go_to(world)
+            try:
+                self.answers.append((call, tools[call.what["tool"]].call(call.what["arguments"]).text, False))
+            except DefconError as error:
+                self.answers.append((call, error.message, True))
+            self.orders.append(world.orders())
+
+
+@pytest.fixture(scope="module")
+def session() -> Iterator[Session]:
+    """Played once for all the tests below."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(toolbox, "time", Clock())
+        yield Session()
+
+
+def test_a_session_of_tool_calls(session: Session) -> None:
+    """Placing, sailing, scouting, striking, talking, and everything that goes wrong on the way."""
+    check_golden("tools.txt", "\n\n".join(f"> {words(call)}\n{'! ' if refused else ''}{text}" for call, text, refused in session.answers))
+
+
+def test_no_order_of_the_session_was_left_out(session: Session) -> None:
+    """The tools gave exactly the orders that were given when the tape was made, call by call."""
+    for call, orders in zip(session.calls, session.orders):
+        recorded = [exchange.method for exchange in World.during("tools", call).exchanges if exchange.method not in ("status", "state", "events", "unit", "targets", "suggest_placement", "can_move_fleet",
+                                                                                                                   "screenshot")]
+        assert [method for method, _ in orders] == recorded, words(call)
+
+
+def test_refusals_say_what_to_do(session: Session) -> None:
+    """Every refusal is a sentence for the model, never a number or the name of an exception."""
+    refusals = [(words(call), text) for call, text, refused in session.answers if refused]
+    assert len(refusals) > 30
+    for call, text in refusals:
+        assert len(text) > 12 and text.rstrip()[-1] in ".?", f"{call}: {text}"
+        assert not re.search(r"Error|Exception|Traceback|None|\{", text), f"{call}: {text}"
+
+
+@defect("toolbox.py:174-176", "the game names the unit in its refusals, so that twelve refusals for one reason are twelve texts: `Refused N times` never folds them, and the model reads the same sentence "
+                              "again and again")
+def test_one_reason_is_told_once(session: Session) -> None:
+    for call, text, _ in session.answers:
+        sentences = [re.sub(r"\b\d+\b", "#", sentence) for sentence in re.split(r"(?=Refused)", text) if sentence.strip()]
+        assert len(sentences) == len(set(sentences)), f"{words(call)} says {len(sentences)} times: {sentences[0]}"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Looking, at moments of a match
+
+
+@pytest.mark.parametrize("moment", ["defcon5_placed", "defcon3_fighting", "defcon1_incoming", "victory_timer"])
+def test_options_of_every_kind_of_unit(seat: Seat, moment: str) -> None:
+    here = seat("match", moment)
+    kinds = list(dict.fromkeys(unit.type for unit in here.board.state.units))
+    check_golden(f"options/{moment}.txt", "\n\n".join(f"> options(unit={kind!r})\n{here.tools.options(kind).text}" for kind in kinds))
+
+
+def test_options_for_another_state(seat: Seat) -> None:
+    here = seat("match", "defcon1_begins")
+    text = here.tools.options("airbase", "bombers", 3).text
+    assert "Best targets in state bombers:" in text
+    assert len(text.split("Best targets in state bombers:")[1].strip().splitlines()) == 3
+
+
+def test_options_of_what_is_not_there(seat: Seat) -> None:
+    here = seat("match", "defcon3_scouting")
+    with pytest.raises(ToolFailure, match="You have no unit u4711. It may have been destroyed."):
+        here.tools.options("u4711")
+    enemy = f"e{here.board.state.enemies[0].id}"
+    with pytest.raises(ToolFailure, match=f"{enemy} is not one of your units."):
+        here.tools.options(enemy)
+
+
+@pytest.mark.parametrize("source, moment, refusal", [
+    ("lobby", "idle", "You are not in a match."), ("lobby", "lobby", "The match has not started yet."), ("match", "finished", "The match is over.")])
+def test_outside_of_a_match_nothing_can_be_ordered(clock: object, source: str, moment: str, refusal: str) -> None:
+    client = RecordedClient(World.at(source, moment))
+    tools = Toolbox(Board(client))
+    for order in (lambda: tools.place("silo"), lambda: tools.strike(["Moscow"]), lambda: tools.order(["all silos"], "cancel"), lambda: tools.options("silo"), lambda: tools.diplomacy("ceasefire", "t1")):
+        with pytest.raises(ToolFailure, match=refusal):
+            order()
+    assert client.world.orders() == []
+
+
+@pytest.mark.parametrize("moment", ["idle", "lobby"])
+def test_there_is_nothing_to_report_without_a_match(clock: object, moment: str) -> None:
+    tools = Toolbox(Board(RecordedClient(World.at("lobby", moment))))
+    for look in (tools.situation, tools.look):
+        with pytest.raises(ToolFailure, match=f"There is no match running, the phase is {moment}."):
+            look()
+
+
+def test_the_first_situation_has_everything_and_the_next_only_news(seat: Seat) -> None:
+    here = seat("match", "defcon3_scouting")
+    first = here.tools.situation(full=True).text
+    second = here.tools.situation().text
+    assert first.startswith("BRIEFING\nYou are t0") and "\n\nSITUATION at " in first
+    assert second.startswith("Only what changed.") and len(second) < len(first) / 4
+    assert "YOUR FORCES" in first and "YOUR FORCES" not in second
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# What is refused before the game hears of it
+
+
+def ordered_nothing(here: SimpleNamespace, call: Callable[[], Any], refusal: str) -> None:
+    with pytest.raises(ToolFailure, match=refusal):
+        call()
+    assert here.world.orders() == []
+
+
+def test_no_nuclear_launch_before_defcon_1(seat: Seat) -> None:
+    """The house rule, also for the states that the game itself would allow."""
+    here = seat("match", "defcon3_scouting")
+    ordered_nothing(here, lambda: here.tools.strike(["c30"]), "Nuclear weapons need DEFCON 1, it is DEFCON 3. Next change in ")
+    for unit, state in (("all silos", "launch"), ("all silos", "doomsday"), ("all subs", "launch"), ("all subs", "mirv")):
+        ordered_nothing(here, lambda: here.tools.order([unit], "set_state", state), "House rule: no nuclear launches before DEFCON 1. It is DEFCON 3.")       # noqa: B023
+
+
+def test_nobody_shoots_at_himself_or_at_friends(seat: Seat) -> None:
+    here = seat("match", "defcon1_begins")
+    mine = here.board.my_cities()[0]
+    ordered_nothing(here, lambda: here.tools.strike([city_ref(mine.id)]), f"{re.escape(mine.name)} belongs to you.")
+    ordered_nothing(here, lambda: here.tools.order(["all airbases"], "attack", target=city_ref(mine.id)), "belongs to you.")
+    ordered_nothing(here, lambda: here.tools.strike([f"u{here.board.units('silo')[0].id}"]), "is your own unit.")
+
+    allied = seat("seats", "three_allies")
+    theirs = next(city for city in allied.board.state.cities if city.team == 1)
+    ordered_nothing(allied, lambda: allied.tools.order(["all airbases"], "attack", target=city_ref(theirs.id)), f"{re.escape(theirs.name)} belongs to your ally.")
+
+
+def test_missiles_miss_what_moves(seat: Seat) -> None:
+    here = seat("match", "defcon1_begins")
+    ship = next(enemy for enemy in here.board.state.enemies if enemy.type in ("battleship", "carrier", "fighter", "bomber"))
+    ordered_nothing(here, lambda: here.tools.strike([f"e{ship.id}"]), f"e{ship.id} {ship.type} moves, a missile would miss it. Attack it with ships")
+
+
+def test_a_dead_city_is_no_target(seat: Seat) -> None:
+    here = seat("match", "victory_timer")
+    dead = [city for city in here.board.enemy_cities() if city.population < 50000]
+    if not dead:
+        pytest.skip("nobody was wiped out in this recording")
+    ordered_nothing(here, lambda: here.tools.strike([city_ref(city.id) for city in dead]), "has nobody left and was skipped")
+
+
+@pytest.mark.parametrize("action, refusal", [("set_state", "Say which state."), ("attack", "Say what to attack with `target`, or where to send aircraft with `to`."), ("move", "Say where to go with `to`."),
+                                             ("land", "Only aircraft in the air can land.")])
+def test_orders_that_lack_something(seat: Seat, action: Any, refusal: str) -> None:
+    here = seat("match", "defcon3_scouting")
+    ordered_nothing(here, lambda: here.tools.order(["all silos"], action), refusal)
+
+
+def test_a_state_that_a_unit_does_not_have(seat: Seat) -> None:
+    here = seat("match", "defcon3_scouting")
+    ordered_nothing(here, lambda: here.tools.order(["all subs"], "set_state", "defend"), "A sub has the states passive, active, launch, mirv.")
+
+
+def test_diplomacy_needs_somebody_else(seat: Seat) -> None:
+    here = seat("seats", "open_vote")
+    ordered_nothing(here, lambda: here.tools.diplomacy("ceasefire"), "Say which team.")
+    ordered_nothing(here, lambda: here.tools.diplomacy("ceasefire", "t9"), r"There is no other team t9. Teams: t1 Ally, t2 Third, t3 Player 3.")
+    nobody = seat("seats", "three_allies")
+    ordered_nothing(nobody, lambda: nobody.tools.diplomacy("vote_yes"), "Say which vote. Open votes: none.")
+
+
+def test_without_a_free_silo_there_is_nothing_to_strike_with(seat: Seat) -> None:
+    """The text tells the model which door is still open."""
+    here = seat("match", "victory_timer")
+    target = city_ref(max(here.board.enemy_cities(), key=lambda city: city.population).id)
+    armed = [unit for unit in here.board.units("silo", "sub") if (unit.nukes or 0) > unit.queue]
+    if armed:
+        pytest.skip("something is still armed in this recording")
+    ordered_nothing(here, lambda: here.tools.strike([target]), "No unit can launch: there are no missiles left of that kind.")
+
+
+@defect("toolbox.py:390", "whoever names units that cannot launch hears that everything keeps defending and that all_out=true helps, which it does not")
+def test_naming_units_that_cannot_launch(seat: Seat) -> None:
+    here = seat("match", "defcon1_begins")
+    target = city_ref(here.board.enemy_cities()[0].id)
+    with pytest.raises(ToolFailure) as refused:
+        here.tools.strike([target], units=["all battleships"])
+    assert "all_out" not in refused.value.message
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Places
+
+
+def test_seas_that_are_recommended_can_be_reached(session: Session) -> None:
+    """Whoever sent a fleet onto land hears of seas near there. Those are real alternatives, and not the Baltic, which no ship of the game can enter."""
+    refusal = next(text for call, text, _ in session.answers if call.what["arguments"].get("to") == "Moscow")
+    named = refusal.split("Seas near there: ")[1].split(".")[0].split(", ")
+    assert len(named) == 3 and set(named) <= {sea.name for sea in SEAS}
