@@ -19,6 +19,7 @@ import os
 import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -66,7 +67,8 @@ class Environment:
     command: list[str] = field(default_factory=list)
     variables: dict[str, str] | None = None         # None: those that we have ourselves
     release: str = ""
-    remarks: list[str] = field(default_factory=list)
+    remarks: list[str] = field(default_factory=list)            # Good to know
+    troubles: list[str] = field(default_factory=list)
     runs: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -77,9 +79,36 @@ class Environment:
     def pytest(self) -> str:
         return "pytest>=8,<9.2" if self.version == "3.10.0" else "pytest>=8"       # 9.2 cannot run even an empty test on this one
 
-    def run(self, *words: str, timeout: float = 1800.0, **more: str) -> subprocess.CompletedProcess[bytes]:
-        """Runs this Python in the folder ai. Through pipes, because Windows programs under Wine do not take /dev/null."""
-        return subprocess.run([*self.command, *words], cwd=AI, env={**(os.environ if self.variables is None else self.variables), **more}, input=b"", capture_output=True, timeout=timeout)
+    def run(self, *words: str, **more: str) -> subprocess.CompletedProcess[bytes]:
+        """Runs this Python in the folder ai. Through pipes, because Windows programs under Wine take neither files nor /dev/null. It has half an hour."""
+        process = subprocess.Popen([*self.command, *words], cwd=AI, env={**(os.environ if self.variables is None else self.variables), **more}, stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        began, alone = time.monotonic(), 0
+        while True:
+            try:
+                out, err = process.communicate(b"", timeout=5)
+                return subprocess.CompletedProcess(process.args, process.returncode, out, err)
+            except subprocess.TimeoutExpired:
+                if time.monotonic() - began > 1800:
+                    process.kill()
+                if self.variables:
+                    ours = self.in_our_wine()
+                    alone = 0 if any(b"wineserver" in line for line in ours.values()) else alone + 1
+                    if alone == 3:                          # The server of Wine has died. Whatever is left waits for it for ever, and holds our pipes
+                        for number in ours:
+                            os.kill(number, signal.SIGKILL)
+
+    def in_our_wine(self) -> dict[int, bytes]:
+        """The processes of this environment's own Wine, with their command lines."""
+        assert self.variables is not None
+        ours, found = f"WINEPREFIX={self.variables['WINEPREFIX']}".encode(), {}
+        for place in Path("/proc").glob("[0-9]*"):
+            try:
+                if ours in (place / "environ").read_bytes().split(b"\0"):
+                    found[int(place.name)] = (place / "cmdline").read_bytes()
+            except OSError:                                 # It is not ours to read, or has just ended
+                pass
+        return found
 
 
 def shell(*words: str | Path, **more: str) -> str:
@@ -141,13 +170,13 @@ def look(environment: Environment) -> None:
     for some in (", ".join(modules), *modules):             # All at once. If that fails, one by one
         done = environment.run("-W", "error", "-c", f"import {some}", PYTHONPYCACHEPREFIX=f"Z:{fresh}" if environment.variables else str(fresh))
         if done.returncode and some in modules:
-            environment.remarks.append(f"import {some}: {done.stderr.decode('utf-8', 'replace').strip().splitlines()[-1]}")
+            environment.troubles.append(f"import {some}: {done.stderr.decode('utf-8', 'replace').strip().splitlines()[-1]}")
         if not done.returncode and some not in modules:
             break
     for name, words in COMMANDS.items():
         done = environment.run("-W", "error", "-m", *words)
         if done.returncode not in ((0, 1) if "doctor" in name else (0,)) or b"Traceback" in done.stderr or not done.stdout.strip():         # The doctor says 1 where there is no game
-            environment.remarks.append(f"{name}: exit code {done.returncode} {done.stderr.decode('utf-8', 'replace')[-300:]}")
+            environment.troubles.append(f"{name}: exit code {done.returncode} {done.stderr.decode('utf-8', 'replace')[-300:]}")
     shutil.rmtree(fresh, ignore_errors=True)
 
 
@@ -171,10 +200,14 @@ def test(environment: Environment, number: int) -> None:
     found: dict[str, Any] = {"order": number, "passed": 0, "failed": 0, "skipped": 0, "xfailed": 0, "seconds": 0.0, "names": []}
     environment.runs.append(found)
     try:
-        done = environment.run("-m", "pytest", *order_of(number), "-q", "-rsfExX", "-p", "no:cacheprovider", *windows, DEFCON_AI_HOME=house)
-        log.write_bytes(done.stdout + done.stderr)
+        for again in (True, False):
+            done = environment.run("-m", "pytest", *order_of(number), "-q", "-rsfExX", "-p", "no:cacheprovider", *windows, DEFCON_AI_HOME=house)
+            log.write_bytes(done.stdout + done.stderr)
+            if notes.exists() or not environment.variables or not again:
+                break
+            environment.remarks.append(f"in order {number} pytest did not come to its end, because the server of Wine died, as it does now and then. So this is the second try")
         suite = next(ElementTree.parse(notes).getroot().iter("testsuite"))
-    except (OSError, subprocess.TimeoutExpired, ElementTree.ParseError):
+    except (OSError, ElementTree.ParseError):
         found["failed"], found["names"] = 1, [f"pytest did not come to its end, see {log}"]
         return
     for case in suite.iter("testcase"):
@@ -197,7 +230,7 @@ def table(environments: list[Environment]) -> str:
             cells.append(numbers[0] if len(set(numbers)) == 1 else " / ".join(numbers))
         lines.append(f"| {one.release} | {one.kind} | {' | '.join(cells)} |")
     for one in environments:
-        lines += [f"\n{one.release} {one.kind}: {remark}" for remark in one.remarks]
+        lines += [f"\n{one.release} {one.kind}: {remark}" for remark in one.troubles + one.remarks]
         lines += [f"\n{one.release} {one.kind}, order {run['order']}: {name}" for run in one.runs for name in run["names"]]
     return "\n".join(lines)
 
@@ -229,7 +262,7 @@ def main() -> int:
             subprocess.run(["wineserver", "-k"], env=one.variables, stdin=subprocess.DEVNULL, capture_output=True)
     print(table(environments))
     print(f"\n{time.monotonic() - began:.0f} seconds for all of it, {arguments.jobs} at once.")
-    return 1 if any(one.remarks or run["failed"] for one in environments for run in one.runs or [{"failed": 0}]) else 0
+    return 1 if any(one.troubles or any(run["failed"] for run in one.runs) for one in environments) else 0
 
 
 if __name__ == "__main__":
