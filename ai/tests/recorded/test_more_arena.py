@@ -79,7 +79,7 @@ def test_a_built_in_player_plays_a_match_in_a_process_of_its_own(play: Play) -> 
     assert re.search(r"missiles \((?:launch|doomsday)\) ordered from \d silos", said), said
 
 
-@defect("arena.py:662-701", "the arena keeps the seat in every client that it starts (`launcher.sit`), and `defcon autopilot`, which the text of the module names first "
+@defect("arena.py:682-721", "the arena keeps the seat in every client that it starts (`launcher.sit`), and `defcon autopilot`, which the text of the module names first "
                             "as a pilot, does not sit down where somebody sits. It ends at once, the match is played with an empty seat, and counts")
 def test_the_autopilot_of_the_command_line_gets_the_seat_that_it_was_started_for(play: Play) -> None:
     result, said = play(f"run:{sys.executable} -m defcon_ai autopilot")

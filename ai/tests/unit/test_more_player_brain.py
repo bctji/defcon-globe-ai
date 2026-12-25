@@ -543,7 +543,7 @@ def test_a_host_who_leaves_while_the_player_waits_is_told_as_such(table: Sit) ->
 
 
 @defect("player/brain.py:577", "the personality `silent` is told not to use the chat (persona.py:75), and at the end, for the price of one more answer, to say a last "
-                               "word in it. The commander is not asked (commander.py:379)")
+                               "word in it. The commander is not asked (commander.py:423)")
 def test_a_player_that_does_not_talk_is_not_asked_for_a_last_word(table: Sit) -> None:
     here = table(personality="silent", until=2200.0)
     here.play()

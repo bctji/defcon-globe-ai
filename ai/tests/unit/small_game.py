@@ -1,5 +1,5 @@
-"""One moment of a match, made by hand, that takes orders: states switch at once, attacks go into the queue, words go into the chat. No time passes
-unless a test says so. Enough for a player that sits in it to be asked, to answer, and to have its orders carried out."""
+"""One moment of a match, made by hand, that takes orders: states switch at once, attacks go into the queue, words go into the chat, and the fleet is under way
+to where it was sent last. No time passes unless a test says so. Enough for a player that sits in it to be asked, to answer, and to have its orders carried out."""
 
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ class SmallGame:
         self.votes: list[dict[str, Any]] = []
         self.threats: dict[str, Any] | None = None
         self.units_left: dict[str, int] = {}
+        self.course: dict[str, float] | None = None                     # Where the fleet is going. Without it the toolbox waits three real seconds to see it sail, and tells it again
 
     # What a test makes happen
 
@@ -64,7 +65,7 @@ class SmallGame:
         alive = {team: sum(city["population"] for city in cities if city["team"] == team) for team in (0, 1, 2)}
         value: dict[str, Any] = {
             "time": self.time, "defcon": self.defcon, "cities": cities, "units": self.units, "enemies": self.enemies, "nukes": self.nukes, "votes": self.votes,
-            "fleets": [{"id": 1, "lon": 20.0, "lat": 58.0, "units": [11, 12], "moving": False}],
+            "fleets": [{"id": 1, "lon": 20.0, "lat": 58.0, "units": [11, 12], "moving": self.course is not None, "target": self.course}],
             "me": {"team": 0, "territories": ["europe"], "units_left": self.units_left, "population": alive[0], "population_start": 21_800_000},
             "teams": [{**team, "score": self.scores[team["id"]], "population": alive[team["id"]], "ally": team.get("ally", False), "we_ceasefire": team.get("we_ceasefire", False)} for team in self.teams]}
         if self.threats is not None:
@@ -107,6 +108,10 @@ class SmallGame:
         self._unit(id)["queue"] += 1
         self.orders.append(("attack", {"id": id, **target}))
 
+    def move_fleet(self, fleet: int, lon: float, lat: float) -> None:
+        self.course = {"lon": lon, "lat": lat}
+        self.orders.append(("move_fleet", {"fleet": fleet, "lon": lon, "lat": lat}))
+
     def set_speed(self, speed: int) -> None:
         self.speed = float(speed)
 
@@ -134,7 +139,7 @@ class SmallGame:
         return {"results": results}
 
     def __getattr__(self, name: str) -> Any:
-        """Any other order is just written down: chat, ceasefire, propose, vote, move_fleet."""
+        """Any other order is just written down: chat, ceasefire, propose, vote."""
         if name.startswith("_"):
             raise AttributeError(name)
         return lambda *arguments, **parameters: self.orders.append((name, {**dict(enumerate(arguments)), **parameters}))

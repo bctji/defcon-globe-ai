@@ -10,6 +10,7 @@ import signal
 import urllib.error
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable, Iterator
 
 import pytest
@@ -148,8 +149,8 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp
     players: list[Player] = []
 
     def noted(kind: type[Player]) -> Callable[..., Player]:
-        def make(*arguments: Any) -> Player:
-            players.append(kind(*arguments))
+        def make(*arguments: Any, **options: Any) -> Player:
+            players.append(kind(*arguments, **options))
             return players[-1]
         return make
 
@@ -304,6 +305,19 @@ def test_a_model_at_home_has_ten_minutes_for_an_answer(run: Run) -> None:
 def test_how_often_it_gets_a_picture(run: Run, said: tuple[str, ...], every: int) -> None:
     player = run(Client(), *TWO, *AWAY, *said).player
     assert player is not None and player.settings.eyes_every == every
+
+
+@pytest.mark.parametrize("said, looks", [((), True), (("--look", "on"), True), (("--look", "off"), False)])
+@pytest.mark.usefixtures("sent")
+def test_a_commander_chooses_what_it_sees_unless_somebody_says_no(run: Run, said: tuple[str, ...], looks: bool) -> None:
+    player = run(Client(), *TWO, *AWAY, *said).player
+    assert isinstance(player, Commander) and player.looks is looks
+
+
+@pytest.mark.parametrize("asked, billions, at_home, looks", [("auto", 4.0, True, False), ("auto", 5.9, True, False), ("auto", 6.0, True, True), ("auto", None, True, True), ("auto", 4.0, False, True),
+                                                             ("on", 4.0, True, True), ("off", 27.0, True, False), ("off", None, False, False)])
+def test_a_small_model_at_home_has_enough_to_carry_without_choosing_what_it_sees(asked: str, billions: float | None, at_home: bool, looks: bool) -> None:
+    assert program.looks_of(asked, SimpleNamespace(at_home=at_home, server=Server(billions=billions))) is looks              # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("said, talks", [((), True), (("--no-chat",), False)])

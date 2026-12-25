@@ -314,7 +314,7 @@ def test_a_single_unit_that_is_refused_is_named_as_well(sit: Sit) -> None:
     assert "u43" in text
 
 
-@defect("toolbox.py:354-356", "what waits is looked up among the orders that were given with these tools. The rules give theirs to the game directly (autopilot.py:712), so "
+@defect("toolbox.py:354-356", "what waits is looked up among the orders that were given with these tools. The rules give theirs to the game directly (autopilot.py:757), so "
                               "that afterwards old targets are told for the new orders, and a strike takes warheads for granted that nobody has ordered")
 def test_what_the_rules_have_ordered_is_not_told_with_the_targets_of_an_earlier_strike(sit: Sit) -> None:
     game = Front()

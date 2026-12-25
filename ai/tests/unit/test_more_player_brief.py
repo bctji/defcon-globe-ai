@@ -102,7 +102,7 @@ def test_what_has_been_told_is_no_news_any_more() -> None:
     assert brief.losses(board, told) == {1: 1_000_000} and brief.news(board, told) == ["t1 hit your city London, 1.0 million dead"]
 
 
-@defect("player/brief.py:93-95, board.py:22, 584-590", "the dead are counted in the events, and the board keeps the last 2,000 of those. The tape of a match of three teams has "
+@defect("player/brief.py:96-98, board.py:22, 584-590", "the dead are counted in the events, and the board keeps the last 2,000 of those. The tape of a match of three teams has "
                                            "1,636, so in a larger one the first exchange drops out, and the commander reads of the one who has done him the "
                                            "most harm: He has killed none of yours")
 def test_what_an_enemy_has_done_is_not_forgotten_in_a_long_match() -> None:
@@ -153,7 +153,7 @@ def test_what_the_commander_agrees_to_is_what_the_game_hears() -> None:
 
 @pytest.mark.parametrize("vote, whom", [({"what": "kick", "by": 1, "team": 2}, "t2"), ({"what": "join", "by": 0, "alliance": 1}, "you")],
                          ids=["somebody is to be thrown out", "we have asked"])
-@defect("player/brief.py:207", "`vote 3 by t1: kick, open` does not say who is to be thrown out, and the commander has to vote yes or no on it. What he has proposed "
+@defect("player/brief.py:210", "`vote 3 by t1: kick, open` does not say who is to be thrown out, and the commander has to vote yes or no on it. What he has proposed "
                                "himself is told as the wish of a t0 of whom he has never heard: nobody tells him that this is he")
 def test_a_vote_says_whom_it_is_about(vote: dict[str, Any], whom: str) -> None:
     game = SmallGame(humans=True)

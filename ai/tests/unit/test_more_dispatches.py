@@ -67,12 +67,12 @@ def asked(answer: str, when: float = 1984.0) -> list[dict[str, Any]]:
 
 def test_every_order_is_told_once_and_as_his_who_gave_it() -> None:
     """The model answers twice, and while it does so for the first time a person gives an order, too."""
-    given = dispatches.voices([order(1982.0, 1, "person", fleets="home"), order(1984.0, 2, "model", release="hold"), order(2400.0, 3, "model", aim="cities")])
+    given = dispatches.voices([order(1982.0, 1, "person", bombers="stay"), order(1984.0, 2, "model", release="hold"), order(2400.0, 3, "model", aim="cities")])
     answers = dispatches.consultations([*asked('{"why": "We wait."}'), *asked('{"why": "Now."}', 2400.0)], given)
     assert [(voice.title, voice.orders) for voice in answers] == [
         ("Consultation 1", ["Nuclear weapons: not until this order is changed."]), ("Consultation 2", ["Targets: people, and silos only when no city is left."])]
     assert [(voice.by, voice.text) for voice in dispatches.conversation(given, answers)] == [
-        ("the model", "We wait."), ("a person", "Warships: along our own coast."), ("the model", "Now.")]
+        ("the model", "We wait."), ("a person", "Bombers: stay on the ground."), ("the model", "Now.")]
 
 
 def test_what_the_rules_did_before_the_first_order_belongs_to_none() -> None:

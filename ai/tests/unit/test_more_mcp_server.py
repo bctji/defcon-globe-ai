@@ -332,7 +332,7 @@ def test_a_commander_can_ask_to_be_called_when_he_loses_a_ship(sit: Sit) -> None
     assert seat.use("wait", until=["lost"]).startswith("Woken by: you lost sub u11 to t2.") and game.time == 1950
 
 
-@defect("player/brief.py:252-261, mcp_server.py:141-144", "a brief has the last four lines of the chat and does not say that there were more, and all of them count as told: what was said "
+@defect("player/brief.py:255-264, mcp_server.py:141-144", "a brief has the last four lines of the chat and does not say that there were more, and all of them count as told: what was said "
         "before those never reaches a commander")
 def test_a_commander_hears_of_it_when_the_others_have_said_more_than_a_brief_holds(sit: Sit) -> None:
     seat = sit(Match(*((1910.0 + number, "chat", says(f"Line {number}.")) for number in range(6))), mode="full")
@@ -370,7 +370,7 @@ def test_a_name_that_nobody_has_is_refused_also_before_the_first_report(sit: Sit
     assert "I know nothing called c999" in sit(Match()).read("command", spare=["c999"])
 
 
-@defect("doctrine.py:97-104", "command writes t1 Red and c25 Moscow, and nobody where there is none, as all reports do. Whoever writes the same is refused: `first takes short names from "
+@defect("doctrine.py:102-109", "command writes t1 Red and c25 Moscow, and nobody where there is none, as all reports do. Whoever writes the same is refused: `first takes short names from "
         "the report ... \"moscow\" is none`. strike understands c25 Moscow")
 @pytest.mark.parametrize("names, meant", [(["t1 Red"], ["t1"]), ("c25 Moscow", ["c25"]), ("nobody", [])])
 def test_command_understands_the_names_that_it_writes_itself(sit: Sit, names: Any, meant: list[str]) -> None:

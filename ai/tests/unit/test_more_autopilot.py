@@ -276,7 +276,7 @@ def test_warships_stand_between_us_and_whoever_comes_first() -> None:
     assert way(red, CAIRO) < way(blue, CAIRO) and way(blue, MOSCOW) < way(red, MOSCOW) and nobody == blue
 
 
-@defect("autopilot.py:474-502", "whoever gets the controls in the middle of the war has sent no fleet yet: the rules when a model is gone or `defcon autopilot` is started then, and the dead hand. "
+@defect("autopilot.py:486-506", "whoever gets the controls in the middle of the war has sent no fleet yet: the rules when a model is gone or `defcon autopilot` is started then, and the dead hand. "
                                 "In one step they have the submarines fire and send their fleet to a better sea. It dives, what was ordered stays on board, and five seconds later the next fleet "
                                 "follows. On the tape of a match these were 98 MIRVs, which count as fired all the same")
 def test_submarines_that_were_just_told_to_fire_are_not_sent_away() -> None:
