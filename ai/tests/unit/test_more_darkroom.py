@@ -15,7 +15,7 @@ import pytest
 from defcon_testkit import defect
 from defcon_testkit.album_stage import HITS, PLACES, SIDES, war
 
-from defcon_ai import launcher
+from defcon_ai import geo, launcher
 from defcon_ai.album import main
 from defcon_ai.cinema import Deed, War
 from defcon_ai.darkroom import Chronicle, Scene, plan
@@ -58,8 +58,7 @@ class Theatre:
             begins = max(self.START, int(at)) if at else hits[int(rank) - 1].tick + 10 * float(later)
             for step in range(round(numbers["seconds"] * fps)):
                 number, now = number + 1, begins + 10 * numbers["speed"] * step / fps
-                seen = {**numbers, "tick": now, "second": step + 1, "radiation": self.settings[-1].get("RenderRadiation") == "1",
-                        "hit": hits[int(rank) - 1]._asdict() if rank else None}
+                seen = {**numbers, "tick": now, "second": step + 1, "settings": self.settings[-1], "hit": hits[int(rank) - 1]._asdict() if rank else None}
                 (output / f"frame_{number:06}.png").write_bytes(picture(width, height, (250, 130, 20) if numbers.get("azimuth") == 180 else (0, 0, 60), seen))
                 rows += [f"{number},{NOTES[deed.what]},{deed.lon},{deed.lat},{deed.value}" for deed in self.deeds if last < deed.tick <= now + 1e-6]
                 last = now
@@ -104,14 +103,15 @@ def recording(file: Path, teams: Sequence[str] = ("Europe", "Player 1"), **more:
 
 @pytest.fixture(scope="module")
 def printed(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SimpleNamespace]:
-    """The album of a match that nobody has watched. Moscow and New York are hit in the same second."""
+    """The album of a match that nobody has watched, under the sky of another night. Moscow and New York are hit in the same second."""
     folder = tmp_path_factory.mktemp("darkroom")
     hits = [(1000, "Moscow", 1.5e7), (1000, "New York", 8e6), (1010, "Moscow", 7e6), (1100, "Cairo", 7.5e6), (1300, "Tokyo", 5e6)]
     more = [Deed(400, "sunk", -30.0, 45.0), Deed(410, "sunk", -31.0, 46.0), *(Deed(961, "launch", lon, 51.0) for lon in (8.5, 10.0, 11.5))]
     with pytest.MonkeyPatch.context() as patch:
         theatre = Theatre(folder, patch, war(hits, more).deeds)
         before = {file: file.read_bytes() for file in theatre.game.rglob("*") if file.is_file()}
-        assert main(["print", str(recording(folder / "war.dcrec")), "--out", str(folder / "album"), "--size", "64x36", "--scenes", "20", "--quiet"]) == 0
+        light = ["--sky", "1983-09-26 00:15", "--style", "red"]
+        assert main(["print", str(recording(folder / "war.dcrec")), "--out", str(folder / "album"), "--size", "64x36", "--scenes", "20", "--quiet", *light]) == 0
         yield SimpleNamespace(album=Album.load(folder / "album"), theatre=theatre, folder=folder, before=before)
 
 
@@ -138,8 +138,12 @@ def test_every_burning_city_is_the_one_of_its_caption(printed: SimpleNamespace) 
         assert (hit["lon"], hit["lat"]) == (pytest.approx(city.lon, abs=0.1), city.lat) and f"on {city.name}, and {hit['value'] / 1e6:.1f} million people die" in moment.caption
 
 
-def test_only_the_picture_of_the_fallout_has_the_radiation_in_it(printed: SimpleNamespace) -> None:
-    assert {moment.title for moment in printed.album.moments if seen_in(printed.album.folder / moment.shots[0].file)["radiation"]} == {"Fallout"}
+def test_the_light_of_the_pictures_is_the_one_that_was_asked_for(printed: SimpleNamespace) -> None:
+    """The cover names the sky. Without the line EffectsLevel the game draws neither clouds nor fires, and the radiation is only drawn where the caption speaks of it."""
+    for moment in printed.album.moments:
+        settings = seen_in(printed.album.folder / moment.shots[0].file)["settings"]
+        assert (settings["SkyDate"], settings["InterfaceStyle"], settings["EffectsLevel"]) == ("1983.09.26.00.15", "red.txt", "2"), moment.title
+        assert (settings.get("RenderRadiation") == "1") is (moment.title == "Fallout"), moment.title
 
 
 def test_printing_leaves_the_game_and_its_archive_alone(printed: SimpleNamespace) -> None:
@@ -196,6 +200,29 @@ def test_the_quiet_minute_is_before_the_first_missile_and_silos_are_no_submarine
     assert [(scene.title, scene.caption, round(scene.lon), round(scene.lat)) for scene in scenes if scene.kind == "salvo"] == [
         ("Submarines fire in the Northeast Atlantic", "Submarines come up and fire: 12 missiles within moments of each other.", -19, 60),
         ("Silos open over Germany", "Silos fire: 5 missiles within moments of each other.", 10, 50)]
+
+
+def test_the_full_sky_is_seen_from_where_the_missiles_are() -> None:
+    """Twenty rise from the North Pacific. If there were none the camera would look at the Sahara."""
+    pacific = War(Recording(Path("war.dcrec"), start_tick=16, ticks=3016, game_time=6000.0), [Deed(930 + n, "launch", -150.0 + n, 40.0) for n in range(20)])
+    for kind in ("sky", "arcs"):
+        scene = scene_of(kind, Chronicle(pacific, PLACES))
+        assert geo.distance(scene.lon, scene.lat, -140.5, 40.0) < 5 and scene.caption.startswith("About 20 missiles are in the air")
+
+
+@pytest.mark.parametrize("finished, title, words", [(True, "The end of the match", "The match is over."), (False, "Here the recording ends", "The match was not over yet.")])
+def test_a_match_without_a_hit_says_whether_it_was_over(finished: bool, title: str, words: str) -> None:
+    quiet = War(Recording(Path("war.dcrec"), start_tick=16, ticks=3016, game_time=6000.0, finished=finished), [Deed(930, "launch", -20.0, 60.0)])
+    end = scene_of("end", Chronicle(quiet, PLACES))
+    assert (end.title, end.caption) == (title, words)
+
+
+def test_the_game_knows_better_than_the_film_how_many_have_died() -> None:
+    """The survey sees only hits on cities, and only what is in its pictures. An unfinished recording may not have the number, and then the film has to do."""
+    war_of_the_film = war(HITS)
+    for counted, words in ((61_200_000, "The war has cost 61.2 million lives."), (0, "The war has cost 55.8 million lives.")):
+        war_of_the_film.recording.dead = counted
+        assert scene_of("end", Chronicle(war_of_the_film, PLACES)).caption.startswith(words)
 
 
 def test_the_last_picture_is_of_the_end_and_not_of_what_was_recorded_after_it() -> None:
