@@ -133,6 +133,18 @@ class Tape:
         """Number of the last event that had happened when the tape was at this place, as far as it says."""
         return max((number for where, number in self._counted if where <= place), default=0)
 
+    def accepted(self, method: str, start: int = 0, end: int | None = None) -> list[tuple[int, dict[str, Any]]]:
+        """Orders of one kind that the game has said yes to, alone or in a batch: where on the tape, and with which parameters."""
+        found = []
+        for exchange in self.exchanges:
+            if exchange.refused or exchange.method not in (method, "batch") or not start <= exchange.place < (len(self.entries) if end is None else end):
+                continue
+            if exchange.method == method:
+                found.append((exchange.place, exchange.params))
+            else:
+                found += [(exchange.place, order.get("params") or {}) for order, answer in zip(exchange.params["orders"], exchange.result["results"]) if order["method"] == method and "error" not in answer]
+        return found
+
     def save(self, path: Path) -> int:
         """Returns the size of the file."""
         text = "\n".join([json.dumps({"tape": FORMAT, **self.about}, ensure_ascii=False), *map(_line, self.entries)]) + "\n"

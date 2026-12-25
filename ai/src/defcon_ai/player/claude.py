@@ -1,13 +1,13 @@
-"""Claude as the player's mind, through Anthropic's own SDK (`pip install 'defcon-ai[anthropic]'`).
+"""Claude as the player's mind, through Anthropic's own SDK, which comes with the part [anthropic] of this package (`doctor.how_to_install` says how to get it).
 
 The conversation is only ever appended to, with everything Claude answered returned as it came, thinking included: the system prompt and
 the tools stay as they were at the start, and nothing in between is edited or dropped. That keeps the prompt cache warm, and the newer
 models insist on it. To shorten a conversation the player starts a new one (`begin`).
 
 Nobody plays while `send` waits, so it never sleeps and never takes longer than it was given. The SDK would do both: after an error it sleeps for as
-long as the service says, and then asks again with the full time. So that is switched off, and when to ask again is for the player to decide (`NoAnswer`
-tells him what the service said). Answers are streamed although nobody reads along: that is how we know that Claude is still there, how long
-answers get through at all, and what one has cost that broke off.
+long as the service says, and then asks again with the full time. So that is switched off, and when to ask again is for the player to decide (a
+`ModelFailure` tells what the service said). Answers are streamed although nobody reads along: that is how we know that Claude is still there, how
+long answers get through at all, and what one has cost that broke off.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import math
 import threading
 import time
 from email.utils import mktime_tz, parsedate_tz
-from typing import Any, Callable, Literal, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import anthropic
 from anthropic.types.beta import BetaMessage
@@ -48,21 +48,6 @@ _STOPS: dict[str, Stop] = {"end_turn": "end", "stop_sequence": "end", "pause_tur
 
 # The status that belongs to an error. One that comes in the middle of a stream has only its name
 _STATUS = {"invalid_request_error": 400, "authentication_error": 401, "billing_error": 402, "permission_error": 403, "not_found_error": 404, "request_too_large": 413, "rate_limit_error": 429}
-
-
-class NoAnswer(ModelFailure):
-    """A failure with what else is known about it, for whoever decides when to ask again and keeps an eye on the money.
-
-    retry_after  seconds after which the service wants to be asked again. None if it did not say
-    usage        what the beginning of an answer has used that broke off: it is paid for like any other. None if nothing had come
-    slow         Claude is there, but the time was over before the answer was complete
-    """
-
-    def __init__(self, message: str, kind: Literal["away", "rejected", "key", "gone"] = "away", retry_after: float | None = None, usage: Usage | None = None, slow: bool = False) -> None:
-        super().__init__(message, kind)
-        self.retry_after = retry_after
-        self.usage = usage
-        self.slow = slow
 
 
 class _Incoming(threading.Thread):
@@ -137,7 +122,7 @@ def _no_key(error: Exception) -> Exception:
     """What is left when the SDK fails before it sends anything: it found no credentials. It says so with a TypeError, of all things."""
     if isinstance(error, TypeError) and "authentication" not in str(error):
         return error                            # A mistake of ours, and it should look like one
-    return NoAnswer("There is no key for Anthropic. Set ANTHROPIC_API_KEY, or sign in with `ant auth login`, or let defcon-player ask for it with --ask-key.", "key")
+    return ModelFailure("There is no key for Anthropic. Set ANTHROPIC_API_KEY, or sign in with `ant auth login`, or let defcon-player ask for it with --ask-key.", "key")
 
 
 def _retry_after(headers: Mapping[str, str]) -> float | None:
@@ -252,10 +237,10 @@ class Claude:
         return Reply("\n".join(texts).strip(), "\n".join(thoughts).strip(), calls, stop, usage, answer.model or "", seconds)
 
     def _ask(self, messages: list[dict[str, Any]], timeout: float) -> Any:
-        """The complete answer, or a `NoAnswer` within the time. After a mere hiccup it asks once more, at once: the player would let the autopilot play for a while."""
+        """The complete answer, or a `ModelFailure` within the time. After a mere hiccup it asks once more, at once: the player would let the autopilot play for a while."""
         early = self._not_before - time.monotonic()
         if early > 0:                           # Whoever asks before the time only prolongs it
-            raise NoAnswer(f"Anthropic wants to be asked again in {early:.0f} s and not before.", retry_after=early)
+            raise ModelFailure(f"Anthropic wants to be asked again in {early:.0f} s and not before.", retry_after=early)
         began, again = time.monotonic(), False
         while True:
             incoming = _Incoming(functools.partial(self._open, messages))
@@ -268,7 +253,7 @@ class Claude:
                 self.remarks.append("The service does not know the fallback option, so it is left out from now on.")
                 continue
             failure = self._failure(error, incoming.begun, timeout, time.monotonic() - began)
-            hiccup = isinstance(failure, NoAnswer) and failure.kind == "away" and failure.retry_after is None and failure.usage is None
+            hiccup = isinstance(failure, ModelFailure) and failure.kind == "away" and failure.retry_after is None and failure.usage is None
             if again or not hiccup or isinstance(error, (TimeoutError, anthropic.APITimeoutError)):
                 raise failure from None
             again = True
@@ -312,32 +297,32 @@ class Claude:
         if isinstance(error, anthropic.APIStatusError):
             return self._refused(error, usage)
         if isinstance(error, TimeoutError):
-            return NoAnswer(f"Claude's answer was not complete after {timeout:.0f} s." if begun else f"Anthropic has not answered within {timeout:.0f} s.", usage=usage, slow=True)
+            return ModelFailure(f"Claude's answer was not complete after {timeout:.0f} s." if begun else f"Anthropic has not answered within {timeout:.0f} s.", usage=usage, slow=True)
         if isinstance(error, anthropic.APITimeoutError):
-            return NoAnswer("Anthropic has fallen silent." if begun else "Anthropic does not answer.", usage=usage)
+            return ModelFailure("Anthropic has fallen silent." if begun else "Anthropic does not answer.", usage=usage)
         if isinstance(error, (anthropic.APIConnectionError, EOFError)) and begun:
-            return NoAnswer("The connection broke in the middle of Claude's answer.", usage=usage)
+            return ModelFailure("The connection broke in the middle of Claude's answer.", usage=usage)
         if isinstance(error, anthropic.APIConnectionError):
-            return NoAnswer(f"Anthropic cannot be reached: {type(error).__name__}.")
+            return ModelFailure(f"Anthropic cannot be reached: {type(error).__name__}.")
         if isinstance(error, TypeError) or isinstance(error, anthropic.AnthropicError) and not isinstance(error, anthropic.APIError):
             return _no_key(error)
-        return NoAnswer(f"Anthropic's answer could not be read: {type(error).__name__}.", usage=usage)      # It is not what the SDK expects, but the page of a proxy, for example
+        return ModelFailure(f"Anthropic's answer could not be read: {type(error).__name__}.", usage=usage)      # It is not what the SDK expects, but the page of a proxy, for example
 
-    def _refused(self, error: anthropic.APIStatusError, usage: Usage | None) -> NoAnswer:
+    def _refused(self, error: anthropic.APIStatusError, usage: Usage | None) -> ModelFailure:
         """The same for an error that the service has reported itself."""
         about = error.body.get("error") if isinstance(error.body, dict) else None
         about = about if isinstance(about, dict) else {}
         said = about.get("message") or error.message
         status = error.status_code if error.status_code >= 400 else _STATUS.get(str(about.get("type")), 500)
         if status in (401, 403):
-            return NoAnswer(f"Anthropic does not accept the key: {said}", "key")
+            return ModelFailure(f"Anthropic does not accept the key: {said}", "key")
         if status == 404:
-            return NoAnswer(f"Anthropic has no model {self.name}: {said}", "gone")
+            return ModelFailure(f"Anthropic has no model {self.name}: {said}", "gone")
         if status == 402 or "enforced_spend_limit_reached" in str(about.get("details")):
-            return NoAnswer(f"There is no money left for Anthropic, or a limit is reached: {said}", "gone")
+            return ModelFailure(f"There is no money left for Anthropic, or a limit is reached: {said}", "gone")
         if status < 500 and status not in (408, 409, 429):
-            return NoAnswer(f"Anthropic refused the request: {said}" if status == 400 else f"Anthropic answered with an error ({status}): {said}", "rejected")
+            return ModelFailure(f"Anthropic refused the request: {said}" if status == 400 else f"Anthropic answered with an error ({status}): {said}", "rejected")
         wait = _retry_after(error.response.headers)
         if wait is not None:
             self._not_before = time.monotonic() + wait
-        return NoAnswer(f"Anthropic says there were too many requests: {said}" if status == 429 else f"Anthropic answered with an error ({status}): {said}", retry_after=wait, usage=usage)
+        return ModelFailure(f"Anthropic says there were too many requests: {said}" if status == 429 else f"Anthropic answered with an error ({status}): {said}", retry_after=wait, usage=usage)

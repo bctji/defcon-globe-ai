@@ -95,10 +95,10 @@ def test_long_words_are_cut() -> None:
 
 
 @pytest.mark.parametrize("data, read", [
-    ({"from": 2, "name": "bo", "to": "public", "text": "Hi"}, (2, "all", "Hi")),
+    ({"from": 2, "name": "Guest", "to": "public", "text": "Hi"}, (2, "all", "Hi")),
     ({"from": 2, "to": "alliance", "text": "Hi"}, (2, "the alliance", "Hi")),
     ({"from": 2, "to": "private", "text": "Hi"}, (2, "you alone", "Hi")),
-    ({"from": None, "to": "public", "text": "bo has joined the game"}, (-1, "all", "bo has joined the game")),
+    ({"from": None, "to": "public", "text": "Guest has joined the game"}, (-1, "all", "Guest has joined the game")),
     ({"team": 3, "channel": "spectators", "message": "Hi"}, (3, "spectators", "Hi")),
     ({}, (-1, "all", "")),
 ])

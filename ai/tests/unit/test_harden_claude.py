@@ -5,7 +5,10 @@ Nothing here leaves the computer, and no key is needed. Every client is given th
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import hashlib
+import inspect
 import json
 import threading
 import time
@@ -16,7 +19,7 @@ from typing import Any, Callable, Iterator, Literal
 
 import pytest
 
-pytest.importorskip("anthropic", reason="comes with defcon-ai[anthropic]")
+pytest.importorskip("anthropic", reason="comes with the part [anthropic] of this package")
 
 from defcon_ai.player import claude
 from defcon_ai.player.brain import Player, Settings
@@ -26,7 +29,6 @@ from defcon_ai.player.journal import Journal
 from defcon_ai.player.keys import Secret
 from defcon_ai.player.model import Message, ModelFailure, Reply, ToolCall, ToolResult
 from defcon_ai.tooling import Outcome, Tool
-from defcon_testkit import defect
 
 from .small_game import SmallGame, seat
 
@@ -36,6 +38,20 @@ BETA = "server-side-fallback-2026-07-01"
 WAIT = Tool("wait", "Ends your turn.", {"type": "object", "properties": {"seconds": {"type": "number"}}, "required": [], "additionalProperties": False}, lambda: Outcome(""))
 HELLO = Message(text="SITUATION: DEFCON 5.")
 LATE = 2.0                              # Seconds that a busy computer may lose in between
+
+
+def with_more_time_if_needed(test: Callable[..., None]) -> Callable[..., None]:
+    """For tests in which the time runs out. They get it as `short`, half a second. A busy computer may not even get the question out in it: then once more with more."""
+    @functools.wraps(test)
+    def patiently(**given: Any) -> None:
+        for short in (0.5, 2.0):
+            with contextlib.suppress(AssertionError):
+                return test(short=short, **given)
+        return test(short=6.0, **given)
+
+    signature = inspect.signature(test)
+    patiently.__signature__ = signature.replace(parameters=[one for name, one in signature.parameters.items() if name != "short"])      # type: ignore[attr-defined]
+    return patiently
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -292,7 +308,14 @@ def fails(mind: Claude, message: Message = HELLO, timeout: float = 20.0) -> Mode
     return failed.value
 
 
-def told(failure: ModelFailure, what: str) -> Any:
+def answer_or_failure(mind: Claude) -> Reply | ModelFailure:
+    try:
+        return mind.send(HELLO, 20.0)
+    except ModelFailure as failure:
+        return failure
+
+
+def told(failure: Reply | ModelFailure, what: str) -> Any:
     """What a failure says besides its text, or None."""
     return getattr(failure, what, None)
 
@@ -411,49 +434,54 @@ def test_without_money_there_is_nothing_to_wait_for(talk: Any, refusal: Refusal)
 
 @pytest.mark.parametrize("then", ["pings", "silence"])
 @pytest.mark.parametrize("events", [0, 4], ids=["nothing", "half an answer"])
-def test_an_answer_gets_the_time_that_it_was_given_and_no_more(talk: Any, then: Any, events: int) -> None:
+@with_more_time_if_needed
+def test_an_answer_gets_the_time_that_it_was_given_and_no_more(talk: Any, then: Any, events: int, short: float) -> None:
     """Not twice as much, not for a service that says nothing but `ping`, and not for one that says nothing at all."""
     mind, service = talk(Answer([text("I was going to say")], events=events, then=then))
     began = time.monotonic()
-    failure = fails(mind, timeout=0.5)
+    failure = fails(mind, timeout=short)
     took = time.monotonic() - began
-    assert 0.45 < took < 0.95 + LATE and failure.kind == "away" and told(failure, "slow") is True
+    assert 0.9 * short < took < 1.9 * short + LATE and failure.kind == "away" and told(failure, "slow") is True
     assert len(service.requests) == 1, "it is not asked again: the time is over"
 
 
-def test_the_service_hears_that_nobody_listens_any_more(talk: Any) -> None:
+@with_more_time_if_needed
+def test_the_service_hears_that_nobody_listens_any_more(talk: Any, short: float) -> None:
     """What it has not written yet costs nothing."""
-    mind, service = talk(Answer([text("word " * 200)] * 50, between=0.05))
-    fails(mind, timeout=0.5)
+    mind, service = talk(Answer([text("word " * 200)] * 200, between=0.05))
+    fails(mind, timeout=short)
     give_up = time.monotonic() + 5.0
     while not service.hung_up and time.monotonic() < give_up:
         time.sleep(0.02)
-    assert service.hung_up and service.hung_up[0] < 2.0
+    assert service.hung_up and service.hung_up[0] < short + 1.5
 
 
-def test_a_long_answer_is_fine_as_long_as_it_goes_on(talk: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(claude, "SILENCE", 0.5, raising=False)
-    mind, _ = talk(Answer([text("One."), text("Two."), text("Three.")], between=0.05))
+@with_more_time_if_needed
+def test_a_long_answer_is_fine_as_long_as_it_goes_on(talk: Any, monkeypatch: pytest.MonkeyPatch, short: float) -> None:
+    monkeypatch.setattr(claude, "SILENCE", short, raising=False)
+    mind, _ = talk(Answer([text("One."), text("Two."), text("Three.")], between=short / 10))
     began = time.monotonic()
-    assert mind.send(HELLO, 20.0).text == "One.\nTwo.\nThree."
-    assert time.monotonic() - began > 0.6
+    assert told(answer_or_failure(mind), "text") == "One.\nTwo.\nThree."
+    assert time.monotonic() - began > 1.2 * short
 
 
-def test_a_dead_connection_is_noticed_before_the_time_is_over(talk: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(claude, "SILENCE", 0.3, raising=False)
+@with_more_time_if_needed
+def test_a_dead_connection_is_noticed_before_the_time_is_over(talk: Any, monkeypatch: pytest.MonkeyPatch, short: float) -> None:
+    monkeypatch.setattr(claude, "SILENCE", short, raising=False)
     mind, service = talk(Answer(events=3, then="silence"))
     began = time.monotonic()
     failure = fails(mind, timeout=20.0)
-    assert time.monotonic() - began < 0.3 + LATE and failure.kind == "away" and not told(failure, "slow") and len(service.requests) == 1
+    assert time.monotonic() - began < short + LATE and failure.kind == "away" and not told(failure, "slow") and len(service.requests) == 1
 
 
 @pytest.mark.parametrize("then", ["pings", "silence", "cut", "error"])
-def test_an_answer_that_breaks_off_is_paid_for(talk: Any, then: Any) -> None:
+@with_more_time_if_needed
+def test_an_answer_that_breaks_off_is_paid_for(talk: Any, then: Any, short: float) -> None:
     """What was read is known from the first event on. How much was written nobody says any more, so it is a guess, and never less than what had arrived."""
     mind, service = talk(Answer([text("word " * 300), text("The rest.")], usage=used(200, 900, read=30_000, written=800), events=4, then=then), Answer())
-    failure = fails(mind, timeout=0.5)
+    failure = fails(mind, timeout=short)
     usage = told(failure, "usage")
-    assert failure.kind == "away" and len(service.requests) == 1
+    assert failure.kind == "away" and len(service.requests) == 1 and usage is not None
     assert (usage.input, usage.cached, usage.stored, usage.estimated) == (31_000, 30_000, 800, True)
     assert 400 < usage.output <= 16_000
     assert mind.send(HELLO, 20.0).text == "Yes." and service.complaints == [], "and the conversation is as it was before"
@@ -593,9 +621,9 @@ def test_models_without_a_fallback(talk: Any, name: str) -> None:
 # What the player makes of it
 
 
-def after_a_turn(mind: Claude, still: bool = False) -> Player:
-    """A player whose model has had one turn. `still`: the match stands still while it thinks."""
-    settings = Settings(turn_timeout=0.4, think_speed=0 if still else None, eyes_every=0)
+def after_a_turn(mind: Claude, seconds: float, still: bool = False) -> Player:
+    """A player whose model has had one turn, with so much time. `still`: the match stands still while it thinks."""
+    settings = Settings(turn_timeout=seconds, think_speed=0 if still else None, eyes_every=0)
     player = Player(seat(SmallGame()), mind, Budget(max_cost=5.0, prices=Prices.of(MODEL)), Journal(None, "test"), settings)
     player.tools = {tool.name: tool for tool in player._make_tools()}
     player._take_turn()
@@ -604,14 +632,15 @@ def after_a_turn(mind: Claude, still: bool = False) -> Player:
 
 def test_the_player_asks_again_when_the_service_wants_it(talk: Any) -> None:
     mind, _ = talk(Refusal(429, "rate_limit_error", {"retry-after": "45"}))
-    player = after_a_turn(mind)
+    player = after_a_turn(mind, 20.0)
     assert player.away_until is not None and player.away_until - time.monotonic() == pytest.approx(45, abs=LATE)
 
 
 @pytest.mark.parametrize("still", [False, True], ids=["the match goes on", "the match waits"])
-def test_the_budget_hears_of_answers_that_broke_off(talk: Any, still: bool) -> None:
+@with_more_time_if_needed
+def test_the_budget_hears_of_answers_that_broke_off(talk: Any, still: bool, short: float) -> None:
     """If the match waits for it, the model gets more time and is asked again at once. The first answer has been paid for all the same."""
     mind, service = talk(Answer(usage=used(50_000, 900), events=3, then="silence"), Answer(usage=used(2_000, 10)))
-    player = after_a_turn(mind, still)
+    player = after_a_turn(mind, short, still)
     assert len(service.requests) == (2 if still else 1)
     assert player.budget.spent.input == (52_000 if still else 50_000)

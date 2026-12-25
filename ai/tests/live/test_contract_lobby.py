@@ -156,8 +156,7 @@ def test_computer_players(lobby: GameClient) -> None:
     eventually(lambda: len(lobby.status().teams) == 2, "one of them is gone")
 
 
-@pytest.mark.parametrize("count", [1, 2, pytest.param(5, marks=pytest.mark.xfail(strict=False, reason="drift: session.host leaves MaxTeams at 3, so 3 and more computer players "
-                                                                                                      "are refused with none_left, and host_match offers up to 5"))])
+@pytest.mark.parametrize("count", [1, 2, 3, 5])
 def test_hosting_against_as_many_computer_players_as_the_tools_offer(game: GameClient, count: int) -> None:
     session.host(game, "Crowd", None, count, {"SlowestSpeed": 0})
     eventually(lambda: len(game.status().teams) == count + 1, f"{count} computer players are there")

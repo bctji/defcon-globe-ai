@@ -6,13 +6,16 @@ import time
 from typing import Any, Sequence
 
 from .client import GameClient, parse_address
-from .errors import ApiError
+from .errors import ApiError, DefconError
 from .launcher import own_addresses
 from .models import TERRITORY_NAMES, Status
 from .places import TERRITORIES
 from .tooling import ToolFailure
 
 GAME_PORT = 5010
+MOST_TEAMS = 6                  # One for each territory
+USUAL_ROOM = 3                  # Teams in a match, if nobody says otherwise
+CODES = "This match needs launch codes (option LaunchCodes), which only a person can enter in the window of the game. No program can fire a missile in it"
 
 
 def territory_name(text: str) -> str:
@@ -34,20 +37,52 @@ def join(client: GameClient, address: str, password: str | None = None, timeout:
         client.leave()
         client.wait_for_phase("idle")
     client.join(host, port, password)
-    return client.wait_for_phase("lobby", "playing", timeout=timeout)
+    status = client.wait_for_phase("lobby", "playing", timeout=timeout)
+    if not status.spectator and any(option.get("name") == "LaunchCodes" and option.get("value") for option in _options(client)):
+        client.leave()
+        client.wait_for_phase("idle")
+        raise ToolFailure(f"{CODES}, so you left it again. Ask the host to switch them off.")
+    return status
+
+
+def _options(client: GameClient) -> list[dict[str, Any]]:
+    try:
+        return client.options()
+    except DefconError:             # An older game
+        return []
 
 
 def host(client: GameClient, name: str | None = None, password: str | None = None, computer_players: int = 0, options: dict[str, Any] | None = None,
          max_teams: int | None = None) -> tuple[Status, int]:
-    """Opens a match on this computer. Returns the status and the port."""
+    """Opens a match on this computer. Returns the status and the port. If it cannot be set up as it was asked for, no match is left behind."""
+    if computer_players >= MOST_TEAMS:
+        raise ToolFailure(f"A match has room for {MOST_TEAMS} teams, so there can be {MOST_TEAMS - 1} computer players besides you.")
+    if options and options.get("LaunchCodes"):
+        raise ToolFailure(f"{CODES}.")
     if client.status().phase == "finished":
         client.leave()
         client.wait_for_phase("idle")
-    port = client.host_game(name, password, max_teams, options)
-    client.wait_for_phase("lobby")
-    if computer_players:
-        client.add_ai(computer_players)
-    return client.status(), port
+    patience, client.timeout = client.timeout, max(client.timeout, 45.0)        # On a computer that has much to do it takes a while, and a match opens that nobody waits for any more
+    try:
+        port = client.host_game(name, password, max_teams or room_for(computer_players, options), options)
+    finally:
+        client.timeout = patience
+    try:
+        client.wait_for_phase("lobby")
+        if computer_players:
+            client.add_ai(computer_players)
+        return client.status(), port
+    except DefconError:
+        client.leave()
+        raise
+
+
+def room_for(computer_players: int, options: dict[str, Any] | None = None) -> int | None:
+    """How many teams the match needs room for: ourselves, the computer players, and one friend as long as there is a territory for him. None if the usual room will do."""
+    teams = computer_players + 1
+    lands = max(1, int((options or {}).get("TerritoriesPerTeam") or 1))
+    room = max(teams, min(teams + 1, MOST_TEAMS // lands))
+    return room if room > USUAL_ROOM else None
 
 
 def enter_lobby(client: GameClient, name: str | None = None, territories: Sequence[str] = (), alliance: int | None = None, ready: bool | None = None) -> list[str]:
@@ -107,4 +142,4 @@ def invitation(port: int, password: bool = False) -> str:
     if not addresses:
         return f"This computer has no network address that others could use. The match runs on port {port}."
     where = ", ".join(f"{address}{'' if port == GAME_PORT else f':{port}'} ({network})" for address, network in addresses)
-    return f"Friends can join at {where}{', with the password' if password else ''}. The port is {port}, UDP."
+    return f"Friends can join at {where}{', with the password' if password else ''}, UDP{f' port {port}' if port == GAME_PORT else ''}."

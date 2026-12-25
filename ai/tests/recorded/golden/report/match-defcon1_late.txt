@@ -29,7 +29,7 @@ YOUR PEOPLE NOW, in millions
 YOUR FORCES
   silos defending: u3 0, u4 0, u5 0, u6 0, u7 0, u8 0 missiles, and 10 doomsday missiles each
   radars: u14 u16 u17 u18 u19 u20
-  u26 airbase 2 fighters 1 bombers 5 nukes, set to bombers, 1 queued at Western Mediterranean
+  u26 airbase 2 fighters 1 bombers 5 nukes, set to bombers, 1 queued at Spain
   u27 airbase 2 fighters 0 bombers 5 nukes, set to fighters at Baltic states
   u28 airbase 5 fighters 0 bombers 5 nukes, set to fighters at Britain
   u29 airbase 5 fighters 0 bombers 5 nukes, set to fighters at Southern Russia
@@ -42,7 +42,7 @@ ENEMIES YOU KNOW OF
   t1 airbase: e71 Labrador, e79 Arctic Canada, e87 Arctic Canada
   t1 battleship: e106 Sargasso Sea 36N 66W, seen 74 s ago
   t1 bomber: e737 Northwest Atlantic 39N 64W, seen 44 s ago, e346 Northeast Atlantic 46N 18W, e798 Greenland 64N 49W, e775 Greenland Sea 71N 22W, e805 Arctic Canada 73N 105W
-  t1 radar: e12 Arctic Canada, e23 Hudson Bay
+  t1 radar: e12 Arctic Canada, e23 Arctic Canada
   t1 silo: e33 US South launch, e35 California launch, e45 Texas launch, e55 US Northwest launch
   t2 airbase: e62 West Africa, e86 Somalia
   t2 battleship: e89 Mid-Atlantic 35N 43W, e90 Mid-Atlantic 36N 40W, e102 Mid-Atlantic 26N 49W
@@ -62,7 +62,7 @@ BEST TARGETS for missiles (people alive, flight time from your nearest shooter, 
 WHAT HAPPENED since the last report
   DEFCON 1 since 00:30:01
   YOUR DEAD 66.0M: c40 Paris hit 7 times by t1 and t2: 11.8M dead, 0.1M left; c39 London hit 6 times by t1 and t2: 9.8M dead, 0.1M left; c38 Madrid hit 6 times by t1 and t2: 6.9M dead, 0.2M left; c42 Barcelona hit 5 times by t1 and t2: 5.7M dead, 0.3M left; c37 Rome hit 5 times by t1 and t2: 4.4M dead, 0.2M left; c36 Berlin hit 5 times by t1 and t2: 3.8M dead, 0.1M left; c43 Milan hit 4 times by t1 and t2: 3.1M dead, 0.3M left; c33 Lisbon hit 4 times by t1 and t2: 2.9M dead, 0.3M left; and 12 more cities, 17.6M dead
-  YOU LOST radar u15 at Denmark Strait 64N 18W; 3 carriers, 4 subs and 2 battleships of f5 f1 near Mid-Atlantic 39N 43W by t1; battleship of f5 at Northwest Atlantic 44N 41W; 1 carrier and 1 battleship of f6 near Northeast Atlantic 52N 23W by t1; carrier of f4 at Waters off Portugal 42N 18W by t1; 3 battleships and 2 carriers of f4 near Waters off Portugal 37N 15W by t2; 2 battleships of f3 near Norwegian Sea 70N 1E by t1; 2 carriers and 2 battleships of f6 near Northeast Atlantic 52N 17W by t2; 42 fighters, 38 of them by t1 and t2; 24 fighters out of fuel; 10 bombers, 9 of them by t1 and t2
+  YOU LOST radar u15 at Iceland 64N 18W; 3 carriers, 4 subs and 2 battleships of f5 f1 near Mid-Atlantic 39N 43W by t1; battleship of f5 at Northwest Atlantic 44N 41W; 1 carrier and 1 battleship of f6 near Northeast Atlantic 52N 23W by t1; carrier of f4 at Waters off Portugal 42N 18W by t1; 3 battleships and 2 carriers of f4 near Waters off Portugal 37N 15W by t2; 2 battleships of f3 near Norwegian Sea 70N 1E by t1; 2 carriers and 2 battleships of f6 near Northeast Atlantic 52N 17W by t2; 42 fighters, 38 of them by t1 and t2; 24 fighters out of fuel; 10 bombers, 9 of them by t1 and t2
   nothing left to do for: u29 u27 u28
   c1 New York hit 9 times, 6 of them by you: 15.5M dead, 0.0M left
   c66 Cairo hit 7 times by you: 15.3M dead, 0.1M left

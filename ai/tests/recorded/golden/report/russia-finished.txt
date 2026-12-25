@@ -33,7 +33,7 @@ ENEMIES YOU KNOW OF
   t1 carrier: e122 Drake Passage 56S 55W, e123 Drake Passage 56S 61W, e145 Drake Passage 60S 70W, e146 Drake Passage 56S 66W, e147 Drake Passage 56S 72W
   t1 fighter: e1093 Greenland 71N 32W, e1110 US Midwest 43N 82W
   t1 radar: e10 US Southwest, e12 Alaska, e14 Arctic Canada, e23 US Northwest, e25 British Columbia, e31 Yukon
-  t1 sub: e96 Northeast Atlantic 59N 19W, e120 Drake Passage 60S 52W, e121 Drake Passage 60S 58W, e132 Sargasso Sea 29N 65W, e133 Sargasso Sea 29N 62W, e142 Patagonia 55S 69W, e143 Drake Passage 62S 66W, e144 Drake Passage 60S 64W, e157 Southwest Atlantic 44S 49W, e158 Southwest Atlantic 42S 46W, e159 Southwest Atlantic 42S 52W
+  t1 sub: e96 Northeast Atlantic 59N 19W, e120 Drake Passage 60S 52W, e121 Drake Passage 60S 58W, e132 Sargasso Sea 29N 65W, e133 Sargasso Sea 29N 62W, e142 Drake Passage 55S 69W, e143 Drake Passage 62S 66W, e144 Drake Passage 60S 64W, e157 Southwest Atlantic 44S 49W, e158 Southwest Atlantic 42S 46W, e159 Southwest Atlantic 42S 52W
   t2 airbase: e56 Morocco, e64 Mauritania, e72 Mali, e80 Mozambique
   t2 battleship: e88 Mid-Atlantic 25N 48W, e89 Mid-Atlantic 21N 50W, e90 Mid-Atlantic 21N 46W, e137 Northeast Atlantic 43N 19W, e138 Waters off Portugal 40N 21W
   t2 bomber: e1109 Western Mediterranean 35N 2W, e1111 Morocco 31N 7W, e1088 Mid-Atlantic 37N 37W, e1094 Mid-Atlantic 33N 34W, e1053 Northeast Atlantic 50N 7W, e1106 Bay of Biscay 44N 8W, e1086 Arabia 21N 42E, e1061 Greenland Sea 78N 11E, e1092 Mid-Atlantic 37N 41W, e1087 Arabia 15N 41E, e1083 Arabia 24N 38E, e1091 Northeast Atlantic 49N 14W

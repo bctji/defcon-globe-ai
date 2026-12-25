@@ -40,6 +40,11 @@ def _changed(before: Doctrine, after: Doctrine) -> dict[str, Any]:
     return {key: value for key, value in after.to_dict().items() if value != getattr(before, key)}
 
 
+def _listed(names: Sequence[str]) -> str:
+    """"e32", "e32 and c4", "e32, c4 and t1"."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 class Cockpit:
     """`address`: the game client to use (host:port). Without it: DEFCON_API, a client of ours that nobody plays in, the game with its window open
     at the usual port, or a headless client that is started here (launcher.connect_or_start). One seat for each client: a second program gets its own."""
@@ -175,14 +180,23 @@ class Cockpit:
             return session.enter_lobby(self.client, name, territories, alliance, ready)
 
     def leave(self) -> None:
+        watched = self._watch is not None and self._watch.is_alive()
         self.stop_watch()
-        with self.lock:
-            if self._client is None:
-                return
-            if self.client.status().phase != "idle":
-                self.client.leave()
-                self.client.wait_for_phase("idle")
-            self.notes.clear()
+        try:
+            with self.lock:
+                if self._client is None:
+                    return
+                if self.client.status().phase != "idle":
+                    self.client.leave()
+                    self.client.wait_for_phase("idle")
+                self.notes.clear()
+                # We know that this match is behind us, whatever the watch saw last. Otherwise the lobby of the next one, which somebody opens
+                # in the window of the game, would look like a part of this one, and the rules would wait for as long as this one took
+                self._phase, self._time = "idle", 0.0
+        except DefconError:
+            if watched:                 # The match is not ours to leave, or the game did not answer: it goes on, and so do the reflexes
+                self.watch()
+            raise
 
     # -----------------------------------------------------------------------------------------------------------------
     # What acts by itself
@@ -197,15 +211,25 @@ class Cockpit:
             board, autopilot = self.board, self.autopilot
             before = autopilot.doctrine                     # Not what was ordered last: the dead hand may have given orders of its own since
             orders = before.changed(update)
+            gone = []
             if board.status.phase in ("playing", "finished"):
-                for name in [*orders.first, *orders.spare]:
-                    if self._name(name) == name:
+                for name in dict.fromkeys([*orders.first, *orders.spare]):
+                    if self._name(name) != name:
+                        continue
+                    # Only a name that this order brings is a mistake. One that was right when it was given, a silo that our missiles have
+                    # destroyed since, which is what it was named for, must not stand in the way of every later order
+                    if name not in before.first and name not in before.spare:
                         raise ToolFailure(f"I know nothing called {name}. Use the short names of the report: teams such as t1, cities such as c31, buildings such as e210.")
+                    gone.append(name)
             self.doctrine = autopilot.doctrine = self._orders = orders
             self.heard()
             if self.logbook is not None:
                 self.logbook.order(board, _changed(before, orders), orders, by)
-            return orders.describe(self._name)
+            text = orders.describe(self._name)
+            if gone:
+                text += (f"\n{_listed(gone)} {'is' if len(gone) == 1 else 'are'} not on the board any more (destroyed, or not seen again), so nothing is fired "
+                         f"at {'it' if len(gone) == 1 else 'them'} and nothing is spared for {'it' if len(gone) == 1 else 'them'}.")
+            return text
 
     def heard(self) -> None:
         """The commander is there: a model that calls a tool or answers a question, a person who types. That stops the clock of the dead hand, which
@@ -257,7 +281,7 @@ class Cockpit:
             self._phase, self._time = phase, board.time
             # A match that was not entered through `host` or `join`: the person at the game's own window opened it. Never between the lobby and
             # the first minute, when whoever plays in this seat has the board in hand already
-            entered = phase in ("lobby", "playing") and before in ("idle", "connecting", "finished")
+            entered = phase in ("lobby", "playing") and before in ("idle", "connecting", "finished") or phase == "lobby" and before == "playing"
             if entered or phase == "playing" and board.time < earlier - 5:
                 self._renew()
                 board = self.board

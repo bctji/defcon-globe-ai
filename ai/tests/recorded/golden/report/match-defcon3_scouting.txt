@@ -14,7 +14,7 @@ SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
 YOUR FORCES
   silos defending: u3 20, u4 20, u5 20, u6 20, u7 20, u8 20 missiles, and 10 doomsday missiles each
   radars: u14 u15 u16 u17 u18 u19 u20
-  u26 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Western Mediterranean
+  u26 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Spain
   u27 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Baltic states
   u28 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Britain
   u29 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Southern Russia
@@ -31,7 +31,7 @@ ENEMIES YOU KNOW OF
   t1 battleship: e106 Northwest Atlantic 46N 49W, e107 Northwest Atlantic 39N 49W, e130 Northwest Atlantic 46N 44W, e131 Northwest Atlantic 40N 44W, e142 Northwest Atlantic 40N 44W, e143 Mid-Atlantic 34N 44W
   t1 carrier: e111 Northwest Atlantic 44N 51W, e134 Northwest Atlantic 44N 41W, e135 Northwest Atlantic 44N 47W, e146 Mid-Atlantic 39N 41W, e147 Northwest Atlantic 39N 47W
   t1 fighter: e166 Mid-Atlantic 37N 39W, e167 Mid-Atlantic 39N 42W, e169 Mid-Atlantic 36N 43W, e170 Mid-Atlantic 39N 40W, e171 Northwest Atlantic 44N 44W, e172 Northwest Atlantic 44N 42W, e178 Mid-Atlantic 37N 42W, e179 Northwest Atlantic 40N 44W, e181 Mid-Atlantic 38N 44W, e183 Northwest Atlantic 43N 47W, e184 Mid-Atlantic 42N 41W, e210 Northwest Atlantic 43N 50W, e192 Northwest Atlantic 41N 46W, e194 Mid-Atlantic 39N 43W, e195 Northwest Atlantic 40N 44W, e196 Northwest Atlantic 40N 47W, e197 Mid-Atlantic 40N 41W, e200 Northwest Atlantic 43N 48W, e202 Northwest Atlantic 41N 42W, e203 Northwest Atlantic 42N 45W, e204 Northwest Atlantic 39N 44W, e205 Mid-Atlantic 39N 43W, e212 Northwest Atlantic 44N 40W, e213 Northwest Atlantic 44N 46W, e214 Mid-Atlantic 39N 39W, e215 Northwest Atlantic 39N 45W
-  t1 radar: e12 Arctic Canada, e23 Hudson Bay
+  t1 radar: e12 Arctic Canada, e23 Arctic Canada
   t1 silo: e53 Quebec defend
   t2 airbase: e62 West Africa, e78 Nigeria, e86 Somalia
   t2 battleship: e88 Tropical Atlantic 0N 18W, e100 Mid-Atlantic 20N 46W, e101 Tropical Atlantic 14N 45W, seen 42 s ago, e102 Tropical Atlantic 16N 42W, e124 Mid-Atlantic 24N 31W, e125 Tropical Atlantic 18N 31W, e126 Tropical Atlantic 20N 28W, e148 Mid-Atlantic 31N 27W, e149 Mid-Atlantic 25N 27W, e150 Mid-Atlantic 26N 24W

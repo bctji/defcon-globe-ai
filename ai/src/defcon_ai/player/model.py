@@ -16,6 +16,7 @@ from ..tooling import Tool
 from .budget import Usage
 
 Stop = Literal["end", "tools", "length", "refusal"]
+FailureKind = Literal["away", "rejected", "key", "gone", "window"]
 
 
 @dataclass
@@ -65,17 +66,19 @@ class ModelFailure(DefconError):
     gone      it will not work in this match for another reason, for example a model name that does not exist
     window    the conversation is longer than the server can hold. A shorter one works. `window` is how many tokens it holds, if it said so
 
-    `slow`: the model is there, but did not answer in the time that it had.
+    `slow`: the model is there, but did not answer in the time that it had. `puzzling`: the refusal may be about something in the request that not every
+    server knows. `retry_after`: how many seconds the service wants to be left alone, if it said so. `usage`: what the attempt has cost all the same.
     """
 
     code = "model_failure"
 
-    def __init__(self, message: str, kind: Literal["away", "rejected", "key", "gone", "window"] = "away", window: int | None = None, slow: bool = False,
-                 retry_after: float | None = None, usage: Usage | None = None) -> None:
+    def __init__(self, message: str, kind: FailureKind = "away", window: int | None = None, slow: bool = False, retry_after: float | None = None,
+                 usage: Usage | None = None) -> None:
         super().__init__(message)
         self.kind = kind
         self.window = window
         self.slow = slow
+        self.puzzling = False
         self.retry_after = retry_after
         self.usage = usage
 
@@ -95,9 +98,11 @@ class Model(Protocol):
     def send(self, message: Message, timeout: float) -> Reply:
         """Adds the message to the conversation and returns the model's answer, which is added too. Raises a `ModelFailure`; the
         conversation is then as it was before."""
+        ...
 
     def context(self) -> int:
         """How many tokens the conversation had when the model last read it."""
+        ...
 
 
 def tool_definitions(tools: Sequence[Tool]) -> list[dict[str, Any]]:

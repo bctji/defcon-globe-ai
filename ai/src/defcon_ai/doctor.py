@@ -50,16 +50,26 @@ def _installed(package: str) -> str | None:
         return None
 
 
-def _how_to_install(extra: str) -> str:
-    """The pip command for an extra, for where this package lives: the folder `ai` of the Windows package, `tools/ai` of the source tree, or elsewhere."""
+def how_to_install(extra: str) -> str:
+    """What to type to get an optional part ("mcp", "anthropic", "all"), for where this package lives: the folder `ai` of the Windows package,
+    `tools/ai` of the source tree, or elsewhere.
+
+    Never by a name alone: there is no package of our name on PyPI, so that advice fails, and whoever took the name there would have his own
+    code installed by everybody who follows it. Always the folder. `pip` is often no command on Windows, so it is called through the Python that runs us."""
     here = Path(__file__).resolve().parents[2]                   # The folder with pyproject.toml, if we are installed from our source
+    python = f"py -{sys.version_info[0]}.{sys.version_info[1]}" if os.name == "nt" else "python3" if not shutil.which("python") else "python"
+    if os.name == "nt" and (here / "install.bat").is_file():
+        return f'Start "{here / "install.bat"}" again: it installs every part that this Python can run.'
     if not (here / "pyproject.toml").is_file():
-        return f'pip install "defcon-ai[{extra}]"'
+        return f'{python} -m pip install "FOLDER[{extra}]", where FOLDER is the folder ai that came with the game (tools/ai in its source tree)'
     try:
         shown = str(here.relative_to(Path.cwd()))
     except ValueError:
         shown = str(here)
-    return f'pip install -e "{shown}[{extra}]"'
+    return f'{python} -m pip install -e "{shown}[{extra}]"'
+
+
+_how_to_install = how_to_install
 
 
 def python_and_packages() -> list[Finding]:
@@ -258,18 +268,20 @@ def mcp_config() -> dict[str, Any]:
     entry: dict[str, Any] = {"command": script} if script else {"command": sys.executable, "args": ["-m", "defcon_ai.mcp_server"]}
     environment: dict[str, str] = {}
     try:
+        game = launcher.find_game()
+    except DefconError:
+        game = None
+    if game and len(game) == 1:
+        environment["DEFCON_GAME"] = game[0]
+    try:
         program = launcher.find_program()
-        if len(program) == 1:                                   # Through Wine, the launcher finds it again by itself
+        # DEFCON_HEADLESS says "always the client without pictures" to the launcher: with it in the entry, `look` gave no pictures in Claude Desktop.
+        # The launcher finds that client next to the game by itself, so it is only named where there is no game that can draw
+        if len(program) == 1 and "DEFCON_GAME" not in environment:      # Through Wine, the launcher finds it again by itself
             environment["DEFCON_HEADLESS"] = program[0]
         data = os.environ.get("DEFCON_DATA") or launcher.data_near(program[-1])
         if data:
             environment["DEFCON_DATA"] = data
-    except DefconError:
-        pass
-    try:
-        game = launcher.find_game()
-        if game and len(game) == 1:
-            environment["DEFCON_GAME"] = game[0]
     except DefconError:
         pass
     if environment:

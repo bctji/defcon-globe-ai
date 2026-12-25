@@ -202,13 +202,12 @@ def test_a_ceasefire_is_not_seen_by_the_other_side(duel: Duel) -> None:
 # Missiles
 
 
-@pytest.mark.xfail(strict=False, reason="drift: rules.md and the tool `diplomacy` say that a ceasefire only stops our own units")
 def test_what_models_are_told_about_a_ceasefire(duel: Duel) -> None:
     from defcon_ai import guide
     from defcon_ai.toolbox import Toolbox
 
-    assert "nothing more" not in guide.rules().partition("ceasefire")[2][:200]
-    assert "only stops your own units" not in (Toolbox.diplomacy.__doc__ or "")
+    for text in (guide.rules().partition("ceasefire binds")[2][:250], str(Toolbox.diplomacy.__doc__).partition("ceasefire binds")[2][:250]):
+        assert "destroy themselves" in " ".join(text.split())
 
 
 def test_a_ceasefire_destroys_our_missiles_on_their_way(duel: Duel) -> None:

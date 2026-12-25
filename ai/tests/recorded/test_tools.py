@@ -13,17 +13,17 @@ from typing import Any, Callable, Iterator
 
 import pytest
 
-from defcon_ai import toolbox
+from defcon_ai import geo, toolbox
 from defcon_ai.board import Board, city_ref
 from defcon_ai.cockpit import GAME_TOOLS
 from defcon_ai.errors import DefconError
-from defcon_ai.places import SEAS
+from defcon_ai.models import BUILDINGS
+from defcon_ai.places import SEAS, parse_position
 from defcon_ai.toolbox import Toolbox
 from defcon_ai.tooling import ToolFailure, tools_of
-from defcon_testkit import defect
 from defcon_testkit.golden import check_golden
 from defcon_testkit.tape import Call, tape
-from defcon_testkit.world import Clock, RecordedClient, World
+from defcon_testkit.world import Clock, RecordedClient, World, is_order
 
 Seat = Callable[..., SimpleNamespace]
 
@@ -67,8 +67,7 @@ def test_a_session_of_tool_calls(session: Session) -> None:
 def test_no_order_of_the_session_was_left_out(session: Session) -> None:
     """The tools gave exactly the orders that were given when the tape was made, call by call."""
     for call, orders in zip(session.calls, session.orders):
-        recorded = [exchange.method for exchange in World.during("tools", call).exchanges if exchange.method not in ("status", "state", "events", "unit", "targets", "suggest_placement", "can_move_fleet",
-                                                                                                                   "screenshot")]
+        recorded = [exchange.method for exchange in World.during("tools", call).exchanges if is_order(exchange.method)]
         assert [method for method, _ in orders] == recorded, words(call)
 
 
@@ -81,12 +80,41 @@ def test_refusals_say_what_to_do(session: Session) -> None:
         assert not re.search(r"Error|Exception|Traceback|None|\{", text), f"{call}: {text}"
 
 
-@defect("toolbox.py:174-176", "the game names the unit in its refusals, so that twelve refusals for one reason are twelve texts: `Refused N times` never folds them, and the model reads the same sentence "
-                              "again and again")
 def test_one_reason_is_told_once(session: Session) -> None:
+    """The game names the unit in every refusal. Twelve refusals for one reason are still one sentence, for all of them."""
     for call, text, _ in session.answers:
         sentences = [re.sub(r"\b\d+\b", "#", sentence) for sentence in re.split(r"(?=Refused)", text) if sentence.strip()]
         assert len(sentences) == len(set(sentences)), f"{words(call)} says {len(sentences)} times: {sentences[0]}"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# What became of the orders
+
+
+@pytest.mark.parametrize("name", ["match", "russia", "tools", "commands", "seats", "pictures"])
+def test_every_building_that_the_game_accepted_stands(name: str) -> None:
+    """The game says yes to two silos exactly five degrees apart if they are ordered at once, and then forgets the second. No event tells of it: the silo is not there, and the answer of the tool was
+    that it is. So buildings have to be ordered further apart, and on a tape that our code has made every one of them stands."""
+    source = tape(name)
+    ordered = [(place, order) for place, order in source.accepted("place") if order["type"] in BUILDINGS]
+    states = [(exchange.place, exchange.result.get("units") or []) for exchange in source.exchanges if exchange.method == "state" and not exchange.refused]
+    forgotten = [f"{order['type']} at {order['lon']:.2f},{order['lat']:.2f}" for place, order in ordered
+                 if not any(unit["type"] == order["type"] and geo.distance(unit["lon"], unit["lat"], order["lon"], order["lat"]) < 0.01 for when, units in states if when > place for unit in units)]
+    assert ordered and forgotten == [], f"{len(forgotten)} of {len(ordered)} that the game said yes to never stood"
+
+
+@pytest.mark.parametrize("name", ["tools", "commands"])
+def test_no_order_sends_two_fleets_to_one_point(name: str) -> None:
+    """Twelve ships on one spot are lost to one missile. Whoever sends all fleets to a sea by its name gets them side by side in it. Only a position in numbers is taken at its word."""
+    source, together, several = tape(name), [], 0
+    for call in source.calls:
+        goal = str(call.what.get("arguments", {}).get("to") or call.what.get("words", [""])[-1])
+        goals = [(order["lon"], order["lat"]) for _, order in source.accepted("move_fleet", call.start, call.end)]
+        several += len(goals) > 1
+        if not parse_position(goal):
+            together += [f"{goal}: {geo.distance(*one, *other):.1f} degrees" for index, one in enumerate(goals) for other in goals[index + 1:] if geo.distance(*one, *other) < 3.9]
+    assert several, "the session has such an order"
+    assert together == [], f"{len(together)} pairs of fleets were sent to the same place"
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -104,7 +132,7 @@ def test_options_for_another_state(seat: Seat) -> None:
     here = seat("match", "defcon1_begins")
     text = here.tools.options("airbase", "bombers", 3).text
     assert "Best targets in state bombers:" in text
-    assert len(text.split("Best targets in state bombers:")[1].strip().splitlines()) == 3
+    assert len(re.findall(r"^  [ce]\d+ ", text.split("Best targets in state bombers:")[1], re.MULTILINE)) == 3
 
 
 def test_options_of_what_is_not_there(seat: Seat) -> None:
@@ -159,7 +187,7 @@ def test_no_nuclear_launch_before_defcon_1(seat: Seat) -> None:
     here = seat("match", "defcon3_scouting")
     ordered_nothing(here, lambda: here.tools.strike(["c30"]), "Nuclear weapons need DEFCON 1, it is DEFCON 3. Next change in ")
     for unit, state in (("all silos", "launch"), ("all silos", "doomsday"), ("all subs", "launch"), ("all subs", "mirv")):
-        ordered_nothing(here, lambda: here.tools.order([unit], "set_state", state), "House rule: no nuclear launches before DEFCON 1. It is DEFCON 3.")       # noqa: B023
+        ordered_nothing(here, lambda: here.tools.order([unit], "set_state", state), "No nuclear weapons before DEFCON 1, and it is DEFCON 3.")       # noqa: B023
 
 
 def test_nobody_shoots_at_himself_or_at_friends(seat: Seat) -> None:
@@ -208,23 +236,40 @@ def test_diplomacy_needs_somebody_else(seat: Seat) -> None:
     ordered_nothing(nobody, lambda: nobody.tools.diplomacy("vote_yes"), "Say which vote. Open votes: none.")
 
 
+def test_a_strike_says_what_else_it_hits(seat: Seat) -> None:
+    """An airbase stands one degree beside Port Harcourt. Whatever comes down on the city hits it as well."""
+    here = seat("match", "defcon1_begins", obliging=True)
+    text = here.tools.strike(["Port Harcourt"], 3).text
+    assert "Port Harcourt 3 (first in " in text and "Buildings within two degrees of a hit are hit as well: e78 airbase 3." in text
+
+
+def test_a_position_beside_our_own_things_is_no_target(seat: Seat) -> None:
+    here = seat("match", "defcon1_begins", obliging=True)
+    ordered_nothing(here, lambda: here.tools.strike(["2.35,48.9"]), "49N 2E is beside Paris, a city of yours or of your ally, and a missile hits everything within two degrees.")
+    silo = here.board.units("silo")[0]
+    if min(geo.distance(silo.lon, silo.lat, city.lon, city.lat) for city in here.board.my_cities()) > 2.5:
+        ordered_nothing(here, lambda: here.tools.strike([f"{silo.lon},{silo.lat}"]), f"is beside your own silo u{silo.id}")
+    assert here.tools.strike(["10.5,30.25"]).text.startswith("1 missile ordered from ")
+    attacks = [order["params"] for method, params in here.world.orders() if method == "batch" for order in params["orders"] if order["method"] == "attack"]
+    assert [(attack["lon"], attack["lat"]) for attack in attacks] == [(10.5, 30.25)]
+
+
 def test_without_a_free_silo_there_is_nothing_to_strike_with(seat: Seat) -> None:
     """The text tells the model which door is still open."""
     here = seat("match", "victory_timer")
     target = city_ref(max(here.board.enemy_cities(), key=lambda city: city.population).id)
-    armed = [unit for unit in here.board.units("silo", "sub") if (unit.nukes or 0) > unit.queue]
+    armed = [unit for unit in here.board.units("sub") if (unit.nukes or 0) > unit.queue]
     if armed:
         pytest.skip("something is still armed in this recording")
-    ordered_nothing(here, lambda: here.tools.strike([target]), "No unit can launch: there are no missiles left of that kind.")
+    ordered_nothing(here, lambda: here.tools.strike([target], weapons="subs"), "No unit can launch: there are no missiles left of that kind. Left to fire: 0 missiles and .* MIRVs on submarines")
 
 
-@defect("toolbox.py:390", "whoever names units that cannot launch hears that everything keeps defending and that all_out=true helps, which it does not")
 def test_naming_units_that_cannot_launch(seat: Seat) -> None:
     here = seat("match", "defcon1_begins")
     target = city_ref(here.board.enemy_cities()[0].id)
     with pytest.raises(ToolFailure) as refused:
         here.tools.strike([target], units=["all battleships"])
-    assert "all_out" not in refused.value.message
+    assert refused.value.message.startswith("There are no nuclear missiles on a battleship.") and "all_out" not in refused.value.message
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -234,5 +279,5 @@ def test_naming_units_that_cannot_launch(seat: Seat) -> None:
 def test_seas_that_are_recommended_can_be_reached(session: Session) -> None:
     """Whoever sent a fleet onto land hears of seas near there. Those are real alternatives, and not the Baltic, which no ship of the game can enter."""
     refusal = next(text for call, text, _ in session.answers if call.what["arguments"].get("to") == "Moscow")
-    named = refusal.split("Seas near there: ")[1].split(".")[0].split(", ")
-    assert len(named) == 3 and set(named) <= {sea.name for sea in SEAS}
+    named = re.findall(r"(\w[\w ]+) \((?:about |up to )?\d+ s[^)]*\)", refusal.split("Seas near there: ")[1])
+    assert len(named) == 3 and set(named) <= {sea.name for sea in SEAS}, refusal

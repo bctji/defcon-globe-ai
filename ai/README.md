@@ -203,7 +203,7 @@ defcon map europe                           # a map of letters
 defcon place silo 6                         # the game picks good spots
 defcon place fleet 2 --ships battleship,carrier,sub --near "Norwegian Sea"
 defcon targets u57                          # what one unit can reach, with the game's own odds
-defcon launch Moscow c31 --count 3          # at DEFCON 1
+defcon strike Moscow c31 --count 3          # at DEFCON 1 (--weapons mirv, doomsday, subs, silos, bombers)
 defcon watch                                # events as they happen
 defcon look --out war.png                   # a picture of what your seat sees
 defcon autopilot                            # let the rules play

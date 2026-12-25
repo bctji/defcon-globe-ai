@@ -210,7 +210,7 @@ def moment(board: Board, asked: Collection[str] = (), fires_at: float | None = N
             now.append(Moment("nobody_fires", f"DEFCON 1 has lasted {(board.time - DEFCON_1) / 60:.0f} minutes, and we have seen no nuclear weapon of anybody.", ("release", "first", "aim", "silos")))
         elif begun is not None and FIRST_EXCHANGE <= board.time - begun < 4 * FIRST_EXCHANGE:
             now.append(Moment("first_exchange_over", _who_is_left(board, begun), ("first", "spare", "aim", "silos")))
-    if state.defcon == 2 and status.next_defcon_in is not None and status.next_defcon_in <= LAST_WORD:
+    if status.defcon == 2 and status.next_defcon_in is not None and status.next_defcon_in <= LAST_WORD:      # Level and countdown from one answer: the state is read a moment later
         now.append(Moment("before_defcon_1", f"Nuclear weapons are allowed in {status.next_defcon_in:.0f} s. Each hit on a city kills nearly half of the people who are still in it, so the first one "
                           "counts most.", ("release", "first", "spare", "aim", "mirv", "doomsday", "silos")))
     if state.defcon == 3:

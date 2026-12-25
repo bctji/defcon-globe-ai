@@ -308,7 +308,7 @@ def test_a_path_that_the_game_cannot_read(tmp_path: Path, monkeypatch: pytest.Mo
     """On a Windows of another language the letters of a user name may not exist."""
     monkeypatch.setattr(cinema, "LETTERS", "cp1252")
     monkeypatch.setattr(cinema, "run_script", lambda *arguments: pytest.fail("the game is not started"))
-    folder = tmp_path / "\u0411\u043e\u0440\u0438\u0441"
+    folder = tmp_path / "\u041f\u0440\u0438\u043c\u0435\u0440"
     with pytest.raises(CinemaError, match="cannot read a path with .* Take a folder whose name has only plain letters"):
         cinema.film(folder / "war.dcrec", [Take("planet", "end")], folder, (64, 36), tmp_path)
     with pytest.raises(CinemaError, match="quotation mark"):

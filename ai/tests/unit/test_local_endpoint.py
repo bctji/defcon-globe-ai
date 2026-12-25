@@ -263,6 +263,48 @@ def test_a_server_that_cannot_hold_a_model_to_a_form() -> None:
         assert server.answers == [400, 200, 200]
 
 
+@pytest.mark.parametrize("code", [400, 422, 500])
+@pytest.mark.parametrize("stranger", ["response_format", "chat_template_kwargs", "reasoning_effort"])
+def test_a_refusal_that_does_not_say_what_it_is_about(code: int, stranger: str) -> None:
+    """Nobody has seen how hearth refuses what it does not know. So the player finds out by itself what it has to leave out, and leaves out nothing else."""
+    def script(body: dict[str, Any], number: int) -> Any:
+        return refuse(code, "Bad Request") if stranger in body else say('{"why": "Because."}')
+
+    form = {"type": "object", "properties": {"why": {"type": "string"}}, "required": ["why"]}
+    with Endpoint(script, kind="hearth", tells=False) as server:
+        model = model_at(server)
+        for _ in range(3):
+            assert "Because" in model.ask("You play.", Message([], "Report."), 5, form).text
+        last = server.requests[-1]
+        assert stranger not in last and all(name in last for name in ("response_format", "chat_template_kwargs", "reasoning_effort") if name != stranger)
+        assert server.answers[-1] == 200 and server.answers.count(code) <= 6
+
+
+def test_a_server_that_is_broken_does_not_lose_anything() -> None:
+    """If it helps nothing to leave things out, they were not the reason, and they are sent again."""
+    with Endpoint(lambda body, number: refuse(500, "internal error") if number < 8 else say("Fine.")) as server:
+        model = model_at(server)
+        model.begin("You play.", [WAIT])
+        for _ in range(2):
+            with pytest.raises(ModelFailure) as caught:
+                model.send(Message([], "Report."), 5)
+            assert caught.value.kind == "away"
+        while len(server.requests) < 8:
+            server.requests.append({})
+        assert model.send(Message([], "Report."), 5).text == "Fine."
+        assert "chat_template_kwargs" in server.requests[-1] and "reasoning_effort" in server.requests[-1] and model.remarks == []
+
+
+def test_what_a_server_has_accepted_once_is_not_doubted_again() -> None:
+    with Endpoint(lambda body, number: say("Fine.") if number == 0 else refuse(500, "out of memory")) as server:
+        model = model_at(server)
+        model.begin("You play.", [])
+        model.send(Message([], "Report."), 5)
+        with pytest.raises(ModelFailure):
+            model.send(Message([], "Report."), 5)
+        assert len(server.requests) == 2
+
+
 def test_every_answer_has_a_limit_at_home() -> None:
     """Without one, a small model that repeats itself goes on until the window is full."""
     with Endpoint(lambda body, number: say("Fine."), window=2048) as server:

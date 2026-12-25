@@ -81,7 +81,8 @@ python -m defcon_testkit.record match russia                # needs a game clien
 DEFCON_TEST_UPDATE=1 python -m pytest ../tests/recorded     # the golden files follow the new match
 ```
 
-After a new version of the engine, record all of them (20 minutes): what fails then is what has changed. No two matches are the same,
+After a new version of the engine, record all of them (20 minutes, and ten more if a match does not come to an end and has to be
+played again): what fails then is what has changed. No two matches are the same,
 because the computer players are not, so expect a large difference in the golden files, and read the ones for `tools` and
 `commands` first. `python -m defcon_testkit.golden` lists golden files that no test asks for any more.
 

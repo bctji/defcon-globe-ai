@@ -33,7 +33,7 @@ The address is `http://127.0.0.1:8811/v1` and the model is called `local`, which
 defcon-player --host --ai 2 --territory europe --provider openai --base-url http://127.0.0.1:8811/v1 --model local
 ```
 
-hearth plans its window by itself, up to 262,144 tokens on a card with 16 GB. That is far more than a match needs. If you start the engine's own
+hearth plans its window by itself, as large as the card allows, and that is usually far more than a match needs. If you start the engine's own
 server by hand, the line from the hearth manual is right as it is:
 
 ```

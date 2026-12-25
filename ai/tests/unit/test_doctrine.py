@@ -140,6 +140,14 @@ def test_the_moments_of_a_match_in_their_order() -> None:
     assert _name(_board(1, 9000, timer=0.0, phase="finished")) is None
 
 
+def test_the_last_minutes_are_not_announced_when_defcon_2_begins() -> None:
+    """The board reads the status, with the last second of DEFCON 3 in it, and then the state, which says DEFCON 2 already. In a match on the engine that was told as "nuclear weapons are
+    allowed in 0 s", ten minutes too early, and the real moment never came."""
+    board = _board(2, 1200, next_in=0.4)
+    board.status.defcon = 3
+    assert _name(board) is None
+
+
 def test_every_moment_comes_once() -> None:
     assert _name(_board(5, 20), "start") is None
     late = _board(1, 2300, timer=2700.0, launched=1820)

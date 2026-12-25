@@ -131,6 +131,47 @@ def test_a_line_that_was_being_written_is_left_out(tmp_path: Path) -> None:
     assert logbook.read(path) == [{"kind": "match"}] and logbook.read(tmp_path / "none.jsonl") == []
 
 
+def test_a_line_that_ends_in_the_middle_of_a_letter_costs_only_itself(tmp_path: Path) -> None:
+    """The computer went down, or the disk was full, while a name such as Zoë was being written: half a letter is no UTF-8."""
+    path = tmp_path / "book.jsonl"
+    path.write_bytes('{"kind": "match"}\n{"kind": "act", "text": "Zoë'.encode()[:-1])
+    assert logbook.read(path) == [{"kind": "match"}]
+
+
+def test_what_is_written_after_a_line_that_was_cut_off_is_not_its_end(tmp_path: Path) -> None:
+    """The computer went down in the middle of a line, and the seat plays on in the same file. Its first line is that of the new match:
+    glued to the half line it would be lost, and whoever reads the last match would get the one before."""
+    cockpit, _, path = seat(tmp_path)
+    cockpit.command({"silos": "half"})
+    with path.open("a", encoding="utf-8") as file:
+        file.write('{"kind": "act", "text": "Sil')
+    after, _, _ = seat(tmp_path)                    # Another program, the same file
+    after.command({"silos": "all_out"})
+    assert kinds(path) == ["match", "order", "match", "order"]
+    assert [entry["orders"]["silos"] for entry in logbook.read(path, last_match=True)[1:]] == ["all_out"]
+    assert path.read_text("utf-8").count("\n\n") == 0, "and a file that ends as it should gets no empty line"
+
+
+def test_a_match_whose_line_could_not_be_written_gets_it_with_the_next_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A disk that is full for a moment must not leave the match without its line: its orders would be read as those of the match before."""
+    cockpit, _, path = seat(tmp_path)
+    cockpit.command({"silos": "half"})
+    cockpit._renew()
+    cockpit.board.refresh()
+    opened = Path.open
+
+    def full(*_: Any, **__: Any) -> Any:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(Path, "open", full)
+    cockpit.command({"release": "hold"})
+    assert cockpit.logbook is not None and cockpit.logbook.trouble and "No space left" in cockpit.logbook.trouble
+    monkeypatch.setattr(Path, "open", opened)
+    cockpit.command({"silos": "all_out"})
+    assert kinds(path) == ["match", "order", "match", "order"]
+    assert [entry["changed"] for entry in logbook.read(path, last_match=True)[1:]] == [{"silos": "all_out"}]
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Orders of the last match, and the moments of this one
 
