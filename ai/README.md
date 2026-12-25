@@ -26,7 +26,7 @@ py -m defcon_ai doctor
 addresses at which friends reach you, and model servers such as Ollama or LM Studio on this computer. It ends with commands that will
 work as things are. `py -m defcon_ai ...` is the command `defcon ...`: use that form if Windows does not find `defcon`, which happens
 when Python's folder for commands is not on the PATH. If pip says that a directory cannot be installed in editable mode, it is too old, like the
-one that came with Python 3.10.0 to 3.10.2: `py -m pip install --upgrade pip`, and once more.
+one that came with Python 3.10.0 to 3.10.2. Then `py -m pip install --upgrade pip` comes first.
 
 **From the source tree:**
 
