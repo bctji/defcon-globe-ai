@@ -33,8 +33,8 @@ when Python's folder for commands is not on the PATH.
 pip install -e "tools/ai[all]"        # from the folder of the game. Or: uv pip install -e "tools/ai[all]"
 ```
 
-`defcon` alone needs nothing but Python 3.10: leave out `[all]`. The extras: `[mcp]` for `defcon-mcp` (the MCP SDK in version 2, which
-needs Python 3.11), `[anthropic]` for `defcon-player` with Claude. A model behind an OpenAI-style endpoint needs no extra.
+`defcon` alone needs nothing but Python 3.10: leave out `[all]`. The extras: `[mcp]` for `defcon-mcp` (the MCP SDK in version 2),
+`[anthropic]` for `defcon-player` with Claude. A model behind an OpenAI-style endpoint needs no extra.
 
 The Windows package has `defcon-headless.exe` next to `Defcon.exe`, and the commands find both there, from the folder of the game or from
 any folder inside it. On Linux, `make -C targets/linux` builds the game and `make -C targets/headless` the headless client (that one also

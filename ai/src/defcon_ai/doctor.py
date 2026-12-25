@@ -70,9 +70,7 @@ def python_and_packages() -> list[Finding]:
         return [Finding("bad", text, "defcon-ai needs Python 3.10 or later, from python.org.")]
     found.append(Finding("ok", text))
     mcp = _installed("mcp")
-    if version < (3, 11):
-        found.append(Finding("note", "defcon-mcp needs Python 3.11 or later, so it is not available here. The other commands are."))
-    elif mcp is None:
+    if mcp is None:
         found.append(Finding("note", "The MCP SDK is not installed, so defcon-mcp will not start.", f"For Claude Desktop, Claude Code and other MCP clients: {_how_to_install('mcp')}"))
     elif not mcp.startswith("2."):
         found.append(Finding("bad", f"The MCP SDK is version {mcp}, defcon-mcp needs version 2.", _how_to_install("mcp")))

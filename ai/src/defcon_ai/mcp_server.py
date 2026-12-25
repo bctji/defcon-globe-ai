@@ -424,7 +424,7 @@ def main(words: Sequence[str] | None = None) -> int:
         import anyio
         from mcp.server.lowlevel import Server  # noqa: F401
     except ImportError:
-        print("defcon-mcp needs the MCP SDK in version 2, and Python 3.11 or later: pip install 'defcon-ai[mcp]'", file=sys.stderr)
+        print("defcon-mcp needs the MCP SDK in version 2: pip install 'defcon-ai[mcp]'", file=sys.stderr)
         return 2
     mode: Mode = arguments.autopilot
     cockpit = Cockpit(arguments.api, may_start=not arguments.no_start, player=arguments.name, program="defcon-mcp", allow_early_nukes=arguments.early_nukes, mode=mode)
