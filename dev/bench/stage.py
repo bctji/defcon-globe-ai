@@ -248,7 +248,8 @@ class Scripted:
     def ask(self, system: str, message: Message, timeout: float, schema: Raw | None = None, most: int | None = None) -> Reply:
         given = {"why": "", "note": "", "say": "", **self.answer}
         asked = (schema or {}).get("properties", {})
-        return Reply(json.dumps({key: value for key, value in given.items() if key in asked}), "", [], "end", Usage())
+        orders = asked.get("orders", {}).get("properties", {})      # Some versions of the player want the orders in an object of their own, and all of them understand both
+        return Reply(json.dumps({key: value for key, value in given.items() if key in asked or key in orders}), "", [], "end", Usage())
 
 
 @dataclass

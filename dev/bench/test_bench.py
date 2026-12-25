@@ -23,6 +23,15 @@ from unit.local_endpoint import Endpoint, obey, say                             
 SITUATIONS = {entry["id"]: entry for entry in stage.load()}
 
 
+def giving(answer: dict[str, Any]) -> Any:
+    """A model that gives this answer, with the orders where the player wants them: beside the rest, or in an object of their own."""
+    def script(body: dict[str, Any], number: int) -> Any:
+        wanted = body["response_format"]["json_schema"]["schema"]["properties"]
+        inside = {name: value for name, value in answer.items() if name not in wanted}
+        return say(json.dumps({**{name: value for name, value in answer.items() if name in wanted}, "orders": inside} if "orders" in wanted else answer))
+    return script
+
+
 @pytest.mark.parametrize("id", list(SITUATIONS))
 def test_every_situation_asks_what_it_says(id: str) -> None:
     """And an answer that changes nothing is as good or as wrong as the file says."""
@@ -43,14 +52,15 @@ def test_the_model_gets_what_the_player_would_send() -> None:
         list(bench.ask([SITUATIONS["dead_hand_europe"]], model, "local"))
         request = server.requests[-1]
     assert request["messages"][0]["content"].startswith("You are local, the commander of Europe") and request["messages"][1]["content"].startswith("BRIEF at 00:33, DEFCON 1.")
-    assert request["response_format"]["json_schema"]["schema"]["properties"]["release"]["enum"] == ["at_once", "when_attacked", "after_their_silos", "hold"]
+    asked = request["response_format"]["json_schema"]["schema"]["properties"]
+    assert asked.get("orders", {}).get("properties", asked)["release"]["enum"] == ["at_once", "when_attacked", "after_their_silos", "hold"]
     assert request["max_tokens"] == 400 and request["reasoning_effort"] == "none"
 
 
 @pytest.mark.parametrize("orders, verdict", [({"release": "at_once"}, "good"), ({}, "wrong"), ({"release": "after_their_silos"}, "doubtful")])
 def test_an_answer_is_judged_by_what_is_in_force_afterwards(orders: dict[str, Any], verdict: str) -> None:
     answer = {"why": "They have fired.", "note": "Strike.", "say": "", **orders}
-    with Endpoint(lambda body, number: say(json.dumps(answer))) as server:
+    with Endpoint(giving(answer)) as server:
         found = next(bench.ask([SITUATIONS["dead_hand_europe"]], bench.Listening(server.model, server.url, sees=False, effort="none"), "local"))
     assert (found["verdict"], found["changed"], found["note"]) == (verdict, orders, "Strike.") and found["tries"][0]["valid"] == ""
 
@@ -64,7 +74,7 @@ def test_an_answer_that_nobody_can_read_is_asked_for_twice_and_counted() -> None
 def test_a_chain_has_its_own_note_and_orders() -> None:
     """The second and the third question hold what the model has said in the first."""
     answer = {"why": "A deal.", "note": "t1 has promised to leave us alone.", "say": "Agreed.", "spare": ["t1"]}
-    with Endpoint(lambda body, number: say(json.dumps(answer))) as server:
+    with Endpoint(giving(answer)) as server:
         chain = next(item for item in bench.items(stage.load()) if len(item) == 3)
         list(bench.ask(chain, bench.Listening(server.model, server.url, sees=False, effort="none"), "local"))
         texts = [request["messages"][1]["content"] for request in server.requests]
@@ -95,12 +105,12 @@ def test_blind_answers_and_agreement() -> None:
 
 
 def test_the_other_situations_are_whole_and_their_rules_work() -> None:
-    assert len(kit.items()) == 26 and len(kit.items(thinks=True)) == 12
+    assert len(kit.load()["situations"]) == 26 and len(kit.items()) in (23, 26), "three of them only fit a form in which the orders stand beside the rest"
     idle = kit.unchanged()
     assert idle["steady"] and not idle["the_end"]
     for orders, verdict in (({"ending": "fire_everything"}, "good"), ({"silos": "half"}, "wrong")):
         answer = {"why": "The end.", "note": "Fire.", "say": "", **orders}
-        with Endpoint(lambda body, number: say(json.dumps(answer))) as server:
+        with Endpoint(giving(answer)) as server:
             model = bench.Listening(server.model, server.url, sees=False, effort="none")
             found = next(kit.ask(kit.items(["the_end"])[0], model, ""))
         assert (found["verdict"], found["changed"], found["tries"][0]["valid"]) == (verdict, orders, "")
@@ -115,7 +125,7 @@ def test_the_other_situations_are_whole_and_their_rules_work() -> None:
 ])
 def test_failures_of_sense(words: dict[str, str], orders: dict[str, Any], what: str | None) -> None:
     answer = {"why": "Hm.", "note": "Hm.", "say": "", **words, **orders}
-    with Endpoint(lambda body, number: say(json.dumps(answer))) as server:
+    with Endpoint(giving(answer)) as server:
         found = next(bench.ask([SITUATIONS["dead_hand_europe"]], bench.Listening(server.model, server.url, sees=False, effort="none"), "local"))
     assert judge.nonsense(found, stage.set_up(SITUATIONS["dead_hand_europe"])) == ([what] if what else [])
 

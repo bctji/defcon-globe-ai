@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import kit                                                                          # noqa: E402
 import tables                                                                       # noqa: E402
-from judge import by_chance, order_fields, valid, verdict                           # noqa: E402
+from judge import by_chance, flat, order_fields, valid, verdict                     # noqa: E402
 from stage import HERE, Desk, Raw, edition, key_of, load, set_up                    # noqa: E402
 
 from defcon_ai.player.chat_completions import ChatCompletions                       # noqa: E402  (stage has found the package)
@@ -89,7 +89,7 @@ def consult(made: Desk, situation: Raw, model: Any) -> Raw:
     except ModelFailure as error:
         failure = error.message
     after, last = made.orders, model.heard[-1] if model.heard else {}
-    said = (find_object(last.get("text", "")) or {}) if not failure else {}
+    said = flat(find_object(last.get("text", "")) or {}) if not failure else {}
     asked = [part.name for part in order_fields(made.question)]
     return {
         "id": situation["id"], "moment": commander._now_asked[0], "verdict": verdict(key_of(situation, made.question), after, board) if not failure else None, "failure": failure,

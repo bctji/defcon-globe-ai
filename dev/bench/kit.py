@@ -11,7 +11,7 @@ import json
 import zlib
 from typing import Any, Iterator, Sequence
 
-from judge import GOOD, WRONG
+from judge import GOOD, WRONG, flat
 from stage import HERE, Raw
 
 from defcon_ai.player.commander import ANSWER, THOUGHTS, settled                   # noqa: E402  (stage has found the package)
@@ -25,23 +25,27 @@ FREE = ("why", "note", "say")
 @functools.lru_cache(maxsize=1)
 def load() -> Raw:
     found: Raw = json.loads(KIT.read_text(encoding="utf-8"))
-    damaged = [entry["name"] for entry in found["situations"] if format(zlib.crc32("".join(words(entry, found).split()).encode()), "08x") != entry["crc"]]
+    damaged = [entry["name"] for entry in found["situations"] if format(zlib.crc32("".join(_as_written(entry, found).split()).encode()), "08x") != entry["crc"]]
     if damaged:
         raise ValueError(f"{KIT} is damaged: {', '.join(damaged)}.")
     return found
 
 
 def mark() -> str:
-    return format(zlib.crc32(KIT.read_bytes().replace(b"\r\n", b"\n")), "08x")
+    """Which text the model gets: the file has the words, and the player the form in which they are asked."""
+    kit = load()
+    return format(zlib.crc32("".join(words(entry, kit) for entry in kit["situations"]).encode()), "08x")
 
 
 def items(only: Sequence[str] = (), thinks: bool = False) -> list[list[Raw]]:
     chosen = [entry for entry in load()["situations"] if (entry["name"] in only if only else entry.get("thinking") or not thinks)]
+    if "orders" in question(chosen[0], load()).schema()["properties"]:      # The three short ones say in their own words where the orders stand, and that is not there
+        chosen = [entry for entry in chosen if "question" not in entry]
     return [[{**entry, "id": entry["name"]}] for entry in chosen]
 
 
-def words(entry: Raw, kit: Raw) -> str:
-    """The whole message, put together from the lines of the file."""
+def _as_written(entry: Raw, kit: Raw) -> str:
+    """The message as the runner in the file puts it together. The checksums are for this."""
     lines = kit["lines"]
     asked = entry["question"] if "question" in entry else "\n".join([
         lines["head"], *(lines[name] for name in entry["always"]), lines["change"],
@@ -49,16 +53,26 @@ def words(entry: Raw, kit: Raw) -> str:
     return f"{entry['brief']}\n\n{asked}"
 
 
+def words(entry: Raw, kit: Raw) -> str:
+    """The whole message, in the form in which the player asks now. The three short ones have a question of their own, which stays as it is."""
+    return _as_written(entry, kit) if "question" in entry else f"{entry['brief']}\n\n{question(entry, kit).words()}"
+
+
 def question(entry: Raw, kit: Raw) -> Question:
-    """What may be answered, for the schema and for reading the answer."""
+    """What may be answered, for the words, the schema and for reading the answer."""
+    def text(line: str) -> str:
+        return line.partition('": ')[2]
+
     def field(name: str) -> Field:
         if name in FREE:
-            return Field(name, "", limit=kit["limits"][name])
+            return Field(name, text(kit["lines"][next(line for line in entry["always"] if line.rstrip("*") == name)]), limit=kit["limits"][name])
         if name == "deal":
-            return Field(name, "", tuple(entry["deal"]), usual="none", optional=True)
-        if isinstance(entry["orders"][name], list):
-            return Field(name, "", (*entry["names"], "none"), many=4, optional=True)
-        return Field(name, "", tuple(kit["choices"][name]), optional=True)
+            return Field(name, text(entry["deal_line"]), tuple(entry["deal"]), usual="none", optional=True)
+        value = entry["orders"][name]
+        about = text(kit["lines"][name]).replace("{}", ", ".join(value) or "none" if isinstance(value, list) else value)
+        if isinstance(value, list):
+            return Field(name, about, (*entry["names"], "none"), many=4, optional=True)
+        return Field(name, about, tuple(kit["choices"][name]), optional=True)
 
     return Question([field(name) for name in entry["order"]])
 
@@ -88,7 +102,7 @@ def ask(item: list[Raw], model: Any, name: str) -> Iterator[Raw]:
             message = Message([], f"{words(entry, kit)}\n\nYour last answer could not be used. {error} Write the JSON object and nothing else.")
             failure = "The model gave no usable answer twice." if last else ""
     changed = settled({key: value for key, value in decision.items() if key in before and value != before[key]}, before)
-    after, said = {**before, **changed}, find_object(model.heard[-1]["text"]) or {}
+    after, said = {**before, **changed}, flat(find_object(model.heard[-1]["text"]) or {})
     yield {"id": entry["name"], "moment": entry["moment"], "verdict": None if failure else GOOD if right(entry, after, str(decision.get("deal", "")), kit) else WRONG, "failure": failure, "changed": changed,
            "after": {key: after[key] for key in after if key in entry["orders"] or key in changed}, "repeated": [key for key in entry["orders"] if key in said and said[key] == before[key]],
            "why": str(said.get("why", "")), "note": str(said.get("note", "")), "say": str(said.get("say", "")), "deal": said.get("deal"),

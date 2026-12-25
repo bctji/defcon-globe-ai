@@ -95,6 +95,12 @@ def agreement(answers: Sequence[Raw], names: Iterable[str]) -> float:
     return sum(parts) / len(parts) if parts else 1.0
 
 
+def flat(answer: Raw) -> Raw:
+    """An answer without the object in which some versions of the player want the orders to stand."""
+    inside = answer.get("orders")
+    return {**{key: value for key, value in answer.items() if key != "orders"}, **inside} if isinstance(inside, dict) else answer
+
+
 def valid(answer: Any, schema: Mapping[str, Any]) -> str:
     """"" if the answer keeps to the schema, else what is wrong with it. Only the parts of JSON Schema that the player uses."""
     if not isinstance(answer, dict):
@@ -106,7 +112,10 @@ def valid(answer: Any, schema: Mapping[str, Any]) -> str:
         return "; ".join(filter(None, [f"without {', '.join(missing)}" if missing else "", f"with {', '.join(strange)}" if strange else ""]))
     for name, value in answer.items():
         part = properties[name]
-        if part["type"] == "array":
+        if part["type"] == "object":
+            if trouble := valid(value, part):
+                return f"{name}: {trouble}"
+        elif part["type"] == "array":
             if not isinstance(value, list) or len(value) > part["maxItems"] or any(entry not in part["items"]["enum"] for entry in value):
                 return f"{name} is {value!r}"
         elif not isinstance(value, str) or "enum" in part and value not in part["enum"] or len(value) > part.get("maxLength", 10 ** 9):
