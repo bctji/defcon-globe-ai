@@ -10,7 +10,7 @@ import pytest
 from defcon_ai import geo
 from defcon_ai.gunnery import Launcher
 from defcon_ai.models import Unit
-from defcon_testkit import defect
+from defcon_testkit import defect, knows
 from defcon_testkit.tape import tape
 
 BOMBERS = [448, 525, 572, 573, 610, 627]        # Each got through to its target, 59 to 77 degrees away
@@ -33,6 +33,7 @@ def seen(bomber: int, arming: bool) -> tuple[float, Unit]:
     raise AssertionError(f"bomber {bomber} is not on the tape like that")
 
 
+@knows("russia")
 @pytest.mark.parametrize("arming", [False, pytest.param(True, marks=defect(
     "gunnery.py:42-45", "a bomber in the air arms its missile while it flies, and here the one is added to the other. During the first four minutes of its flight the "
     "missile is promised two to three minutes too late, and others are thought to be sooner there"))], ids=["armed", "arming"])

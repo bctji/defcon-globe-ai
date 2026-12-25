@@ -12,7 +12,7 @@ from defcon_ai import client as client_module
 from defcon_ai.board import Board
 from defcon_ai.toolbox import Toolbox
 from defcon_ai.tooling import ToolFailure
-from defcon_testkit import defect
+from defcon_testkit import defect, knows
 from defcon_testkit.record import command
 from defcon_testkit.server import TapeServer
 from defcon_testkit.world import Clock, RecordedClient, World
@@ -28,6 +28,7 @@ def test_a_private_word_can_be_the_first_thing_that_somebody_does_in_a_match(clo
     assert client.world.orders()[1:] == [("chat", {"text": "You may join us", "to": 2})]
 
 
+@knows("match")
 @defect("toolbox.py:1430-1433", "the toolbox remembers that it has asked, and at a shell every command has a toolbox of its own. `Call this again if you want that`, says "
                                 "the answer, and the next call gets the same answer: whoever plays from a shell has no ceasefire as long as a missile of his is in the air")
 def test_a_ceasefire_can_be_had_from_a_shell(server: Callable[..., TapeServer], clock: Clock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],

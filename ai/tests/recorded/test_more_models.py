@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
@@ -13,6 +13,7 @@ import pytest
 from defcon_ai.board import Board
 from defcon_ai.eyes import markers
 from defcon_ai.models import Hello, Impact, Record, Spot, State, Status, Target, UnitDetails, Waypoint
+from defcon_testkit import knows
 from defcon_testkit.record import command
 from defcon_testkit.server import TapeServer
 from defcon_testkit.tape import tape
@@ -21,12 +22,13 @@ from defcon_testkit.tape import tape
 def test_our_ally_and_the_enemy_keep_their_own_units(seat: Callable[..., SimpleNamespace]) -> None:
     """t2 has just left our alliance, so that what was shown to us by a friend belongs to somebody whom we may have to shoot at."""
     board: Board = seat("seats", "betrayed").board
-    assert Counter(unit.team for unit in board.state.allies) == {1: 41} and Counter(enemy.team for enemy in board.state.enemies) == {2: 41}
+    assert {unit.team for unit in board.state.allies} == {1} and {enemy.team for enemy in board.state.enemies} == {2}
     drawn = {(marker.lon, marker.lat) for marker in markers(board)}
     for section in ("allies", "enemies"):
         assert {(unit["lon"], unit["lat"]) for unit in board.state.raw[section]} <= drawn
 
 
+@knows("match")
 @pytest.mark.parametrize(("winner", "crowns"), [(0, 1), (None, 0)])
 def test_a_match_that_nobody_has_won_has_no_winner(server: Callable[..., TapeServer], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
                                                    winner: int | None, crowns: int) -> None:

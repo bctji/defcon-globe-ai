@@ -101,6 +101,11 @@ def test_names_a_line_that_is_not_there():
 def test_fails_in_another_way():
     raise KeyError("left")
 
+@pytest.mark.skipif(True, reason="it knows by heart a match that is not on the tape any more")
+@defect("a.py:1", "one and one is three")
+def test_is_skipped():
+    assert 1 + 1 == 3
+
 @defect("a.py:1", "one and one is three")
 def test_is_mended():
     assert 1 + 1 == 2
@@ -140,7 +145,7 @@ def test_what_pytest_makes_of_it(tmp_path: Path) -> None:
         "marks that say something else: 4", "These tests fail, but not at their claim or not in the way that their mark says. What it says of each stands above.",
         "test_it.py::test_never_gets_there", "a.py:1: one and one is three", "test_it.py::test_cannot_even_begin", "a.py:1: one and one is three",
         "test_it.py::test_names_a_line_that_is_not_there", "a.py:1: one and one is three", "test_it.py::test_fails_in_another_way", "a.py:1: one and one is three",
-        "5 failed, 4 xfailed, 1 error"], "the last thing that is said"
+        "5 failed, 1 skipped, 4 xfailed, 1 error"], "the last thing that is said"
 
 
 @pytest.mark.skipif(importlib.util.find_spec("xdist") is None, reason="needs pytest-xdist")

@@ -11,7 +11,7 @@ import pytest
 from defcon_ai import geo
 from defcon_ai.models import Spot
 from defcon_ai.tooling import ToolFailure
-from defcon_testkit import defect
+from defcon_testkit import defect, knows
 from defcon_testkit.record import command
 from defcon_testkit.server import TapeServer
 from defcon_testkit.tape import tape
@@ -26,6 +26,7 @@ def suggested(type: str, count: int, near: dict[str, float] | None = None) -> li
     return list(next(exchange.result["places"] for exchange in tape("tools").exchanges if exchange.method == "suggest_placement" and exchange.params == asked))
 
 
+@knows("tools")
 @defect("toolbox.py:596-598, 634-640", "for a building \"towards\" somebody the first suggestion of the game is taken, and those are not in the order of the "
                                        "distance. For fleets the nearest one is chosen (toolbox.py:706)")
 def test_a_building_towards_a_place_is_as_near_to_it_as_it_may_be(seat: Seat) -> None:
@@ -51,6 +52,7 @@ def test_somebody_who_only_watches_does_not_hear_that_everything_is_placed(seat:
     assert "Everything is placed" not in refused.value.message
 
 
+@knows("tools")
 @defect("toolbox.py:707-710", "the game puts the places with the most room first, and what is told is the room at the last of them")
 def test_a_fleet_that_is_too_large_hears_how_large_it_may_be(seat: Seat) -> None:
     """The waters of Europe were full of our fleets, and carriers could still start in fours. "There is only room for 2 ships together", says the tool."""
@@ -62,6 +64,7 @@ def test_a_fleet_that_is_too_large_hears_how_large_it_may_be(seat: Seat) -> None
     assert "4 ships together" in refused.value.message
 
 
+@knows("match")
 @defect("toolbox.py:1166-1168", "less than a degree from its old goal a fleet is moving and has no goal any more, and that counts as sailing to the new one, wherever "
                                 "it is. So an order that comes just before a fleet arrives, for which the tool looks whether it was heard, is not given again when it "
                                 "was not, and the answer is that the fleet sails")
@@ -76,6 +79,7 @@ def test_an_order_that_is_forgotten_when_a_fleet_arrives_is_given_again(seat: Se
     assert len(orders) == 2 and "The game took the order for f6, but it does not sail there." in text
 
 
+@knows("match")
 @defect("toolbox.py:1102-1109", "a fleet that lies less than nine degrees from the next place of its way counts as arrived, also when it was stopped there because "
                                 "its submarines have come up to fire. It is sent on at the next look, the submarines dive, and the strike that somebody has just "
                                 "ordered from them is off")
@@ -93,6 +97,7 @@ def test_submarines_that_have_come_up_to_fire_are_not_sent_on(seat: Seat, world_
     assert here.client.world.orders() == []
 
 
+@knows("match")
 @defect("toolbox.py:1077-1079", "only the first of several places is looked at when the order is given. Whoever names one behind it that no ship can enter is "
                                 "promised that the fleet goes there by itself, and hears that it does not when it has reached the first one")
 def test_a_way_to_a_closed_sea_is_not_promised(seat: Seat) -> None:
@@ -103,6 +108,7 @@ def test_a_way_to_a_closed_sea_is_not_promised(seat: Seat) -> None:
     assert "by itself to Baltic Sea" not in text
 
 
+@knows("match")
 @defect("toolbox.py:1077-1079, cli.py:362-367", "nobody looks whether there is anybody to send the fleet on. A command at a shell is over when it has printed its "
                                                 "answer, and its toolbox with the way is gone: the fleet stays at the first place. The same holds for a seat in mode "
                                                 "`off` (cockpit.py:449)")

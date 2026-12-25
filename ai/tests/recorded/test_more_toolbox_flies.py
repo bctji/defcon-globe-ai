@@ -9,9 +9,10 @@ from typing import Callable
 import pytest
 
 from defcon_ai.toolbox import ROOM
-from defcon_testkit import defect
+from defcon_testkit import defect, knows
 
 
+@knows("match", "russia")
 @pytest.mark.parametrize("source, moment", [("match", "defcon1_late"), ("russia", "defcon1_late")])
 @defect("toolbox.py:1239-1240", "an aircraft that was on its way to another base counts there and not where we have just sent it, until the board looks again. Those that "
                                 "turn round all get the same place: five of twenty bombers are sent to a carrier that has room for two, although other bases have room")

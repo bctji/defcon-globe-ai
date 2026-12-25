@@ -14,7 +14,7 @@ from defcon_ai.cockpit import GAME_TOOLS
 from defcon_ai.errors import DefconError
 from defcon_ai.toolbox import Toolbox
 from defcon_ai.tooling import ToolFailure, tools_of
-from defcon_testkit import defect
+from defcon_testkit import defect, knows
 from defcon_testkit.tape import tape
 from defcon_testkit.world import Clock, RecordedClient, World
 
@@ -72,6 +72,7 @@ def test_a_strike_promises_what_the_game_says_to_its_orders(strikes: list[tuple[
     assert compared > 20
 
 
+@knows("russia")
 @defect("toolbox.py:882-883, 893", "a bomber in the air has no order waiting, so its missile counts as free also while it carries it to a target. A new strike with "
                                    "bombers takes those first, because they are the nearest. Here nine that were flying to New York, Chicago, Los Angeles and six other "
                                    "cities are sent to others, and the answer does not tell")
@@ -85,6 +86,7 @@ def test_bombers_that_fly_to_a_target_are_left_to_it(seat: Seat) -> None:
     assert [id for id in fired if id in flying] == []
 
 
+@knows("match")
 @defect("toolbox.py:893, 916-919", "whoever has orders waiting in another state is left out, and that reason is not known here: all six silos fire on this board, none "
                                    "defends, and with all_out=true the answer is that there are no doomsday missiles left, of which there are sixty")
 def test_silos_that_fire_are_not_said_to_defend(seat: Seat) -> None:

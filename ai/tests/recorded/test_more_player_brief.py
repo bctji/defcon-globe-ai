@@ -10,6 +10,7 @@ import pytest
 
 from defcon_ai.arsenal import Magazine
 from defcon_ai.player import brief
+from defcon_testkit import knows
 from defcon_testkit.tape import tape
 from defcon_testkit.threats import Scene
 
@@ -57,6 +58,7 @@ def test_a_missile_at_our_fleet_does_not_end_the_match() -> None:
     assert brief.incoming(Scene("mirv", silent=True).look_at(2102)).startswith("COMING AT YOU: ")
 
 
+@knows("match", "russia")
 @pytest.mark.parametrize("source, mirvs", [("match", 80), ("russia", 110)])
 def test_the_missiles_of_the_second_magazine_are_not_forgotten(seat: Seat, source: str, mirvs: int) -> None:
     """The last 45 minutes begin, and in the submarines there are MIRVs for the whole world, ten warheads each."""
@@ -66,6 +68,7 @@ def test_the_missiles_of_the_second_magazine_are_not_forgotten(seat: Seat, sourc
     assert "used up" not in arsenal.text() and str(mirvs) in arsenal.text() and arsenal.total > 0
 
 
+@knows("match")
 def test_only_what_we_have_destroyed_ourselves_is_told_as_ours(seat: Seat) -> None:
     """In the first 48 minutes of this match 29 ships and buildings of the others were destroyed, 8 of them by us and 21 by each other."""
     board = seat("match", "defcon1_late").board

@@ -10,7 +10,7 @@ from typing import Callable
 import pytest
 
 from defcon_ai.tooling import ToolFailure
-from defcon_testkit import defect
+from defcon_testkit import defect, knows
 
 Seat = Callable[..., SimpleNamespace]
 NUCLEAR = {"launch", "doomsday", "mirv"}
@@ -124,6 +124,7 @@ def test_the_map_of_our_own_land_has_all_our_cities_on_it(seat: Seat, name: str,
 # Defects
 
 
+@knows("worlds")
 @defect("toolbox.py:504-508", "how far to zoom in is worked out from the width of the map alone, which is 360 degrees at zoom 1. It is only 145 degrees high (eyes.py:85). "
                               "Whoever holds Africa and asks for his own land gets a map without Cape Town, Durban, Casablanca and Algiers, and without what stands there")
 def test_the_map_of_a_land_that_is_higher_than_wide_has_all_our_cities_on_it(seat: Seat) -> None:
@@ -132,6 +133,7 @@ def test_the_map_of_a_land_that_is_higher_than_wide_has_all_our_cities_on_it(sea
     assert beyond_the_map(here) == []
 
 
+@knows("russia")
 @defect("toolbox.py:452", "that a target is out of reach is only told of ships. For the fighters of an airbase the game lists what is up to 65 degrees away, and they fall "
                           "into the sea after 45: here the two best targets are 57 and 56 degrees away, nothing is said about it, and the tool `order` then refuses them")
 def test_what_no_fighter_reaches_is_not_among_the_best_targets_as_if_one_did(seat: Seat) -> None:
@@ -141,6 +143,7 @@ def test_what_no_fighter_reaches_is_not_among_the_best_targets_as_if_one_did(sea
     assert [name for name, far, more in listed if int(far) > 45 and not re.search("reach|lost|fuel", more)] == []
 
 
+@knows("seats")
 @defect("toolbox.py:455", "the advice how to share out MIRVs names t1, whoever that is: here our ally, and for the first guest of a match himself. If it is somebody with whom"
                           " we have a ceasefire, the next line says that he is left out")
 def test_the_advice_for_mirvs_names_somebody_who_may_be_hit(seat: Seat) -> None:
@@ -150,6 +153,7 @@ def test_the_advice_for_mirvs_names_somebody_who_may_be_hit(seat: Seat) -> None:
     assert int(advised[1]) in {team.id for team in here.board.enemies()}
 
 
+@knows("seats")
 @defect("toolbox.py:447-449, 456-458", "a MIRV does not know of a ceasefire, and nobody says so before it is ordered. Here the answer ends with `t2 is left out, because you "
                                        "have a ceasefire there`, and the second target that it recommends is Khabarovsk: the nine other warheads all come down in cities of "
                                        "t2, from Tokyo to Beijing")

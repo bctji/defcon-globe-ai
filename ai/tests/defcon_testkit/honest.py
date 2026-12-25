@@ -84,6 +84,8 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> 
     reason = next((mark.kwargs["reason"] for mark in item.iter_markers("xfail") if isinstance(mark.kwargs.get("reason"), Mistake)), None)
     if reason is None or not isinstance(item, pytest.Function) or call.when == "teardown" or call.when == "setup" and call.excinfo is None or item.config.option.runxfail:
         return
+    if report.skipped and not hasattr(report, "wasxfail"):  # Nobody has tried it: it knows a match by heart (`knows`), or needs something that is not here
+        return
     name, _, case = item.nodeid.partition("[")
     what = "still"
     if call.excinfo is None:

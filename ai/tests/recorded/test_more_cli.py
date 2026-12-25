@@ -20,7 +20,7 @@ from defcon_ai.client import GameClient
 from defcon_ai.doctrine import Doctrine
 from defcon_ai.models import Event
 from defcon_ai.tooling import ToolFailure
-from defcon_testkit import defect
+from defcon_testkit import defect, knows
 from defcon_testkit.record import command
 from defcon_testkit.server import TapeServer
 from defcon_testkit.world import Clock, RecordedClient, World
@@ -157,6 +157,7 @@ def attacks(game: TapeServer) -> list[tuple[int, int]]:
     return [(order["params"]["id"], order["params"]["target"]) for order in orders]
 
 
+@knows("match")
 def test_only_those_fire_who_were_named(server: Serve, shell: Shell) -> None:
     """At New York, which is city 1."""
     game = server("match", "defcon1_begins", obliging=True)
@@ -223,6 +224,7 @@ def test_a_match_that_is_out_of_sync_is_said_to_be(server: Serve, shell: Shell) 
     assert "OUT OF SYNC with the server" in shell("status", game=game).out
 
 
+@knows("match")
 def test_an_enemy_on_the_radar_is_told_from_a_memory(server: Serve, shell: Shell) -> None:
     """Two battleships of one fleet: the first was last seen 42 seconds ago, the second one is on the radar."""
     lines = {line.split()[0]: line for line in shell("enemies", "battleship", game=server("match", "defcon3_scouting")).out.splitlines()}
@@ -243,6 +245,7 @@ def test_our_own_cities_are_found_by_our_number_too(server: Serve, shell: Shell)
     assert shell("cities", "t0", game=game).out == shell("cities", "me", game=game).out
 
 
+@knows("match")
 def test_only_who_has_nothing_to_do_is_idle(server: Serve, shell: Shell) -> None:
     """In the middle of the first strike 32 of 50 units wait for orders. Eleven fire, and seven are getting ready without having any yet."""
     game = server("match", "defcon1_strike")
@@ -264,6 +267,7 @@ def test_matches_that_can_be_joined_are_told_from_those_that_run(server: Serve, 
 # Watching
 
 
+@knows("match")
 def test_the_history_is_what_happened_last(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """The first launch of the war is number 424 of the 449 things that have happened, and came from a submarine at 27 west, 27 north."""
     client = RecordedClient(World.at("match", "defcon1_strike"))
@@ -344,6 +348,7 @@ def evening(server: Serve, shell: Shell, monkeypatch: pytest.MonkeyPatch, home: 
     return Evening(server, shell, monkeypatch, home)
 
 
+@knows("match")
 @pytest.mark.parametrize("words, fires", [([], True), (["--fierceness", "0"], False), (["--fierceness", "0", "--order", "fleets=home"], False)],
                          ids=["as usual", "fierceness 0", "fierceness 0 and an order"])
 def test_the_autopilot_is_as_fierce_as_it_was_asked_to_be(evening: Evening, words: list[str], fires: bool) -> None:
@@ -362,6 +367,7 @@ def test_two_do_not_play_in_one_seat(evening: Evening, taken: Callable[[int], in
     assert evening.game.world.orders() == [] and not evening.file("orders-{}.json").exists()
 
 
+@knows("match")
 @pytest.mark.parametrize("typed, fires, strikes", [(None, True, True), ([], False, False), (["fleets=home"], False, False), (["--clear"], True, False)],
                          ids=["nobody types", "a look at the orders", "a new order", "all orders taken back"])
 def test_the_dead_hand_waits_for_whoever_types(evening: Evening, typed: list[str] | None, fires: bool, strikes: bool) -> None:
@@ -413,6 +419,7 @@ def test_a_name_that_nobody_has_is_refused_at_the_start_too(evening: Evening) ->
     assert printed.code == 1 and "I know nothing called t9" in printed.err
 
 
+@knows("match")
 def test_a_target_that_is_destroyed_does_not_stand_in_the_way_of_orders_from_a_shell(evening: Evening) -> None:
     """The silo e32 of the recorded match is destroyed after 2569 seconds, by our missiles."""
     evening.at("defcon1_cities_hit")
@@ -421,6 +428,7 @@ def test_a_target_that_is_destroyed_does_not_stand_in_the_way_of_orders_from_a_s
     assert "Nuclear weapons: not until this order is changed." in evening.orders("release=hold").out
 
 
+@knows("match")
 def test_an_autopilot_that_is_started_again_goes_on_with_its_logbook(evening: Evening) -> None:
     evening.at("defcon4_sailing")
     evening.autopilot("--order", "release=hold", then=(stop,))

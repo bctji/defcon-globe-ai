@@ -7,9 +7,10 @@ from typing import Callable
 
 from defcon_ai import geo
 from defcon_ai.places import CLOSED_SEAS, region_name
-from defcon_testkit import defect
+from defcon_testkit import defect, knows
 
 
+@knows("russia")
 @defect("report.py:266, 312, alarm.py:122, cli.py:414", "where missiles were launched is named by the map alone, which is exact to a degree. The silo e47 on the coast "
                                                         "of Louisiana fires \"from Gulf of Mexico\", a sea that no ship can enter, while the same report lists it in "
                                                         "US South. Whoever reads that looks for submarines")
