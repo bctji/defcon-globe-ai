@@ -158,17 +158,23 @@ class Replay:
 
     def __init__(self, path: Path) -> None:
         self.name = path.name
-        self._answers = [record for record in read(path) if record.get("kind") == "reply"]
+        records = list(read(path))
+        self.profile = next((record.get("profile") for record in records if record.get("kind") == "start"), None) or "full"       # How the model played: with tools or as the commander
+        self._answers = [record for record in records if record.get("kind") == "reply"]
         self._next = 0
 
     def check(self) -> str | None:
-        return f"{len(self._answers)} answers from {self.name} are played again."
+        return f"{len(self._answers)} answers from {self.name} are played again{', the orders of a commander' if self.profile == 'commander' else ''}."
 
     def begin(self, system: str, tools: Sequence[Any]) -> None:
         pass
 
     def context(self) -> int:
         return 0
+
+    def ask(self, system: str, message: Message, timeout: float, schema: dict[str, Any] | None = None, most: int | None = None) -> Reply:
+        """The same for a commander, who is asked one question at a time."""
+        return self.send(message, timeout)
 
     def send(self, message: Message, timeout: float) -> Reply:
         if self._next >= len(self._answers):

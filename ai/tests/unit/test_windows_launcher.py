@@ -84,6 +84,24 @@ def test_a_command_is_shown_the_way_it_can_be_typed(tmp_path: Path, monkeypatch:
     assert launcher.typed() == f'"{game}\\ai\\defcon"'
 
 
+@pytest.mark.parametrize("text, shown", [
+    ("No DEFCON client answers at 127.0.0.1:5030. Start one with: defcon client start", r"No DEFCON client answers at 127.0.0.1:5030. Start one with: ai\defcon client start"),
+    ("Host a match with: defcon host --ai 1 - or join one with: defcon join ADDRESS", r"Host a match with: ai\defcon host --ai 1 - or join one with: ai\defcon join ADDRESS"),
+    ("It can take pictures: defcon look", r"It can take pictures: ai\defcon look"),
+    ("`defcon map` draws the world as text.", r"`ai\defcon map` draws the world as text."),
+    ("Try defcon-player --help", r"Try ai\defcon-player --help"),
+    (r"C:\Games\defcon client and DEFCON 1, defcon-mcp listens, the folder defcon-ai", r"C:\Games\defcon client and DEFCON 1, defcon-mcp listens, the folder defcon-ai")])
+def test_advice_can_be_typed_as_it_stands(monkeypatch: pytest.MonkeyPatch, text: str, shown: str) -> None:
+    """Whoever follows "Start one with: defcon client start" in the folder of the game starts the game."""
+    monkeypatch.setattr(launcher, "typed", lambda command="defcon": f"ai\\{command}")
+    assert launcher.as_typed(text) == shown
+
+
+def test_advice_stays_as_it_is_on_other_systems(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(launcher, "_WINDOWS", False)
+    assert launcher.as_typed("Start one with: defcon client start") == "Start one with: defcon client start"
+
+
 @windows
 def test_a_client_ends_with_the_program_that_it_was_started_for() -> None:
     """Somebody closes the console window or ends the program in the task manager. Nothing of ours runs any more then, so Windows has to see to it."""
@@ -98,6 +116,26 @@ def test_a_client_ends_with_the_program_that_it_was_started_for() -> None:
     program.wait(20)
     program.stdout.close()
     give_up = time.monotonic() + 10
+    while launcher._lives(pid, born) and time.monotonic() < give_up:
+        time.sleep(0.05)
+    assert not launcher._lives(pid, born)
+
+
+@windows
+def test_a_client_that_was_still_starting_ends_too(tmp_path: Path) -> None:
+    """The program is ended in the second between starting its client and hearing from it."""
+    client, note = tmp_path / "slow client.py", tmp_path / "number.txt"
+    client.write_text(f"import os, time\nwith open({str(note)!r}, 'w') as file:\n    file.write(str(os.getpid()))\ntime.sleep(60)\n", encoding="utf-8")
+    code = f"import sys; sys.path.insert(0, {SOURCE!r}); from defcon_ai import launcher; launcher.start(program={str(client)!r}, port=launcher.free_port(0), eyes=False, timeout=50, stays=False)"
+    program = subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "DEFCON_AI_HOME": str(tmp_path / "home")})
+    give_up = time.monotonic() + 30
+    while not (note.exists() and note.read_text()) and time.monotonic() < give_up:
+        time.sleep(0.05)
+    pid = int(note.read_text())
+    born = launcher._born(pid)
+    assert born and program.poll() is None
+    os.kill(program.pid, 9)
+    program.wait(20)
     while launcher._lives(pid, born) and time.monotonic() < give_up:
         time.sleep(0.05)
     assert not launcher._lives(pid, born)

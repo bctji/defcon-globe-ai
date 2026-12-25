@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from defcon_ai.arena import Watcher
+from defcon_ai.arena import Pilot, Seat, Watcher
 
 LONDON, PARIS, MOSCOW = 100001, 100002, 100003
 
@@ -148,3 +148,31 @@ def test_events_are_asked_for_once(watcher: Watcher) -> None:
 def test_a_match_that_never_began(watcher: Watcher) -> None:
     assert (watcher.me, watcher.time, watcher.over, watcher.teams()) == (-1, 0.0, False, [])
     assert watcher.report()["first_shot"] is None
+
+
+class Playing:
+    """A game client in the middle of a match."""
+
+    def __init__(self) -> None:
+        self.time, self.mirvs = 1790.0, 10
+
+    def request(self, method: str, params: dict[str, Any] | None = None) -> Any:
+        sub = unit(1, "sub")
+        return {"status": status(), "state": state(self.time, [sub], defcon=1 if self.time >= 1800 else 2, sub=10), "events": {"events": []},
+                "unit": {**sub, "states": [{"name": "launch", "left": 10}, {"name": "mirv", "left": self.mirvs}]}}[method]
+
+
+def test_a_match_that_is_stopped_is_counted_as_it_stands() -> None:
+    """The stocks that the game leaves out of its totals are asked for one unit at a time, so only when the shooting begins and at the end. A time limit is an end, too."""
+    seat, game = Seat(Pilot("me", "idle"), "europe", ""), Playing()
+    seat.game = game                                        # type: ignore[assignment]
+    seat.look()
+    game.time = 1801.0
+    seat.look()
+    assert seat.watcher.report()["left"]["mirv"] == 10
+    game.time, game.mirvs = 9000.0, 3
+    seat.look()
+    assert seat.watcher.report()["left"]["mirv"] == 10, "not at every look"
+    seat.look(last=True)
+    report = seat.watcher.report()
+    assert report["left"]["mirv"] == 3 and report["stock"]["mirv"] == 10

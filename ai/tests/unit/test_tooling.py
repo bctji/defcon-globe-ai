@@ -176,13 +176,15 @@ def wrong(schema: dict[str, Any]) -> Iterator[Any]:
 
 @pytest.mark.parametrize("tool", every_tool())
 def test_what_the_schema_forbids_is_refused_in_words(tool: Tool) -> None:
-    """The text names the parameter, so that the model can mend it."""
+    """The text names the parameter, and says what it has to be, so that the model can mend it."""
+    has_to_be = {"integer": "a whole number", "number": "a number", "boolean": "true or false"}
     fine = {name: examples(tool.schema["properties"][name], random.Random(1)) for name in tool.schema["required"]}
     for name, schema in tool.schema["properties"].items():
         for value in wrong(schema):
             with pytest.raises(ToolFailure) as refused:
                 check({**fine, name: value}, tool.schema)
             assert name in refused.value.message, f"{tool.name}({name}={value!r}): {refused.value.message}"
+            assert has_to_be.get(schema["type"], "") in refused.value.message, f"{tool.name}({name}={value!r}): {refused.value.message}"
             assert refused.value.code == "tool_failure"
 
 

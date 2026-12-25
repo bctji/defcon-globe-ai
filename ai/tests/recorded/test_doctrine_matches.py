@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from defcon_ai import toolbox
+from defcon_ai import habits, toolbox
 from defcon_ai.autopilot import Autopilot
 from defcon_ai.board import Board
 from defcon_ai.doctrine import DEAD_HAND_AFTER, Doctrine
@@ -33,7 +33,7 @@ class Shot:
     type: str           # What fires: silo, sub, airbase or carrier
     state: str          # In which state: launch, mirv, doomsday, or bombers
     team: int           # At whom
-    target: int
+    target: int | None  # None: at a place where one of his silos probably stands, although nobody has seen it
 
 
 class Played:
@@ -65,12 +65,16 @@ class Played:
         unit = self.board.unit(params.get("id", -1))
         if method != "attack" or unit is None:
             return
-        if "target" not in params:
+        if "target" not in params and unit.type not in ("silo", "sub"):
             self.scouts += 1
             return
-        aim = self.board.city(params["target"]) or self.board.enemy(params["target"])
+        aim: Any = None
+        if "target" in params:
+            aim = self.board.city(params["target"]) or self.board.enemy(params["target"])
+        else:
+            aim = next((team for team in self.board.enemies() for land in team.territories for _, *place, _ in habits.silos(land) if place == [params["lon"], params["lat"]]), None)
         assert aim is not None, "whoever is shot at is on the board"
-        self.shots.append(Shot(moment, unit.type, str(unit.state), int(aim.team), params["target"]))
+        self.shots.append(Shot(moment, unit.type, str(unit.state), int(aim.id if "target" not in params else aim.team), params.get("target")))
 
     def at(self, moment: str) -> list[Shot]:
         return [shot for shot in self.shots if shot.moment == moment]
@@ -137,7 +141,9 @@ def test_silos_that_shall_all_fire_do() -> None:
     """ "all_out: all fire", and doomsday missiles "at_once: fire them first". Also with the usual MIRVs, of which each counts as ten hits: there was a time when no
     city was worth another missile after them, and in a real match with these orders the silos burned with 174 of their 180 missiles."""
     begin = Counter(shot.state for shot in Played("match", silos="all_out", doomsday="at_once").at("defcon1_begins") if shot.type == "silo")
-    assert begin["launch"] >= 50 and begin["doomsday"] >= 10
+    assert begin["doomsday"] >= 30, "as long as anything is worth one of those that are out within seconds"
+    begin = Counter(shot.state for shot in Played("match", silos="all_out", doomsday="never").at("defcon1_begins") if shot.type == "silo")
+    assert begin == {"launch": 120}, "and the six silos are emptied"
 
 
 def test_the_dead_hand_strikes_back_for_whoever_is_not_there() -> None:

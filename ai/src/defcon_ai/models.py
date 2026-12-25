@@ -9,6 +9,8 @@ import base64
 from dataclasses import dataclass, field, fields
 from typing import Any, Mapping, TypeVar
 
+from .errors import ApiError
+
 T = TypeVar("T", bound="Record")
 M = TypeVar("M", bound="Missile")
 
@@ -103,9 +105,12 @@ class Status(Record):
 @dataclass
 class Me(Record):
     team: int = -1
+    name: str = ""
+    alliance: int = -1
     territories: list[str] = field(default_factory=list)
     units_left: dict[str, int] = field(default_factory=dict)
-    credits: int | None = None
+    credits: int | None = None      # For units, and what each type costs. Only with the option VariableUnitCounts
+    unit_costs: dict[str, int] = field(default_factory=dict)
     nukes: dict[str, int] = field(default_factory=dict)
     population: int = 0
     population_start: int = 0
@@ -132,6 +137,8 @@ class Team(Record):
     population: int = 0
     kills: int = 0
     deaths: int = 0
+    collateral: int = 0
+    nukes: int | None = None        # What it could still launch. None: we cannot know, which is so for all but allies until the match is over
 
 
 @dataclass
@@ -172,8 +179,9 @@ class UnitState(Record):
     prepare: float = 0.0
     reload: float = 0.0
     defcon: int = 5
-    allowed: bool = True
+    allowed: bool = True            # Now. The present state is always allowed
     reason: str | None = None
+    current: bool = False
 
 
 @dataclass
@@ -211,7 +219,9 @@ class Enemy(Record):
     lat: float = 0.0
     visible: bool = False
     seen_ago: float = 0.0
-    state: str | None = None
+    state: str | None = None        # None: we cannot tell
+    heading: float | None = None    # Of what moves
+    speed: float | None = None
 
 
 @dataclass
@@ -350,6 +360,18 @@ class City(Record):
 
 
 @dataclass
+class Earth(Record):
+    """What the war has done to the planet."""
+
+    lights: int = 0                 # On the night side, now and at the start
+    lights_start: int = 0
+    fires: int = 0
+    soot: float = 0.0
+    sunlight: float = 1.0           # The part of it that still gets through the soot
+    cooling: float = 0.0            # Degrees
+
+
+@dataclass
 class State(Record):
     """Answer of `state`. Sections that were not asked for are empty."""
 
@@ -365,6 +387,7 @@ class State(Record):
     cities: list[City] = field(default_factory=list)
     votes: list[dict[str, Any]] = field(default_factory=list)
     threats: Threats | None = None          # None: the game has no threat board yet
+    earth: Earth | None = None
 
     @classmethod
     def read(cls, data: Mapping[str, Any]) -> "State":
@@ -375,7 +398,8 @@ class State(Record):
                    me=Me.read(data["me"]) if data.get("me") else None,
                    teams=section(Team, "teams"), units=section(Unit, "units"), fleets=section(Fleet, "fleets"),
                    allies=section(Enemy, "allies"), enemies=section(Enemy, "enemies"), nukes=section(Missile, "nukes"), cities=section(City, "cities"),
-                   votes=list(data.get("votes") or []), threats=Threats.read(data["threats"]) if data.get("threats") else None, raw=dict(data))
+                   votes=list(data.get("votes") or []), threats=Threats.read(data["threats"]) if data.get("threats") else None,
+                   earth=Earth.read(data["earth"]) if data.get("earth") else None, raw=dict(data))
 
 
 @dataclass
@@ -389,8 +413,26 @@ class Target(Record):
     distance: float = 0.0
     odds: float = 0.0
     flight_time: float = 0.0
+    state: str | None = None        # Of units
     population: int | None = None
     incoming: int = 0
+
+
+@dataclass
+class Answer(Record):
+    """What the game says to an order. Which of the numbers there are depends on the order, the others are None."""
+
+    error: ApiError | None = None           # Why it was refused. Only for one of many orders, a single one raises it
+    warning: str | None = None              # It is carried out, but perhaps not as it was meant
+    already: bool = False                   # The unit was in this state before
+    ready_in: float | None = None           # Seconds until the state has changed
+    launch_in: float | None = None          # Seconds until this missile starts, after those that were ordered before it
+    flight_time: float | None = None        # Seconds from the start on. A bomber needs 240 s before it can fire, and they are not counted here
+    distance: float | None = None           # Degrees that a fleet has to sail
+    eta: float | None = None                # Seconds until it is there
+    odds: float | None = None               # Percent, for ships against ships
+    left: int | None = None                 # Units of the same type that are still to be placed
+    messages: int | None = None             # Lines of chat that a long text became
 
 
 @dataclass
@@ -430,6 +472,8 @@ class Picture(Record):
     lat: float = 0.0
     zoom: float = 1.0
     time: float = 0.0
+    seconds_real: float = 0.0       # What it took, and how much of it the drawing. The game answers nobody else meanwhile
+    drawing_real: float = 0.0
     marks: list[dict[str, Any]] = field(default_factory=list)       # Where the numbered things are: id, x, y
 
     @property
@@ -447,6 +491,27 @@ class Event(Record):
     seq: int = 0
     time: float = 0.0
     data: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def read(cls, data: Mapping[str, Any]) -> "Event":
+        event = super().read(data)
+        event.seq = int(event.seq)      # They are compared, and nonsense has to show here
+        return event
+
+
+@dataclass
+class Log(Record):
+    """Answer of `events`: what has happened after a certain event, oldest first."""
+
+    events: list[Event] = field(default_factory=list)
+    last: int = 0                   # Number of the last one of these
+    newest: int = 0                 # Number of the last one that there is
+
+    @classmethod
+    def read(cls, data: Mapping[str, Any]) -> "Log":
+        log = super().read(data)
+        log.events = [Event.read(event) for event in data.get("events") or []]
+        return log
 
 
 @dataclass

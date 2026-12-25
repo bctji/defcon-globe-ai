@@ -15,7 +15,7 @@ from .board import Board
 from .errors import ApiError
 from .models import SHIPS, Picture
 from .report import clock, plural
-from .worldmap import Marker, draw
+from .worldmap import Marker, draw, with_degrees
 
 CANNOT_DRAW = ("no_graphics", "unknown_method")
 VIEW = "map"                        # One picture of the flat map has the whole war in it. The globe hides half of it, and its grid is bent
@@ -25,7 +25,7 @@ LARGEST = 2048
 EXPLAIN_EVERY = 8                   # Pictures between two captions that say how to read them: a model forgets, and conversations get cut
 LAYERS = ("radar", "orders", "nukes", "people", "territory")
 TEAM_COLOURS = ("31", "32", "34", "33", "35", "36")         # Red, green, blue, yellow, magenta, cyan
-LEGEND = "S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o , city  . land"
+LEGEND = "S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land"
 SYMBOLS = ("Diamonds are cities, white discs or orange rings explosions, lines with a small missile at the end missiles in flight. A silo looks like a launcher on a ramp, and "
            "like a triangle while it fires, a radar like a dish, an airbase like a tower beside a runway. A carrier has a tower at one end, a battleship slanted guns, a "
            "submarine a comb on its back; a fighter is a small aeroplane, a bomber an arrowhead. What is drawn in grey was there when it was last seen.")
@@ -94,8 +94,9 @@ def text_map(board: Board, lon: float | None = None, lat: float | None = None, z
     """The map as lines of letters, with a line on top that says what it shows and one below that explains the letters."""
     view = window(lon if lon is not None else 0.0, lat if lat is not None else 0.0, zoom if lon is not None and lat is not None else 1.0)
     west, south, east, north = view
-    title = f"Map at {clock(board.time)}, DEFCON {board.state.defcon}: longitude {west:.0f} to {east:.0f}, latitude {south:.0f} to {north:.0f}, north is up"
-    return "\n".join([title, *draw(markers(board), view, width), LEGEND])
+    title = f"Map at {clock(board.time)}, DEFCON {board.state.defcon}: longitude {west:.0f} to {east:.0f}, latitude {south:.0f} to {north:.0f}, north is up. " \
+            "Every row begins with its latitude, and every bar in the first line stands above its longitude"
+    return "\n".join([title, *with_degrees(draw(markers(board), view, width), view, width), LEGEND])
 
 
 class Eyes:

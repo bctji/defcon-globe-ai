@@ -86,6 +86,17 @@ def test_an_empty_list_is_no_order(empty: Any) -> None:
     assert "first" not in read(json.dumps({**GOOD, "first": empty}), QUESTION)[0]
 
 
+@pytest.mark.parametrize("said", [["Atlantis"], "Atlantis", 7, ["Atlantis", "none"]])
+def test_a_list_of_names_that_nobody_knows_is_no_empty_list(said: Any) -> None:
+    decision, remarks = read(json.dumps({**GOOD, "first": said}), QUESTION)
+    assert "first" not in decision and remarks and "cannot be first" in remarks[0]
+
+
+def test_the_words_of_an_order_are_understood_as_people_write_them() -> None:
+    assert read(json.dumps({**GOOD, "release": "At once"}), QUESTION)[0]["release"] == "at_once"
+    assert read(json.dumps({**GOOD, "say": "No."}), QUESTION)[0]["say"] == "No.", "that is an answer"
+
+
 def test_an_order_that_makes_no_sense_changes_nothing() -> None:
     decision, remarks = read(json.dumps({**GOOD, "release": "tomorrow"}), QUESTION)
     assert "release" not in decision and "release cannot be tomorrow" in remarks

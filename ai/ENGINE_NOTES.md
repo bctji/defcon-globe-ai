@@ -40,6 +40,25 @@ the engine changes. `docs/AGENT_API_OBSERVED.md` has the whole API as it was see
   is left still get a warhead. The rule is exact enough to predict: 108 of 108 warheads of 12 splits, and 117 of 117
   on recordings that are older than the rule (`arsenal.spread`, `tests/unit/mirv_splits.json`). A MIRV may be aimed at
   a bare position and splits there like any other.
+- **Whatever is shot down explodes, and the explosion kills people.** When gunfire destroys a unit, an aircraft, a
+  ship or a missile in flight, the game makes an explosion of strength 30 at that place (a nuclear weapon has 100),
+  and it goes through the same code as a nuclear hit: within 0.6 degrees other moving units die, a building loses
+  10 of its life and half of the missiles in it, and a city loses `people x 0.15 x (1 - distance / 0.6)`. (The first
+  half of this sentence is from the source of 2012, `world.cpp` `CreateExplosion` and `gunfire.cpp`; the rest was
+  seen: the dead of 18 such explosions on twelve recorded matches agree with the formula within the rounding of the
+  events.) So people die from DEFCON 3 on, whenever something is shot down near a city, by whose guns ever: in one
+  match 700,000 in Delhi, 100,000 in Nizhny Novgorod and 200,000 in Voronezh before anybody could fire a nuclear
+  weapon, and a silo was seen to die of the missile that it had shot down right over itself. The game books these
+  dead on the team whose guns fired, also when the city is its own.
+  **In the agent API the two cannot be told apart at once**: such a `city_hit` has `by: null` (a nuclear one names the
+  team when the game knows it), and the `lost` or `destroyed` of what was shot down comes one step later (0.5 s at
+  speed 5, 2 s at speed 20). When the game says that a team destroyed its own unit (`lost` with `by` = that team), it
+  is this: its guns shot something down over it. The tools answer the question themselves now
+  (`Board.nuclear(event)`: 5,256 of 5,258 nuclear hits and 30 of 34 explosions told rightly from every seat of twelve
+  matches, the rest "cannot tell", none wrong; `tests/recorded/test_blasts.py`). They had to learn it the hard way:
+  the dead hand of a seat took the 100,000 of Nizhny Novgorod for a nuclear attack, and five minutes later it
+  ordered everything at five countries that had fired nothing. A field `cause` in `city_hit` and in the events of
+  buildings ("nuclear" or "explosion"), and `by` for the team whose guns it were, would make every reader safe.
 - **A missile hurts every building within 2 degrees of where it comes down as much as a direct hit**: 1.92 degrees
   beside a silo took 10 of its 45 life, 2.01 did nothing (34 arrivals).
 - **`nukes` never counts the second magazines.** A silo has 10 doomsday missiles besides its 20, a submarine 10 MIRVs
@@ -107,6 +126,17 @@ the engine changes. `docs/AGENT_API_OBSERVED.md` has the whole API as it was see
   errors are one line on standard output; a misspelt option in a `shot` line is ignored and a misspelt kind becomes
   "director". The album tool (`defcon-album`) is built on it. Its labels add up all missiles that come down on a city
   while the label is on the screen ("NEW YORK HIT, 11.4M DEAD" was two hits).
+
+- **A wish: the film camera for the living match.** `screenshot` with `view: "globe"` takes a place to look down at
+  and a zoom, and nothing else: the eye is always straight above that place. The film renderer has a whole camera
+  (where it stands as azimuth, elevation and distance, its height, roll and lens, on the ground, behind a missile or
+  far out), but only for a recording, after the match. On a flat map a viewpoint meant nothing; on a globe it does:
+  from above the pole the short way between Russia and North America is the one that looks short, and from low over
+  a coast one sees what comes over the horizon. If `screenshot` took the same camera words as a `shot` line of a film
+  script (`azimuth`, `elevation`, `distance`, `height`, `lens`, and `eyes` for whose radar it sees with), a language
+  model that plays could choose where to stand before it looks, and the picture books could be made while a match is
+  played and not only afterwards. The tools would pass the words through as they are (`look` has `at`, `zoom`,
+  `view` and `layers` today).
 
 ## Small things
 

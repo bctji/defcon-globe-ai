@@ -30,6 +30,7 @@ and submarine begin at once, but a silo fires only every 30 seconds, so its miss
 
 ## Choices
 
+- What you shoot down falls on what is below it. Let fighters meet bombers before they are over your cities and fleets.
 - At sea numbers win: bring two fleets together before DEFCON 3, and let all battleships fire at one ship (two battles by hand, both won).
 - An enemy whom nobody attacks has the most people left, and is worth your missiles. One who has lost most of his is not.
 - A ceasefire with a computer player only binds you. With people, talk: an ally shares radar and keeps one front quiet, for a while.

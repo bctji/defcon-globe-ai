@@ -207,6 +207,13 @@ def test_the_notes_of_a_film_become_deeds() -> None:
     assert deeds[-1] == Deed(1014, "hit", 37.6, 55.8, 15708971.0)
 
 
+def test_the_notes_tell_who_fired() -> None:
+    """A submarine that fires is noted in the middle of its fleet, a silo on its own spot, and a bomber not at all."""
+    rows = [row(95, "Object_sub", "LaunchNuke", "-33.223", "18.958"), row(95, "Object_silo", "LaunchNuke", "7.636", "48.5"), row(95, "marker", "launch", "-36.036", "20.65"),
+            row(95, "marker", "launch", "7.819", "48.659"), row(95, "marker", "launch", "10.5", "48.5"), row(96, "marker", "launch", "7.819", "48.659")]
+    assert [deed.by for deed in cinema._deeds(rows, 0, 1)] == ["sub", "silo", "bomber", "bomber"]
+
+
 def test_the_sky_is_fullest_when_most_were_launched_and_have_not_come_down() -> None:
     deeds = [Deed(10, "launch", 0, 0), Deed(20, "launch", 1, 0), Deed(25, "launch", 2, 0), Deed(30, "impact", 0, 0), Deed(30, "hit", 0, 0, 5.0), Deed(40, "launch", 3, 0), Deed(50, "shotdown", 1, 0)]
     assert War(Recording(Path("x")), deeds).fullest() == (25, 3)

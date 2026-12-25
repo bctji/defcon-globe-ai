@@ -21,6 +21,7 @@ import atexit
 import io
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -62,7 +63,8 @@ def home() -> Path:
     return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "defcon-ai"
 
 
-_MODULES = {"defcon": "defcon_ai", "defcon-mcp": "defcon_ai.mcp_server", "defcon-player": "defcon_ai.player.main"}
+_MODULES = {"defcon": "defcon_ai", "defcon-mcp": "defcon_ai.mcp_server", "defcon-player": "defcon_ai.player.main", "defcon-album": "defcon_ai.album",
+            "defcon-arena": "defcon_ai.arena"}
 
 
 def typed(command: str = "defcon") -> str:
@@ -81,6 +83,15 @@ def typed(command: str = "defcon") -> str:
             shown = f".\\{shown}"                 # PowerShell does not look into the current folder by itself
         return f'"{shown}"' if " " in shown else shown
     return f"py -{sys.version_info[0]}.{sys.version_info[1]} -m {_MODULES[command]}"
+
+
+_ADVICE = re.compile(r"(?<![\w\\/.-])(defcon) (?=(?:api|autopilot|chat|cities|client|diplomacy|doctor|enemies|games|host|join|launch|leave|lobby|look|map|move|order|orders|"
+                     r"place|ready|report|speed|status|strike|targets|units|wait|watch)\b)|(?<![\w\\/.-])(defcon-(?:mcp|player|album|arena)) (?=--?\w)")
+
+
+def as_typed(text: str) -> str:
+    """A text for a person at the terminal, with the commands that it advises the way they have to be typed on this computer."""
+    return _ADVICE.sub(lambda found: f"{typed(found[1] or found[2])} ", text)
 
 
 def take_every_letter() -> None:
@@ -103,6 +114,7 @@ class ClientInfo:
     started: float
     born: int = 0                       # When its process began, see `_born`. 0: not known, the file is from an earlier version
     replays: str | None = None          # The folder that its matches are recorded in. None: they are not
+    stays: bool = True                  # It goes on without the program that started it, like that of `defcon client start`. False: it was started for that one
 
     @property
     def file(self) -> Path:
@@ -469,7 +481,7 @@ def _take_port(wanted: int | None, me: str) -> int:
 
 
 def start(name: str | None = None, port: int | None = None, program: str | None = None, data: str | None = None, extra: Sequence[str] = (),
-          timeout: float = 30.0, eyes: bool | None = None, record: str | Path | None = None, by: str | None = None) -> ClientInfo:
+          timeout: float = 30.0, eyes: bool | None = None, record: str | Path | None = None, by: str | None = None, stays: bool = True) -> ClientInfo:
     """Starts a client in the background and waits until its API answers. The seat in it is ours then (see `sit`), and free when this process has ended.
 
     `eyes`: True for the game itself without a window, which can draw pictures, False for the headless client. Without it: the game if it
@@ -479,7 +491,8 @@ def start(name: str | None = None, port: int | None = None, program: str | None 
     always: here in the folder `replays` below `home()`, or where DEFCON_REPLAYS says, but not in the war archive of the person who plays on this
     computer. That has room for the last fifty matches, and ours would push out theirs.
 
-    `by`: what this program is called, for others who find it in the seat.
+    `by`: what this program is called, for others who find it in the seat. `stays`: whether the client goes on when this process has ended. If not,
+    Windows ends it with us; elsewhere, or if that comes too late, the next program that looks for a client takes it over, and stops it in the end.
 
     Passwords do not belong on a command line that others can read, so matches are joined through the API and not with `extra`.
     """
@@ -490,7 +503,7 @@ def start(name: str | None = None, port: int | None = None, program: str | None 
         if game:
             info = None
             try:
-                info = _start(game, name, port, data, [NO_WINDOW, *extra], timeout, record, by)
+                info = _start(game, name, port, data, [NO_WINDOW, *extra], timeout, record, by, stays)
                 with GameClient(port=info.port, name="launcher", timeout=5.0, token=os.environ.get("DEFCON_API_TOKEN")) as client:
                     if client.status().can_see:
                         return info
@@ -498,26 +511,27 @@ def start(name: str | None = None, port: int | None = None, program: str | None 
                 pass
             if info:
                 stop(info)                      # It runs, but cannot draw here. Then the small one will do
-        return _start(find_program(program), name, port, data, headless, timeout, record, by)
+        return _start(find_program(program), name, port, data, headless, timeout, record, by, stays)
     if eyes:
         game = find_game(program)
         if not game:
             raise LaunchFailure(f"I cannot find the game itself ({GAME}). Build it (targets/linux, targets/msvc) or set DEFCON_GAME to where it is.")
-        return _start(game, name, port, data, [NO_WINDOW, *extra], timeout, record, by)
-    return _start(find_program(program), name, port, data, headless, timeout, record, by)
+        return _start(game, name, port, data, [NO_WINDOW, *extra], timeout, record, by, stays)
+    return _start(find_program(program), name, port, data, headless, timeout, record, by, stays)
 
 
 def _start(command: list[str], name: str | None, port: int | None, data: str | None, extra: Sequence[str], timeout: float,
-           record: str | Path | None = None, by: str | None = None) -> ClientInfo:
+           record: str | Path | None = None, by: str | None = None, stays: bool = True) -> ClientInfo:
     port = _take_port(port, by or _own_name())
     try:
-        return _start_at(port, list(command), name, data, extra, timeout, record)
+        return _start_at(port, list(command), name, data, extra, timeout, record, stays)
     except BaseException:
         stand_up(port)
         raise
 
 
-def _start_at(port: int, command: list[str], name: str | None, data: str | None, extra: Sequence[str], timeout: float, record: str | Path | None) -> ClientInfo:
+def _start_at(port: int, command: list[str], name: str | None, data: str | None, extra: Sequence[str], timeout: float, record: str | Path | None,
+              stays: bool) -> ClientInfo:
     where = command[-1]                         # The program, or the mock of the tests behind Python
     mock = command[0] == sys.executable
     command += ["--api-port", str(port)]
@@ -547,8 +561,10 @@ def _start_at(port: int, command: list[str], name: str | None, data: str | None,
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, close_fds=True, **options)     # type: ignore[call-overload]
         except OSError as error:
             raise LaunchFailure(f"Cannot start {command[0]}: {error.strerror or error}") from error
+    if not stays:
+        _tie(process.pid)                       # At once: this process may be ended while it waits for the client
 
-    info = ClientInfo(process.pid, port, name or "", command, str(log), time.time(), _born(process.pid), replays)
+    info = ClientInfo(process.pid, port, name or "", command, str(log), time.time(), _born(process.pid), replays, stays)
     give_up = time.monotonic() + timeout
     trust = give_up                             # From when on an answer is enough, whatever the log says
     while True:
@@ -686,6 +702,10 @@ class _Seated(GameClient):
         self._taken = sit(self.port, program)
         return self._taken
 
+    def keep(self) -> None:
+        """The seat stays ours when the connection is closed, because the client is ours to stop."""
+        self._taken = False
+
     def close(self) -> None:
         super().close()
         if self._taken:
@@ -719,10 +739,11 @@ class _Guest(_Seated):
 
 
 def connect_or_start(address: str | None = None, name: str = "defcon-ai", may_start: bool = True, player: str | None = None) -> tuple[GameClient, ClientInfo | None]:
-    """A connection to a game client that this program may play in, and that client itself if it was started for this.
+    """A connection to a game client that this program may play in, and that client itself if it is ours to stop in the end.
 
     A client that is named (`address`, or DEFCON_API) is taken as it is. Otherwise: one that was started here and that no other program plays in, then the
     game with its window open at the usual port, because whoever opened a port for programs there wants company. If there is neither, one is started.
+    Ours to stop is one that is started here now, or that a program had started for itself and left behind.
     """
     if address or os.environ.get("DEFCON_API"):
         named = _Seated.from_environment(address, name=name)
@@ -742,7 +763,11 @@ def connect_or_start(address: str | None = None, name: str = "defcon-ai", may_st
         try:
             if client.take(name):
                 client.connect()
-                return client, None
+                if info.stays:
+                    return client, None
+                client.keep()
+                _tie(info.pid)
+                return client, info
         except DefconError:
             pass
         client.close()
@@ -762,8 +787,7 @@ def connect_or_start(address: str | None = None, name: str = "defcon-ai", may_st
     if not may_start:
         raise refusal
 
-    info = start(name=player, by=name)
-    _tie(info.pid)
+    info = start(name=player, by=name, stays=False)
     ours = GameClient(port=info.port, token=token, name=name)
     ours.connect()
     return ours, info

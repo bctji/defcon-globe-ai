@@ -25,7 +25,7 @@ from defcon_ai.player.brain import REMINDER, Player, Settings
 from defcon_ai.player.budget import Budget
 from defcon_ai.player.chat_completions import ChatCompletions
 from defcon_ai.player.commander import Commander
-from defcon_ai.player.journal import Journal
+from defcon_ai.player.journal import Journal, Replay
 
 from .local_endpoint import Endpoint, call, obey, refuse, say
 from .small_game import SmallGame, seat
@@ -469,6 +469,58 @@ def test_only_what_concerns_the_model_ends_its_pause(event: str, data: dict[str,
         table.cockpit.board.refresh()
         player._pause()
         assert (len(waited) == 1) == wakes
+
+
+def test_files_that_cannot_be_read_or_written_are_told_in_a_sentence_and_before_there_is_a_match(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(program, "Cockpit", lambda *_, **__: pytest.fail("there is no reason to touch a game yet"))
+    recording, other = tmp_path / "match.dcrec", tmp_path / "notes.jsonl"
+    recording.write_bytes(bytes(range(256)))
+    other.write_text('{"kind": "shopping"}\n', encoding="utf-8")
+    for command, code, told in [
+        (["--replay", str(tmp_path / "gone.jsonl")], 1, "gone.jsonl: No such file"), (["--replay", str(recording)], 1, "match.dcrec: it is no text file"),
+        (["--host", "--provider", "replay", "--transcript", str(tmp_path / "gone.jsonl")], 2, "I cannot read the transcript"),
+        (["--host", "--provider", "replay", "--transcript", str(recording)], 2, "The transcripts of this program end in .jsonl"),
+        (["--host", "--autopilot", "--log", str(other)], 2, "Name another folder with --log, or write none with --no-log."),
+    ]:
+        assert program.main(command) == code and told in capsys.readouterr().err
+
+
+def test_a_key_that_a_server_repeats_is_not_shown(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """The one at home lists its models for everybody, and refuses only when it is asked something."""
+    monkeypatch.setenv("MY_OWN_SECRET", "open-sesame-4711")
+    with Endpoint(lambda body, number: refuse(401, "Incorrect API key provided: open-sesame-4711.")) as server:
+        assert program.main(["--host", "--provider", "openai", "--base-url", server.url, "--model", "local", "--key-env", "MY_OWN_SECRET"]) in (1, 2)
+    told = capsys.readouterr().err
+    assert "Incorrect API key provided" in told and "open-sesame" not in told
+
+
+def test_who_is_told_to_end_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whoever catches every exception so that the match goes on after a mistake must not catch this one. And `nohup` means that a closed terminal is no reason."""
+    assert not issubclass(program.Stopped, Exception)
+    if hasattr(signal, "SIGHUP"):
+        before = {name: signal.getsignal(name) for name in (signal.SIGHUP, signal.SIGTERM)}
+        try:
+            signal.signal(signal.SIGHUP, signal.SIG_IGN)
+            program._heed_signals()
+            assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN and callable(signal.getsignal(signal.SIGTERM))
+        finally:
+            for name, handler in before.items():
+                signal.signal(name, handler)
+
+
+def test_the_answers_of_a_commander_are_played_again_as_orders(tmp_path: Path) -> None:
+    transcript = tmp_path / "match.jsonl"
+    transcript.write_text("\n".join(json.dumps(record) for record in (
+        {"kind": "start", "profile": "commander"}, {"kind": "reply", "text": '{"why": "Blue is large.", "note": "", "first": ["t2"]}'})), encoding="utf-8")
+    model = Replay(transcript)
+    assert program.profile_of("auto", model) == ("commander", "") and "the orders of a commander" in str(model.check())       # type: ignore[arg-type]
+    game = SmallGame()
+    cockpit = seat(game)
+    cockpit._autopilot, cockpit._reflexes = Autopilot(cockpit.toolbox), Reflexes(cockpit.toolbox)
+    player = Commander(cockpit, model, Budget(), Journal(None, "test", echo=io.StringIO()), Settings(name="Again", eyes_every=0))
+    player.tools = {tool.name: tool for tool in player._make_tools()}
+    player._take_turn()
+    assert cockpit.autopilot.doctrine.first == ["t2"]
 
 
 def test_the_story_of_a_match_fits_into_any_code_page(tmp_path: Path) -> None:

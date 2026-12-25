@@ -106,13 +106,13 @@ def test_no_advice_names_a_package_on_an_index() -> None:
         assert "defcon-ai[" not in advice and ("pip install" in advice or "install.bat" in advice)
 
 
-def test_a_client_through_wine_is_left_to_the_launcher(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Wine and the program are two words, which no variable holds: the launcher finds them again from the folder of the game."""
+def test_a_client_through_wine_is_named_without_wine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Claude Desktop starts the server in a folder of its own, from where the launcher finds no game. The path of the program is enough: it knows that this one takes Wine."""
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(launcher, "find_program", lambda explicit=None: ["/usr/bin/wine", str(tmp_path / "defcon-headless.exe")])
     monkeypatch.setattr(launcher, "find_game", lambda explicit=None: None)
     monkeypatch.delenv("DEFCON_DATA", raising=False)
-    assert doctor.mcp_config()["mcpServers"]["defcon"]["env"] == {"DEFCON_DATA": str(tmp_path)}
+    assert doctor.mcp_config()["mcpServers"]["defcon"]["env"] == {"DEFCON_HEADLESS": str(tmp_path / "defcon-headless.exe"), "DEFCON_DATA": str(tmp_path)}
 
 
 def test_a_server_that_is_up_but_lists_no_models_is_still_found(monkeypatch: pytest.MonkeyPatch) -> None:

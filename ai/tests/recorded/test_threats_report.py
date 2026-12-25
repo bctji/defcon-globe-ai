@@ -96,6 +96,14 @@ def test_what_flies_by_is_told_as_no_danger_only_if_that_is_known() -> None:
     assert incoming(scene).splitlines()[1] == f"  {len(unclear)} from t1 may be for you, too early to tell; {len(away)} elsewhere"
 
 
+def test_what_a_hit_leaves_of_a_building() -> None:
+    scene = Scene("struck")
+    reporter = Reporter(scene.look_at(5220))
+    assert "  damaged buildings, and how many more hits destroy them: u6 silo 2, u8 silo 1" in reporter.full().splitlines()
+    scene.look_at(5350)
+    assert "  damaged buildings, and how many more hits destroy them: u6 silo 1, u8 silo 1, u28 airbase 1" in reporter.changes().splitlines()
+
+
 def test_a_mirv_all_the_way() -> None:
     """The threat board counts one missile until it splits, and ten afterwards. The report must not surprise anybody."""
     scene, counts = Scene("mirv"), []

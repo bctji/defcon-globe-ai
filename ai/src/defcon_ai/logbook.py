@@ -69,19 +69,26 @@ def sentences(board: Board, orders: Doctrine, fields: Iterable[str]) -> dict[str
 
 
 class Logbook:
-    """`replays`: the folder in which the game client keeps the recordings of its matches, if anybody knows. It goes into the line of every match."""
+    """`replays`: the folder in which the game client keeps the recordings of its matches, if anybody knows. It goes into the line of every match.
+    `match`: what tells this match from others, if the caller knows (the number of the event with which it began). When the file ends with
+    a match of that number, the logbook goes on in it: a program that is started a second time in the same match does not begin it anew."""
 
-    def __init__(self, path: str | Path, replays: str | Path | None = None) -> None:
+    def __init__(self, path: str | Path, replays: str | Path | None = None, match: int | None = None) -> None:
         self.path = Path(path)
         self.replays = str(replays) if replays else None
+        self.match = match
         self.trouble: str | None = None             # Why the last line could not be written
         self.number = 0                             # Orders so far in this match
         self._begun = False                         # Whether the line of this match is in the file
+        if match is not None:
+            written = read(self.path, last_match=True)
+            if written and written[0].get("kind") == "match" and written[0].get("match") == match:
+                self._begun, self.number = True, sum(entry.get("kind") == "order" for entry in written)
         self._torn = True                           # Whether the file may end in the middle of a line: unknown before our first line, and after one that failed
 
-    def new_match(self) -> None:
+    def new_match(self, match: int | None = None) -> None:
         """What is written next belongs to another match."""
-        self._begun, self.number = False, 0
+        self._begun, self.number, self.match = False, 0, match
 
     def _write(self, board: Board, orders: Doctrine | None, entry: dict[str, Any]) -> None:
         lines = []
@@ -90,7 +97,7 @@ class Logbook:
             seats = [seat for seat in status.teams if seat.id is not None and seat.id >= 0]
             lines.append({"kind": "match", "time": round(board.time, 1), "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "phase": status.phase,
                           "me": f"t{board.me}" if board.me is not None and board.me >= 0 else None, "teams": {f"t{seat.id}": seat.name for seat in seats},
-                          "lands": {f"t{seat.id}": list(seat.territories) for seat in seats}, "replays": self.replays,
+                          "lands": {f"t{seat.id}": list(seat.territories) for seat in seats}, "replays": self.replays, "match": self.match,
                           "orders": (orders or Doctrine()).to_dict()})
         lines.append(entry)
         try:

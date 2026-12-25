@@ -48,6 +48,7 @@ class Stage:
         self.me, self.end, self.step, self.sees, self.others, self.speeds = me, end, step, sees, others, speeds
         self.now, self.speed = 0.0, 20
         self.nukes: list[dict[str, Any]] = []
+        self.seen: list[dict[str, Any]] = [{"id": 50, "type": "battleship", "team": 2, "lon": -30.0, "lat": 48.0, "visible": True}]    # Foreign units that are on the map
         self.pictures: list[dict[str, Any]] = []
         self.asked: list[int] = []              # Speeds that somebody asked for
         self.earth = {"sun": {"lon": 170.0, "lat": -1.0}, "lights": 2931, "lights_start": 2931, "fires": 0, "soot": 0, "sunlight": 1, "cooling": 0}
@@ -73,9 +74,8 @@ class Stage:
         cities = [("London", 0, -0.1, 51.5, 9e6, True), ("Paris", 0, 2.3, 48.9, 1.1e7, True), ("Moscow", 1, 37.6, 55.8, 2e7, True), ("New York", 2, -74.0, 40.7, 1.9e7, False)]
         units = [{"id": 1, "type": "silo", "lon": 5.0, "lat": 48.0, "state": "defend"}, {"id": 2, "type": "radar", "lon": 9.0, "lat": 50.0},
                  {"id": 3, "type": "carrier", "lon": -20.0, "lat": 50.0, "fleet": 7}]
-        others = [{"id": 50, "type": "battleship", "team": 2, "lon": -30.0, "lat": 48.0, "visible": True}]
         data: dict[str, Any] = {
-            "time": self.now, "defcon": self.defcon, "enemies": others, "nukes": self.nukes, "earth": self.earth,
+            "time": self.now, "defcon": self.defcon, "enemies": self.seen, "nukes": self.nukes, "earth": self.earth,
             "teams": [{"id": team, "name": f"Player {team}", "kind": "cpu", "population": 9e7} for team in range(3)],
             "cities": [{"id": CITY + index, "name": name, "team": team, "lon": lon, "lat": lat, "population": people, "population_start": people, "capital": capital}
                        for index, (name, team, lon, lat, people, capital) in enumerate(cities)]}
@@ -117,7 +117,7 @@ def war(hits: Sequence[tuple[int, str, float]], more: Sequence[Deed] = ()) -> Wa
     """A match at speed 20: two seconds to the tick."""
     where = {place.name: place for place in PLACES}
     deeds = [Deed(196, "defcon", 0, 0, 4), Deed(376, "defcon", 0, 0, 3), Deed(616, "defcon", 0, 0, 2), Deed(916, "defcon", 0, 0, 1)]
-    deeds += [Deed(930 + n * 3, "launch", -20.0 + n % 3, 60.0) for n in range(12)] + [Deed(960 + n, "launch", 10.0, 50.0) for n in range(5)]
+    deeds += [Deed(930 + n * 3, "launch", -20.0 + n % 3, 60.0, by="sub") for n in range(12)] + [Deed(960 + n, "launch", 10.0, 50.0, by="silo") for n in range(5)]
     deeds += [Deed(tick, kind, where[city].lon + 0.05, where[city].lat, deaths) for tick, city, deaths in hits for kind in ("impact", "hit")]
     return War(Recording(Path("war.dcrec"), start_tick=16, ticks=3016, game_time=6000.0, finished=True, dead=int(sum(deaths for _, _, deaths in hits))), sorted([*deeds, *more], key=lambda deed: deed.tick), 8)
 

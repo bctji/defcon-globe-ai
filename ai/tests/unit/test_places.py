@@ -39,6 +39,7 @@ def test_the_tables_are_sound() -> None:
     names = [region.name for region in [*SEAS, *CLOSED_SEAS, *LANDS]]
     assert {name for name in names if names.count(name) > 1} == {"Southern Ocean"}
     assert set(TERRITORIES) == set(TERRITORY_NAMES)
+    assert all(region.sea for region in [*SEAS, *CLOSED_SEAS]) and not any(region.sea for region in LANDS)
 
 
 @pytest.mark.parametrize("lon, lat, name", [

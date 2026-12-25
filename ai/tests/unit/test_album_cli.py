@@ -68,7 +68,7 @@ def test_an_album_from_a_recording(recorded: Path, tmp_path: Path, capsys: pytes
     album = Album.load(out)
     assert album.title == "What a day" and [side.title for side in album.sides] == ["Europe", "North America", "Player 2"] and [side.colour for side in album.sides] == ["red", "green", "blue"]
     assert album.result["winner"] == 1 and album.result["scores"] == {"0": 99, "1": 137, "2": 3}
-    assert [(voice.by, voice.text) for voice in album.voices] == [("Tester, to everybody", "Good morning."), ("Player 1, to everybody", "Is it?")]
+    assert [(voice.by, voice.text) for voice in album.voices] == [("Tester, to everybody", "Good morning."), ("North America, to everybody", "Is it?")], "a name that the game has given says less than the land"
     assert len(album.diary) == len(HITS) and all(event.event == "city_hit" for event in album.diary), "nobody watched it, so the film tells what happened"
     assert "Good morning." in (out / "album.html").read_text(encoding="utf-8") and (out / "match.dcrec").read_bytes() == b"a recording"
     assert len(album.rhythm) == 51 and album.rhythm[-1].clock == "01:40:00" and (out / "timelapse" / "0051.png").is_file(), "and it takes the steady series, too"

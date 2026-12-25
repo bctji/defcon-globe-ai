@@ -145,6 +145,17 @@ class Tape:
                 found += [(exchange.place, order.get("params") or {}) for order, answer in zip(exchange.params["orders"], exchange.result["results"]) if order["method"] == method and "error" not in answer]
         return found
 
+    def blows(self, team: int) -> list[tuple[float, int | None, int]]:
+        """Every nuclear weapon of somebody else that hit the land of a team, a city of it or a building that was lost: when, whose it was if the game knows, and how many died. Of the first match."""
+        found = []
+        for event in self.events:
+            data = event["data"]
+            if event["event"] == "finished":
+                break
+            if (event["event"] == "city_hit" and data["team"] == team or event["event"] == "lost" and data.get("type") in ("silo", "radar", "airbase")) and data.get("by") != team:
+                found.append((float(event["time"]), data.get("by"), int(data.get("deaths") or 0)))
+        return found
+
     def save(self, path: Path) -> int:
         """Returns the size of the file."""
         text = "\n".join([json.dumps({"tape": FORMAT, **self.about}, ensure_ascii=False), *map(_line, self.entries)]) + "\n"

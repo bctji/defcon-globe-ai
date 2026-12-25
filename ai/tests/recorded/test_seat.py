@@ -20,7 +20,6 @@ from defcon_ai.errors import NotReachable
 from defcon_ai.eyes import Eyes
 from defcon_ai.mcp_server import MatchTools, all_tools
 from defcon_ai.tooling import Tool, ToolFailure
-from defcon_testkit import defect
 from defcon_testkit.golden import check_golden
 from defcon_testkit.record import PICTURE
 from defcon_testkit.server import TapeServer
@@ -79,7 +78,7 @@ def test_a_cockpit_without_a_game(server: Serve, sit: Callable[..., Cockpit]) ->
 @pytest.mark.parametrize("mode, acts", [("off", False), ("reflexes", False), ("full", True)])
 def test_what_the_modes_do(server: Serve, sit: Callable[..., Cockpit], mode: Any, acts: bool) -> None:
     """In a quiet moment only the autopilot has something to do: fleets that lie still set sail."""
-    game = obliging(server("match", "defcon4_sailing"))
+    game = obliging(server("seas", "waiting"))                  # Only this tape knows where fleets can go
     game.answers["set_speed"]({"speed": 20})
     cockpit = sit(game, mode=mode)
     done = cockpit.tick()
@@ -136,13 +135,14 @@ def test_a_tool_and_the_watch_take_turns(server: Serve, sit: Callable[..., Cockp
     assert not any(thread.name == "defcon-watch" for thread in threading.enumerate())
 
 
-@pytest.mark.parametrize("speaks_at, strikes_at", [(None, "defcon1_late"), ("defcon1_late", "victory_timer")], ids=["never heard again", "heard once more"])
-def test_the_dead_hand_takes_the_seat_when_nobody_speaks(server: Serve, sit: Callable[..., Cockpit], tmp_path: Path, speaks_at: str | None, strikes_at: str) -> None:
+@pytest.mark.parametrize("speaks_at", [None, "defcon1_late"], ids=["never heard again", "heard once more"])
+def test_the_dead_hand_takes_the_seat_when_nobody_speaks(server: Serve, sit: Callable[..., Cockpit], tmp_path: Path, speaks_at: str | None) -> None:
     """A model plays by hand in this seat, in mode `reflexes`. It says "hold", arms the hand, and is never heard again. Then the whole recorded match goes by, and
     our cities burn. What has to follow: the rules take the seat, everything goes at those who have hit us, everybody is told once, and the logbook says who did it."""
     stages = [stage for stage in tape("match").moments if stage not in ("idle", "lobby", "second_match")]
     times = {stage: World.at("match", stage).result("state")["time"] for stage in stages}
-    first_hit = next(event["time"] for event in tape("match").events if event["event"] == "city_hit" and event["data"]["team"] == 0)
+    begins = max(tape("match").blows(0)[0][0], times[speaks_at] if speaks_at else 0.0)              # From the first hit, or from the last word
+    strikes_at = next(stage for stage in stages if times[stage] > begins + DEAD_HAND_AFTER)
     game = server("match", stages[0], obliging=True)
     cockpit = sit(game, mode="reflexes")
     book = cockpit.keep_logbook(tmp_path / "logbook.jsonl")
@@ -163,12 +163,13 @@ def test_the_dead_hand_takes_the_seat_when_nobody_speaks(server: Serve, sit: Cal
         assert not game.world.missing, game.world.missing
         if struck is None and cockpit.mode == "full":
             struck = stage
-        assert bool(fired()) is (struck is not None), f"at {stage}, in mode {cockpit.mode}"
+        assert struck or not fired(), f"at {stage}, in mode {cockpit.mode}"
 
-    assert struck == strikes_at and times[struck] > first_hit + DEAD_HAND_AFTER
+    assert struck == strikes_at
+    assert fired() or speaks_at, "at the end of a match there may be nothing left to fire"
     owners = {city["id"]: city["team"] for city in World.at("match", "finished").result("state")["cities"]}
     owners |= {enemy["id"]: enemy["team"] for stage in stages for enemy in World.at("match", stage).result("state")["enemies"]}
-    guilty = {event["data"]["by"] for event in tape("match").events if event["event"] == "city_hit" and event["data"]["team"] == 0 and event["time"] <= times[struck]}
+    guilty = {by for time, by, _ in tape("match").blows(0) if time <= times[struck]}
     assert {owners[target] for target in fired()} <= guilty
 
     notes = cockpit.take_notes()
@@ -504,5 +505,6 @@ def test_the_moments_for_a_thought_come_when_they_should() -> None:
             assert now.orders and set(now.orders) <= {field.name for field in dataclasses.fields(Doctrine)}
             assert now.why.endswith((".", "?"))
             asked[now.name] = board.time
-    assert asked["start"] < 60 and 720 <= asked["defcon_3"] < 850 and 1680 <= asked["before_defcon_1"] < 1800 and 2160 <= asked["first_exchange_over"] < 2400
+    assert asked["before_placing"] < 60 and "start" not in asked, "one question about the opening, and before anything stands"
+    assert 720 <= asked["defcon_3"] < 850 and 1680 <= asked["before_defcon_1"] < 1800 and 2160 <= asked["first_exchange_over"] < 2400
     assert asked["victory_timer"] > 3000 and any(name.startswith("silos_fire_t") for name in asked)

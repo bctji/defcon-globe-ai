@@ -18,6 +18,8 @@ import pytest
 from defcon_ai import cli, session
 from defcon_ai import client as client_module
 from defcon_ai.eyes import image_size
+from defcon_ai.toolbox import Toolbox
+from defcon_ai.tooling import parameters
 from defcon_testkit import defect
 from defcon_testkit.golden import check_golden
 from defcon_testkit.record import command
@@ -77,6 +79,12 @@ def test_a_session_at_a_shell(server: Callable[..., TapeServer], shell: Shell) -
         parts = [line(call), printed.out.rstrip("\n"), *map(complaint, printed.err.splitlines()), f"[exit {printed.code}]" if printed.code else ""]
         story.append("\n".join(part for part in parts if part))
     check_golden("commands.txt", "\n\n".join(story).replace(game.address, "127.0.0.1:5030"))
+
+
+def test_the_command_line_has_every_weapon_that_the_tool_has() -> None:
+    strike = parameters(Toolbox.strike)["properties"]["weapons"]["enum"]
+    assert {"mirv", "doomsday"} < set(strike)
+    assert [cli.build_parser().parse_args(["strike", "t1", "--weapons", weapon]).weapons for weapon in strike] == strike
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -349,7 +357,7 @@ def test_a_picture_goes_into_a_file(server: Callable[..., TapeServer], shell: Sh
     assert {"id", "x", "y"} <= set(about["marks"][0])
 
 
-@defect("cli.py:232-254", "what cannot be written (no such folder, no permission) ends in a traceback instead of a message", raises=FileNotFoundError)
+@defect("cli.py:232-254", "what cannot be written (no such folder, no permission) ends in a traceback instead of a message", raises=FileNotFoundError, at="shell(server")
 def test_a_picture_that_cannot_be_written(server: Callable[..., TapeServer], shell: Shell, tmp_path: Path) -> None:
     printed = shell(server("pictures", "seeing"), "look", "--size", "140x70", "--out", str(tmp_path / "nowhere" / "war.png"))
     assert printed.code == 1 and "war.png" in printed.err

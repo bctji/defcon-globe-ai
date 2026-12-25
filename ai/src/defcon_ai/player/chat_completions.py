@@ -289,7 +289,8 @@ class ChatCompletions:
         answer = answer if isinstance(answer, dict) else {}
         choice = (answer.get("choices") or [{}])[0]
         said = choice.get("message") or {}
-        text = str(said["content"]) if isinstance(said.get("content"), str) else ""
+        content = said.get("content")
+        text = content if isinstance(content, str) else ""
         thoughts = said.get("reasoning_content") or said.get("reasoning") or ""
         thoughts = thoughts if isinstance(thoughts, str) else ""
         if "</think>" in text:                          # The server did not know that these are thoughts

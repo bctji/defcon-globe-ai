@@ -48,7 +48,7 @@ def test_a_pilot_can_be_any_program() -> None:
 
 
 @pytest.mark.parametrize("text, hint", [("autopliot", "There is no pilot"), ("idle:fierceness=1", "has no setting"), ("autopilot:fierceness=wild", "not a number"),
-                                        ("autopilot:mood=1", "Settings: fierceness, seed, doctrine, release"), ("x=run:", "names no program")])
+                                        ("autopilot:mood=1", "Settings: fierceness, seed, habits, doctrine, release"), ("x=run:", "names no program")])
 def test_mistakes_in_a_pilot_are_explained(text: str, hint: str) -> None:
     with pytest.raises(ToolFailure, match=hint):
         Pilot.parse(text)
@@ -254,3 +254,13 @@ def test_nobody_can_slow_a_match_down_unless_the_options_say_so() -> None:
     assert Setup(speed=20).all_options()["SlowestSpeed"] == 4
     assert Setup(speed=5).all_options()["SlowestSpeed"] == 2
     assert Setup(options={"SlowestSpeed": 0}).all_options()["SlowestSpeed"] == 0
+
+
+def test_a_busy_computer_gets_more_time_to_prepare_a_match(tmp_path: Path) -> None:
+    """Whoever misses the second of his deal waits four minutes for the next one."""
+    arena = Arena(Setup(), [], tmp_path / "x.jsonl")
+    match = Match(1, 100, [("me", "europe")])
+    arena._slowness = 0.5
+    usual = arena._preparation(match)
+    arena._slowness = 4.0
+    assert arena._preparation(match) == pytest.approx(5.2 * usual), "as long as the last one took, and a little more"

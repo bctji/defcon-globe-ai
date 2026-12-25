@@ -26,7 +26,8 @@ _COMPASS = ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", 
 
 def wrap_lon(lon: float) -> float:
     """Longitude within [-180, 180)."""
-    return (lon + 180.0) % 360.0 - 180.0
+    wrapped = (lon + 180.0) % 360.0 - 180.0
+    return wrapped if wrapped < 180.0 else -180.0           # A hair west of -180 the remainder is rounded up to 360
 
 
 def distance(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
@@ -51,7 +52,7 @@ def destination(lon: float, lat: float, bearing_deg: float, arc: float) -> tuple
     phi, theta, delta = math.radians(lat), math.radians(bearing_deg), math.radians(arc)
     sin_phi2 = math.sin(phi) * math.cos(delta) + math.cos(phi) * math.sin(delta) * math.cos(theta)
     phi2 = math.asin(max(-1.0, min(1.0, sin_phi2)))
-    dlon = math.atan2(math.sin(theta) * math.sin(delta) * math.cos(phi), math.cos(delta) - math.sin(phi) * sin_phi2)
+    dlon = math.atan2(math.sin(theta) * math.sin(delta), math.cos(phi) * math.cos(delta) - math.sin(phi) * math.sin(delta) * math.cos(theta))   # Also right at a pole
     return wrap_lon(lon + math.degrees(dlon)), math.degrees(phi2)
 
 
