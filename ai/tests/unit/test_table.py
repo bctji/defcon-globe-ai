@@ -92,6 +92,17 @@ def test_what_it_may_cost_is_said_first() -> None:
     assert "at most $5" in introduce(asked("claude").guests[0])
 
 
+def test_whoever_only_starts_it_is_asked(capsys: pytest.CaptureFixture[str]) -> None:
+    said = iter(["claude Vera=gpt-5@openai", "two", "2", ""])
+    arguments = build_parser().parse_args([])
+    table.ask_for(arguments, lambda question: next(said))
+    made = table_of(arguments)
+    assert [guest.name for guest in made.guests] == ["Claude", "Vera"] and (made.people, made.computer_players) == (2, 0) and "gpt-5@openai" in capsys.readouterr().out
+    arguments = build_parser().parse_args(["--join", "192.168.0.5", "--people", "1"])
+    table.ask_for(arguments, lambda question: "")
+    assert [guest.model for guest in table_of(arguments).guests] == ["claude-opus-5-6"], "in somebody else's match only the models are asked for"
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Keys
 
@@ -261,7 +272,7 @@ def test_an_evening(house: House, tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert first["key"] == "claudes-own-key-123" and second["key"] == KEY and first["secrets"] == second["secrets"] == [], "each has its own and sees no other"
     assert "--wait-for" in first["words"] and "--wait-for" not in second["words"]
     text = out.getvalue()
-    assert "The table is set. Friends can join at port 5010." in text and "Claude (a language model): europe, ready" in text and "Guest (a person)" in text and "Player 3 (a computer player)" in text
+    assert "The table is set. On this computer the match is at 127.0.0.1:5010. Friends can join at port 5010." in text and "Claude (a language model): europe, ready" in text and "Guest (a person)" in text and "Player 3 (a computer player)" in text
     assert text.count("Vera: Hello, I am a language model.") == text.count("Claude: Me too.") == text.count("Tom: Boom!") == 1, "everybody is heard once, also the first of them"
     assert "Nobody else shall know this" not in text and "has joined the game" not in text and "words for the terminal" not in text.split("played: ")[0].split("The match")[0]
     assert text.count("played: Tester 1, Guest 0") == 2 and KEY not in text and "claudes-own-key-123" not in text, "not even if a player repeats it"

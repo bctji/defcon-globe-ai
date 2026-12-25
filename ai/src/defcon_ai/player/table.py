@@ -5,6 +5,7 @@
     defcon-table claude claude --people 0                    two of them among themselves. Watch them with the game
     defcon-table claude gpt-5@openai --join 192.168.0.5      they come to the match that you have opened in the game
     defcon-table evening.json                                everything as this file says (defcon-table --example writes one)
+    defcon-table                                             asks who shall play, and for the keys
 
 Everybody at the table can talk with everybody in the chat of the game, make alliances and break them. Every model is told what it is, and which of the others are models, too, unless
 that shall be a riddle (--riddle).
@@ -323,7 +324,8 @@ class Evening:
                 seats = len(table.guests) + table.people + table.computer_players
                 _, port = session.host(look, table.game_name or None, self.password, table.computer_players, _options(table.options) or None, max_teams=seats if seats > session.USUAL_ROOM else None)
                 address = f"127.0.0.1:{port}"
-                self.say(f"The table is set. {session.invitation(port, bool(self.password))}" if table.people else "The table is set.")
+                here = f"The table is set. On this computer the match is at 127.0.0.1:{port}. "
+                self.say(here + session.invitation(port, bool(self.password)) if table.people else here.strip())
             else:
                 session.join(look, address, self.password)
 
@@ -449,6 +451,24 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+INVITATION = """Which language models shall play? Name one or several, with blanks between them. Everybody can talk with everybody in the chat of the game.
+    claude                 Claude, with your key for Anthropic
+    gpt-5@openai           a model of OpenAI. In the same way: @google, @xai, @mistral, @deepseek, @groq, and @openrouter for nearly everybody's
+    qwen3.5:9b@ollama      a model on this computer. In the same way: @lmstudio, @llamacpp
+A name for the match can stand before it: Vera=gpt-5@openai"""
+
+
+def ask_for(arguments: argparse.Namespace, ask: Callable[[str], str]) -> None:
+    """For whoever has only started the program: asks who shall play. The keys are asked for later, without being shown."""
+    print(INVITATION, flush=True)
+    arguments.players = ask("Models [claude]: ").split() or ["claude"]
+    for name, question, usual in (("people", "How many people play, you included? [1]: ", 1), ("ai", "How many of the game's own computer players? [0]: ", 0)):
+        while getattr(arguments, name) is None and not arguments.join:
+            said = ask(question).strip()
+            if not said or said.isdigit():
+                setattr(arguments, name, int(said) if said else usual)
+
+
 def table_of(arguments: argparse.Namespace) -> Table:
     """The table that was asked for. What stands on the command line counts more than what stands in a file."""
     named = arguments.players
@@ -483,8 +503,11 @@ def main(words: Sequence[str] | None = None) -> int:
         return 0
     evening: Evening | None = None
     secrets: list[Secret | None] = []
+    asks = not arguments.players and sys.stdin is not None and sys.stdin.isatty()
     _heed_signals()
     try:
+        if asks:
+            ask_for(arguments, input)
         table = table_of(arguments)
         _options(table.options)
         secrets = gather_keys(table, keys.ask, _anthropic_finds_a_key)
@@ -504,6 +527,11 @@ def main(words: Sequence[str] | None = None) -> int:
     finally:
         if evening:
             evening.close()
+        if asks and os.name == "nt":        # Started with a double click, the window would be gone with the last words in it
+            try:
+                input("Enter closes this window. ")
+            except (EOFError, KeyboardInterrupt, Stopped):
+                pass
 
 
 if __name__ == "__main__":
