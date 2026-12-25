@@ -186,6 +186,26 @@ def test_a_game_that_is_gone_is_given_up(play: Play) -> None:
         play(game, NOTHING, until=2500.0, plan={2000.0: end})
 
 
+@defect("player/commander.py:98-99", "the first look that fails while the connection is gone ends the match. What is raised here is a plain DefconError and none of those that `play` has "
+                                     "patience with (brain.py:147), so that a game client which is away for a few seconds costs the match, although `game_patience` allows a minute",
+        raises=DefconError)
+def test_a_game_that_was_gone_for_a_moment_is_waited_for(play: Play) -> None:
+    game = quiet()
+
+    def gone() -> None:
+        raise ConnectionLost("The game closed the connection.")
+
+    def leave() -> None:
+        game.status, game.connected = gone, False                       # type: ignore[method-assign, assignment]
+
+    def come_back() -> None:
+        del game.status
+        game.connected = True
+
+    match = play(game, NOTHING, until=2500.0, plan={2000.0: leave, 2050.0: come_back})
+    assert game.phase == "finished" and match.asked[-1].at > 2050.0, "it is asked as before"
+
+
 @defect("player/commander.py:92-107", "only a connection that is gone ends the pause. A game client that hangs keeps its connection and answers nothing, and the "
                                       "commander waits for it for ever. The full player gives it up after `game_patience`, a minute")
 def test_a_game_that_hangs_is_given_up_too(play: Play) -> None:
