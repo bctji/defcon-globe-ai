@@ -28,11 +28,12 @@ from ..errors import ApiError, ConnectionLost, DefconError, NotReachable, Reques
 from ..eyes import visual_tokens
 from ..models import Picture, Status
 from ..pace import Pace
-from ..report import clock
+from ..report import clock, plural
 from ..tooling import Doc, Outcome, Tool, ToolFailure, tools_of
-from . import persona
+from . import brief, persona
 from .budget import Budget, Usage, estimate_tokens
 from .journal import Journal
+from .memory import MemoryTools, happenings
 from .model import Message, Model, ModelFailure, Reply, ToolCall, ToolResult
 
 if TYPE_CHECKING:
@@ -43,7 +44,10 @@ QUIET = {5: 60.0, 4: 60.0, 3: 120.0, 2: 120.0, 1: 90.0}        # Game seconds be
 ORDERS = ("place", "order", "strike", "command", "diplomacy", "chat")          # A turn without any of these changed nothing
 STAFF_ORDERS = {"release": "hold", "dead_hand": "armed"}      # What a staff goes by until the model says otherwise: no nuclear weapon without its word, unless it falls silent
 LAST_CALL = 120.0                                             # Game seconds before the dead hand would strike at which the model is asked at the latest
-PLAN_LIMIT = 1500
+PLAN_LIMIT = 1500                                             # Characters
+FOR_ITSELF = ("plan", "note", "recall", "wait")               # Tools that change nothing in the game
+PAST, EARLIER, NOTEBOOK = 2400, 300, 250                      # Tokens at most: for the notebook and the course in a new conversation, for earlier matches, for the notebook in a reminder
+LEAST_PAST = 200                                              # And at least, however small the window is: the newest notes
 # What is left out of the instructions, one after the other, until they fit into the window of the server. The rest of the window is for the reports and the answers
 IN_SHORT = ("", "without the advice how to play well", "without that advice and with the rules in short", "without that advice, and with the rules and the tools in short")
 ROOM, LEAST = 2500, 1500                                      # Tokens that a new conversation should have besides its instructions, for a report in the middle of the war and an answer, and those
@@ -81,6 +85,9 @@ class Settings:
     own: str = ""                       # What somebody wants this player to know or to be, in words of their own. It stands before everything else
     stay: float = 20.0                  # Real seconds of silence in the chat after which a player who talks gets up from the table when the match is over
     longest_stay: float = 180.0
+    refresh: float = 20.0               # Game minutes after which a commander reads his own course again, and a full player who it is, what holds now and what it noted. 0: never
+    keep: int = 4                       # The last answers of the model that a conversation keeps word for word when it has grown too long and begins anew
+    sliding: bool = False               # Begin anew at every turn, with the last `keep` answers behind what the model's own record makes of all others
     hands_over: bool = False            # Come back from `play` in the middle of the match when the window is too small, for a commander to take the seat
 
 
@@ -142,12 +149,28 @@ class Player:
         self._voiced: list[str] = []                # What the voice did, in the report on its way to the model
         self._turning: doctrine.Moment | None = None                # The turn of the war that this report speaks of
         self._undecided = True                      # The staff holds the nuclear weapons only because nobody has decided yet
+        self.memory = journal.memory                # The place of its own that this player has, if he has one (memory.py)
+        self._happened = self.memory.heard_until if self.memory else 0          # The last event of the game that was written down
+        self._refreshed_at: float | None = None     # Game time at which the model has read its own course the last time
+        self._reminded_to = 0                       # The last record of the memory that a reminder has told of
+        self._refreshed_before: tuple[float | None, int] = (None, 0)            # Both before the message that is on its way to it
+        self._keeps = True                          # A new conversation may go on with the end of the one before
+        self._carried = 0                           # Tokens of that end in the present conversation
+        self._owed: list[str] = []                  # What the first message of a conversation brought from the memory, until it has arrived
+        self._expected = 0                          # Tokens of the first message of a conversation with everything before it, as we have guessed them
+        self._measure = 1.0                         # What the model has counted for each token that we guess. Our guess is a careful one
+        self._goes_on = self.memory is not None and self.memory.begun           # The model has played this match before
+        self._before = (self.memory.orders(), self.memory.orders(own=True)) if self.memory and self._goes_on else ({}, {})       # The standing orders of then
+        if self.memory:                             # Perhaps he was here before, and only the program was started again
+            self.plan_text = self.memory.last_plan
+            for when, text in self.memory.about_others() if voice else ():
+                voice.notes.add(when, text)         # type: ignore[union-attr]
 
     # -----------------------------------------------------------------------------------------------------------------
     # The tools that are the player's own
 
     def plan(self, text: Annotated[str, Doc("Your plan in a few sentences: what you intend, why, and what you must not forget")]) -> Outcome:
-        """Writes down your plan, replacing the one before. It is all that you keep when the older part of the conversation is dropped.
+        """Writes down your plan, replacing the one before. It is what you go by when the older part of the conversation is dropped.
 
         Put in what you would need to go on after forgetting everything else: your intention and the reason for it, what you agreed with other
         players, what you learned about the enemy, what you are waiting for. Update it when your plan changes, not every turn.
@@ -241,8 +264,31 @@ class Player:
             orders = {**STAFF_ORDERS, **self.settings.orders}
             self._undecided = "release" not in self.settings.orders
             self.journal.write("orders", *self._now(), text=self.cockpit.command(orders, by="leadership"), changed=orders, by="leadership")
+            self._take_up_orders()
             tools.append(doctrine.orders_tool(self.command))
-        return [*tools, *tools_of(self, ["plan", "wait"])]
+        remember = MemoryTools(self.memory, lambda text: self.journal.write("noted", *self._now(), text=text)).tools() if self.memory else []
+        return [*tools, *tools_of(self, ["plan"]), *remember, *tools_of(self, ["wait"])]
+
+    def _take_up_orders(self) -> None:
+        """After a new start in the same match the standing orders of before hold again. The game knows nothing of them, and a model that has ordered to wait must not find its missiles in the air."""
+        before, own = self._before
+        if not before:
+            return
+        # A silo that he wanted hit first may be gone by now. Its name must not take the other orders down with it, least of all the one that holds the missiles
+        orders = {name: [short for short in (value if isinstance(value, list) else re.split(r"[\s,;]+", str(value))) if self.cockpit._name(short) != short] if name in ("first", "spare") else value
+                  for name, value in before.items()}
+        try:
+            given, text = orders, self.cockpit.command(orders, by="memory")
+        except ToolFailure:                                 # One of them makes no sense any more. Each by itself, so that the others hold
+            given, text = {}, ""
+            for name, value in orders.items():
+                try:
+                    text, given = self.cockpit.command({name: value}, by="memory"), {**given, name: value}
+                except ToolFailure as error:
+                    self.journal.write("note", *self._now(), text=f"An order of before could not be given again ({name}): {error.message}")
+        if given:
+            self.journal.write("orders", *self._now(), text=text, changed=given, by="memory")
+        self._undecided = self._undecided and "release" not in own
 
     def _intent(self) -> list[str]:
         """What this part of the player is up to, for the part that talks."""
@@ -279,7 +325,8 @@ class Player:
                     message = self._undelivered
         except ModelFailure as failure:
             self._model_failed(failure)
-            self._pending = [] if self._fresh else self._undelivered.results    # Still owed to the model, unless its conversation is over
+            self._pending = self._undelivered.results       # Still owed to the model. A new conversation needs them if it goes on with the end of this one, and forgets them otherwise
+            self._refreshed_at, self._reminded_to = self._refreshed_before
             if self._undelivered.text:                      # The report did not arrive, so the next one has to say it all again
                 self._missed = True
                 self._meanwhile = [*self._reported, *self._meanwhile]
@@ -289,7 +336,7 @@ class Player:
         else:
             if self.away_until is not None or self.cockpit.mode != self.mode and not self._talked:
                 self.journal.write("switch", *self._now(), to="model", why="The model is back and plays again.")
-            self.away_until, self._retry, self._refusals, self._waited = None, self.settings.retry_first, 0, 0.0
+            self.away_until, self._retry, self._refusals, self._waited, self._owed = None, self.settings.retry_first, 0, 0.0, []
             if self.settings.staff and self.mode != "full":
                 self.mode = "full"                  # Not before the first turn is over: what the model wants to place itself, it can
                 self.journal.write("switch", *self._now(), to="model", why="The staff goes to work. From now on the built-in rules play by the model's standing orders.")
@@ -322,7 +369,7 @@ class Player:
                 self.journal.write("switch", *self._now(), to="autopilot", why=f"{failure.message} That was the third time in a row: the autopilot plays the rest of the match.")
                 self._let_go()
                 return
-            self._fresh, self._why_fresh = True, "the model's last answer could not be used"      # A new conversation may help
+            self._fresh, self._why_fresh, self._keeps = True, "the model's last answer could not be used", False      # A new conversation may help, if nothing of the old one is in it
         wait = self._retry if failure.retry_after is None else failure.retry_after
         self.away_until = time.monotonic() + wait
         self.journal.write("switch", *self._now(), to="autopilot", why=f"{failure.message} The autopilot plays, the model is asked again in {wait:.0f} s.")
@@ -388,11 +435,12 @@ class Player:
         be left out."""
         assert self.model is not None
         grown = self.model.context()
-        if not grown and self._brevity == len(IN_SHORT) - 1:
+        if not grown and not self._carried and self._brevity == len(IN_SHORT) - 1:
             return False
         self._window = min(filter(None, (self._window, failure.window or grown or None)), default=None)
-        if not grown:                               # It fits better without a part of the instructions, or without the next one
-            self._brevity += 1
+        if not grown:                               # It fits better without the end of the one before, and if that was not in it, without a part of the instructions, or without the next one
+            self._brevity += 0 if self._carried else 1
+            self._keeps = False
             self._fresh, self._why_fresh = True, "the last one did not fit into the window of the server"
             self.away_until, self._wish = None, (0.0, None)
             return True
@@ -417,30 +465,41 @@ class Player:
         if not self._fresh and getattr(self.model, "cut", False):
             settings.context_limit = min(settings.context_limit, int(0.7 * (getattr(self.model, "window", None) or self.model.context())))
             self._fresh, self._why_fresh = True, "the server had dropped its beginning"
+        slides = settings.sliding and self.turn > 0 and not self._fresh
         self.turn += 1
         parts: list[str] = []
-        begins = self._fresh
+        self._fresh = self._fresh or slides
+        begins = self._fresh or self._missed and not self.model.context()       # Also when its first message has not arrived
+        self._refreshed_before = self._refreshed_at, self._reminded_to
+        if self.memory:
+            self.plan_text = self.memory.last_plan or self.plan_text        # A person may have changed it in the notebook
         with cockpit.lock:
             picture = self._picture() if toolbox.pictures and (self.turn - 1) % settings.eyes_every == 0 else None
             if self._fresh:
-                system = self._instructions(toolbox.pictures and toolbox.eyes.can_see())
-                self.model.begin(system, self._shown)
+                system, situation = self._instructions(toolbox.pictures and toolbox.eyes.can_see()), toolbox.situation(full=True).text
+                self._owed, kept = self._begin(system, situation)
                 if self.turn == 1:
                     self.journal.write("system", *self._now(), text=system, tools=list(self.tools))
+                    if self._goes_on:
+                        parts.append("You are in the middle of this match: you have played it until now, and were interrupted. This is the full situation, and below it stands what your own record says.")
                 else:
-                    self.journal.write("new_conversation", *self._now(), text=f"A new conversation begins, because {self._why_fresh}.")
-                    parts.append("The older part of this conversation was dropped to keep it short. This is the full situation again.")
-                self._pending = []
-                parts.append(toolbox.situation(full=True).text)
+                    if not slides:
+                        self.journal.write("new_conversation", *self._now(), text=f"A new conversation begins, because {self._why_fresh}."
+                                           + (f" The last {plural(kept, 'answer')} of the model {'is' if kept == 1 else 'are'} in it word for word." if kept else ""))
+                    parts.append("The older part of this conversation was dropped to keep it short. This is the full situation again." if not kept else
+                                 "This is the full situation again.")
+                parts.append(situation)
                 if self.plan_text:
                     parts.append(f"YOUR PLAN, as you wrote it down\n  {self.plan_text}")
-                if self.voice and self.voice.memory() and self.turn > 1:
+                if self.voice and self.voice.memory() and self.turn > 1 and not self.memory:       # With a memory they are in the notebook
                     parts.append("\n".join(["WHAT YOU HAVE NOTED ABOUT THE OTHERS", *(f"  {note}" for note in self.voice.memory())]))
+                parts += self._owed
                 self._fresh = False
             else:
                 parts.append(toolbox.situation(full=self._missed).text)
                 if self._missed and self.plan_text:         # What failed may have been the message that had it
                     parts.append(f"YOUR PLAN, as you wrote it down\n  {self.plan_text}")
+                parts += self._owed if self._missed else []
             self._missed = False
         self._gather()
         self._reported, self._meanwhile = self._meanwhile, []
@@ -454,8 +513,58 @@ class Player:
             parts += self._for_the_staff(begins)
         if picture:
             parts.append(toolbox.eyes.caption(picture))
+        if begins:                                          # All that a reminder would say is in it
+            self._refreshed_at = cockpit.board.time
+        elif settings.refresh and cockpit.board.time - (self._refreshed_at or 0.0) >= 60 * settings.refresh:
+            parts.append(self._reminder())                  # At the end, and it stays there: a server that has the beginning of the conversation in its cache loses nothing
         results, self._pending = self._pending, []
         return Message(results, "\n\n".join(parts), [picture] if picture else [])
+
+    def _begin(self, system: str, situation: str) -> tuple[list[str], int]:
+        """Begins a new conversation. A model has no state but its window, so what stands in it is put together afresh: the premise at the head, then what its own record makes of all that is
+        left out, then its last answers word for word with what followed them, and what is new at the end. Returns what of it has to go into the first message, because no earlier
+        exchange could be kept that it would have to stand before, and how many answers were kept."""
+        assert self.model is not None
+        settings, tools = self.settings, self._shown
+        base = estimate_tokens(system) + estimate_tokens(situation) + sum(estimate_tokens(tool.description) + estimate_tokens(str(tool.schema)) for tool in tools)
+        limit = int(settings.context_limit / self._measure)
+        room = max(0, limit - base) // (2 if settings.sliding else 3)       # A part for the past, one for the last exchanges, and one for what is still to come before all this begins again
+        past, kept, self._carried = self._remembered(max(LEAST_PAST, min(PAST, room))), 0, 0
+        go_on = getattr(self.model, "begin_again", None)
+        if go_on and self._keeps and self.turn > 1 and settings.keep:
+            head = "\n\n".join(["The older part of this conversation was dropped to keep it short. " + (
+                "This is what your own record says about it. Below it stand your last answers and what followed them, word for word." if past else
+                "Below stand your last answers and what followed them, word for word."), *past])
+            kept, length = go_on(system, tools, head, settings.keep, min(room, limit // 5), [result.call.id for result in self._pending])
+            self._carried = length + estimate_tokens(head) if kept else 0
+        self._keeps = True
+        if kept:
+            return [], kept
+        self.model.begin(system, tools)
+        self._pending = []
+        return past, 0
+
+    def _remembered(self, most: int) -> list[str]:
+        """The notebook and the course of the match so far, in at most so many tokens. At the beginning of a match: what the notebook says about earlier ones."""
+        if self.memory is None:
+            return []
+        if self.turn == 1 and not self._goes_on:
+            return list(filter(None, [self.memory.earlier(min(most, EARLIER))]))
+        notes = self.memory.notes(2 * most // 5 if most > LEAST_PAST else most)
+        return list(filter(None, [notes, self.memory.course(most - estimate_tokens(notes))]))
+
+    def _reminder(self) -> str:
+        """Who the model is, what holds now, what it wanted and noted, and what it has done wrong, for a conversation in which all that is far away."""
+        settings, board, memory = self.settings, self.cockpit.board, self.memory
+        self._refreshed_at = board.time
+        mistakes = memory.mistakes(self._reminded_to) if memory else []
+        self._reminded_to = memory.position if memory else 0
+        return "\n".join(filter(None, [
+            "A REMINDER, because this conversation has grown long", persona.reminder(settings.name, settings.personality, board.state.defcon),
+            f"HOW IT STANDS at {brief.headline(board).removeprefix('BRIEF at ')} {brief.standing(board, {}, 0)[0] if board.state.me else ''}".rstrip(),
+            f"YOUR PLAN: {self.plan_text}" if self.plan_text else "",
+            memory.notes(NOTEBOOK) if memory else "",
+            *(["WHAT DID NOT WORK since you were reminded last, and how it is done right", *(f"- {mistake}" for mistake in mistakes)] if mistakes else [])]))
 
     def _instructions(self, sees: bool) -> str:
         """What a new conversation begins with, and the tools that belong to it (`_shown`), in a length that leaves room in the window of the server. They have grown with every improvement, each time
@@ -477,7 +586,7 @@ class Player:
         settings, status = self.settings, self.cockpit.board.status
         window = min(filter(None, (self._window, getattr(self.model, "window", None))), default=0 if getattr(self.model, "at_home", False) else PLENTY)
         return persona.system_prompt(settings.name, settings.personality, settings.chat, sees, self.pace.still, model=self.model.name if self.model else "", table=persona.seats(status, settings.knows),
-                                     staff=settings.staff, voice=self.voice is not None and self.voice.off is None, own=settings.own, brevity=self._brevity,
+                                     staff=settings.staff, voice=self.voice is not None and self.voice.off is None, own=settings.own, brevity=self._brevity, memory=self.memory is not None,
                                      deals=window >= PLENTY and bool(status.other_humans or status.spectators))
 
     def _for_the_staff(self, begins: bool) -> list[str]:
@@ -539,7 +648,7 @@ class Player:
                 message = Message([], REMINDER)
                 continue
             self._called, self._talked = True, 0
-            if any(call.name not in ("plan", "wait") for call in reply.calls):
+            if any(call.name not in FOR_ITSELF for call in reply.calls):
                 self.pace.act()
             news = self._news(began, level) if any(call.name in ORDERS for call in reply.calls) else ""
             results = [self._carry_out(call) for call in reply.calls]
@@ -574,8 +683,9 @@ class Player:
         new = estimate_tokens(message.text) + sum(estimate_tokens(result.text) + 20 for result in message.results) + seen
         before = self.model.context()
         if not before:
-            new += estimate_tokens(self._system(self.model.sees))
+            new += estimate_tokens(self._system(self.model.sees)) + self._carried
             new += sum(estimate_tokens(tool.description) + estimate_tokens(str(tool.schema)) for tool in self._shown or self.tools.values())
+        self._expected = 0 if before else new
         refusal = self.budget.refusal(Usage(before + new, self._last_output, cached=before if self._caches else 0, stored=new if self._caches else 0))
         if refusal:
             raise ModelFailure(f"The model stops here: {refusal}.", "gone")
@@ -589,6 +699,8 @@ class Player:
     def _heard(self, reply: Reply) -> None:
         assert self.model is not None
         self.budget.add(reply.usage)
+        if self._expected and reply.usage.input and not reply.usage.estimated:
+            self._measure, self._expected = max(0.6, min(1.2, reply.usage.input / self._expected)), 0
         self._last_output = max(200, reply.usage.output)
         self._caches = reply.usage.cached > 0 or reply.usage.stored > 0 or self.budget.calls == 1
         for remark in getattr(self.model, "remarks", []):
@@ -617,7 +729,7 @@ class Player:
             text, failed = error.message, True
         except Exception as error:  # noqa: BLE001 - a mistake of ours must not end the match
             text, failed = f"The tool failed, which is not your mistake: {type(error).__name__}: {error}", True
-        if call.name not in ("plan", "wait") or failed:
+        if call.name not in ("plan", "note", "wait") or failed:
             self.journal.write("did", *self._now(), tool=call.name, arguments=call.arguments, result=text, failed=failed)
         return ToolResult(call, text, failed, pictures)
 
@@ -656,6 +768,11 @@ class Player:
         with self.cockpit.lock:
             taken = list(self.cockpit.notes)            # With the time at which each thing was done, which may be minutes ago if the model has been thinking
             self.cockpit.notes.clear()
+            events = self.cockpit.board.events
+            happened = happenings(self.cockpit.board, self._happened) if events and events[-1].seq > self._happened else []
+            self._happened = max(self._happened, events[-1].seq) if events else self._happened
+        for record in happened:                         # What the others said and the turning points, each by itself: the reports tell them among many other things
+            self.journal.write(defcon=self._now()[1], **record)
         for when, text in taken:
             self.journal.write("by_itself", when, self._now()[1], who=who, text=text)
             self._meanwhile.append(text)

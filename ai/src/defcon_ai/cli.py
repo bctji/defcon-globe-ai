@@ -22,7 +22,7 @@ from .autopilot import Autopilot, Reflexes
 from .board import Board, city_ref, ref
 from .client import GameClient
 from .doctrine import WORDS, Doctrine
-from .logbook import Logbook, name_of, sentences
+from .logbook import LONGEST_MATCH as ORDERS_KEEP, Logbook, match_mark as _match_mark, name_of, same_match as _same_match, sentences
 from .errors import ApiError, DefconError, NotReachable
 from .models import EVENT_NAMES, SPEEDS, Event, Record, Status, Unit
 from .places import region_name
@@ -654,6 +654,20 @@ class Commands:
             print(out.dim(note))
         return 0
 
+    def memory(self) -> int:
+        """What the AI players of this computer remember. Needs no game client."""
+        from .player import memory
+
+        a = self.arguments
+        if a.from_journal:
+            if not a.name:
+                raise ToolFailure("Say whose memory it goes into: defcon memory NAME --from-journal FILE")
+            said = memory.from_journal(a.from_journal, memory.place_of(a.name))
+            self.out.result({"text": said}, said)
+        else:
+            self.out.result(*memory.tell(a.name, a.match, a.grep))
+        return 0
+
     # -- The headless client
 
     def client_command(self) -> int:
@@ -671,7 +685,7 @@ class Commands:
                        + ("It can take pictures (defcon look)." if sees else "It plays without pictures.")
                        + (f" Its matches are recorded in {info.replays}, complete once a match is left." if info.replays else ""))
             return 0
-        clients = launcher.running()
+        clients = launcher.started_here()
         if a.action == "stop":
             chosen = [info for info in clients if a.port in (None, info.port)]
             if a.port is None and len(chosen) > 1 and not a.all:
@@ -698,15 +712,18 @@ class Commands:
             game = launcher.find_game()
             out.result({"command": command, "game": game}, " ".join(command) + (f"\nwith eyes: {' '.join(game)} {launcher.NO_WINDOW}" if game else ""))
             return 0
-        rows = []
+        rows: list[tuple[launcher.ClientInfo, Status | None]] = []
         for info in clients:
-            with GameClient(port=info.port, timeout=5, token=os.environ.get("DEFCON_API_TOKEN")) as client:
-                rows.append((info, client.status()))
+            try:
+                with GameClient(port=info.port, timeout=5, token=os.environ.get("DEFCON_API_TOKEN")) as client:
+                    rows.append((info, client.status()))
+            except DefconError:                         # It is there all the same, and `client stop` ends it
+                rows.append((info, None))
         if out.as_json:
-            out.data({"clients": [{**plain(info), "phase": status.phase, "played_by": plain(launcher.sitter(info.port))} for info, status in rows]})
+            out.data({"clients": [{**plain(info), "phase": status.phase if status else None, "played_by": plain(launcher.sitter(info.port))} for info, status in rows]})
         elif rows:
-            out.table([[str(info.port), str(info.pid), status.phase, status.connection.host if status.connection else "", str(launcher.sitter(info.port) or "nobody"),
-                        info.log] for info, status in rows], ["port", "process", "phase", "match", "played by", "log"])
+            out.table([[str(info.port), str(info.pid), status.phase if status else "no answer in 5 s", status.connection.host if status and status.connection else "",
+                        str(launcher.sitter(info.port) or "nobody"), info.log] for info, status in rows], ["port", "process", "phase", "match", "played by", "log"])
         else:
             out.say("No client is running that was started here. Start one with: defcon client start")
         return 0
@@ -739,10 +756,6 @@ def _password(arguments: argparse.Namespace) -> str | None:
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Arguments
-
-
-ORDERS_KEEP = 6 * 3600.0            # Seconds for which orders that were typed without an autopilot wait for one. No match lasts longer
-KEPT_EVENTS = 2000                  # What the game keeps of its past
 
 
 def _pairs(pairs: Sequence[str], option: str = "") -> dict[str, Any]:
@@ -797,37 +810,12 @@ def _now() -> float:
     return datetime.datetime.now(datetime.timezone.utc).timestamp()
 
 
-def _match_mark(board: Board) -> dict[str, Any]:
-    """What tells one match from another: the number of the event with which it began. The game client counts its events for as long as it runs, and
-    between two matches its phase is "idle" or "connecting", which is where the board draws the line as well. The number is the same from the lobby
-    to the end. `match` is None in a long match: the game keeps 2,000 events, and then the first one is gone."""
-    events, last = board.client.events(0, KEPT_EVENTS)
-    began = max((event.seq for event in events if event.event == "phase" and event.data.get("phase") in ("idle", "connecting")), default=None)
-    return {"match": began, "oldest": events[0].seq if events else 0, "last": last, "time": round(board.time, 1), "written": _now()}
-
-
 def _read_mark(file: Path) -> dict[str, Any] | None:
     try:
         mark = json.loads(_mark_file(file).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     return mark if isinstance(mark, dict) else None
-
-
-def _same_match(mark: Mapping[str, Any], now: Mapping[str, Any]) -> bool:
-    """Whether a mark that was written earlier is of the match that runs now."""
-    try:
-        age = float(now["written"]) - float(mark["written"])
-        if not 0 <= age < ORDERS_KEEP or int(mark["last"]) > int(now["last"]):
-            return False                                    # Long ago, or the game client was started anew since and counts from 1 again
-        if now["match"] is not None and mark["match"] is not None:
-            return bool(mark["match"] == now["match"])
-        if mark["match"] is not None and int(now["oldest"]) <= int(mark["match"]):
-            return False                                    # The game still keeps that event, and it is not the last of its kind: another match
-        # A long match, whose beginning the game has forgotten. Then the clock must have gone on, and no faster than a game can run
-        return float(now["time"]) >= float(mark["time"]) - 1 and float(now["time"]) - float(mark["time"]) <= 20 * age + 60
-    except (KeyError, TypeError, ValueError):
-        return False
 
 
 def _typed_in_this_match(file: Path, board: Board) -> bool:
@@ -1051,6 +1039,11 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("file", metavar="FILE", help="a recording of the game (.dcrec): its path, or only its name if `defcon replays list` shows it")
     c.add_argument("--program", metavar="PATH", help="defcon-headless to use (or set DEFCON_HEADLESS)")
     c.add_argument("--data", metavar="DIR", help="folder of the game, with its data folder in it (or set DEFCON_DATA)")
+    c = add("memory", "show what an AI player remembers: its notebook, and the course of a match from its tape", Commands.memory)
+    c.add_argument("name", nargs="?", help="whose memory, or the path of its folder (default: list all that there are, with their matches)")
+    c.add_argument("--match", type=int, metavar="N", help="the match with this number in the list (default: the newest)")
+    c.add_argument("--grep", metavar="WORDS", help="only the lines of tape and notebook with these words, from all matches, the newest first")
+    c.add_argument("--from-journal", metavar="FILE", help="put an old match on the tape, from the transcript (.jsonl) that defcon-player wrote about it")
     c = add("api", "call any method of the agent API", Commands.api)
     c.add_argument("method")
     c.add_argument("params", nargs="*", metavar="NAME=JSON")

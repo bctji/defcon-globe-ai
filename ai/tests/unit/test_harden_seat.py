@@ -418,6 +418,23 @@ def test_the_match_goes_on_at_the_usual_speed_whatever_it_runs_at() -> None:
     assert game.asked == [20]
 
 
+def test_a_word_that_got_lost_is_said_again() -> None:
+    """We have stopped the match, and no time passes in it, so nothing can happen that would ever end the pause."""
+    game = Game()
+    pace, really, lost = Pace(SimpleNamespace(client=game)), game.set_speed, []          # type: ignore[arg-type]
+
+    def breaks_once(speed: int) -> None:
+        if speed and not lost:
+            lost.append(speed)
+            raise ConnectionLost("The game closed the connection.")
+        really(speed)
+
+    assert pace.think()
+    game.set_speed = breaks_once                        # type: ignore[method-assign]
+    pace.go()
+    assert lost == [20] and game.asked == [0, 20] and not pace.still
+
+
 def test_a_match_with_other_people_is_left_alone() -> None:
     game = Game(speed=0.0, people=1)
     pace = Pace(SimpleNamespace(client=game))           # type: ignore[arg-type]

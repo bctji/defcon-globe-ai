@@ -20,10 +20,11 @@ import time
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from .board import Board, parse_ref, ref
+from .board import KEPT_EVENTS, Board, parse_ref, ref
 from .doctrine import WORDS, Doctrine
 
 LONGEST_TEXT = 600                  # Of an answer to a tool call. The whole of it is in the transcript of whoever called
+LONGEST_MATCH = 6 * 3600.0          # Seconds. A mark that is older is of another match, and orders that were typed without an autopilot wait no longer for one
 
 
 def place(board: Board, short: str) -> dict[str, Any] | None:
@@ -130,6 +131,31 @@ class Logbook:
         """What the rules did by themselves, one sentence each. The strike of the dead hand is a kind of its own. `at`: the game time at which the step began."""
         for text in texts:
             self._write(board, orders, {"kind": "dead_hand" if text.startswith("DEAD HAND") else "act", "time": round(board.time if at is None else at, 1), "text": text})
+
+
+def match_mark(board: Board) -> dict[str, Any]:
+    """What tells one match from another: the number of the event with which it began. The game client counts its events for as long as it runs, and
+    between two matches its phase is "idle" or "connecting", which is where the board draws the line as well. The number is the same from the lobby
+    to the end. `match` is None in a long match: the game keeps 2,000 events, and then the first one is gone."""
+    events, last = board.client.events(0, KEPT_EVENTS)
+    began = max((event.seq for event in events if event.event == "phase" and event.data.get("phase") in ("idle", "connecting")), default=None)
+    return {"match": began, "oldest": events[0].seq if events else 0, "last": last, "time": round(board.time, 1), "written": time.time()}
+
+
+def same_match(mark: Mapping[str, Any], now: Mapping[str, Any]) -> bool:
+    """Whether a mark that was written earlier is of the match that runs now."""
+    try:
+        age = float(now["written"]) - float(mark["written"])
+        if not 0 <= age < LONGEST_MATCH or int(mark["last"]) > int(now["last"]):
+            return False                                    # Long ago, or the game client was started anew since and counts from 1 again
+        if now["match"] is not None and mark["match"] is not None:
+            return bool(mark["match"] == now["match"])
+        if mark["match"] is not None and int(now["oldest"]) <= int(mark["match"]):
+            return False                                    # The game still keeps that event, and it is not the last of its kind: another match
+        # A long match, whose beginning the game has forgotten. Then the clock must have gone on, and no faster than a game can run
+        return float(now["time"]) >= float(mark["time"]) - 1 and float(now["time"]) - float(mark["time"]) <= 20 * age + 60
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def _ends_in_a_line(path: Path) -> bool:

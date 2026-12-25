@@ -108,5 +108,13 @@ def test_an_answer_without_a_decision(text: str) -> None:
         read(text, QUESTION)
 
 
+@pytest.mark.parametrize("around", ["{}", "```json\n{}\n```", "Here are my orders:\n{}\nGood luck!", "<think>\nCairo or Moscow?\n</think>\n\n{}", '<think>\nPerhaps {{"silos": "defend"}}?\n</think>\n\n{}'])
+@pytest.mark.parametrize("tag", ["<think>", "</think>", "<think>no</think>", "</think><think>"])
+def test_a_tag_that_is_quoted_in_an_answer_is_no_thought(tag: str, around: str) -> None:
+    """Another player can type it into the chat, and a model that repeats his words would lose its whole answer, or half of it without a word about it."""
+    said = {**GOOD, "why": f"Red types {tag} to confuse me."}
+    assert read(around.format(json.dumps(said)), QUESTION) == (said, [])
+
+
 def test_an_unfinished_thought_is_not_an_answer() -> None:
     assert find_object('<think>\nPerhaps {"fire_at": ["c25"]}, or rather') is None

@@ -12,6 +12,26 @@ Lines marked **engine** are in [ENGINE_NOTES.md](ENGINE_NOTES.md): things that o
 Whoever took the first zip over needs only this section. Everything in it is also in its place further down or in
 the files named.
 
+- **Every AI player has a memory of its own** (`player/memory.py`, `brain.py`, `commander.py`, `main.py`, `defcon memory`;
+  guide: `docs/LOCAL_MODELS.md`). A language model knows nothing but its weights and what stands in its window. So each
+  player has a folder under its name now, inside this package and without any harness: a tape (SQLite) on which the
+  program writes all that it saw, said, thought and did, and a notebook (Markdown) that the model writes and you may
+  read and edit, also while a match runs. A commander sees his last three decisions and their reasons with every
+  question (100 tokens more on average). A model with all tools gets `note` and `recall`, and when its conversation
+  has grown too long, the new one begins with the premise, its own record and its last answers word for word. A
+  player that is started again in the same match goes on where it was, with its standing orders in force, and in
+  later matches it knows what it wrote down. `--memory NAME|PATH|off`, `--fresh`, `--refresh`, `--keep`,
+  `--sliding`. A full disk or a damaged file never stops a match. `defcon memory NAME --from-journal FILE` makes a
+  tape from the transcript of an old match. NEW IN THE LAST HOUR of this work: built with 1,400 lines of tests and
+  tried on stand-ins and on the journal of a real match; it was not read by a second pair of eyes and has never run
+  in a match with a real model. `--memory off` plays without it.
+- **A manual for commanders** ([docs/COMMANDER.md](docs/COMMANDER.md)): three ways to try it, the orders, when a
+  commander is asked and what he is shown, the dead hand, past the orders by hand. Written from the code and held
+  against it by four readers.
+- **Measurements with the small models** (`dev/bench/handover/RESULTS.md`, from a second machine): the question
+  that decided a real match (a false alarm had begun a strike; would the model stop it?), asked again. As it was
+  asked in the match, the 4B stops the strike in 1 of 12 answers and the 9B in 0 of 12; told that it can, the 4B in
+  4 of 12; with its own orders shown as in force again, in 12 of 12.
 - **A model stands where it wants on the globe** (`toolbox.py`, `mcp_server.py`, on `cinema.py`). The tool `look`
   has a third view beside the flat map and the globe from straight above: `look(view="camera", stand="Lisbon",
   at="sea", height="low")`, above a pole, `stand="missile"` behind one that flies at `at`, `move="right 30,
@@ -33,6 +53,20 @@ the files named.
   `doctrine.py`): a target that is not on the board is refused and not taken for the city whose name is most like
   it (`strike(["India"])` fired at Indianapolis, "not Moscow" at Moscow); `release="none"` is asked back and no
   longer counts as left out; an order that the game refuses leaves the unit to the rules.
+- **Claude as the commander** (`player/claude.py`, `player/orders.py`): `defcon-player --profile commander` with a key
+  for Claude. One question at a time with the picture that the last answer asked for, and an answer that the
+  service itself holds to a form: one form for all questions of a match, because a new one has to be compiled
+  first and starts the cache anew. A service without forms, or without time for one, is asked without. An answer
+  that is not complete never counts as an order, and is paid for. A gateway that answers in the service's place is
+  no model that is ready; a sign-in that another program has renewed goes on with the new token; a closed window
+  ends the program also while Claude thinks; Opus 4.6 and Sonnet 4.6 take `--effort`. Tried on the real game with a
+  strict stand-in for the service, twice: 37 questions without and 19 with pictures, none refused. NOT tried: a
+  real key. `tests/unit/test_claude_commander.py`, `tests/unit/test_harden_claude_sign_in.py`.
+- **`defcon client stop` ends a client that hangs** (`launcher.py`, `cli.py`): one that did not answer within five
+  seconds was in no list, so "No client is running" was said while two were. Now the list says "no answer in 5 s".
+  `tests/unit/test_harden_clients.py`.
+- **A match that had to stand still does so also if the first word is lost** (`pace.py`): what the game has not heard
+  about its speed is said again. `tests/unit/test_pace.py`.
 - **Keys** (`player/journal.py`): a key with a quote or a backslash in it stayed in log and transcript, and a key
   of digits alone broke the transcript and ended the match. Keys are now taken out of a record's texts before
   they become JSON.
@@ -129,14 +163,14 @@ the files named.
   `python -m defcon_testkit.record all` on an unchanged engine, 1,029 pass and none fails (27 failed before). A
   test that knows one match by heart says so (`@knows("match")`) and is skipped then. The stand-ins forget events
   as the game does (it keeps 2,000). Golden texts are written anew with `python -m defcon_testkit.golden --write`,
-  which also works in the shells of Windows. The whole offline suite: 4,456 passed.
+  which also works in the shells of Windows. The whole offline suite: 4,761 passed.
 - **Engine notes** (`ENGINE_NOTES.md`): a wish for a call that lets the game's own computer player hold a seat
   that a program has, and take it back.
 - **A sixth album**: "Two commanders" (87 pages): the same chair twice, a small model at home and a large one at
   the tool server, with what a commander has to know and no text had told it.
 
-NOT in this zip: a dead hand that outlives the program of its commander (half built: `dev/in-flight/keeper.patch`)
-and a memory of its own for every AI (a tape and a notebook; see `dev/in-flight/`).
+NOT in this zip: a dead hand that outlives the program of its commander (half built: `dev/in-flight/keeper.patch`);
+see `dev/in-flight/README.md` for what else was in flight.
 
 ## Defects of the 5b tools, found on the real engine
 

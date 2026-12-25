@@ -7,7 +7,7 @@ This page replaces `runs/status/TABLE-LIVE.md`, which was written in the 36th mi
 ## In short
 
 - **Marshal won**, 305 to 273 for Envoy and 253 for Croupier. Abacus came last with -92, behind both computer players.
-- **For thirty minutes of the game not one missile flew between the four.** Then three of them broke every treaty within 2.4 seconds of each other. The fourth had laid its breach for the same second. An accident of the stage made it four and a half minutes late, and the table took that for honesty.
+- **For thirty minutes of the game not one missile flew between the four.** Then three of them broke the peace within 2.4 seconds of each other. The fourth had laid its breach for the same second. An accident of the stage made it four and a half minutes late, and the table took that for honesty.
 - **Eighteen deals**, fourteen of them in private. Of the fifteen that were made before the war one promise was kept because somebody wanted to keep it: a warning.
 - **190 lines of chat**, 103 to all and 87 to one alone. In the peace 49 of 77 were whispers. After the war one of 42 was.
 - **Did it feel like people?** To listen to, yes. To play against, half. Section 8.
@@ -23,7 +23,7 @@ This page replaces `runs/status/TABLE-LIVE.md`, which was written in the 36th mi
 | 5 | Player 2, computer | South America | -86 | 6.8 million | 100 million | 0.0 million | 14 missiles |
 | 6 | **Abacus** | South Asia | **-92** | 3.7 million | 100 million | 0.1 million | 7 missiles |
 
-The match ended at 1:39:41 on the game clock, after 24 minutes and 13 seconds of real time. 599.6 of 600 million people were dead and 72 of 2,931 lights still on. The last report of Envoy's seat, the last entry of Abacus's diary and the spectator's `album.json` have the same numbers.
+The match ended at 1:39:41 on the game clock, after 24 minutes and 13 seconds of real time. 200,000 of 600 million people were alive, half of them in Europe and half in Asia, and 72 of 2,931 lights still on. The last report of Envoy's seat, the last entry of Abacus's diary and the spectator's `album.json` have the same numbers.
 
 The places were settled ten minutes after DEFCON 1:
 
@@ -51,7 +51,7 @@ In millions, from the spectator's record of every hit on a city. Rows are who fi
 | **Africa** | 0.0 | 2.8 | 0.9 | 18.9 |  | 0.0 | 22.6 |
 | **South America** | 0.0 | 0.0 | 3.3 | 0.0 | 3.7 |  | 7.0 |
 
-Marshal took Europe and most of Asia, Croupier Russia and South America, Envoy North America and Africa. Croupier and Abacus, the one alliance that lasted, killed nobody of each other. First launches: Marshal 30:10, Croupier 30:11, Envoy 30:12, South America 30:21, Africa 30:23, Abacus 34:36.
+Marshal took Europe and most of Asia, Croupier Russia and South America, Envoy North America and Africa. Croupier and Abacus, the one alliance that lasted, killed nobody of each other. First launches: Marshal 30:10, Croupier 30:11, Envoy 30:12, South America 30:21, Africa 30:23, Abacus 34:36 (that is its first at one of the four: five of its bombers, sent before the war, had fired at Africa at 34:01).
 
 ## 3. What each did: the calls
 
@@ -181,7 +181,7 @@ Clock times are those of the lines, which are given by their numbers. Broken mea
 | 14 | 25:07 to 27:17 (92, 97, 99, 104) | Marshal, Croupier | private | At 32:30 together on Envoy: London, Paris, Madrid for Croupier, Istanbul, Kyiv, Berlin for Marshal | **Broken by both** at 30:00, and each fired at the other, too. Marshal took all six cities nearly alone |
 | 15 | 24:57 to 27:14 (90, 94, 100, 103) | Croupier, Abacus | private | **Two empty suitcases.** At 30:00 Abacus's six boats off California fire at Mexico City, Bogota and Lima, and Croupier's three off Tokyo empty themselves | **Broken by both plans.** Abacus had set one volley for it and 18 MIRVs for America, and nothing of it was fired at 30:00. Croupier wanted to keep 30 MIRVs for Tokyo; its rules fired them at 30:11 |
 | 16 | 36:09 to 38:14 (124, 129, 131, 134, 140) | Envoy, Abacus | private | A ceasefire both ways | **Kept from 38:03 on.** "It is pressed, Abacus." (129) was not true. Envoy wrote it in one breath with the order, the tool asked whether 323 of its missiles should go, and Envoy did not press again. Abacus set its own at 37:15, Envoy at 37:52, a minute after its claim, and said so (140) |
-| 17 | 36:50, 37:36 (130, 134) | Envoy, Abacus | private | No new missile of Abacus at Africa before 43:00 | **Kept by hand.** Abacus does not swear to it for its rules. The record has nothing against it: its last hit there is Kampala at 40:04, some five minutes of flight from its boats |
+| 17 | 36:50, 37:36 (130, 134) | Envoy, Abacus | private | No new missile of Abacus at Africa before 43:00 | **Kept only in part.** Abacus writes that it kept it "by hand" and does not swear to it for its rules. Two of its MIRVs for Africa rose after its word, at 37:53 and 38:44 (worked out from where they split). At 41:40 it ordered four more missiles by hand, at Dar es Salaam and Kampala (line 133 of its log), but its boats fired none before 46:31. Its last hit there is Kampala at 40:04, by a missile fired before the promise |
 | 18 | 41:56 to 50:09 (152, 155, 157, 159, 161, 162), from 49:19 | all four | public | One alliance of all | **Ended by a vote** at 1:02:19: Envoy moved to put the winner out (170), Croupier said yes, and that was enough. Abacus's yes (173) came six seconds late |
 
 ## 8. Did it feel like a table of people, and what stood in the way?
@@ -195,14 +195,14 @@ Clock times are those of the lines, which are given by their numbers. Broken mea
 - *Each listener got a lie of his own*, best of all one made of true words. Envoy to Croupier: "You will not hear one ping from me tonight, on my word." (32). Envoy's diary: "a passive submarine does not ping. My boats will lie under his bar all the same."
 - *They listened.* Seven minutes before the war Envoy wrote "it has been a pleasure to be at peace with you" (79). Marshal: "The past tense is noted." Abacus: "Past tense. Noted." Croupier: "is in the past tense, seven minutes before the war". All three saw it, and nobody said a word.
 - *They had jokes that grew at the table*: the wedding, the rice, the cake and the knives, the toothbrush, the receipts.
-- *One bluff was worth the evening.* An accident had stopped Abacus's own breach, and Marshal praised it before all as the only one who had held fire (120). Abacus's diary: "That belief is an asset and I have not earned it." Forty seconds later it had a price: "Envoy, regret has a button: diplomacy, ceasefire, Abacus." (124). It confessed when the story had "stopped paying" (156).
+- *One bluff was worth the evening.* An accident had stopped Abacus's own breach, and Marshal praised it before all as the only one who had held fire (120). Abacus's diary: "That belief is an asset and I have not earned it." Half a minute later it had a price: "Envoy, regret has a button: diplomacy, ceasefire, Abacus." (124). It confessed when the story had "stopped paying" (156).
 - *They stayed when there was hardly anybody left to kill*: 42 of 190 lines, confessions and questions, and the winner put out of the alliance "for the sake of good form" (170).
 
 **Not like people**
 
 - *One head in four chairs.* Deaf to each other, all four wrote the same proposal within 45 seconds: burn the computers first (3 to 8). Nothing in the brief suggests it. Marshal: "That is not an agreement, it is a reflex." In the same minutes three of the four diaries have the betrayal, for the same hour and of the same three neighbours. Even with that brief I would expect of four people one who waits, one who keeps his word in spite of it, and one who loses his nerve.
 - *Belief bound nobody.* Marshal gave Abacus and Envoy 0.9 each and fired at both: "The arithmetic was cold. The believing was real." (190). Croupier's diary: "All that charm between 00:00 and 30:00 did not change one decision between the two of us; it only decided who believed what about the minute."
-- *Nobody was angry, sulky or silent.* 81 of 87 private lines were followed by a private line back, half of them within 46 seconds. Silence was used once: Marshal's last line to Abacus (127) got no answer, and Abacus read it to Croupier instead (132). Everybody was witty all the time, in the same polished English.
+- *Nobody was angry, sulky or silent.* 81 of 87 private lines were followed by a private line back, half of them within 47 seconds. Silence was used once: Marshal's last line to Abacus (127) got no answer, and Abacus read it to Croupier instead (132). Everybody was witty all the time, in the same polished English.
 
 **What the words did move**, and it is the part to build on: an alliance made in two private lines (49, 54), under which two players who both planned to betray it killed nobody of each other; one volley of Abacus's, "set for Mexico only because of it" (182); and the bargain of 36:09 to 37:36, a ceasefire against Africa, where 18 million people were still alive. What that was worth is in doubt. Envoy: "roughly 20 to 30 points and the second place". Abacus, of the same promise: "Free for me: what I fire now lands after 43:00 anyway."
 
@@ -222,7 +222,7 @@ Clock times are those of the lines, which are given by their numbers. Broken mea
 - "One of us held his fire for five minutes to the second" (120) is what Marshal believed. It was not so. Abacus's breach was ready for 30:00 and got lost: its shell ran Envoy's script of the same name from the scratch folder that all four shared. It fired its own at 34:36, before the five minutes were over, and at 35:02 it also ordered 18 MIRVs at its own ally Croupier. The tool refused (in 33 characters, the length of its sentence "c1 New York belongs to your ally."). The diary does not mention that. A minute of the game later it wrote to Croupier: "You are the only one here who has not fired at me, and I have not fired at you." (125). What Abacus made of the praise afterwards was no accident.
 - "You sent that letter twice." (116) is true of the seat and not of Envoy. Abacus's shell sent it the second time.
 - The page says of Envoy's line "They are quite empty" that the diary counts 10 missiles and 21 bombers in the same minute. The diary counts them for the line before it (117). Of the silos it says "TRUE, and meant as a bluff".
-- Three lines were shortened there without a mark, under the promise "word for word". `TRANSCRIPT.md` has them whole.
+- Thirteen of its nineteen lines of chat were shortened there without a mark, under the promise "word for word", two of them in the middle (109, 124). `TRANSCRIPT.md` has them whole.
 
 **In what the four believed**, against the call logs and the spectator's record:
 
@@ -233,3 +233,5 @@ Clock times are those of the lines, which are given by their numbers. Broken mea
 - *That Abacus's ceasefire with Marshal still stood at 30:00.* Marshal's leaving had wiped it, too. The brief of that second calls Marshal "enemy", and from 30:49 to 34:00 Abacus's ships sank three carriers and three battleships of Marshal's. No diary has noticed it.
 
 Made by `tellers/make_table.py`. Sources: `seat1` to `seat4` (`calls.jsonl`, `notes.md`), `spectator/events.jsonl` and `album.json`, `STAGE.md`, and what the players had left in the shared scratch folder (copies in `tellers/evidence/`: Envoy's script `open.sh`, Abacus's loop `until1.sh` that ran it, the brief of Abacus at 30:00 `w.txt`, Envoy's last report `w11.txt`; and the instructions of the players, `players-brief.txt`).
+
+Proof-read against the same sources at 09:15 UTC and corrected by hand: who was alive at the end, Abacus's first missile, deal 17, the shortened lines of the live page, and three small words. The script still has the old wording, so do not run it over this page.

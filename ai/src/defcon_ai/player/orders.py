@@ -85,7 +85,7 @@ def read(text: str, question: Question) -> tuple[dict[str, Any], list[str]]:
         if name:
             given[name] = value
         else:
-            remarks.append(f'there is no "{key}"')
+            remarks.append(f'nobody asked for "{key}"')
     if not given:
         raise Unreadable(f"It had none of the keys {', '.join(part.name for part in question.fields)}.")
     decision: dict[str, Any] = {}
@@ -136,8 +136,10 @@ def _choice(text: str, choices: Sequence[str]) -> str | None:
 def find_object(text: str) -> dict[str, Any] | None:
     """The first JSON object in a text that may have other things around it: thoughts, a fence, a sentence. An object that was cut off counts as
     far as it goes."""
-    text = re.sub(r"<think>.*?(</think>|$)", " ", text, flags=re.DOTALL) if "<think>" in text else text.split("</think>")[-1]
     decoder = json.JSONDecoder(strict=False)
+    while tag := _tag(text, decoder):
+        before, behind = text[:tag.start()], text[tag.end():]
+        text = behind if tag[0] == "</think>" else f"{before} {behind.partition('</think>')[2]}"        # Not every server passes on where the thoughts begin
     for match in re.finditer(r"\{", text):
         for attempt in _readings(text[match.start():]):
             try:
@@ -147,6 +149,21 @@ def find_object(text: str) -> dict[str, Any] | None:
             if isinstance(found, dict) and found:
                 inner = next(iter(found.values())) if len(found) == 1 else None         # {"answer": {...}}
                 return inner if isinstance(inner, dict) and inner else found
+    return None
+
+
+def _tag(text: str, decoder: json.JSONDecoder) -> re.Match[str] | None:
+    """The first tag with which thoughts begin or end. One inside of a complete object is only a word: another player has typed it into the chat, and the answer repeats it."""
+    end = 0                                     # Of the last complete object
+    for match in re.finditer(r"</?think>|\{", text) if "think>" in text else ():
+        if match.start() < end:
+            continue
+        if match[0] != "{":
+            return match
+        try:
+            _, end = decoder.raw_decode(text, match.start())
+        except ValueError:
+            pass
     return None
 
 

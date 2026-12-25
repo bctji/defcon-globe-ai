@@ -39,7 +39,7 @@ from ..tooling import Tool
 from . import responses
 from .budget import Usage, estimate_tokens
 from .keys import Secret
-from .model import Message, ModelFailure, Reply, Stop, ToolCall
+from .model import Message, ModelFailure, Reply, Stop, ToolCall, newest
 from .orders import find_object
 from .server import Server, look
 
@@ -272,6 +272,17 @@ class ChatCompletions:
         self._tools = [{"type": "function", "function": {"name": tool.name, "description": tool.description, "parameters": tool.schema}} for tool in tools]
         self._context = 0
         self.cut = False
+
+    def begin_again(self, system: str, tools: Sequence[Tool], head: str, answers: int, most: int, owed: Collection[str]) -> tuple[int, int]:
+        """A new conversation that goes on with the end of the one before: the premise, then `head`, which stands for everything that is left out, then the last `answers` answers of the
+        model and what followed them, word for word but without pictures, as far as they fit into `most` tokens. `owed`: the calls whose results come with the next message.
+        Returns how many answers were kept and their tokens. (0, 0): nothing was done, because none fits, and only `begin` helps."""
+        kept, length = newest(self._messages, answers, most, lambda entry: _characters([_without_pictures(entry)]) // 3)
+        if not kept or {call["id"] for call in kept[-1].get("tool_calls") or []} != set(owed):
+            return 0, 0
+        self.begin(system, tools)
+        self._messages += [{"role": "user", "content": head}, *map(_without_pictures, kept)]
+        return sum(entry["role"] == "assistant" for entry in kept), length
 
     def context(self) -> int:
         return self._context
