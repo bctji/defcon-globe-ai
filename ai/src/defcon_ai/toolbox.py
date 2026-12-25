@@ -1506,12 +1506,11 @@ def tidy_chat(text: str, limit: int = CHAT_LIMIT, most: int = 3) -> list[str]:
         if len(text) <= limit:
             parts.append(text)
             break
-        last = len(parts) == most - 1
-        sentence, clause = (0, 0) if last else (max(text.rfind(mark, 0, limit) + 1 for mark in marks) for marks in ((". ", "! ", "? "), (", ",)))
-        fits = len(text) - sentence <= limit * (most - len(parts) - 1) and not text[sentence:].lstrip().startswith("/")     # Then a short sentence may stand alone
-        cut = sentence if sentence >= limit // 3 or sentence > 1 and fits else clause
-        if cut < limit // 3 and cut != sentence or not cut:
-            cut = text.rfind(" ", 0, limit)
+        sentence = max(text.rfind(mark, 0, limit) + 1 for mark in (". ", "! ", "? ")) if len(parts) < most - 1 else 0
+        cut = max(sentence, text.rfind(", ", 0, limit) + 1) if len(parts) < most - 1 else 0
+        if cut < limit // 3:                        # A short sentence may stand alone if there is room for all the rest
+            fits = len(text) - sentence <= limit * (most - len(parts) - 1) and not text[sentence:].lstrip().startswith("/")
+            cut = sentence if sentence > 1 and fits else text.rfind(" ", 0, limit)
         cut = cut if cut > 0 else limit
         while text[cut:].lstrip().startswith("/") and (earlier := text.rfind(" ", 0, cut)) > 0:       # The game takes a line that begins so for a command
             cut = earlier
