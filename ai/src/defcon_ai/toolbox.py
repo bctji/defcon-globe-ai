@@ -207,6 +207,7 @@ class Toolbox:
         self._homeward: dict[int, int] = {}         # Aircraft that we have sent to a base, until the game says so itself
         self._told_waters = False                   # Whether somebody has heard where our fleets can start
         self._given: dict[int, deque[Aim]] = {}     # What each unit was told to fire at, the latest last. The game says only how many of its orders wait
+        self.on_chat: Callable[[str, str], None] | None = None      # Is told what was said and to whom. The game tells nobody what he has said himself
 
     # -----------------------------------------------------------------------------------------------------------------
     # Common
@@ -1305,6 +1306,8 @@ class Toolbox:
             raise ToolFailure("There is nothing left to say after removing what the game cannot show.")
         for part in parts:
             self.client.chat(part, channel)
+        if self.on_chat is not None:
+            self.on_chat(" ".join(parts), to)
         return Outcome(f"Said to {to}: {' '.join(parts)}")
 
     def set_speed(self, speed: Annotated[int, Doc("0 paused, 1, 5, 10 or 20", 0, 20)]) -> Outcome:

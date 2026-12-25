@@ -90,8 +90,9 @@ def losses(board: Board, since: int) -> Counter[int]:
     return Counter({by: dead for (by, whose), dead in board.killed(since).items() if whose == board.me})
 
 
-def standing(board: Board, harm: Mapping[int, int], cities: int = 3) -> list[str]:
-    """Us and everybody else, one line each. `harm`: people that each team has killed of ours. `cities`: how many of each enemy are named."""
+def standing(board: Board, harm: Mapping[int, int], cities: int = 3, kinds: Mapping[int, str] | None = None) -> list[str]:
+    """Us and everybody else, one line each. `harm`: people that each team has killed of ours. `cities`: how many of each enemy are named. `kinds`: what a team is, where
+    somebody knows it better than the game, which calls everybody human who is none of its own scripted players."""
     me, scores, level = board.state.me, {seat.id: seat.score for seat in board.status.teams}, board.state.defcon
     lines = []
     if me:
@@ -104,7 +105,8 @@ def standing(board: Board, harm: Mapping[int, int], cities: int = 3) -> list[str
         shown = board.shown(team.id)
         silos, firing = shown.known["silo"], shown.firing
         side = "your ally" if team.ally else "you have a ceasefire with him" if team.we_ceasefire else "enemy"
-        who = f't{team.id} "{team.name}"' + (", a human," if team.kind == "human" else "")
+        kind = (kinds or {}).get(team.id) or ("a human" if team.kind == "human" else "")
+        who = f't{team.id} "{team.name}"' + (f", {kind}," if kind else "")
         parts = [f"{who} holds {lands_of(team.territories)}, {side}: {team.score:g} points, {alive / 1e6:.0f} of {start / 1e6:.0f} million alive."]
         if level == 1:
             parts.append(f"He killed {people(harm.get(team.id, 0))} of yours." if harm.get(team.id) else "He has killed none of yours as far as you know." if harm.get(-1) else
@@ -113,7 +115,7 @@ def standing(board: Board, harm: Mapping[int, int], cities: int = 3) -> list[str
         if level <= 3:
             parts.append("You have seen none of his silos." if not silos else f"You have seen {plural(silos, 'silo')} of his, " +
                          (f"{firing} of them {'fires' if firing == 1 else 'fire'} and cannot defend him." if firing else "none of them fires."))
-        if level <= 2:
+        if level <= 2 and cities:
             large = largest(board, team.id, cities)
             parts.append("His largest cities: " + ", ".join(f"{city_ref(city.id)} {city.name} {city.population / 1e6:.0f}" for city in large) + " million." if large else "No large city of his is left.")
         lines.append(" ".join(parts))
