@@ -10,8 +10,8 @@ CITIES OF t2 (centre 47 degrees from yours: missiles take 369 s, bombers 938 s, 
 c66 Cairo 15.4 30N 31E; c67 Lagos 10.3 6N 3E; c65 Kinshasa 10.1 4S 15E; c64 Luanda 6.0 9S 13E; c68 Dar Es Salaam 4.6 7S 39E; c63 Khartoum 4.2 16N 33E; c69 Johannesburg 4.2 26S 28E; c62 Abidjan 3.8 5N 4W; c59 Nairobi 3.4 1S 37E; c60 Addis Ababa 3.4 9N 39E; c61 Cape Town 3.4 34S 19E; c70 Kano 2.9 12N 9E; c58 Yaounde 2.8 4N 12E; c71 Casablanca 2.8 34N 8W; c72 Durban 2.4 30S 31E; c56 Kampala 2.3 0N 33E; c57 Antananarivo 2.3 19S 48E; c55 Abuja 2.2 9N 7E; c54 Algiers 2.1 37N 3E; c73 Port Harcourt 2.1 5N 7E; c50 Accra 1.9 6N 0E; c51 Bamako 1.9 13N 8W; c52 Lusaka 1.9 15S 28E; c53 Ouagadougou 1.9 12N 2W; c74 Mbuji-Mayi 1.8 6S 24E
 
 SITUATION at 00:06:25 (386 s) DEFCON 4, DEFCON 3 in 334 s | speed paused
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
-FLEETS on their way: f0 1667 s, f1 959 s, f3 1068 s, f5 3156 s; lying still: f2 f4 f6
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" 0 (100M)
+FLEETS on their way: f0 1667 s, f1 959 s, f3 1068 s, f5 652 s held up; lying still: f2 f4 f6
 YOUR FORCES
   silos defending: u3 20, u4 20, u5 20, u6 20, u7 20, u8 20 missiles, and 10 doomsday missiles each
   radars: u14 u15 u16 u17 u18 u19 u20
@@ -24,18 +24,16 @@ YOUR FORCES
   f2 4 sub at Northeast Atlantic 48N 15W; subs u47 u48 u49 u50: 40 missiles and 40 MIRVs, passive
   f3 3 battleship, 3 carrier at Northeast Atlantic 55N 27W, sailing to Greenland Sea 75N 6W, about 1068 s, as there is no straight way; 14 degrees from e134, a carrier of t1; carriers u59 5 fighters 2 bombers 6 nukes, set to fighters, u60 5 fighters 2 bombers 6 nukes, set to fighters, u61 5 fighters 2 bombers 6 nukes, set to fighters
   f4 3 battleship, 3 carrier at Northeast Atlantic 46N 33W; 6 degrees from e134, a carrier of t1; carriers u67 5 fighters 2 bombers 6 nukes, set to fighters, u68 5 fighters 2 bombers 6 nukes, set to fighters, u69 5 fighters 2 bombers 6 nukes, set to fighters
-  f5 3 battleship, 3 carrier at Mid-Atlantic 39N 40W, sailing to Labrador Sea 57N 50W, 3156 s; 2 degrees from e146, a carrier of t1; carriers u75 5 fighters 2 bombers 6 nukes, set to fighters, u76 5 fighters 2 bombers 6 nukes, set to fighters, u77 5 fighters 2 bombers 6 nukes, set to fighters
+  f5 3 battleship, 3 carrier at Mid-Atlantic 39N 40W, sailing to Labrador Sea 57N 50W, 652 s; 2 degrees from e146, a carrier of t1, and so near to foreign warships it makes only 21% of its speed; carriers u75 5 fighters 2 bombers 6 nukes, set to fighters, u76 5 fighters 2 bombers 6 nukes, set to fighters, u77 5 fighters 2 bombers 6 nukes, set to fighters
   f6 3 battleship, 3 carrier at Norwegian Sea 66N 6W; carriers u83 5 fighters 2 bombers 6 nukes, set to fighters, u84 5 fighters 2 bombers 6 nukes, set to fighters, u85 5 fighters 2 bombers 6 nukes, set to fighters
 ENEMIES YOU KNOW OF
   t1 airbase: e71 Labrador 54N 62W; e79 Arctic Canada 69N 69W; e87 Arctic Canada 65N 100W
-  t1 battleship: e106 Northwest Atlantic 41N 53W; e107 Northwest Atlantic 35N 53W; e130 Northwest Atlantic 46N 44W; e131 Northwest Atlantic 40N 44W; e142 Mid-Atlantic 39N 44W; e143 Mid-Atlantic 33N 44W
-  t1 carrier: e110 Northwest Atlantic 39N 50W; e111 Northwest Atlantic 39N 56W; e134 Northwest Atlantic 44N 41W; e135 Northwest Atlantic 44N 47W; e146 Mid-Atlantic 37N 41W; e147 Northwest Atlantic 37N 47W
   t1 radar: e12 Arctic Canada 65N 115W; e23 Arctic Canada 65N 84W
+  t1 ships: round Northwest Atlantic 39N 48W, sailing north: battleships e106 e131 e142, carriers e110 e111 e146 e147; Northwest Atlantic 35N 53W, sailing north-east: battleship e107; round Northwest Atlantic 45N 44W: battleship e130, carriers e134 e135; Mid-Atlantic 33N 44W, sailing north: battleship e143
   t1 silo: e53 Quebec 46N 68W defend
   t2 airbase: e62 West Africa 13N 16W; e78 Nigeria 5N 8E; e86 Somalia 10N 47E
-  t2 battleship: e100 Mid-Atlantic 25N 33W; e101 Tropical Atlantic 19N 33W; e102 Mid-Atlantic 21N 30W; e124 Tropical Atlantic 14N 27W; e125 Tropical Atlantic 8N 27W; e126 Tropical Atlantic 9N 24W; e148 Mid-Atlantic 31N 27W; e149 Mid-Atlantic 25N 27W; e150 Mid-Atlantic 26N 24W
-  t2 carrier: e103 Mid-Atlantic 21N 36W; e104 Mid-Atlantic 24N 30W; e105 Mid-Atlantic 24N 36W; e116 Tropical Atlantic 2S 13W; e117 Tropical Atlantic 2S 19W; e127 Tropical Atlantic 9N 30W; e128 Tropical Atlantic 12N 24W; e129 Tropical Atlantic 12N 30W
   t2 radar: e1 Ivory Coast 8N 3W; e11 Algeria 32N 5E; e13 Ethiopia 9N 35E; e24 Congo 1N 17E; e30 Egypt 27N 29E
+  t2 ships: round Mid-Atlantic 23N 31W: battleships e100 e101 e102 e149 e150, carriers e103 e104 e105; Tropical Atlantic 2S 13W, sailing north-west: carrier e116; Tropical Atlantic 2S 19W, sailing north-west: carrier e117; round Tropical Atlantic 11N 27W, sailing north-east: battleships e124 e125 e126, carriers e127 e128 e129; Mid-Atlantic 31N 27W: battleship e148
   t2 silo: e32 Nigeria 9N 4E defend; e34 Mali 16N 3W defend; e46 Algeria 34N 1W defend
 WHAT HAPPENED since the last report
   DEFCON 4 since 00:06:01

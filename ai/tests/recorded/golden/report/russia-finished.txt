@@ -2,21 +2,17 @@ BRIEFING
 You are t0 "Tester", you hold Russia.
 t1 is "Player 1", the computer, holds North America (USA and Canada): enemy.
 t2 is "Player 2", the computer, holds Africa: enemy.
-YOUR CITIES, millions of people at the start, position:
-c25 Moscow 31.6 56N 38E; c26 Saint Petersburg 13.7 60N 30E; c27 Novosibirsk 4.2 55N 83E; c28 Yekaterinburg 3.8 57N 61E; c29 Nizhny Novgorod 3.2 56N 44E; c30 Kazan 3.2 56N 49E; c31 Omsk 3.0 55N 73E; c32 Samara 3.0 53N 50E; c33 Rostov-On-Don 2.9 47N 40E; c34 Ufa 2.9 55N 56E; c35 Krasnoyarsk 2.8 56N 93E; c36 Perm 2.7 58N 56E; c37 Voronezh 2.7 52N 39E; c38 Volgograd 2.6 49N 44E; c39 Krasnodar 2.3 45N 39E; c40 Saratov 2.2 52N 46E; c41 Tyumen 2.0 57N 66E; c42 Irkutsk 1.6 52N 104E; c43 Khabarovsk 1.6 48N 135E; c44 Yaroslavl 1.6 58N 40E; c45 Orenburg 1.4 52N 55E; c46 Novokuznetsk 1.4 54N 87E; c47 Astrakhan 1.4 46N 48E; c48 Kirov 1.3 59N 50E; c49 Stavropol 1.1 45N 42E
-CITIES OF t1 (centre 82 degrees from yours: missiles take 644 s, bombers 1640 s, ships 2733 s, submarines 4099 s), millions of people at the start, position:
-c1 New York 15.5 41N 74W; c2 Los Angeles 10.3 34N 118W; c3 Chicago 7.3 42N 88W; c4 Houston 5.0 30N 95W; c5 Dallas 5.0 33N 97W; c6 Toronto 5.0 44N 79W; c7 Miami 5.0 26N 80W; c8 Atlanta 4.6 34N 84W; c0 Washington, D.C. 4.3 39N 77W; c9 Phoenix 3.6 33N 112W; c10 Boston 3.6 42N 71W; c11 Montreal 3.4 46N 74W; c12 Detroit 3.0 42N 83W; c13 Seattle 2.8 48N 122W; c14 San Francisco 2.7 38N 122W; c15 Minneapolis 2.4 45N 93W; c16 Tampa 2.3 28N 82W; c17 Denver 2.3 40N 105W; c18 Las Vegas 2.1 36N 115W; c19 San Antonio 1.8 29N 98W; c20 St. Louis 1.8 39N 90W; c21 Portland 1.7 46N 123W; c22 Charlotte 1.6 35N 81W; c23 Indianapolis 1.4 40N 86W; c24 Pittsburgh 1.4 40N 80W
-CITIES OF t2 (centre 63 degrees from yours: missiles take 493 s, bombers 1254 s, ships 2091 s, submarines 3136 s), millions of people at the start, position:
-c66 Cairo 15.4 30N 31E; c67 Lagos 10.3 6N 3E; c65 Kinshasa 10.1 4S 15E; c64 Luanda 6.0 9S 13E; c68 Dar Es Salaam 4.6 7S 39E; c63 Khartoum 4.2 16N 33E; c69 Johannesburg 4.2 26S 28E; c62 Abidjan 3.8 5N 4W; c59 Nairobi 3.4 1S 37E; c60 Addis Ababa 3.4 9N 39E; c61 Cape Town 3.4 34S 19E; c70 Kano 2.9 12N 9E; c58 Yaounde 2.8 4N 12E; c71 Casablanca 2.8 34N 8W; c72 Durban 2.4 30S 31E; c56 Kampala 2.3 0N 33E; c57 Antananarivo 2.3 19S 48E; c55 Abuja 2.2 9N 7E; c54 Algiers 2.1 37N 3E; c73 Port Harcourt 2.1 5N 7E; c50 Accra 1.9 6N 0E; c51 Bamako 1.9 13N 8W; c52 Lusaka 1.9 15S 28E; c53 Ouagadougou 1.9 12N 2W; c74 Mbuji-Mayi 1.8 6S 24E
+YOUR CITIES, millions of people now (of so many at the start), position:
+c29 Nizhny Novgorod 0.5 of 3.2 56N 44E; c43 Khabarovsk 0.5 of 1.6 48N 135E; c25 Moscow 0.4 of 31.6 56N 38E; c37 Voronezh 0.4 of 2.7 52N 39E; c38 Volgograd 0.4 of 2.6 49N 44E; c39 Krasnodar 0.4 of 2.3 45N 39E; c44 Yaroslavl 0.4 of 1.6 58N 40E; c46 Novokuznetsk 0.4 of 1.4 54N 87E; c47 Astrakhan 0.4 of 1.4 46N 48E; c48 Kirov 0.4 of 1.3 59N 50E; c26 Saint Petersburg 0.3 of 13.7 60N 30E; c27 Novosibirsk 0.3 of 4.2 55N 83E; c28 Yekaterinburg 0.3 of 3.8 57N 61E; c36 Perm 0.3 of 2.7 58N 56E; c40 Saratov 0.3 of 2.2 52N 46E; c41 Tyumen 0.3 of 2.0 57N 66E; c49 Stavropol 0.3 of 1.1 45N 42E; c30 Kazan 0.2 of 3.2 56N 49E; c31 Omsk 0.2 of 3.0 55N 73E; c32 Samara 0.2 of 3.0 53N 50E; c33 Rostov-On-Don 0.2 of 2.9 47N 40E; c34 Ufa 0.2 of 2.9 55N 56E; c35 Krasnoyarsk 0.2 of 2.8 56N 93E; c42 Irkutsk 0.2 of 1.6 52N 104E; c45 Orenburg 0.2 of 1.4 52N 55E
+CITIES OF t1 (centre 82 degrees from yours: missiles take 644 s, bombers 1640 s, ships 2733 s, submarines 4099 s), millions of people now (of so many at the start), position:
+c22 Charlotte 0.4 of 1.6 35N 81W; c24 Pittsburgh 0.4 of 1.4 40N 80W; c17 Denver 0.3 of 2.3 40N 105W; c13 Seattle 0.2 of 2.8 48N 122W; c18 Las Vegas 0.2 of 2.1 36N 115W; c21 Portland 0.2 of 1.7 46N 123W; c2 Los Angeles 0.1 of 10.3 34N 118W; c6 Toronto 0.1 of 5.0 44N 79W; c7 Miami 0.1 of 5.0 26N 80W; c9 Phoenix 0.1 of 3.6 33N 112W; c11 Montreal 0.1 of 3.4 46N 74W; c14 San Francisco 0.1 of 2.7 38N 122W; c19 San Antonio 0.1 of 1.8 29N 98W; c20 St. Louis 0.1 of 1.8 39N 90W; c23 Indianapolis 0.1 of 1.4 40N 86W; c1 New York 0.0 of 15.5 41N 74W; c3 Chicago 0.0 of 7.3 42N 88W; c4 Houston 0.0 of 5.0 30N 95W; c5 Dallas 0.0 of 5.0 33N 97W; c8 Atlanta 0.0 of 4.6 34N 84W; c0 Washington, D.C. 0.0 of 4.3 39N 77W; c10 Boston 0.0 of 3.6 42N 71W; c12 Detroit 0.0 of 3.0 42N 83W; c15 Minneapolis 0.0 of 2.4 45N 93W; c16 Tampa 0.0 of 2.3 28N 82W
+CITIES OF t2 (centre 63 degrees from yours: missiles take 493 s, bombers 1254 s, ships 2091 s, submarines 3136 s), millions of people now (of so many at the start), position:
+c67 Lagos 0.4 of 10.3 6N 3E; c71 Casablanca 0.4 of 2.8 34N 8W; c63 Khartoum 0.3 of 4.2 16N 33E; c54 Algiers 0.3 of 2.1 37N 3E; c73 Port Harcourt 0.3 of 2.1 5N 7E; c50 Accra 0.3 of 1.9 6N 0E; c52 Lusaka 0.3 of 1.9 15S 28E; c66 Cairo 0.2 of 15.4 30N 31E; c68 Dar Es Salaam 0.2 of 4.6 7S 39E; c56 Kampala 0.2 of 2.3 0N 33E; c57 Antananarivo 0.2 of 2.3 19S 48E; c65 Kinshasa 0.1 of 10.1 4S 15E; c69 Johannesburg 0.1 of 4.2 26S 28E; c59 Nairobi 0.1 of 3.4 1S 37E; c61 Cape Town 0.1 of 3.4 34S 19E; c58 Yaounde 0.1 of 2.8 4N 12E; c72 Durban 0.1 of 2.4 30S 31E; c55 Abuja 0.1 of 2.2 9N 7E; c51 Bamako 0.1 of 1.9 13N 8W; c74 Mbuji-Mayi 0.1 of 1.8 6S 24E; c64 Luanda 0.0 of 6.0 9S 13E; c62 Abidjan 0.0 of 3.8 5N 4W; c60 Addis Ababa 0.0 of 3.4 9N 39E; c70 Kano 0.0 of 2.9 12N 9E; c53 Ouagadougou 0.0 of 1.9 12N 2W
 
-SITUATION at 01:49:56 (6596 s) DEFCON 1 | speed paused
-SCORE you 118 (8.0M of 100M alive) | t1 Player 1 66 (2.9M) | t2 Player 2 99 (4.0M)
-FLEETS lying still: f0 f1 f2 f3 f4 f5 f6
+SITUATION at 01:49:56 (6596 s): the match is over, you win
+SCORE you 118 (8.0M of 100M alive) | t1 "Player 1" 66 (2.9M) | t2 "Player 2" 99 (4.0M)
 THE WORLD AFTER IT: 2,027 of 2,931 lights are left at night, 72 fires on the ground, the soot lets 44% of the sunlight through, and it is 6.5 degrees colder
-LAUNCHES DETECTED since the last report
-  t2 from Northwest Atlantic (several), Nigeria (several), West Africa (several), Botswana (several), Algeria, Tanzania (several), Madagascar (several), Mid-Atlantic
-  t1 from Northeast Atlantic, Tropical Atlantic, US Rockies (several), Ontario (several), Gulf of Mexico (several)
-NOT FIRED YET 110 MIRVs in 11 subs (none in launch mode); 1 bomber with a missile on the ground
+NEVER FIRED 110 MIRVs in 11 subs (none in launch mode); bombers with a missile: 1 on the ground, 4 in the air; in airbases and carriers 29 more missiles for bombers
 YOUR PEOPLE NOW, in millions
   c29 Nizhny Novgorod 0.5, c43 Khabarovsk 0.5, c25 Moscow 0.4, c37 Voronezh 0.4, c38 Volgograd 0.4, c39 Krasnodar 0.4, c44 Yaroslavl 0.4, c46 Novokuznetsk 0.4, c47 Astrakhan 0.4, c48 Kirov 0.4, c26 Saint Petersburg 0.3, c27 Novosibirsk 0.3 and 13 more cities together 3.1
 YOUR FORCES
@@ -28,23 +24,19 @@ YOUR FORCES
   f4 3 battleship, 3 carrier at Central Pacific 14N 165W; carriers u68 5 fighters 0 bombers 4 nukes, set to fighters, u69 5 fighters 0 bombers 2 nukes, set to fighters, u71 5 fighters 1 bombers 3 nukes, set to fighters
   f5 3 battleship, 3 carrier at North Pacific 51N 172E; carriers u76 1 fighters 0 bombers 3 nukes, set to fighters, u77 1 fighters 0 bombers 2 nukes, set to fighters, u78 1 fighters 0 bombers 2 nukes, set to fighters
   f6 3 battleship, 3 carrier at North Pacific 42N 175W; carriers u84 0 fighters 0 bombers 4 nukes, set to antisub, u85 0 fighters 0 bombers 2 nukes, set to antisub, u86 0 fighters 0 bombers 4 nukes, set to antisub
-  bombers in the air: u1074 over Norway, fuel 82; u1052 over Germany, fuel 34; u1071 over Italy, fuel 69; u1067 over Italy, fuel 63; u1082 over Barents Sea, fuel 99
+  bombers in the air, 4 with a missile: u1074 over Norway, fuel 82; u1071 over Italy, fuel 69; u1067 over Italy, fuel 63; u1082 over Barents Sea, fuel 99; u1052 over Germany, fuel 34, empty
 ENEMIES YOU KNOW OF
   t1 airbase: e70 Arctic Canada 71N 107W; e79 Texas 31N 104W; e87 US Midwest 43N 92W
-  t1 battleship: e118 Drake Passage 54S 59W; e119 Drake Passage 62S 53W; e154 Southwest Atlantic 40S 50W; e155 Southwest Atlantic 46S 45W; e156 Southwest Atlantic 44S 43W
-  t1 carrier: e122 Drake Passage 56S 55W; e123 Drake Passage 56S 61W; e145 Drake Passage 60S 70W; e146 Drake Passage 56S 66W; e147 Drake Passage 56S 72W
   t1 fighter: e1093 Greenland 71N 32W; e1110 US Midwest 43N 82W
   t1 radar: e10 US Southwest 33N 115W; e12 Alaska 63N 156W; e14 Arctic Canada 69N 72W; e23 US Northwest 48N 117W; e25 British Columbia 58N 125W; e31 Yukon 70N 133W
+  t1 ships: Northeast Atlantic 59N 19W, sailing south-west: sub e96; round Drake Passage 58S 62W, sailing east: battleships e118 e119, carriers e122 e123 e145 e146 e147, subs e142 e120 e121 e143 e144; round Sargasso Sea 29N 64W, sailing south-east: subs e132 e133; round Southwest Atlantic 43S 48W, sailing north-east: battleships e154 e155 e156, subs e157 e158 e159
   t1 silo: none seen yet
-  t1 sub: e96 Northeast Atlantic 59N 19W; e120 Drake Passage 60S 52W; e121 Drake Passage 60S 58W; e132 Sargasso Sea 29N 65W; e133 Sargasso Sea 29N 62W; e142 Drake Passage 55S 69W; e143 Drake Passage 62S 66W; e144 Drake Passage 60S 64W; e157 Southwest Atlantic 44S 49W; e158 Southwest Atlantic 42S 46W; e159 Southwest Atlantic 42S 52W
   t2 airbase: e56 Morocco 29N 10W; e64 Mauritania 17N 14W; e72 Mali 18N 3E; e80 Mozambique 24S 33E
-  t2 battleship: e88 Mid-Atlantic 25N 48W; e89 Mid-Atlantic 21N 50W; e90 Mid-Atlantic 21N 46W; e137 Northeast Atlantic 43N 19W; e138 Waters off Portugal 40N 21W
   t2 bomber: 12, the nearest to you are e1061 Greenland Sea 78N 11E; e1083 Arabia 24N 38E; e1053 Northeast Atlantic 50N 7W; e1086 Arabia 21N 42E; e1091 Northeast Atlantic 49N 14W; e1106 Bay of Biscay 44N 8W
-  t2 carrier: e91 Mid-Atlantic 23N 51W; e92 Mid-Atlantic 24N 45W; e139 Northeast Atlantic 45N 18W; e140 Northeast Atlantic 42N 21W; e141 Northeast Atlantic 47N 17W
   t2 fighter: e1112 Morocco 33N 7W; e1108 Bay of Biscay 45N 1W; e1107 Western Mediterranean 39N 4E; e1098 Spain 42N 3W; e1113 Morocco 32N 10W
   t2 radar: e1 Ivory Coast 8N 3W; e8 Zambia 13S 29E; e11 Algeria 34N 5E; e13 Ethiopia 6N 42E; e22 South Africa 31S 23E; e24 Egypt 28N 27E; e26 Congo 6N 21E
+  t2 ships: round Mid-Atlantic 23N 48W, sailing north: battleships e88 e89 e90, carriers e91 e92, subs e101 e102; round Mid-Atlantic 39N 44W, sailing north: subs e114 e115; round Northwest Atlantic 48N 47W, sailing north: subs e125 e126 e127 e128; round Northeast Atlantic 43N 19W, sailing north: battleships e137 e138, carriers e139 e140 e141; Northwest Atlantic 43N 50W, sailing south: sub e152
   t2 silo: e54 Madagascar 19S 45E launch; e32 Nigeria 9N 3E defend; e34 West Africa 13N 11W defend; e40 Botswana 20S 24E defend; e52 Tanzania 3S 32E defend
-  t2 sub: e101 Mid-Atlantic 22N 49W; e102 Mid-Atlantic 22N 46W; e114 Northwest Atlantic 39N 45W; e115 Mid-Atlantic 39N 42W; e125 Northwest Atlantic 48N 49W; e126 Northwest Atlantic 50N 47W; e127 Northwest Atlantic 47N 45W; e128 Northwest Atlantic 47N 47W; e152 Northwest Atlantic 43N 50W
 BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
   e32 silo at Nigeria of t2, 602 s
   e34 silo at West Africa of t2, 583 s

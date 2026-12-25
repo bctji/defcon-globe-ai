@@ -18,6 +18,7 @@ What small models and their servers do wrong is put right here, so that nobody e
 
 from __future__ import annotations
 
+import copy
 import ipaddress
 import json
 import re
@@ -116,6 +117,15 @@ class ChatCompletions:
         self._tools: list[dict[str, Any]] = []
         self._context = 0
         self._count = 0                         # Tool calls so far, for those that come without an id
+
+    def beside(self, name: str | None = None, effort: str | None = None) -> "ChatCompletions":
+        """Another one at the same server with the same key, for a part of the player that talks while this one plays. It has a conversation of its own, and may be another model."""
+        other = copy.copy(self)
+        other.name, other.effort = name or self.name, effort or self.effort
+        other._known, other._unknown, other.sampling = set(self._known), set(self._unknown), dict(self.sampling)
+        other.remarks, other.cut = [], False
+        other._messages, other._tools, other._context = [], [], 0
+        return other
 
     # -----------------------------------------------------------------------------------------------------------------
     # The line to the server

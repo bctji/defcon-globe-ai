@@ -33,7 +33,8 @@ Mark = Literal["ok", "bad", "note"]
 LOCAL_SERVERS = (("hearth", "http://127.0.0.1:8811/v1"), ("Ollama", "http://localhost:11434/v1"), ("LM Studio", "http://localhost:1234/v1"),
                  ("llama.cpp", "http://localhost:8080/v1"), ("vLLM", "http://localhost:8000/v1"))
 OTHER_VERSION = f"This package speaks version {PROTOCOL} of the agent API. Take the folder \"ai\" from the same package as the game."
-KEYS = (("Anthropic", "ANTHROPIC_API_KEY"), ("OpenAI", "OPENAI_API_KEY"), ("OpenRouter", "OPENROUTER_API_KEY"))
+KEYS = (("Anthropic", "ANTHROPIC_API_KEY"), ("OpenAI", "OPENAI_API_KEY"), ("OpenRouter", "OPENROUTER_API_KEY"), ("Google", "GEMINI_API_KEY"), ("xAI", "XAI_API_KEY"), ("Mistral", "MISTRAL_API_KEY"),
+        ("DeepSeek", "DEEPSEEK_API_KEY"), ("Groq", "GROQ_API_KEY"))
 
 
 @dataclass
@@ -288,8 +289,13 @@ def suggestions(findings: list[Finding]) -> list[str]:
         if finding.data.get("models"):
             lines += [f'{finding.data["server"]} plays, a model on this computer:',
                       f'    {player} --host --ai 2 --provider openai --base-url {finding.data["base_url"]} --model {_that_talks(finding.data["models"])}']
-    if "Anthropic SDK" in said and "A key for Anthropic" in said:
+    claude = "Anthropic SDK" in said and "A key for Anthropic" in said
+    if claude:
         lines += ["Claude plays, with your key:", f"    {player} --host --ai 2 --territory europe"]
+    guests = ["claude"] * claude + [f'{_that_talks(finding.data["models"])}@{finding.data["base_url"]}' for finding in findings if finding.data.get("models")]
+    if guests:
+        lines += [f"You against {'them' if len(guests) > 1 else 'it'}, and you can talk with {'all of them' if len(guests) > 1 else 'it'} in the chat of the game meanwhile:",
+                  f"    {launcher.typed('defcon-table')} {' '.join(guests)}"]
     if "defcon-mcp can run" in said:
         lines += ["The entry for Claude Desktop, Claude Code or another MCP client:", f"    {defcon} doctor --mcp"]
     return lines

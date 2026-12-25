@@ -63,8 +63,8 @@ def home() -> Path:
     return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "defcon-ai"
 
 
-_MODULES = {"defcon": "defcon_ai", "defcon-mcp": "defcon_ai.mcp_server", "defcon-player": "defcon_ai.player.main", "defcon-album": "defcon_ai.album",
-            "defcon-arena": "defcon_ai.arena"}
+_MODULES = {"defcon": "defcon_ai", "defcon-mcp": "defcon_ai.mcp_server", "defcon-player": "defcon_ai.player.main", "defcon-table": "defcon_ai.player.table",
+            "defcon-album": "defcon_ai.album", "defcon-arena": "defcon_ai.arena"}
 
 
 def typed(command: str = "defcon") -> str:
@@ -86,7 +86,7 @@ def typed(command: str = "defcon") -> str:
 
 
 _ADVICE = re.compile(r"(?<![\w\\/.-])(defcon) (?=(?:api|autopilot|chat|cities|client|diplomacy|doctor|enemies|games|host|join|launch|leave|lobby|look|map|move|order|orders|"
-                     r"place|ready|report|speed|status|strike|targets|units|wait|watch)\b)|(?<![\w\\/.-])(defcon-(?:mcp|player|album|arena)) (?=--?\w)")
+                     r"place|ready|report|speed|status|strike|targets|units|wait|watch)\b)|(?<![\w\\/.-])(defcon-(?:mcp|player|table|album|arena)) (?=--?\w)")
 
 
 def as_typed(text: str) -> str:

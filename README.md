@@ -2,7 +2,8 @@
 
 `defcon-ai` is the Python package through which programs and language models take a seat in a match of "DEFCON on a
 globe": a command line (`defcon`), an MCP server for Claude Desktop and other clients (`defcon-mcp`), a player that
-lets a language model play on its own, with a key or on your own computer (`defcon-player`), an arena that judges
+lets a language model play on its own, with a key or on your own computer (`defcon-player`), a table at which several
+of them sit with people, talk, make alliances and break them ([`defcon-table`](ai/docs/AT_ONE_TABLE.md)), an arena that judges
 players in real matches (`defcon-arena`) and a photographer that tells a match as a picture book (`defcon-album`).
 The folder [`ai/`](ai) is `tools/ai` of the game's source tree. The game itself is not in this repository.
 

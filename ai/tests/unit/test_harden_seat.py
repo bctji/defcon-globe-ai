@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import signal
 import threading
 import time
 from pathlib import Path
@@ -91,7 +92,7 @@ def kill(cockpit: Cockpit) -> launcher.ClientInfo:
     """As a crash does: at once and without a word."""
     info = cockpit._process
     assert info is not None
-    os.kill(info.pid, 9)                                    # By its number: Windows has no such name, but knows what to do
+    os.kill(info.pid, getattr(signal, "SIGKILL", signal.SIGTERM))
     while launcher._lives(info.pid, info.born):
         time.sleep(0.005)
     return info
@@ -234,7 +235,7 @@ def test_who_has_named_a_client_wants_that_one_and_no_other(seat: Callable[..., 
     cockpit = seat(f"127.0.0.1:{theirs.port}")
     assert cockpit.client.status().phase == "playing" and cockpit._process is None
     cockpit.client.reconnect_for = 0.2
-    os.kill(theirs.pid, 9)
+    os.kill(theirs.pid, getattr(signal, "SIGKILL", signal.SIGTERM))
     for _ in range(2):
         with pytest.raises((NotReachable, ConnectionLost)):
             cockpit.client.status()

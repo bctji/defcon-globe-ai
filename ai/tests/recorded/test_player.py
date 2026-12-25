@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import io
+import time
 from typing import Any, Callable, Iterator
 
 import pytest
 
+from defcon_ai import toolbox
 from defcon_ai.cockpit import Cockpit
 from defcon_ai.player import brain
 from defcon_ai.player.brain import Player, Settings
 from defcon_ai.player.budget import Budget, Usage
 from defcon_ai.player.journal import Journal
 from defcon_ai.player.model import Message, Reply, ToolCall
+from defcon_testkit import knows
 from defcon_testkit.server import TapeServer, Trouble
 from defcon_testkit.world import Clock, World
 
@@ -76,6 +80,34 @@ def test_a_model_plays_until_the_match_is_over(match: TapeServer, seat_for: Call
     assert model.heard[0].text.startswith("BRIEFING")
     assert [(result.call.name, result.failed) for result in model.heard[1].results] == [("order", False)]
     assert "THE MATCH IS OVER" in model.heard[-1].text
+
+
+@knows("match")
+def test_the_staff_of_a_model_plays_by_its_orders(match: TapeServer, seat_for: Callable[[Scripted], Player], monkeypatch: pytest.MonkeyPatch) -> None:
+    """In the first turn only the model acts. After it the built-in rules play the real board, and what the model has ordered by hand is left alone."""
+    monkeypatch.setattr(toolbox, "time", Clock())           # On a tape no fleet begins to sail, and the rules would wait for it
+    waits = len(match.asked("wait"))
+    model = Scripted([ToolCall("1", "order", {"units": ["all silos"], "action": "cancel"}), ToolCall("2", "command", {"fighters": "stay", "bombers": "ships"}), ToolCall("3", "wait", {})])
+    player = seat_for(model)
+    player.settings.staff, player.journal.echo = True, io.StringIO()
+    wait = match.answers["wait"]
+
+    def slowly(params: dict[str, Any]) -> dict[str, Any]:
+        time.sleep(0.4)                                     # The staff works meanwhile, twenty times as fast as usual
+        return wait(params)
+
+    match.answers["wait"] = slowly
+    assert player.play().phase == "finished" and waits == 0
+    orders = player.cockpit.autopilot.doctrine
+    assert (orders.release, orders.dead_hand, orders.fighters, orders.bombers) == ("hold", "armed", "stay", "ships")
+    assert "Nuclear weapons: not until this order is changed." in model.heard[0].text
+    log = player.journal.echo.getvalue()
+    before, after = log.split("The staff goes to work.")
+    assert "STAFF" not in before and "STAFF" in after
+    ships = {enemy["id"] for enemy in World.at("match", "defcon3_scouting").result("state")["enemies"] if enemy["type"] in ("battleship", "carrier", "sub")}
+    targets = {params.get("target") for params in [*match.asked("attack"), *(order["params"] for batch in match.asked("batch") for order in batch["orders"] if order["method"] == "attack")]}
+    assert targets & ships, "bombers that were told to hunt ships find one"
+    assert not any(params.get("state") == "launch" for params in match.asked("set_state")), "no silo is made ready to fire"
 
 
 def test_a_game_that_stalls_for_a_moment_does_not_end_the_match(match: TapeServer, seat_for: Callable[[Scripted], Player]) -> None:

@@ -11,10 +11,10 @@ from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
 from . import geo
-from .arsenal import WARHEADS, Arsenal, Magazine, spread
+from .arsenal import EXTRA, WARHEADS, Arsenal, Magazine, spread
 from .client import GameClient
-from .errors import DefconError
-from .models import BUILDINGS, SHIPS, Candidate, City, Enemy, Estimate, Event, Fleet, Missile, State, Status, Team, Unit, UnitState
+from .errors import ConnectionLost, DefconError
+from .models import AIRCRAFT, BUILDINGS, SHIPS, Candidate, City, Enemy, Estimate, Event, Fleet, Missile, State, Status, Team, Unit, UnitState
 
 CITY_IDS = 100000               # Cities have the ids from here on
 ANYWHERE = 179.0                # A range of so many degrees reaches everything
@@ -22,6 +22,9 @@ IN_MATCH = ("playing", "finished")
 KEPT_EVENTS = 2000              # The game remembers so many, and gives all of them at once
 LONG_WAY = ((0.0, 0.0), (179.0, 0.0))       # Long, so that times in whole seconds are exact enough, and from sea to sea, so that there is one for ships
 COURSE_WIDTH = 0.5              # Degrees to either side. The ellipses that the game gives are at most about as wide
+RADAR_RANGE = {"radar": 40.0, "airbase": 15.0, "carrier": 15.0, "silo": 10.0, "battleship": 10.0}      # Of an ally's units, in degrees. Our own say it themselves
+REMEMBERED = 45.0               # Seconds of game time, a little less than the 48 for which the game goes on listing a missile that no radar of ours sees any more
+CITY_SEES = 5.0                 # Degrees round a city of ours in which we see everything, without any radar. A missile needs its last 25 s for them
 FLEET_SIZE = 2.0                # Degrees. When a submarine launches, everybody hears where the middle of its fleet is
 SHOT_DOWN = 10.0                # A missile that vanishes more than so many seconds before its impact has not hit anything
 NUKE_RANGE = 2.0                # Degrees. A nuclear weapon hits everything that is so near: it sinks ships, damages buildings, and kills half of a city, or less with the distance
@@ -256,6 +259,16 @@ class Struck:
     nuclear: bool | None = True                     # False: it was the explosion of something that `by` shot down there. None: nobody can tell
 
 
+@dataclass(frozen=True)
+class Bombers:
+    """What our bombers can still do with nuclear weapons."""
+
+    ready: int = 0                                  # On the ground, with a missile and without an order
+    ordered: int = 0                                # On the ground, with a missile and an order
+    flying: int = 0                                 # In the air with a missile
+    spare: int = 0                                  # Missiles in airbases and on carriers that no bomber is there to carry
+
+
 @dataclass
 class Attack:
     """What is coming down on one place of ours."""
@@ -298,6 +311,9 @@ class Board:
         self._life: dict[int, int] = {}             # Of each building when we looked last
         self._shot_down: set[int] = set()           # Ids of missiles
         self.events: deque[Event] = deque(maxlen=KEPT_EVENTS)
+        self.match = 0                                      # Changes when another match begins, so that others can forget, too
+        self.hits: list[Event] = []                         # Every hit on a city in this match. `events` forgets the oldest ones in a long war
+        self.talk: list[Event] = []                         # Every line of the chat. A war fills `events` in minutes, and the promises of the peace were gone then
         self.arsenal = Arsenal(client)
         self._last_event: Event | None = None
         self._looked_at = 0.0                       # Game time of the look before this one
@@ -322,6 +338,10 @@ class Board:
                     if event.event == "phase" and event.data.get("phase") in ("idle", "connecting"):
                         self._forget()              # The game keeps the events of earlier matches, but these phases lie between two of them
                     self.events.append(event)
+                    if event.event == "city_hit":
+                        self.hits.append(event)
+                    if event.event == "chat":
+                        self.talk.append(event)
                     if event.event == "destroyed" and event.data.get("type") == "nuke":
                         self._shot_down.add(int(event.data.get("id") or 0))
                     if event.event == "launch":
@@ -334,15 +354,18 @@ class Board:
             return status
 
     def _learn_speeds(self) -> None:
-        """Asks the game how fast things move in this match."""
-        self._knows_speeds = True
+        """Asks the game how fast things move in this match. If the connection breaks just now, the next look asks again."""
         try:
             geo.take_speeds(self.client.measure(*LONG_WAY))
+        except ConnectionLost:
+            return
         except (DefconError, AttributeError):       # An old game, or a stand-in for one that knows no `measure`
             pass
+        self._knows_speeds = True
 
     def _forget(self) -> None:
         """Another match begins."""
+        self.match += 1
         self.tracks.clear()
         self.launches.clear()
         self.last_seen.clear()
@@ -350,6 +373,8 @@ class Board:
         self._life.clear()
         self._shot_down.clear()
         self.events.clear()
+        self.hits.clear()
+        self.talk.clear()
         self.arsenal.look([])
         self._modes.clear()
         self._knows_speeds = False
@@ -357,17 +382,18 @@ class Board:
     def _fetch_events(self) -> list[Event]:
         """What has happened since the last look. A game client that was started anew counts from 1 again, so the last event that we know has to be there still."""
         fresh: list[Event] = []
+        known = self._last_event
         while True:
-            known = self._last_event
             batch, _ = self.client.events(known.seq - 1 if known else 0, KEPT_EVENTS)
             if known:
                 if not batch or batch[0].seq == known.seq and batch[0] != known:
-                    self._last_event = None
+                    known = None
                     continue
                 batch = [event for event in batch if event.seq > known.seq]
             fresh += batch
-            self._last_event = batch[-1] if batch else known
+            known = batch[-1] if batch else known
             if len(batch) < KEPT_EVENTS - 1:
+                self._last_event = known            # Not before the last answer: if the connection breaks between two, all of them are asked for again
                 return fresh
 
     def _track(self, state: State) -> None:
@@ -376,11 +402,15 @@ class Board:
         ours |= {unit.id: unit for unit in state.units if unit.type in BUILDINGS}
         flying = {missile.id: missile for missile in state.nukes if not missile.mine and not self.is_ally(missile.team)}
         down: list[Track] = []
+        doubtful: list[Track] = []
         for id, track in list(self.tracks.items()):
             # What vanishes before our eyes is down. What we had lost before that flies on until its time has come: the threat board counts it, too
             if id not in flying and (track.visible or track.impact_at is None or track.impact_at <= state.time):
-                if id not in self._shot_down and track.impact_at is not None and track.impact_at < state.time + SHOT_DOWN:
-                    down.append(track)
+                if id not in self._shot_down and track.impact_at is not None:
+                    if track.impact_at < state.time + SHOT_DOWN:
+                        down.append(track)
+                    elif state.time - self._looked_at > REMEMBERED:         # We have looked away for so long that the game can have lost it and forgotten it
+                        doubtful.append(track)
                 del self.tracks[id]
         for building in self.units(*BUILDINGS):
             if building.life < self._life.get(building.id, building.life):
@@ -406,6 +436,12 @@ class Board:
             elif track.impact is None and track.heading is not None and track.visible:      # The heading of a missile that we have lost is an old one
                 track.on_course = self._on_course(track, ours.values())
             track.falls_on = self._falls_on(track, *track.impact) if track.mirv and track.impact else []
+
+        for place in state.threats.places if state.threats and doubtful else []:
+            counted = sum(1 for track in self.tracks.values() if isinstance(track.aim, (City, Unit)) and track.aim.id == place.id)
+            lost = [track for track in doubtful if isinstance(track.aim, (City, Unit)) and track.aim.id == place.id]
+            for track in sorted(lost, key=lambda track: -(track.impact_at or 0.0))[:max(0, place.missiles - counted)]:
+                track.visible, self.tracks[track.id] = False, track
 
     def _falls_on(self, track: Track, lon: float, lat: float) -> list[City]:
         """Our cities among the nine that a MIRV hits besides its target. Nobody's MIRVs hit the cities of his own alliance."""
@@ -469,10 +505,11 @@ class Board:
         return next((team for team in self.state.teams if team.id == id), None)
 
     def team_name(self, id: int) -> str:
+        """What a player calls himself, without quotation marks and line breaks: whoever puts a name into quotes can rely on them."""
         if id == self.me:
             return "you"
         team = self.team(id) or next((seat for seat in self.status.teams if seat.id == id), None)
-        return team.name if team and team.name else f"t{id}"
+        return one_line(team.name) if team and team.name else f"t{id}"
 
     def is_ally(self, id: int) -> bool:
         team = self.team(id)
@@ -495,7 +532,8 @@ class Board:
         return next((city for city in self.state.cities if city.id == id), None)
 
     def enemy(self, id: int) -> Enemy | None:
-        return next((enemy for enemy in self.state.enemies if enemy.id == id), None)
+        """A unit of somebody else, also of an ally: his stand in the report, too, and one can look at them. The tools refuse to fire at them."""
+        return next((other for other in [*self.state.enemies, *self.state.allies] if other.id == id), None)
 
     def my_cities(self) -> list[City]:
         return [city for city in self.state.cities if city.team == self.me]
@@ -512,6 +550,14 @@ class Board:
             if target is not None:
                 count[target] = count.get(target, 0) + 1
         return count
+
+    def allied_fire(self) -> dict[int, list[Missile]]:
+        """Missiles of our allies in the air by what they are for, the first to come down first. The game tells us as much of them as of our own."""
+        fire: dict[int, list[Missile]] = {}
+        for missile in sorted(self.state.nukes, key=lambda missile: missile.impact_in or 0.0):
+            if not missile.mine and self.is_ally(missile.team) and isinstance(missile.target, dict) and missile.target.get("id") is not None:
+                fire.setdefault(int(missile.target["id"]), []).append(missile)
+        return fire
 
     def our_hits(self) -> Counter[int]:
         """How many warheads of ours will come down at each target: also the nine that a MIRV on its way has not released yet."""
@@ -553,7 +599,22 @@ class Board:
     def arrival(self, launch: Launch) -> tuple[float, float]:
         """From when to when the missiles of a launch come down if they are for us. Game times: at our nearest city, and at the one that is farthest away."""
         ways = [geo.distance(launch.lon, launch.lat, city.lon, city.lat) for city in self.my_cities()] or [0.0]
-        return launch.time + geo.nuke_time(max(0.0, min(ways) - FLEET_SIZE)), launch.time + geo.nuke_time(max(ways) + FLEET_SIZE)
+        size = 0.0 if self.launcher(launch) else FLEET_SIZE
+        return launch.time + geo.nuke_time(max(0.0, min(ways) - size)), launch.time + geo.nuke_time(max(ways) + size)
+
+    def unwatched(self) -> list[City]:
+        """Our cities that are in reach of no radar of ours, nor of an ally who shares his, the largest first. The game shows every missile that one of our units can
+        see, or that is within five degrees of one of our cities, and no other."""
+        eyes = [(unit.lon, unit.lat, unit.radar or 0.0) for unit in self.state.units if unit.type not in AIRCRAFT]
+        sharing = {team.id for team in self.state.teams if team.ally and team.shares_radar}
+        eyes += [(unit.lon, unit.lat, RADAR_RANGE.get(unit.type, 0.0)) for unit in self.state.allies if unit.team in sharing]
+        dark = [city for city in self.my_cities() if all(geo.distance(city.lon, city.lat, lon, lat) >= reach for lon, lat, reach in eyes)]
+        return sorted(dark, key=lambda city: -city.population)
+
+    def launcher(self, launch: Launch) -> Enemy | None:
+        """The silo that has fired, None if it was a fleet. Everybody sees a silo that launches, right where the launch is told."""
+        return next((other for other in [*self.state.enemies, *self.state.allies] if other.type == "silo" and other.team == launch.team
+                     and geo.distance(other.lon, other.lat, launch.lon, launch.lat) < 0.1), None)
 
     def unseen(self, team: int) -> list[Launch]:
         """Launches of a team that can still bring us missiles, although our radar has not shown any of that team since. With radar we would have seen what is
@@ -566,13 +627,24 @@ class Board:
         return self.arsenal.magazine(unit)
 
     def stocks(self, type: str) -> Magazine:
-        """What all our silos have left together, or all our submarines."""
+        """What all our silos have left together, or all our submarines, without what orders have claimed already (`waiting`)."""
         magazines = [self.magazine(unit) for unit in self.units(type)]
         return Magazine(sum(magazine.launch for magazine in magazines), sum(magazine.extra for magazine in magazines))
 
+    def waiting(self, type: str) -> Magazine:
+        """Missiles in our silos, or in our submarines, that have an order and are not launched yet. They go down with their unit like the others."""
+        units = self.units(type)
+        return Magazine(sum(min(unit.nukes or 0, unit.queue) for unit in units if unit.state == "launch"), sum(unit.queue for unit in units if unit.state == EXTRA.get(type)))
+
+    def bombers(self) -> Bombers:
+        """Our bombers that have a missile, and the missiles that have no bomber."""
+        bases, ready = self.units("airbase", "carrier"), self.bombers_ready()
+        armed = sum(min(base.bombers or 0, base.nukes or 0) for base in bases)
+        return Bombers(ready, armed - ready, sum(1 for plane in self.units("bomber") if plane.nukes), sum(base.nukes or 0 for base in bases) - armed)
+
     def bombers_ready(self) -> int:
         """Bombers that stand on the ground with a missile and without an order."""
-        return sum(max(0, min(base.bombers or 0, base.nukes or 0) - base.queue) for base in self.units("airbase", "carrier"))
+        return sum(max(0, min(base.bombers or 0, base.nukes or 0) - (base.queue if base.state == "bombers" else 0)) for base in self.units("airbase", "carrier"))
 
     def people(self, team: int) -> tuple[int, int]:
         """How many people of a team are alive, and how many there were at the start. For others that is a sum of cities, and those are rounded to 100,000."""
@@ -584,8 +656,8 @@ class Board:
     def killed(self, since: int = 0) -> Counter[tuple[int, int]]:
         """How many people have died after event number `since`: by whose weapons (-1: our side does not know), and of which team."""
         dead: Counter[tuple[int, int]] = Counter()
-        for event in self.events:
-            if event.seq > since and event.event == "city_hit":
+        for event in self.hits:
+            if event.seq > since:
                 by, team = event.data.get("by"), event.data.get("team")
                 dead[-1 if by is None else int(by), -1 if team is None else int(team)] += int(event.data.get("deaths") or 0)
         return dead
@@ -669,9 +741,14 @@ def _has_place(event: Event) -> bool:
     return event.data.get("lon") is not None and event.data.get("lat") is not None
 
 
+def one_line(text: str) -> str:
+    """The words of somebody else, so that they can stand between quotation marks."""
+    return " ".join("".join(letter if letter.isprintable() else " " for letter in text).split()).replace('"', "'")
+
+
 def missiles_left(unit: Unit) -> int:
-    """Missiles that a silo or submarine can still launch, not counting orders that wait."""
-    return max(0, (unit.nukes or 0) - unit.queue)
+    """Missiles that a silo or submarine can still launch, not counting orders that wait. Orders belong to the state in which they were given."""
+    return max(0, (unit.nukes or 0) - (unit.queue if unit.state == "launch" else 0))
 
 
 def switching(unit: Unit) -> bool:

@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import random
+import re
 from types import SimpleNamespace
 from typing import Any, Callable
 
 import pytest
 
+from defcon_ai import geo
 from defcon_ai.board import Board, parse_ref
 from defcon_ai.errors import ApiError
 from defcon_ai.eyes import EXPLAIN_EVERY, LARGEST, LEGEND, SIZES, Eyes, colour_of, image_size, markers, text_map, visual_tokens, window
+from defcon_ai.ground import spots
 from defcon_ai.models import Picture
 from defcon_ai.tooling import ToolFailure
+from defcon_ai.worldmap import is_land
 from defcon_testkit.golden import check_golden
 from defcon_testkit.record import PICTURE
 from defcon_testkit.server import TapeServer
@@ -36,6 +40,25 @@ def test_a_closer_look_in_letters(seat: Seat) -> None:
     here = seat("match", "defcon3_fighting")
     fleet = here.board.state.fleets[3]
     check_golden("map/closer.txt", text_map(here.board, fleet.lon, fleet.lat, 6))
+
+
+def test_the_map_shows_where_we_can_build_and_start_as_long_as_there_is_something_to_place(seat: Seat) -> None:
+    """In letters a player could not see whose land is whose, nor where his own waters are."""
+    here = seat("match", "defcon5_empty")
+    check_golden("map/defcon5_empty.txt", text_map(here.board, 10.0, 52.0, 4))
+    for lon, lat, zoom in ((None, None, 1.0), (10.0, 52.0, 4.0)):
+        head, _, *rows, legend = text_map(here.board, lon, lat, zoom).splitlines()
+        west, east, south, north = map(int, re.findall(r"(-?\d+) to (-?\d+), latitude (-?\d+) to (-?\d+)", head)[0])
+        assert legend.startswith(LEGEND) and legend.endswith("  : land where you can build  ~ water where your fleets can start")
+        for letter, afloat in ((":", False), ("~", True)):
+            found = [(west + (column - 4.5) * (east - west) / 100, north - (row + 0.5) * (north - south) / len(rows)) for row, line in enumerate(rows) for column, sign in enumerate(line) if sign == letter]
+            ours = spots(["europe"], afloat)
+            assert len(found) > 10 and all(min(geo.distance(*place, *spot) for spot in ours) < 3.5 for place in found)
+            assert all(is_land(*place) != afloat for place in found if zoom == 1.0)
+    assert here.board.state.me
+    here.board.state.me.units_left = {"radar": 0}
+    assert text_map(here.board).endswith(LEGEND) and "~" not in text_map(here.board), "nothing is left to place"
+
 
 
 @pytest.mark.parametrize("name, moment", [("match", "defcon3_fighting"), ("match", "defcon1_cities_hit"), ("seats", "allies"), ("seats", "alone"), ("spectator", "watching"), ("worlds", "six_teams")])
@@ -128,7 +151,7 @@ def test_the_long_explanation_comes_back_now_and_then(sight: SimpleNamespace) ->
 def test_a_model_without_eyes_gets_letters(sight: SimpleNamespace) -> None:
     sight.tools.pictures = False
     outcome = sight.tools.look()
-    assert outcome.pictures == [] and outcome.text.startswith("Map at 00:00:0") and outcome.text.endswith(LEGEND)
+    assert outcome.pictures == [] and outcome.text.startswith("Map at 00:00:0") and LEGEND in outcome.text
 
 
 def test_a_client_that_cannot_draw_says_why_and_is_not_asked_again(seat: Seat) -> None:

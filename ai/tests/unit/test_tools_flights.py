@@ -317,7 +317,8 @@ def test_a_goal_that_nobody_is_left_for_is_no_refusal(seat: tuple[Toolbox, Game]
 
 def test_when_a_bomber_can_be_sent_is_worked_out() -> None:
     told = plain("Bombers can drop nukes from DEFCON 1 on, and that is in 506 seconds. This one would arrive in 74 seconds and turn back.")
-    assert told.endswith("This one would arrive in 74 seconds and turn back. Send it in 432 s.")
+    assert told.endswith("This one would arrive in 74 seconds and turn back. Only what is at least 50 degrees away can be ordered now. For this one, send it in 432 s.")
+    assert plain(told) == told, "said once, also when two pass it on"
 
 
 def test_who_hunts_a_submarine_that_is_out_of_sight() -> None:

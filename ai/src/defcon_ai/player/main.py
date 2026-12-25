@@ -7,6 +7,9 @@
 
 The key comes from the environment (ANTHROPIC_API_KEY, or what `ant auth login` stored; for other endpoints the variable that --key-env
 names) or from --ask-key, which asks without showing what is typed. It is never stored, logged or shown, and no option takes one.
+
+The model is told what it is: a language model with a seat in this game. It plays with tools and pictures, has the built-in rules for a staff that it commands, and talks with
+everybody in the chat of the game, at any time. Several of them at one table, each with its own key: see defcon-table (table.py).
 """
 
 from __future__ import annotations
@@ -29,16 +32,16 @@ from ..errors import DefconError, NotReachable
 from ..models import SPEEDS, Status
 from ..tooling import ToolFailure
 from . import journal as journals
-from . import keys, persona
+from . import keys, persona, services
 from .brain import Player, Settings
 from .budget import Budget, Prices
 from .commander import Commander
 from .keys import Secret
 from .model import Model, ModelFailure
+from .voice import SLOWEST, Voice, programs_of
 
 DEFAULT_COST = 5.0                  # Dollars for one match, unless --max-cost says otherwise
 DEFAULT_TOKENS = 3_000_000          # Tokens for one match with a model whose price we do not know
-KEY_VARIABLES = {"api.openai.com": "OPENAI_API_KEY", "openrouter.ai": "OPENROUTER_API_KEY"}
 
 # What the player with all tools needs from a server at home. Below it he is told what to expect. Its first request has 7,000 tokens at the start of a match and 10,000 in the war,
 # a picture takes about 1,100 more, and there has to be room for a few turns on top
@@ -46,6 +49,7 @@ FULL_WINDOW = 14_000
 FULL_REQUEST = 8_500
 SLOWEST_TURN = 60.0                 # Seconds for that request and an answer. Slower than this, and nobody wants to watch
 SMALLEST_FULL = 6.0                 # Billions of parameters
+TALK_REQUEST, TALK_ANSWER = 1_400, 130          # Tokens of a question of the voice (voice.py) with three players and some talk, and of its answer
 LONGEST_CONVERSATION = 60_000       # Tokens. Beyond it the old reports only stand in the way
 UNKNOWN_CONVERSATION = 24_000       # Where a server does not tell its window. If that is too much it says so, and the player makes it shorter
 
@@ -62,8 +66,8 @@ def build_parser() -> argparse.ArgumentParser:
     match.add_argument("--join", metavar="HOST[:PORT]", help="join the match at this address or host name")
     match.add_argument("--host", action="store_true", help="open a match on this computer")
     match.add_argument("--ai", type=int, default=0, metavar="N", help="with --host: number of computer players")
-    match.add_argument("--wait-for", type=int, metavar="N", help="with --host: begin only when N other people are there, as players who are ready or as spectators "
-                       "(default: 1 without --ai, otherwise 0)")
+    match.add_argument("--wait-for", type=int, metavar="N", help="say ready only when N others are there, as players who are ready or as spectators, so that the match does not begin without "
+                       "them (default: 1 with --host and without --ai, otherwise 0)")
     match.add_argument("--game-name", metavar="NAME", help="with --host: name of the match")
     match.add_argument("--option", action="append", default=[], metavar="NAME=VALUE", help="with --host: a game option from data/gameoptions.txt")
     match.add_argument("--ask-password", action="store_true", help="ask for the password of the match (or set DEFCON_PASSWORD)")
@@ -79,10 +83,12 @@ def build_parser() -> argparse.ArgumentParser:
     mind = parser.add_argument_group("the model")
     mind.add_argument("--provider", choices=("anthropic", "openai", "replay"), help="anthropic (default), openai for any endpoint that speaks its chat completions, "
                       "replay for the answers of a transcript")
-    mind.add_argument("--model", help="default: claude-opus-5-6")
-    mind.add_argument("--base-url", metavar="URL", help="for --provider openai, such as http://localhost:11434/v1 or https://openrouter.ai/api/v1")
+    mind.add_argument("--model", help=f"default: {services.CLAUDE}")
+    mind.add_argument("--base-url", metavar="URL", help="for --provider openai, such as http://localhost:11434/v1 or https://openrouter.ai/api/v1, or one of the names "
+                      f"{', '.join(services.SERVICES)}")
     mind.add_argument("--key-env", metavar="NAME", help="name of the environment variable that holds the key (not the key itself)")
     mind.add_argument("--ask-key", action="store_true", help="ask for the key at the terminal, without showing it")
+    mind.add_argument("--key-stdin", action="store_true", help="read the key from the first line of the input, for programs that start this one")
     mind.add_argument("--effort", choices=("none", "low", "medium", "high", "xhigh", "max"), help="how hard the model thinks. More is slower and costs more. Claude: default "
                       "medium, never none. A model on your own computer: default none, it answers at once; anything else lets it think first. Other endpoints only hear of it when you say something")
     mind.add_argument("--no-fallback", action="store_true", help="Claude: do not let another model answer when the chosen one declines")
@@ -92,18 +98,27 @@ def build_parser() -> argparse.ArgumentParser:
     mind.add_argument("--turn-timeout", type=float, metavar="S", help="real seconds to wait for one answer (default 120, 600 for a model on your own computer)")
     mind.add_argument("--context-limit", type=int, metavar="TOKENS", help="begin a new conversation when this one has grown so long (default 60000. For a model on your own computer: "
                       "as much as its server holds, up to that)")
-    mind.add_argument("--profile", choices=("auto", "full", "commander"), default="auto", help="full: the model gets all tools and gives every order. commander: it is asked at the moments that matter "
+    mind.add_argument("--profile", choices=("auto", "full", "commander"), default="auto", help="full: the model gets all tools, and the built-in rules for a staff. commander: it is asked at the moments that matter "
                       "and gives standing orders, which the built-in rules carry out. auto (default): commander for a model on your own computer or network, otherwise full")
 
     play = parser.add_argument_group("how it plays")
     play.add_argument("--personality", default=persona.DEFAULT, metavar="TEXT", help=f"one of {', '.join(persona.PERSONALITIES)}, or a description in your own words")
+    play.add_argument("--system-prompt", metavar="FILE", help="a text file with what this player shall know, or be, in your own words. It stands before everything else that the model is told")
+    play.add_argument("--knows", action="append", default=[], metavar="NAME=WHAT", help="what another player is, such as \"Vera=a language model like you (gpt-5)\". The game only tells its own "
+                      "computer players from everybody else")
+    play.add_argument("--riddle", action="store_true", help="do not tell the model what --knows says. Only the program goes by it: two models among themselves would talk for ever")
+    play.add_argument("--no-staff", action="store_true", help="for --profile full: the model gives every order itself. Usually the built-in rules play by its standing orders, and it does by hand "
+                      "what it wants to do by hand")
     play.add_argument("--no-chat", action="store_true", help="do not talk in the game's chat")
+    play.add_argument("--no-voice", action="store_true", help="talk only when it is the model's turn. Usually a second line to it answers the chat within seconds, while it plays")
+    play.add_argument("--talk-model", metavar="NAME", help="another model of the same provider for the chat, such as a faster one (default: the same)")
+    play.add_argument("--talk-effort", choices=("none", "low", "medium", "high", "xhigh", "max"), help="how hard it thinks about what it says (default: low. On your own computer: none)")
     play.add_argument("--eyes", metavar="N|off", help="send a picture of the map with every Nth report, for models that can see (default 4, 1 for --profile commander)")
     play.add_argument("--look", choices=("auto", "on", "off"), default="auto", help="for --profile commander: whether the model may choose what it sees with the next question: a land, a city, the way between "
                       f"two lands, on the map or the globe. auto (default): yes, except for models at home with fewer than {SMALLEST_FULL:.0f} billion parameters, which have enough to carry")
     play.add_argument("--picture", metavar="WxH", help="for --profile commander: the size of his pictures in pixels (default 1456x728). Smaller ones are read faster and show fewer names: "
                       "1092x546 has 42 percent fewer tokens and 14 percent fewer names")
-    play.add_argument("--order", action="append", default=[], metavar="NAME=VALUE", help="for --profile commander: a standing order that is in force when the model takes command, such as "
+    play.add_argument("--order", action="append", default=[], metavar="NAME=VALUE", help="a standing order that is in force when the model takes command, such as "
                       "release=hold or first=t1,c31. The model hears of it and may change it (names and values: defcon orders --help)")
     play.add_argument("--fierceness", type=float, default=0.5, help="of the autopilot, when it has to take over: 0 waits to be attacked, 1 strikes at once")
 
@@ -134,6 +149,8 @@ def make_model(arguments: argparse.Namespace) -> tuple[Model | None, list[Secret
     named, variable = keys.from_environment([arguments.key_env]) if arguments.key_env else (None, None)
     if arguments.key_env and not named:
         raise Misuse(f"The environment variable {arguments.key_env} is not set.")
+    if arguments.key_stdin:
+        named = keys.from_input()
 
     if provider == "replay":
         if not arguments.transcript:
@@ -151,25 +168,54 @@ def make_model(arguments: argparse.Namespace) -> tuple[Model | None, list[Secret
         except ImportError:
             raise Misuse(f"Playing with Claude needs Anthropic's SDK. {doctor.how_to_install('anthropic')}") from None
         key = keys.ask("Anthropic API key") if arguments.ask_key else named
-        if arguments.effort == "none":
-            raise Misuse("Claude always thinks. The least is --effort low.")
+        if "none" in (arguments.effort, arguments.talk_effort):
+            raise Misuse(f"Claude always thinks. The least is {'--effort' if arguments.effort == 'none' else '--talk-effort'} low.")
         return Claude(arguments.model or DEFAULT_MODEL, key, arguments.effort or "medium", fallback=not arguments.no_fallback), [*known, key]
 
     from .chat_completions import DEFAULT_URL, ChatCompletions
     if not arguments.model:
         raise Misuse("--provider openai needs --model: the name under which the endpoint knows it.")
-    base = arguments.base_url or os.environ.get("OPENAI_BASE_URL") or DEFAULT_URL
+    base = services.address_of(arguments.base_url or os.environ.get("OPENAI_BASE_URL") or DEFAULT_URL)
     parts = urllib.parse.urlsplit(base)
     if parts.username or parts.password:
         raise Misuse("The address of the endpoint must not contain a user name or a password. Put the key into an environment variable and name it with --key-env.")
     key = keys.ask(f"Key for {parts.hostname}") if arguments.ask_key else named
     if key is None:                     # Only the key that belongs to this address. A key for one service is never sent to another
-        usual = next((name for host, name in KEY_VARIABLES.items() if parts.hostname and (parts.hostname == host or parts.hostname.endswith("." + host))), None)
+        usual = services.variable_of(base)
         key = keys.from_environment([usual])[0] if usual else None
     model = ChatCompletions(arguments.model, base, key, sees=(arguments.eyes or "").strip().lower() not in ("off", "0", "no"), effort=arguments.effort)
     if model.at_home and arguments.effort is None:
         model.effort = "none"           # Models that think do it for minutes on a computer at home, about every move
     return model, [*known, key]
+
+
+def line_takes(model: Model | None) -> float:
+    """Seconds that a server at home needs for a line of the voice, from how fast it has shown to read and to write (get_ready). 0: nobody knows, or it is not at home."""
+    reads, writes = getattr(model, "reads", 0.0), getattr(model, "writes", 0.0)
+    return TALK_REQUEST / reads + TALK_ANSWER / writes if getattr(model, "at_home", False) and reads and writes else 0.0
+
+
+def make_voice(arguments: argparse.Namespace, model: Model | None, cockpit: Cockpit, budget: Budget, settings: Settings) -> Voice | None:
+    """The part of the player that talks in the chat. None if nobody wants it to, if there is no model that could, or if a line would take so long at home that the war has to wait for
+    it: then the player writes his lines beside his orders. Another model for the talk may be faster, which will show."""
+    silent = arguments.no_chat or arguments.no_voice or settings.personality.strip().lower() == "silent"
+    if silent or model is None or not hasattr(model, "beside"):
+        return None
+    home = getattr(model, "at_home", False)
+    if not arguments.talk_model and line_takes(model) > SLOWEST:
+        return None
+    talker = model.beside(arguments.talk_model, arguments.talk_effort or ("none" if home else "low"))
+    return Voice(cockpit, talker, budget, name=settings.name, personality=settings.personality, knows=settings.knows, programs=programs_of(known_of(arguments)), own=settings.own, beside=not home,
+                 timeout=60.0, priced_as=talker.name if talker.name != model.name else "")
+
+
+def begin_to_talk(voice: Voice | None, model: Model | None, arguments: argparse.Namespace, name: str, say: Callable[[str], None]) -> None:
+    """From here on it listens to the chat, if it has a voice. If its computer is too slow for one it is better to know that than to wait for an answer."""
+    if voice:
+        say(f"{name} listens to the chat of the game and answers there, also while it plays" + (f" ({voice.model.name})." if voice.priced_as else "."))
+        voice.start()
+    elif line_takes(model) > SLOWEST and not (arguments.no_chat or arguments.no_voice):
+        say(f"A line of its own in the chat would take {line_takes(model):.0f} s on this computer, and the war would wait for it. So {name} writes its lines beside its orders.")
 
 
 def why_not(error: OSError | UnicodeDecodeError) -> str:
@@ -287,10 +333,10 @@ def options_of(arguments: argparse.Namespace) -> dict[str, Any]:
 
 
 def guests_of(arguments: argparse.Namespace) -> int:
-    """How many other people a host waits for. Somebody who hosts without computer players has friends in mind, and would start alone if he said ready."""
-    if not arguments.host:
-        return 0
-    return arguments.wait_for if arguments.wait_for is not None else 0 if arguments.ai else 1
+    """How many others are waited for. Somebody who hosts without computer players has friends in mind, and would start alone if he said ready."""
+    if arguments.wait_for is not None:
+        return max(0, arguments.wait_for)
+    return 1 if arguments.host and not arguments.ai else 0
 
 
 def enter(cockpit: Cockpit, arguments: argparse.Namespace, say: Callable[[str], None], entered: list[str]) -> None:
@@ -341,8 +387,31 @@ def orders_of(arguments: argparse.Namespace) -> dict[str, Any]:
     return {name: full[name] for name in orders}
 
 
-def take_seat(cockpit: Cockpit, arguments: argparse.Namespace, name: str, say: Callable[[str], None]) -> Status:
-    """Takes the seat, says ready, and waits for the match to begin."""
+def own_words_of(arguments: argparse.Namespace) -> str:
+    """The text that somebody has written for this player."""
+    if not arguments.system_prompt:
+        return ""
+    try:
+        return Path(arguments.system_prompt).expanduser().read_text(encoding="utf-8")
+    except OSError as error:
+        raise Misuse(f"--system-prompt {arguments.system_prompt}: {error.strerror or error}.") from None
+    except ValueError:
+        raise Misuse(f"--system-prompt {arguments.system_prompt} is not a text file in UTF-8.") from None
+
+
+def known_of(arguments: argparse.Namespace) -> dict[str, str] | None:
+    """What the others are, as far as somebody has said it. None if nobody has."""
+    known: dict[str, str] = {}
+    for pair in arguments.knows:
+        name, equals, what = pair.partition("=")
+        if not (equals and name.strip() and what.strip()):
+            raise Misuse(f'--knows {pair} is not NAME=WHAT, such as "Vera=a language model like you".')
+        known[name.strip()] = what.strip()
+    return known or None
+
+
+def take_seat(cockpit: Cockpit, arguments: argparse.Namespace, name: str, say: Callable[[str], None], voice: Voice | None = None) -> Status:
+    """Takes the seat, says ready, and waits for the match to begin. Whoever sits in the lobby can talk with the player already."""
     client = cockpit.client
     guests = guests_of(arguments)
     waiting = guests > 0
@@ -364,6 +433,8 @@ def take_seat(cockpit: Cockpit, arguments: argparse.Namespace, name: str, say: C
         if waiting and here >= guests:
             waiting = False
             client.ready(True)
+        if voice and not voice.beside and (waiting or any(not seat.ready for seat in status.other_humans)):
+            voice.step()                    # Nobody else must be waiting for us alone: the match would begin while the model still looks for its words
         time.sleep(0.5)
 
 
@@ -398,13 +469,14 @@ def main(words: Sequence[str] | None = None) -> int:
 
     def say(text: str) -> None:
         if not arguments.quiet:
-            print(keys.redact(text, secrets), file=sys.stderr, flush=True)
+            print(keys.redact(launcher.as_typed(text), secrets), file=sys.stderr, flush=True)
 
     def complain(text: str) -> None:
         """What went wrong. A server may have repeated the key in its answer."""
-        print(keys.redact(f"defcon-player: {text}", secrets), file=sys.stderr)
+        print(keys.redact(f"defcon-player: {launcher.as_typed(text)}", secrets), file=sys.stderr)
 
     cockpit: Cockpit | None = None
+    voice: Voice | None = None
     journal: journals.Journal | None = None
     secrets: list[Secret | None] = []
     entered: list[str] = []
@@ -422,10 +494,11 @@ def main(words: Sequence[str] | None = None) -> int:
             get_ready(model, say)
         profile, why = profile_of(arguments.profile, model)
         if profile == "commander" and not hasattr(model, "ask"):
-            raise Misuse("--profile commander is for models behind an OpenAI-style endpoint (--provider openai).")
+            raise Misuse("--profile commander needs a model that answers one question at a time. A transcript cannot do that.")
+        staff = profile == "full" and model is not None and model.provider != "replay" and not arguments.no_staff
         orders = orders_of(arguments)
-        if orders and profile != "commander":
-            raise Misuse("--order is for --profile commander. With the full set of tools the model gives every order itself.")
+        if orders and profile != "commander" and not staff:
+            raise Misuse("--order is for a staff or for --profile commander. With --no-staff the model gives every order itself.")
         if profile == "commander":
             say(f"{model.name if model else 'The model'} plays as the commander: it gives standing orders, and the built-in rules carry them out second by second. (--profile full gives it all tools instead.)")
         elif why:
@@ -434,22 +507,26 @@ def main(words: Sequence[str] | None = None) -> int:
         settings = Settings(name=name, personality=arguments.personality, chat=not arguments.no_chat, speed=arguments.speed, think_speed=think_speed_of(arguments),
                             eyes_every=int(eyes) if eyes.isdigit() else 0 if eyes else 1 if profile == "commander" else 4,
                             turn_timeout=arguments.turn_timeout or (600.0 if getattr(model, "at_home", False) else 120.0),
-                            context_limit=limit_of(arguments.context_limit, model), hands_over=hasattr(model, "ask"), orders=orders, picture=picture_of(arguments))
+                            context_limit=limit_of(arguments.context_limit, model), hands_over=hasattr(model, "ask"), orders=orders, picture=picture_of(arguments),
+                            staff=staff, knows=None if arguments.riddle else known_of(arguments), own=own_words_of(arguments))
         folder = folder_of(arguments)
         cockpit = Cockpit(arguments.api, may_start=not arguments.no_start, player=name, program="defcon-player", fierceness=arguments.fierceness)
+        voice = make_voice(arguments, model, cockpit, budget, settings)
         enter(cockpit, arguments, say, entered)
-        take_seat(cockpit, arguments, name, say)
+        begin_to_talk(voice, model, arguments, name, say)
+        take_seat(cockpit, arguments, name, say, voice)
 
         journal = journals.Journal(folder, name, secrets, None if arguments.quiet else sys.stderr, arguments.keep_pictures)
         journal.write("start", name=name, provider=model.provider if model else "autopilot", model=model.name if model else "the built-in rules", profile=profile if model else "",
                       personality=arguments.personality, picture=arguments.picture or "", speed=arguments.speed, think_speed=think_speed_of(arguments), budget=budget.line().split("budget: ")[-1] if budget.max_cost or budget.max_tokens else "",
                       version=__version__)
-        player = Commander(cockpit, model, budget, journal, settings, looks=looks_of(arguments.look, model)) if profile == "commander" else Player(cockpit, model, budget, journal, settings)
+        player = (Commander(cockpit, model, budget, journal, settings, voice, looks=looks_of(arguments.look, model)) if profile == "commander"
+                  else Player(cockpit, model, budget, journal, settings, voice))
         status = player.play()
         if player.too_small and status.phase == "playing":
             journal.write("switch", cockpit.board.time, cockpit.board.state.defcon, to="model", why=f"{player.too_small} The model goes on as the commander, with short reports.")
             settings.hands_over = False
-            status = Commander(cockpit, model, budget, journal, settings, looks=looks_of(arguments.look, model)).play()
+            status = Commander(cockpit, model, budget, journal, settings, voice, looks=looks_of(arguments.look, model)).play()
         if journal.log_path:
             say(f"The log is {journal.log_path}, the transcript {journal.transcript_path}.")
         if status.phase != "finished":
@@ -479,6 +556,8 @@ def main(words: Sequence[str] | None = None) -> int:
         print("\ndefcon-player: leaving the match." if entered else "\ndefcon-player: stopped. The match goes on without us.", file=sys.stderr)
         return 143 if isinstance(stop, Stopped) else 130
     finally:
+        if voice:
+            voice.stop()
         if journal:
             journal.close()
         if cockpit:

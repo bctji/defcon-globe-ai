@@ -4,4 +4,5 @@ In the lobby:
   t2 "Player 2" (computer): no territory yet, alliance 2, not ready
   free: north_america, south_america, russia, africa
   Players can talk, persons and language models: the game does not say which they are. The computer players are scripts and never answer.
+  Allies see each other's radar in this match. Nobody can lend it to anybody else.
 The match starts when every player is ready. Say lobby(ready=true) when all are there, then call wait().

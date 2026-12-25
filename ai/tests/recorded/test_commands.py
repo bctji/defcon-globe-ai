@@ -362,7 +362,7 @@ def test_a_picture_goes_into_a_file(server: Callable[..., TapeServer], shell: Sh
     assert {"id", "x", "y"} <= set(about["marks"][0])
 
 
-@defect("cli.py:232-254", "what cannot be written (no such folder, no permission) ends in a traceback instead of a message", raises=FileNotFoundError, at="shell(server")
+@defect("cli.py:266 look", "what cannot be written (no such folder, no permission) ends in a traceback instead of a message", raises=FileNotFoundError, at="shell(server")
 def test_a_picture_that_cannot_be_written(server: Callable[..., TapeServer], shell: Shell, tmp_path: Path) -> None:
     printed = shell(server("pictures", "seeing"), "look", "--size", "140x70", "--out", str(tmp_path / "nowhere" / "war.png"))
     assert printed.code == 1 and "war.png" in printed.err

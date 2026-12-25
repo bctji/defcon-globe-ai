@@ -5,6 +5,7 @@ The MCP server, the autonomous player and the command line all use these. Docstr
 
 from __future__ import annotations
 
+import base64
 import math
 import re
 import time
@@ -15,10 +16,11 @@ from typing import Annotated, Any, Callable, Iterable, Literal, NamedTuple, Sequ
 from . import geo, ground
 from .arsenal import EXTRA, HITS_NEEDED, WARHEADS, Magazine, spread
 from .board import Board, parse_ref, reaches, ref
+from .camera import Camera, Cannot
 from .client import MAX_BATCH, GameClient
-from .errors import ApiError
+from .errors import ApiError, DefconError
 from .eyes import Eyes, text_map
-from .models import AIRCRAFT, BUILDINGS, SHIPS, City, Enemy, Event, Fleet, Seat, Team, Unit, UnitDetails, UnitState
+from .models import AIRCRAFT, BUILDINGS, SHIPS, City, Enemy, Event, Fleet, Picture, Seat, Team, Unit, UnitDetails, UnitState
 from .places import CLOSED_SEAS, SEAS, describe, parse_position, region_name
 from .report import Reporter, clock, millions, plural, quote, read_chat, reach_text, seconds
 from .resolver import Aim, Resolver, Wish, around, by_distance
@@ -89,8 +91,9 @@ def plain(message: str) -> str:
     for pattern, words in _JARGON:
         message = re.sub(pattern, words, message, flags=re.IGNORECASE)
     early = re.search(r"that is in (\d+) seconds\. This one would arrive in (\d+) seconds", message)       # A bomber that is sent before DEFCON 1
-    if early:
-        message += f" Send it in {int(early[1]) - int(early[2])} s."
+    if early and "can be ordered now" not in message:       # Nine orders in a row were refused, because the target was as near as the last ones
+        left = int(early[1])
+        message += f" Only what is at least {MISSILE_REACH + left * geo.BOMBER_SPEED:.0f} degrees away can be ordered now. For this one, send it in {left - int(early[2])} s."
     if "do not see that sub" in message:
         message += " Submarines in state active and carriers in state antisub look for it, and attack it by themselves when they find it."
     return message
@@ -218,6 +221,7 @@ class Toolbox:
         self._warned: dict[int, float] = {}         # Teams: when we said that a ceasefire would destroy our missiles in the air
         self._spared: dict[int, float] = {}         # Targets beside something of ours: when we left them out and said why
         self.eyes = Eyes(board)
+        self.camera = Camera(board, self.resolver)
         self.pictures = True                        # False for whoever cannot see: `look` answers with a map of letters then
         self.allow_early_nukes = allow_early_nukes
         self.confirm_for = confirm_for
@@ -226,6 +230,9 @@ class Toolbox:
         self._ways: dict[int, list[Wish]] = {}      # Fleets that sail to several places, one after the other: where they are going, and the places after that
         self._unplaced: dict[str, int] = {}         # What was still to be placed when we looked last. The game forgets it when DEFCON 3 begins
         self._given: dict[int, deque[Aim]] = {}     # What each unit was told to fire at, the latest last. The game says only how many of its orders wait
+        self._ruled: set[int] = set()               # Units that got their last orders to fire from the rules, and not through a tool
+        self.truces: dict[int, bool] = {}           # Teams with whom we have set a ceasefire, and whether the game has shown it since
+        self.on_chat: Callable[[str, str], None] | None = None      # Is told what was said and to whom. The game tells nobody what he has said himself
 
     # -----------------------------------------------------------------------------------------------------------------
     # Common
@@ -235,6 +242,10 @@ class Toolbox:
         if phase != "playing":
             raise ToolFailure({"idle": "You are not in a match.", "lobby": "The match has not started yet.",
                                "finished": "The match is over."}.get(phase, f"Not possible in phase {phase}."))
+
+    def shown(self, condition: Callable[[], bool]) -> bool:
+        """Waits a moment for the game to show what was ordered."""
+        return self._confirm(condition)
 
     def _confirm(self, condition: Callable[[], bool]) -> bool:
         """Orders take effect when the server sends them back. Waits until the game shows it."""
@@ -254,7 +265,7 @@ class Toolbox:
     def _spare_friends(self, aim: Aim) -> None:
         if aim.team is not None and (aim.team == self.board.me or self.board.is_ally(aim.team)):
             owner = "you" if aim.team == self.board.me else "your ally"
-            raise ToolFailure(f"{aim.label} belongs to {owner}.")
+            raise ToolFailure(f"{aim.label} belongs to {owner}." + ("" if owner == "you" else " Leave the alliance first if you mean it (diplomacy)."))
 
     def _spare_ourselves(self, aim: Aim) -> None:
         """A missile at a bare position hits whatever is there, also what is ours. Nobody means that. (Ships of ours are another matter, see `_cost`.)"""
@@ -333,16 +344,17 @@ class Toolbox:
         for unit in changed:
             if not any(now.id == unit.id for now in done):
                 remarks.refuse("the game has not confirmed the new state yet, look again in a moment", ref("u", unit.id))
-        forgotten = [unit for unit in changed if unit.queue]
-        if forgotten:
-            remarks.note(f"With its state a unit loses the orders that wait: {', '.join(f'u{unit.id} {unit.queue}' for unit in forgotten)}.")
+        for whose, forgotten in (("What the rules had ordered there is dropped with it", [unit for unit in changed if unit.queue and unit.id in self._ruled]),
+                                 ("With its state a unit loses the orders that wait", [unit for unit in changed if unit.queue and unit.id not in self._ruled])):
+            if forgotten:
+                remarks.note(f"{whose}: {', '.join(f'u{unit.id} {unit.queue}' for unit in forgotten)}.")
         risen = [unit for unit in changed if unit.type == "sub" and state in NUCLEAR_STATES["sub"] and unit.state not in NUCLEAR_STATES["sub"]]
         if risen:
             fleets = " and ".join(ref("f", id) for id in sorted({unit.fleet for unit in risen if unit.fleet is not None}))
             several = " and " in fleets
             remarks.note(f"{who(risen)} came up: radar can see {'it' if len(risen) == 1 else 'them'} now, and {fleets or 'their fleet'} {'have' if several else 'has'} stopped. If {'they are' if several else 'it is'} told to sail on, "
                          "the submarines dive and fire no more.")
-        self._touch(units)
+        self._touch([unit for unit in units if unit in changed or any(now.id == unit.id for now in done)])       # A refused order takes nobody away from the rules
         return done
 
     def _free(self, unit: Unit) -> int | None:
@@ -364,6 +376,7 @@ class Toolbox:
         added: Counter[int] = Counter()
         answers: list[dict[str, Any] | None] = []
         several = len({aim.label for _, aim in shots}) > 1
+        self._ruled -= set(free)
         for (unit, aim), answer in zip(shots, self._send([("attack", {"id": unit.id, **aim.params()}) for unit, aim in shots])):
             if isinstance(answer, ApiError):
                 remarks.refuse(answer.message, ref("u", unit.id) + (f" at {aim.label}" if several else ""))
@@ -383,12 +396,22 @@ class Toolbox:
             return True
 
         self._confirm(visible)
-        self._touch([unit for unit, _ in shots])
+        self._touch([unit for (unit, _), answer in zip(shots, answers) if answer is not None])
         return answers
 
     def waiting(self, unit: Unit) -> list[Aim]:
-        """What the orders are aimed at that a unit has not carried out yet, as far as they were given here."""
+        """What the orders are aimed at that a unit has not carried out yet, as far as they were given or told here."""
         return list(self._given.get(unit.id, ()))[-unit.queue:] if unit.queue else []
+
+    def gave(self, unit: int, target: int, lon: float, lat: float) -> None:
+        """The rules plan a salvo as a whole and order it past `strike` (autopilot.py), and say here what they have ordered. Without that `options` took the targets of a salvo that was
+        long over for those of the next one: somebody believed that his silos would fire at the dead once more, and cancelled what the rules had aimed well."""
+        try:
+            aim = self.resolver.target(str(target)) if target >= 0 else self.resolver.at(lon, lat, geo.format_position(lon, lat))
+        except ToolFailure:                         # It has just been destroyed
+            aim = self.resolver.at(lon, lat, geo.format_position(lon, lat))
+        self._given.setdefault(unit, deque(maxlen=50)).append(aim)
+        self._ruled.add(unit)
 
     @staticmethod
     def _answer(done: str, remarks: Remarks) -> Outcome:
@@ -522,20 +545,72 @@ class Toolbox:
 
     def look(
         self,
-        at: Annotated[str | None, Doc('What to look at: a city, region or sea by name, something by its short name such as "u57" or "e210", or '
-                                      '"longitude,latitude". Without it: your own territory, or the whole earth with zoom=1')] = None,
-        zoom: Annotated[float | None, Doc("1 shows the whole earth, 3 a continent, 8 a country. Without it 3, or as much as it takes to show your territory", 1, 20)] = None,
-        view: Annotated[Literal["map", "globe"], Doc("map: the flat map, with all of the world in one picture. globe: the earth as a sphere, as the "
-                                                     "players see it, which is truer near the poles")] = "map",
-        layers: Annotated[list[Literal["radar", "orders", "nukes", "people", "territory"]] | None,
-                          Doc("What to draw on top, like the buttons at the bottom of the game's screen. Without it: orders")] = None,
+        at: Annotated[str | None, Doc('What to look at: a city, region or sea, a short name such as "u57" or "e210", or "longitude,latitude". Without it: your territory')] = None,
+        zoom: Annotated[float | None, Doc("1 the whole earth, 3 a continent, 8 a country", 1, 20)] = None,
+        view: Annotated[Literal["map", "globe", "camera"], Doc("map: flat, all of the world. globe: truer near the poles. camera: from where you `stand`")] = "map",
+        layers: Annotated[list[Literal["radar", "orders", "nukes", "people", "territory"]] | None, Doc("What to draw on top. Without it: orders")] = None,
+        stand: Annotated[str | None, Doc('camera: a place, "pole", or "missile" for behind one that flies at `at`. It looks at `at`, also "west", "sea" or "down". "Paris; London" are two pictures')] = None,
+        height: Annotated[str | None, Doc('camera: low, aircraft, high, satellite, space or "300 km"')] = None,
+        move: Annotated[str | None, Doc('camera: from where it stood last: "right 30", "up 10; closer", "back"')] = None,
     ) -> Outcome:
-        """Shows the map as a picture: your units and fleets with their names (u57, f2), enemies on your radar and where you last saw them (e210), cities
-        (c4), missiles in flight, and a grid of longitude and latitude. Zoom in where it is crowded: from zoom 3 on every ship has its name.
+        """Shows the map as a picture: your units and fleets with their names (u57, f2), enemies on your radar and where you last saw them (e210), cities (c4), missiles, and a grid. From zoom 3 on every
+        ship has its name.
 
-        Use it for what a list cannot tell: gaps in your radar cover, which way fleets are heading, where an attack comes from. It shows what your seat
-        sees and nothing more. If you cannot see pictures, or the game runs without graphics, you get the map as lines of letters instead.
+        Use it for what a list cannot tell: gaps in your radar cover, where an attack comes from, who lies among whose ships. It shows what your seat sees and nothing more. Without graphics you get
+        the map as lines of letters.
+
+        With view="camera" you stand where you want on the globe, behind the missiles that fly at a city, or low over your coast: look(view="camera", stand="Lisbon", at="sea", height="low"). That
+        takes seconds, and the picture can be half a minute old.
         """
+        return self.looking(at, zoom, view, layers, stand, height, move)()
+
+    def looking(self, at: str | None = None, zoom: float | None = None, view: str = "map", layers: Sequence[str] | None = None, stand: str | None = None, height: str | None = None,
+                move: str | None = None) -> Callable[[], Outcome]:
+        """`look` in two steps. What comes back shows the picture. With the camera that takes seconds, and whoever holds a lock for the board can let go of it before."""
+        if view == "camera" or stand or height or move:
+            return self._camera(at, zoom, stand, height, move)
+        outcome = self._look_down(at, zoom, view, layers)
+        return lambda: outcome
+
+    def _camera(self, at: str | None, zoom: float | None, stand: str | None, height: str | None, move: str | None) -> Callable[[], Outcome]:
+        status = self.board.refresh()
+        if status.phase not in ("playing", "finished"):
+            raise ToolFailure(f"There is no match running, the phase is {status.phase}.")
+
+        def instead(why: str) -> Outcome:
+            """The same place from straight above, which can always be had."""
+            place = next((name for name in (part.strip() for text in (at, stand) for part in (text or "").split(";")) if name and self._is_place(name)), None)
+            shown = self._look_down(place, zoom, "globe", None)
+            return Outcome(f"{why} Here is the globe from straight above instead.\n{shown.text}", pictures=shown.pictures)
+
+        views = self.camera.aim(at, stand, height, move)
+        if not self.pictures:
+            outcome = instead("Pictures are no use to you, so the camera stays where it is.")
+            return lambda: outcome
+        try:
+            film = self.camera.film(views)
+        except Cannot as error:
+            outcome = instead(error.message)
+            return lambda: outcome
+
+        def show() -> Outcome:
+            try:
+                shots = film()
+            except DefconError as error:
+                return instead(error.message)
+            except OSError as error:                # The disk is full, or somebody has taken the recording away
+                return instead(f"The camera could not film: {error.strerror or error}.")
+            return Outcome(shots.text, pictures=[Picture(format="png", data=base64.b64encode(shot.image).decode(), view="camera", time=shot.time, seconds_real=shot.seconds) for shot in shots.glances])
+
+        return show
+
+    def _is_place(self, name: str) -> bool:
+        try:
+            return bool(self.resolver.place(name))
+        except ToolFailure:
+            return False
+
+    def _look_down(self, at: str | None, zoom: float | None, view: str, layers: Sequence[str] | None) -> Outcome:
         status = self.board.refresh()
         if status.phase not in ("playing", "finished"):
             raise ToolFailure(f"There is no match running, the phase is {status.phase}.")
@@ -832,7 +907,8 @@ class Toolbox:
         """Launches nuclear missiles at cities or buildings. Needs DEFCON 1.
 
         Picks the units that hit soonest, switches them and queues the shots. The answer says who fires, what is hit and when, and what is left. Everybody sees where silos and submarines launch
-        from. A silo needs 35 s to its first ordinary missile and 340 s back to defence. Many missiles at once get through, single ones are shot down.
+        from. A silo needs 35 s to its first ordinary missile and 340 s back to defence, where it goes by itself when missiles come in and it has nothing left to fire. Many missiles at once get
+        through, single ones are shot down.
         """
         self._look()
         defcon = self.board.state.defcon
@@ -849,6 +925,7 @@ class Toolbox:
             return Outcome(" ".join(["Nothing was fired.", *remarks.notes]) if remarks.notes else
                            "Nothing was fired. Everything there that is worth a missile has enough on the way. To fire all the same, name cities and how many hits: \"c31*3\".")
         plan = Plan(launchers, self._foreign_cities(), coming, self._foreign_buildings())
+        plan.until = self.board.status.victory_timer
         wanted = missiles or sum(need.values())
         if missiles:
             kinds = ("mirv", "subs", "doomsday", "silos") if weapons == "auto" else (weapons,)
@@ -860,20 +937,20 @@ class Toolbox:
         else:
             self._allocate(plan, need, aims, weapons)
         if not plan.shots:
-            return self._nothing_to_hit(launchers, aims.values())
+            return self._nothing_to_hit(plan, launchers, aims.values())
         shots = self._launch(plan, remarks)
         if not shots:
             raise ToolFailure(" ".join([*remarks.notes, remarks.refusals]).strip() or "Nothing was launched.")
         missing = sum(need.values())
         if missiles and len(shots) < missiles:
-            remarks.note(f"You wanted {missiles} missiles. {'No more were free, or' if not plan.free(weapons) else 'More'} would hit hardly anybody.")
+            remarks.note(f"You wanted {missiles} missiles. {'No more were free, or' if not plan.free(weapons) else 'More'} would hit hardly anybody{'' if plan.until is None else ', or come too late'}.")
         if units:
             idle = [unit for unit in {launcher.unit.id: launcher.unit for launcher in launchers}.values() if unit.id not in {shot.unit.id for shot in shots}]
             if idle:
                 remarks.note(f"{who(idle)} {'has' if len(idle) == 1 else 'have'} nothing to do: the others bring all that you asked for sooner. {'Ask for more missiles' if missiles else 'Ask for more hits, or for a number of `missiles`'} to let all fire.")
         if missing:
             held_back = weapons in ("auto", "silos", "doomsday") and not all_out and units is None and any(silo.state == "defend" and silo.nukes for silo in self.board.units("silo"))
-            remarks.note(f"You wanted {plural(wanted, 'hit')}. For {missing} of them no more missiles were free" + (" without taking more silos out of defence (all_out=true would)." if held_back else "."))
+            remarks.note(f"You wanted {plural(wanted, 'hit')}. For {missing} of them no more missiles were free{'' if plan.until is None else ' that arrive before the match ends'}" + (" without taking more silos out of defence (all_out=true would)." if held_back else "."))
         silos = self.board.units("silo")
         remarks.note(f"{sum(silo.state == 'defend' for silo in silos)} of {len(silos)} silos defend. {self._stock()}")
         return self._answer(self._tell(shots, plan), remarks)
@@ -1005,10 +1082,12 @@ class Toolbox:
         for unit in chosen if chosen else board.state.units:
             for weapon, states in WEAPONS.items():
                 state = states.get(unit.type)
-                if state and (weapons == weapon or weapons == "auto" and (weapon != "bombers" or chosen)) and (chosen or unit.state == state or not unit.queue):     # Orders that wait would be forgotten
+                yields = weapons == weapon and unit.id in self._ruled           # Whoever asks for this weapon outranks the rules. They plan anew what they had ordered
+                if state and (weapons == weapon or weapons == "auto" and (weapon != "bombers" or chosen)) and (chosen or unit.state == state or not unit.queue or yields):  # Orders that wait are lost
                     found.append(self._launcher(unit, weapon))
         found = [launcher for launcher in found if launcher.free > 0]
-        torn = {launcher.unit.id: launcher.unit for launcher in found if launcher.unit.queue and launcher.unit.state != launcher.state and launcher.unit.state in NUCLEAR_STATES.get(launcher.unit.type, ())}
+        torn = {launcher.unit.id: launcher.unit for launcher in found if launcher.unit.queue and launcher.unit.state != launcher.state and launcher.unit.state in NUCLEAR_STATES.get(launcher.unit.type, ())
+                and not (weapons != "auto" and launcher.unit.id in self._ruled)}
         if torn:                                    # Two submarines once threw four MIRVs away for four ordinary missiles
             found = [launcher for launcher in found if launcher.unit.id not in torn or launcher.state == launcher.unit.state]
             if left_out := [unit for id, unit in torn.items() if id not in {launcher.unit.id for launcher in found}]:
@@ -1025,9 +1104,11 @@ class Toolbox:
             found = [launcher for launcher in found if launcher.unit.id not in barred]
         return found
 
-    def _nothing_to_hit(self, launchers: Sequence[Launcher], aims: Iterable[Aim]) -> Outcome:
+    def _nothing_to_hit(self, plan: Plan, launchers: Sequence[Launcher], aims: Iterable[Aim]) -> Outcome:
         """Why nobody fires although there is something to fire with. That enough is on the way is an answer and no failure: there is nothing to do better."""
         aims = list(aims)
+        if plan.until is not None and not any(plan.in_time(launcher, aim) for launcher in launchers for aim in aims):      # Bombers were sent on ways of 2,113 seconds when 1,260 were left
+            raise ToolFailure(f"The match ends in {seconds(plan.until)}, and nothing that these units have comes down there before that.")
         if not any(reaches(launcher.range, geo.distance(launcher.unit.lon, launcher.unit.lat, aim.lon, aim.lat)) for launcher in launchers for aim in aims):
             raise ToolFailure("None of these units reaches a target. Bombers fly 140 degrees at most, silos and submarines reach everything.")
         left = sum(city.population for aim in aims if (city := self.board.city(aim.id or 0)) and aim.type == "city")
@@ -1042,6 +1123,11 @@ class Toolbox:
                 kinds = " or ".join(a(kind) for kind in sorted({unit.type for unit in units}))
                 return f"There are no nuclear missiles on {kinds}. Silos, submarines, airbases, carriers and bombers have them."
             return f"{who(armed)} cannot launch{'' if weapons == 'auto' else f' with weapons={weapons}'}: there are no missiles left of that kind. {self._stock()}"
+        busy = [unit for unit in self.board.state.units for weapon, states in WEAPONS.items()
+                if weapons in (weapon, "auto") and weapon != "bombers" and unit.type in states and unit.queue and unit.state != states[unit.type] and self._launcher(unit, weapon).free > 0]
+        if busy:                                    # It said "there are no missiles left of that kind", and in the next sentence that there were sixty
+            return (f"Those that have missiles left{'' if weapons == 'auto' else ' of that kind'} still have to fire what you ordered before, and another state would throw that away: "
+                    f"{', '.join(f'u{unit.id} ({unit.queue} in state {unit.state})' for unit in {unit.id: unit for unit in busy}.values())}. Ask again when they are done, or cancel it first (tool order).")
         silos = [self.board.magazine(silo) for silo in self.board.units("silo")]
         held = {"auto": any(silo.launch or silo.extra for silo in silos), "silos": any(silo.launch for silo in silos), "doomsday": any(silo.extra for silo in silos)}
         if held.get(weapons) and not all_out:
@@ -1165,7 +1251,7 @@ class Toolbox:
             return self._land(chosen, target or to, remarks)
         if action == "cancel":
             accepted = self._give([("clear_orders", {"id": unit.id}) for unit in chosen], remarks)
-            self._touch(chosen)
+            self._touch(chosen if accepted else [])
             done = [f"{plural(accepted, 'unit')} forgot {'its' if accepted == 1 else 'their'} waiting orders."] if accepted else []
             for fleet in map(self.board.fleet, dict.fromkeys(unit.fleet for unit in chosen if unit.fleet is not None)):
                 self._ways.pop(fleet.id if fleet else -1, None)
@@ -1214,10 +1300,11 @@ class Toolbox:
         for other in self.board.state.fleets:       # Those that got the same order make room for each other as they go
             if other.id not in ordered:
                 water.taken.append((ref("f", other.id), *((other.target["lon"], other.target["lat"]) if other.moving and other.target else (other.lon, other.lat))))
-        done = []
+        done, moved = [], list[Unit]()
         for fleet in fleets:
             self._ways.pop(fleet.id, None)
             text = self._sail(fleet, water, remarks)
+            moved += self.resolver.fleet_units(fleet) if text else []
             if text and len(places) > 1:
                 self._ways[fleet.id] = list(places)
                 text += f", and from there on by itself to {', then to '.join(place.label for place in places[1:])}"
@@ -1233,10 +1320,11 @@ class Toolbox:
                     flying.append(plane)
                 except ApiError as error:
                     remarks.refuse(error.message, ref("u", plane.id))
+            moved += flying
             if flying:
                 done.append(f"{who(flying)} {'flies' if len(flying) == 1 else 'fly'} to {place.label}")
                 self._warn_of_fuel(flying, place.lon, place.lat, remarks)
-        self._touch(units)
+        self._touch([unit for unit in units if any(one.id == unit.id for one in moved)])
         return self._answer("; ".join(done) + "." if done else "", remarks)
 
     def sail_on(self) -> list[str]:
@@ -1393,9 +1481,9 @@ class Toolbox:
             landed = self.land_somewhere(plane, bases)
             if isinstance(landed, Unit):
                 done.append(f"{ref('u', plane.id)} lands at {ref('u', landed.id)}")
+                self._touch([plane])
             else:
                 remarks.refuse(landed, ref("u", plane.id))
-        self._touch(planes)
         return self._answer("; ".join(done) + "." if done else "", remarks)
 
     def land_somewhere(self, plane: Unit, bases: Sequence[Unit] | None = None) -> Unit | str:
@@ -1588,11 +1676,11 @@ class Toolbox:
         team: Annotated[str | None, Doc('The other team, such as "t0"')] = None,
         vote: Annotated[int | None, Doc("Number of the open vote, for vote_yes and vote_no")] = None,
     ) -> Outcome:
-        """Deals with other teams: ceasefire, radar sharing, joining or leaving an alliance, voting. Computer players make no deals, vote on nothing and never answer.
+        """Deals with other teams: ceasefire, joining or leaving an alliance, voting. Computer players make no deals, vote on nothing and never answer.
 
-        A ceasefire binds only you: your units hold their fire, your silos do not shoot at his missiles either, and your missiles that fly to that team at that moment destroy themselves. What you
-        order later flies. He is not told and has to do the same himself, and the warheads
-        of a MIRV do not know of it. Allies win and lose separately, and may betray you.
+        A ceasefire binds only you: your units hold their fire, your silos do not shoot at his missiles either, and your missiles that fly to him at that moment destroy themselves. What you order
+        later flies. He is not told and has to do the same himself, and a MIRV does not know of it. Whoever joins or leaves an alliance loses all his ceasefires, and others theirs with him: before
+        DEFCON 1 yours are set again for you, unless you left. Allies see each other's radar, win and lose separately, and may betray you. Lending radar to others works in few matches.
         """
         self._look()
         if action.startswith("vote"):
@@ -1601,11 +1689,18 @@ class Toolbox:
                 vote = open_votes[0]
             if vote is None:
                 raise ToolFailure(f"Say which vote. Open votes: {', '.join(map(str, open_votes)) or 'none'}.")
-            self.client.vote(vote, action.removeprefix("vote_"))
+            try:
+                self.client.vote(vote, action.removeprefix("vote_"))
+            except ApiError as error:
+                ended = next((event.data["result"] for event in reversed(self.board.events) if event.event == "vote" and event.data.get("vote") == vote and event.data.get("result")), None)
+                raise ToolFailure(f"Vote {vote} is over, it ended with {ended}. A vote ends as soon as enough have answered." if ended else error.message) from None
             return Outcome(f"You voted {action.removeprefix('vote_')} in vote {vote}.")
         if action == "leave_alliance":
+            gone = [f"t{other.id} {other.name}" for other in self.board.state.teams if other.we_ceasefire and not other.ally and other.id != self.board.me]
             self.client.propose("leave")
-            return Outcome("You asked to leave the alliance.")
+            self.truces.clear()                     # Whoever leaves turns against somebody. What he keeps is his to say
+            return Outcome("You leave the alliance." + (f" With that the game forgets your ceasefires with {' and '.join(gone)} too: your units fire at them from now on. Set them again if you want to keep them."
+                                                        if gone else ""))
         if not team:
             raise ToolFailure("Say which team.")
         id = self.resolver.team(team)
@@ -1617,10 +1712,12 @@ class Toolbox:
                 self._warned[id] = self.board.time
                 raise ToolFailure(f"{plural(flying, 'missile')} of yours {'is' if flying == 1 else 'are'} on the way to {name}, and a ceasefire destroys them in the air. Call this again if you want that.")
             self.client.ceasefire(id, True)
+            self.truces[id] = False
             return Outcome(f"Your units hold their fire at {name} from now on, and your silos let his missiles through." + (f" {plural(flying, 'missile')} on the way to him destroy themselves." if flying else "")
                            + (" He is a computer player and goes on as before." if computer else " He is not told. Say it in the chat if he shall do the same."))
         if action == "end_ceasefire":
             self.client.ceasefire(id, False)            # Also if we see none: one that was made a moment ago does not show yet
+            self.truces.pop(id, None)
             return Outcome(f"The ceasefire with {name} is over. Your units fire at him again." if other.we_ceasefire else f"There is no ceasefire with {name} now. Your units fire at him.")
         if action in ("share_radar", "stop_sharing_radar"):
             self.client.share_radar(id, action == "share_radar")
@@ -1634,6 +1731,33 @@ class Toolbox:
         asked = f"{name} was asked whether you may join his alliance." if join else f"The other allies were asked whether {name} shall leave the alliance."
         return Outcome(f"{asked} The vote is open for a minute of real time, and wait() tells how it ends.")
 
+    def lost_truces(self) -> list[Team]:
+        """Those with whom we have set a ceasefire that the game has forgotten since. It does so whenever one of the two joins or leaves an alliance, and tells nobody (runs/tools/after/sides.txt)."""
+        lost = []
+        for team in self.board.state.teams:
+            if team.id not in self.truces:
+                continue
+            if team.ally:                           # That is more than a ceasefire, and whoever breaks it shall not find one below it
+                del self.truces[team.id]
+            elif team.we_ceasefire:
+                self.truces[team.id] = True
+            elif self.truces[team.id]:
+                lost.append(team)
+        return lost
+
+    def keep_truces(self) -> list[str]:
+        """Sets those again, for whoever looks at the match all the time (autopilot.Reflexes): four players who had promised each other a truce at sea found two ships sunk before they knew of it. Not
+        after DEFCON 1: a ceasefire leaves us without defence against his missiles, so that is for the player to decide. Returns what it did."""
+        done = []
+        for team in self.lost_truces() if self.board.state.defcon > 1 else ():
+            try:
+                self.client.ceasefire(team.id, True)
+            except ApiError:
+                continue
+            self.truces[team.id] = False
+            done.append(f"your ceasefire with t{team.id} {team.name} is set again, the game had forgotten it because one of you has changed his alliance")
+        return done
+
     def _flying_to(self, team: int) -> int:
         """How many missiles of ours are on the way to cities and buildings of a team."""
         owners = {city.id: city.team for city in self.board.state.cities} | {enemy.id: enemy.team for enemy in self.board.state.enemies}
@@ -1642,15 +1766,15 @@ class Toolbox:
     def chat(
         self,
         text: Annotated[str | None, Doc("One or two short sentences, plain text. Without it you read again what was said so far")] = None,
-        to: Annotated[str, Doc('"all", "allies", or one player such as "t1", who alone reads it then')] = "all",
+        to: Annotated[str, Doc('"all", "allies", or one player such as "t1", who alone reads it then. Without a text: only what he said, and you to him')] = "all",
     ) -> Outcome:
-        """Talks to the other players in the game's chat: to everybody, to your allies, or to one of them in private.
+        """Talks to the other players in the game's chat: to everybody, to your allies, or to one of them in private. Without a text it shows the whole conversation again.
 
         Negotiate, threaten, bluff, promise, and answer when somebody talks to you: persons and language models do, the computer players are scripts and never answer. Lines are short in this
         game: long ones are split, and what does not fit into three lines is dropped.
         """
         if text is None:
-            return Outcome(self._said_so_far())
+            return Outcome(self._said_so_far(to))
         channel: str | int = {"all": "public", "public": "public", "everybody": "public", "allies": "alliance", "alliance": "alliance"}.get(to.strip().lower(), "")
         if channel == "":
             self.board.refresh()
@@ -1665,6 +1789,8 @@ class Toolbox:
             raise ToolFailure("There is nothing left to say after removing what the game cannot show.")
         for part in parts:
             self.client.chat(part, channel)
+        if self.on_chat is not None:
+            self.on_chat(" ".join(parts), to)
         other: Team | Seat | None = next((team for team in self.board.state.teams if team.id == channel), None) or (seats.get(channel) if isinstance(channel, int) else None)
         name = f"t{channel} {other.name}" if other else to
         whom = {"public": "all", "alliance": "your allies alone"}.get(str(channel), f"{name} alone")
@@ -1672,16 +1798,21 @@ class Toolbox:
         alone = channel == "alliance" and in_match and not any(team.ally for team in self.board.state.teams)
         return Outcome(f"Said to {whom}: {' '.join(parts)}" + (" (You have no allies, so nobody reads that.)" if alone else " (He is a computer player and never answers.)" if other and other.kind == "cpu" else ""))
 
-    def _said_so_far(self, most: int = 40) -> str:
-        """The conversation of this match, ours and theirs, with who could read each line."""
+    def _said_so_far(self, to: str = "all", most: int = 60) -> str:
+        """The conversation of this match, ours and theirs, with who could read each line. All of it, or that with one player: what he has promised, in a war of an hour with 262 lines."""
         self.board.refresh()
-        lines = [(when, after, f"you to {whom}: {quote(text)}") for when, after, whom, text in self.said]
-        for event, who, to, text in conversation(self.board.events, self.board.me):
+        seats = {seat.id: seat.name for seat in self.board.status.teams if seat.kind != "me"}
+        him = next((id for id, name in seats.items() if to.strip().lower() in (f"t{id}", str(id), name.lower())), None)
+        lines = [(when, after, f"you to {whom}: {quote(text)}") for when, after, whom, text in self.said if him is None or whom == "all" or whom.startswith(f"t{him} ")]
+        for event, who, channel, text in conversation(self.board.talk, self.board.me):
+            if him is not None and who != him:
+                continue
             name = f"t{who} {self.board.team_name(who)}" if who >= 0 else f"a spectator, {quote(str(event.data.get('name')))},"
-            lines.append((event.time, float(event.seq), f"{name} to {to}: {quote(text)}"))
+            lines.append((event.time, float(event.seq), f"{name} to {channel}: {quote(text)}"))
         lines.sort(key=lambda line: line[:2])       # In the lobby the clock stands still
         shown = [f"  {clock(when)} {line}" for when, _, line in lines[-most:]]
-        return "\n".join([f"THE CHAT SO FAR, words of players{f', the last {most} of {len(lines)} lines' if len(lines) > most else ''}:", *shown]) if shown else "Nobody has said anything yet."
+        rest = f", the last {most} of {len(lines)} lines{'' if him is not None else ' (with to=t1 those of one player)'}" if len(lines) > most else ""
+        return "\n".join([f"THE CHAT SO FAR, words of players{rest}:", *shown]) if shown else "Nobody has said anything yet."
 
     def set_speed(self, speed: Annotated[int, Doc("0 paused, 1, 5, 10 or 20", 0, 20)]) -> Outcome:
         """Asks for a game speed. The match runs at the slowest speed that any human or program asks for.
@@ -1728,9 +1859,11 @@ def tidy_chat(text: str, limit: int = CHAT_LIMIT, most: int = 3) -> list[str]:
         if len(text) <= limit:
             parts.append(text)
             break
-        cut = max(text.rfind(mark, 0, limit) + 1 for mark in (". ", "! ", "? ", ", ")) if len(parts) < most - 1 else 0
-        if cut < limit // 3:
-            cut = text.rfind(" ", 0, limit)
+        sentence = max(text.rfind(mark, 0, limit) + 1 for mark in (". ", "! ", "? ")) if len(parts) < most - 1 else 0
+        cut = max(sentence, text.rfind(", ", 0, limit) + 1) if len(parts) < most - 1 else 0
+        if cut < limit // 3:                        # A short sentence may stand alone if there is room for all the rest
+            fits = len(text) - sentence <= limit * (most - len(parts) - 1) and not text[sentence:].lstrip().startswith("/")
+            cut = sentence if sentence > 1 and fits else text.rfind(" ", 0, limit)
         cut = cut if cut > 0 else limit
         while text[cut:].lstrip().startswith("/") and (earlier := text.rfind(" ", 0, cut)) > 0:       # The game takes a line that begins so for a command
             cut = earlier

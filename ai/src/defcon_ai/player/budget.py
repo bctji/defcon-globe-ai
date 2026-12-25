@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import math
+import threading
 from dataclasses import dataclass, field
+from typing import Any
 
 # Dollars per million tokens: input, output, input read from the cache. A snapshot of December 2026: prices change, `--price` overrides them.
 # Writing to the cache costs a quarter more than plain input.
@@ -50,6 +52,10 @@ class Usage:
         if any(model for model, _ in attempts):
             total.attempts = attempts
         return total
+
+    def by(self, model: str) -> "Usage":
+        """The same, with the name of the model that was asked, for a budget whose prices are those of another one."""
+        return Usage.of([(name or model, attempt) for name, attempt in self.attempts] or [(model, self)])
 
     def __add__(self, other: "Usage") -> "Usage":
         """The tokens of both. Which model used them is not kept, so what they cost is added up answer by answer (see `Budget.add`)."""
@@ -107,12 +113,16 @@ class Budget:
     pictures: int = 0
     picture_tokens: int = 0             # Estimate, they are part of `spent.input` once the model has seen them
     paid: float = 0.0                   # Dollars for what was spent, if there are prices. Added up answer by answer: not all of them have the same price
+    _lock: Any = field(default_factory=threading.Lock, repr=False, compare=False)       # The part of the player that talks pays from the same purse, on a thread of its own
 
-    def add(self, usage: Usage) -> None:
-        self.spent = self.spent + usage
-        self.calls += 1
-        if self.prices:
-            self.paid += self.prices.cost(usage)
+    def add(self, usage: Usage) -> float:
+        """Counts one answer, and returns what it has cost, 0 if there are no prices."""
+        cost = self.prices.cost(usage) if self.prices else 0.0
+        with self._lock:
+            self.spent = self.spent + usage
+            self.calls += 1
+            self.paid += cost
+        return cost
 
     @property
     def cost(self) -> float | None:

@@ -8,6 +8,7 @@ object per line, complete enough to tell the story again (`defcon-player --repla
 from __future__ import annotations
 
 import json
+import threading
 import time
 from pathlib import Path
 from typing import Any, Iterator, Sequence, TextIO
@@ -56,15 +57,35 @@ def story(record: dict[str, Any], brief: bool = False) -> list[str]:
         return [f"{when}DOES {record.get('tool')}({arguments})", *block(f"  {mark}", record.get("result", ""), 3)[0:1 if brief else None]]
     if kind == "plan":
         return block("PLAN", record.get("text", ""), 6)
+    if kind == "talk":                  # What was said to us, what we thought about it, and what came of it
+        lines = [f"{when}HEARD {line}" for line in record.get("heard") or []]
+        lines += [f"{when}THINKS {record['thought']}"] if record.get("thought") else []
+        lines += [f"{when}TALKS to {record.get('to')}: {record['say']}"] if record.get("say") else [f"{when}SAYS nothing to that"] if record.get("heard") else []
+        lines += [f"{when}DEALS {record['deal']}"] if record.get("deal") else []
+        lines += [f"{when}NOTES {record['remember']}"] if record.get("remember") else []
+        return [*lines, *([f"{when}TELLS the playing half: {record['tell']}"] if record.get("tell") else [])]
     if kind == "by_itself":
         return block(str(record.get("who", "reflex")).upper(), record.get("text", ""), 2)
     if kind == "usage":
+        if brief and record.get("who") == "voice":
+            return []                   # Every line of the chat costs something, and the sum is in the next one of these
         return [f"{when}USAGE {record.get('line')}" + (f" | the model took {record['seconds']:.0f} s" if record.get("seconds") is not None else "")]
     if kind == "switch":
         return [f"{when}{'AUTOPILOT' if record.get('to') == 'autopilot' else 'MODEL'} {record.get('why')}"]
     if kind == "end":
         return block("END", record.get("text", ""), 12)
     return block(str(kind).upper(), record.get("text", ""))
+
+
+def _without_keys(value: Any, secrets: Sequence[Secret | None]) -> Any:
+    """The same record with every key taken out of every text in it, the names of its fields included."""
+    if isinstance(value, str):
+        return redact(value, secrets)
+    if isinstance(value, dict):
+        return {redact(name, secrets) if isinstance(name, str) else name: _without_keys(entry, secrets) for name, entry in value.items()}
+    if isinstance(value, list):
+        return [_without_keys(entry, secrets) for entry in value]
+    return value
 
 
 class Journal:
@@ -80,6 +101,7 @@ class Journal:
         self._log: TextIO | None = None
         self._transcript: TextIO | None = None
         self._count = 0
+        self._lock = threading.Lock()       # The part of the player that talks writes, too, on a thread of its own
         if folder is not None:
             folder.mkdir(parents=True, exist_ok=True)
             stem = f"{time.strftime('%Y%m%d-%H%M%S')}-{''.join(letter if letter.isalnum() else '-' for letter in title)[:40]}"
@@ -91,18 +113,20 @@ class Journal:
 
     def write(self, kind: str, time_: float | None = None, defcon: int | None = None, **data: Any) -> None:
         record = {"t": round(time.monotonic() - self.started, 2), "time": time_, "defcon": defcon, "kind": kind, **data}
-        line = redact(json.dumps(record, ensure_ascii=False, default=str), self.secrets)
-        record = json.loads(line)
-        if self._transcript:
-            self._transcript.write(line + "\n")
-            self._transcript.flush()
-        if self._log:
-            self._log.write("\n".join(story(record)) + "\n")
-            self._log.flush()
-        if self.echo:
-            told = story(record, brief=True)
-            if told:
-                print("\n".join(told), file=self.echo, flush=True)
+        # Keys are taken out of the texts before they become JSON: in the finished line a key with a quote or a backslash looks different and
+        # would stay, and a key of digits alone would be found in a number and break the line.
+        record = _without_keys(json.loads(json.dumps(record, ensure_ascii=False, default=str)), self.secrets)
+        line = json.dumps(record, ensure_ascii=False)
+        full, short = story(record), story(record, brief=True) if self.echo else []
+        with self._lock:
+            if self._transcript:
+                self._transcript.write(line + "\n")
+                self._transcript.flush()
+            if self._log and full:
+                self._log.write("\n".join(full) + "\n")
+                self._log.flush()
+            if self.echo and short:
+                print("\n".join(short), file=self.echo, flush=True)
 
     def picture(self, picture: Picture, tokens: int) -> dict[str, Any]:
         """What the transcript says about a picture, and the file if pictures are kept."""
@@ -120,10 +144,11 @@ class Journal:
         return self.transcript_path.with_name(f"{self.transcript_path.stem}-{name}") if self.transcript_path else None
 
     def close(self) -> None:
-        for file in (self._log, self._transcript):
-            if file:
-                file.close()
-        self._log = self._transcript = None
+        with self._lock:
+            for file in (self._log, self._transcript):
+                if file:
+                    file.close()
+            self._log = self._transcript = None
 
 
 def read(path: Path) -> Iterator[dict[str, Any]]:
