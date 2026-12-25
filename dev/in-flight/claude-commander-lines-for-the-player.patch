@@ -1,0 +1,141 @@
+diff --git a/ai/src/defcon_ai/player/brain.py b/ai/src/defcon_ai/player/brain.py
+index d15342a..5246903 100644
+--- a/ai/src/defcon_ai/player/brain.py
++++ b/ai/src/defcon_ai/player/brain.py
+@@ -248,8 +248,7 @@ class Player:
+                     self._converse(message)
+                     break
+                 except ModelFailure as failure:
+-                    if failure.usage is not None:
+-                        self.budget.add(failure.usage)          # An answer that broke off is paid for as far as it went
++                    self._pay(failure)
+                     if not self._more_time(failure):
+                         raise
+                     message = self._undelivered
+@@ -277,6 +276,11 @@ class Player:
+             self._think(False)
+             self._turn_ended, self._turn_time = time.monotonic(), self.cockpit.board.time
+ 
++    def _pay(self, failure: ModelFailure) -> None:
++        """An answer that broke off is paid for as far as it went."""
++        if failure.usage is not None:
++            self.budget.add(failure.usage)
++
+     def _model_failed(self, failure: ModelFailure) -> None:
+         if failure.kind == "window":
+             if self._shorten(failure):
+@@ -684,6 +688,7 @@ class Player:
+             try:
+                 self._farewell(status, verdict, table)
+             except ModelFailure as failure:
++                self._pay(failure)
+                 self.journal.write("note", *self._now(), text=f"No last words: {failure.message}")
+             time.sleep(self.settings.linger)
+         self.journal.write("end", *self._now(), text=f"The match is over after {clock(status.time)} of game time. {verdict.replace('You have', f'{self.settings.name} has')}\n"
+diff --git a/ai/src/defcon_ai/player/commander.py b/ai/src/defcon_ai/player/commander.py
+index dfbcbf2..33e293a 100644
+--- a/ai/src/defcon_ai/player/commander.py
++++ b/ai/src/defcon_ai/player/commander.py
+@@ -52,6 +52,9 @@ COUNTDOWN = 120.0                   # Game seconds before the dead hand would st
+                                     # answer, not for one whom nobody has asked
+ 
+ 
++YES = 20                            # Tokens. Enough to say that the line is back
++
++
+ class Commander(Player):
+     """`model` must know how to answer one question (`ask`). `looks`: whether it may choose what it sees with the next question."""
+ 
+@@ -190,7 +193,7 @@ class Commander(Player):
+                 continue
+             if board.status.phase != "playing":
+                 return
+-            if self.away_until is not None:
++            if self.away_until is not None and not self.gone:
+                 if time.monotonic() >= self.away_until:
+                     return
+             elif not self.gone and time.monotonic() - self._turn_ended >= settings.min_gap:
+@@ -233,17 +236,25 @@ class Commander(Player):
+ 
+     def _line_is_back(self) -> bool:
+         """Whether the model answers at all, asked in as few words as possible. After a strike the dead hand lets go for a commander who is really there, and not for a server
+-        that is still dead or only just starting."""
++        that is still dead or only just starting, nor for a service that sends a bill and no answer."""
+         assert self.model is not None
+         question = Question([Field("back", "yes, if you can read this", ("yes",))])
+         message = Message([], f"Your line was cut. Is it back?\n\n{question.words()}")
+         self._now_asked = ("is_the_line_back", *self._now_asked[1:])
+         try:
+             self._account(message)
+-            self._heard(self.model.ask(self.system, message, self._patience, question.schema(), 20))        # type: ignore[attr-defined]
++            reply: Reply = self.model.ask(self.system, message, self._patience, question.schema(), YES)      # type: ignore[attr-defined]
++        except ModelFailure as failure:
++            self._pay(failure)
++            return False
++        self._heard(reply)
++        if reply.stop == "length" and reply.usage.output <= YES:        # Who thinks first has only begun to when so few tokens are over. He is there
+             return True
+-        except ModelFailure:
++        try:
++            read(reply.text, question)
++        except Unreadable:
+             return False
++        return reply.stop == "end"
+ 
+     def _see(self) -> tuple[Picture | None, str]:
+         """The picture for this question, and what it shows: the one that the model has asked for, or the whole world."""
+diff --git a/ai/tests/unit/test_claude_commander.py b/ai/tests/unit/test_claude_commander.py
+index 6171dbf..40193c2 100644
+--- a/ai/tests/unit/test_claude_commander.py
++++ b/ai/tests/unit/test_claude_commander.py
+@@ -705,7 +705,6 @@ def test_the_limit_in_dollars(command: Any) -> None:
+ # While nobody commands
+ 
+ 
+-@defect("player/commander.py, _pause", "a commander who is given up while he was away leaves `away_until` behind, and the loop looks at the match again and again without a pause", at="player.play()")
+ def test_a_commander_who_is_given_up_leaves_a_loop_that_sleeps(command: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+     """Whoever is given up has been away before, nearly always. Nobody waits for him any more then, but the match goes on for a long time, and whoever looks at it sleeps between two looks."""
+     table = command(Declined([]))
+@@ -746,14 +745,12 @@ def struck(table: Table) -> Autopilot:
+ HOLD = {"orders": {"release": "hold", "dead_hand": "armed"}}
+ 
+ 
+-TAKES_IT_FOR_A_SIGN = defect("player/commander.py, _line_is_back", "whatever the service sends counts as a sign of the commander, also a refusal, an answer that was cut off, or none at all, and the dead hand lets go",
+-                             at="hand.dead_hand_fired == 3001.0")
++BEGUN = defect("player/commander.py, _line_is_back", "an answer whose form broke after a few tokens looks like that of a model at home that has begun to think", at="hand.dead_hand_fired == 3001.0")
+ 
+ 
+-@pytest.mark.parametrize("silence", [pytest.param(Declined([]), marks=TAKES_IT_FOR_A_SIGN, id="he declines"), pytest.param(Answer([thought()], "max_tokens", used(100, 16_000)), marks=TAKES_IT_FOR_A_SIGN, id="he is cut off"),
+-                                     pytest.param(Answer([text('{"back"')], "schema_enforcement_failed", used(100, 12)), marks=TAKES_IT_FOR_A_SIGN, id="the form breaks"),
+-                                     pytest.param(Answer([text("Please sign in.")]), marks=TAKES_IT_FOR_A_SIGN, id="somebody else"), pytest.param(Answer([]), marks=TAKES_IT_FOR_A_SIGN, id="not a word"),
+-                                     pytest.param(OVERLOADED, id="nobody")])
++@pytest.mark.parametrize("silence", [pytest.param(Declined([]), id="he declines"), pytest.param(Answer([thought()], "max_tokens", used(100, 16_000)), id="he is cut off"),
++                                     pytest.param(Answer([text('{"back"')], "schema_enforcement_failed", used(100, 12)), marks=BEGUN, id="the form breaks"),
++                                     pytest.param(Answer([text("Please sign in.")]), id="somebody else"), pytest.param(Answer([]), id="not a word"), pytest.param(OVERLOADED, id="nobody")])
+ def test_the_dead_hand_does_not_let_go_for_a_commander_who_does_not_answer(command: Any, silence: Any) -> None:
+     """It acts for one who is not there. That the service is there, and sends a bill, is not enough."""
+     table = command(says(NOTHING), silence, game=SmallGame(time=2700.0), **HOLD)
+@@ -782,7 +779,6 @@ def test_a_model_at_home_that_has_begun_to_think_is_there() -> None:
+         assert "The dead hand's strike is stopped." in desk.turn() and hand.dead_hand_fired is None
+ 
+ 
+-@defect("player/brain.py, _last_words, and player/commander.py, _line_is_back", "an answer that broke off is not paid for there, so the match has cost more than its last line says")
+ @pytest.mark.parametrize("when", ["the last words", "whether the line is back"])
+ def test_what_breaks_off_is_paid_for_whatever_was_asked(command: Any, when: str) -> None:
+     """The final line of the match says what it has cost."""
+diff --git a/ai/tests/unit/test_small_commander.py b/ai/tests/unit/test_small_commander.py
+index 6aaf6d5..982801f 100644
+--- a/ai/tests/unit/test_small_commander.py
++++ b/ai/tests/unit/test_small_commander.py
+@@ -71,8 +71,10 @@ class Desk:
+ 
+ 
+ def answers(*decisions: Any) -> Any:
+-    """A model that gives these answers, one after the other, and the last one again and again."""
++    """A model that gives these answers, one after the other, and the last one again and again. Asked whether its line is back, it says yes."""
+     def script(body: dict[str, Any], number: int) -> Any:
++        if list(body["response_format"]["json_schema"]["schema"]["properties"]) == ["back"]:
++            return say('{"back": "yes"}')
+         said = decisions[min(number, len(decisions) - 1)]
+         return said if isinstance(said, dict) and "message" in said else say(said if isinstance(said, str) else json.dumps(said))
+     return script

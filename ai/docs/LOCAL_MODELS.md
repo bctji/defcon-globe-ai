@@ -101,7 +101,7 @@ not test LM Studio**: what is written here comes from its documentation as we re
 | when it is asked | every one to two minutes of the war, and at every event | at the moments that matter: the start, DEFCON 3, two minutes before DEFCON 1, the first launch of each enemy, when enemy silos open fire, after the first exchange, after heavy losses, when an alliance changes, when a talk in the chat changes something, while its dead hand counts, before the end, and otherwise every 5 to 15 minutes |
 | tokens per question | 7,000 at the start of a match, 10,000 in the war, then what is new | about 1,200 with two opponents and 1,600 with five, at any time of the match, and 1,058 more for a picture (Qwen 3.5) |
 | window it needs | 16,384 or more | 4,096 |
-| what it remembers | the conversation, until it gets too long | a note to itself, which it gets back the next time |
+| what it remembers | the conversation until it gets too long, and then what [its memory](#what-it-remembers-a-place-of-its-own) makes of it | a note to itself, which it gets back the next time. With it come its last decisions and their reasons, from its memory |
 
 `--profile auto`, the default, makes every model at home a commander. The rules do in milliseconds what a language model needs seconds or minutes for,
 and the model does what no rule can: look at the whole map, weigh what it sees, change its mind, keep a promise, and talk. `--profile full` gives it all
@@ -131,6 +131,52 @@ It was not always so. In the first match with these orders a fighter was shot do
 its explosion for an attack, the model's "Do not fire yet" came 18 seconds too late for the clock and four minutes before the first missile could leave,
 and nobody passed it on. Five countries that had done nothing were destroyed. We asked the same model the same question again, six times each way. Told
 only what had happened, it stopped the strike once. Told that it could still stop it, once. With its own orders in force again, all six times.
+
+## What it remembers: a place of its own
+
+A language model knows its weights and what is in its window at this moment, and nothing else. So every player has a folder of its own on your disk, under
+the name that it plays under, from which `defcon-player` puts together what it has to know now:
+
+| in `memory/<name>/` | who writes it | what |
+|---|---|---|
+| `tape.sqlite3` | the program | everything: every report that the model saw, its answers and thoughts, its orders and what came of them, what was said in the chat and by whom, when each DEFCON level began and who launched first |
+| `notes.md` | the model | what it chose to keep: its notes, one line each with the clock of the game, under a heading for every match |
+
+Where the `memory` folder is, the README says ("Where things are kept"). Nothing in it leaves your computer except what the model is shown of it, and no
+key ever gets into it.
+
+What a **commander** gets back from it:
+
+- **with every question** its last three decisions with their reasons, in a few lines. Over the eleven questions of a real match that made a brief of 1,228
+  tokens one of 1,328 on average, and the longest one of 1,384 became one of 1,498 (reckoned at three letters for a token. The server counted about a quarter less);
+- **when it is started again in the same match**, after a crash, a restart of the computer or a change of its model, its note, its notebook, what it noted
+  about the others, and the course of the match so far: what it decided and why, what was said, the turning points. Its standing orders are in force again,
+  which the game itself knows nothing of. It goes on where it was. `--fresh` tells it nothing of all that and begins anew;
+- **every 20 minutes of the game** the same course once more, so that it does not lose its way. `--refresh 10` does it more often, `--refresh 0` never;
+- **with the first question of a new match** the last lines that it wrote down in earlier ones.
+
+A model **with all tools** has two more of them, which take about 360 tokens: `note` writes a line into its notebook, and `recall` looks something up, in this match and in
+earlier ones. Its conversation grows until the window is full. Then a new one begins, which is put together from what there is: the premise first, then what its
+own record says about everything that is left out, then its last four answers word for word with what came of them (`--keep N`), then the situation as it is
+now. The same happens after a new start in the same match. In between it is reminded every 15 minutes of the game, or every 20 with a small window, of who it is,
+what holds at this DEFCON level, what it planned and noted, and which calls of its tools were refused and why (`--refresh`). Where a window is small,
+`--sliding` puts every single turn together in that way, so that the last turn of a match is as easy to read as the first one. Do not use it with a service that
+you pay for: nothing would come from its cache any more.
+
+`--memory NAME` gives it the place of another name, `--memory PATH` any folder, `--memory off` none. Two players of the same name that run at the same time
+get two places (`Qwen` and `Qwen-2`), and the log says so. A disk that is full, a file that is locked or damaged: the match goes on, and the log says once
+what is wrong.
+
+**You may read all of it, and edit the notebook**, also while a match runs. It is plain Markdown, and it is read again every time the model is shown it. A line
+that you write under the heading of the match reaches the model with the rest, and one that you delete is gone for it (it stays on the tape). `defcon memory`
+lists all players and their matches, `defcon memory Qwen` shows the notebook and the course of the last one, and `defcon memory Qwen --grep "truce"` finds
+every line with that word. Any program that reads SQLite can open the tape, also during a match. The view `story` has it in plain columns:
+
+```
+sqlite3 tape.sqlite3 "SELECT clock, who, whom, text FROM story WHERE kind IN ('heard', 'talk', 'did') ORDER BY id"
+```
+
+A match from before there was a memory can be put on a tape from its transcript: `defcon memory Qwen --from-journal matches/20261225-055943-Qwen.jsonl`.
 
 ## Settings that matter
 

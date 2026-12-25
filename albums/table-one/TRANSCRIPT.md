@@ -532,7 +532,7 @@ Until 07:52 UTC nobody could hear anybody: a fault of the tools, mended then (`S
 
 > Envoy. You sent that letter twice. The first time your warheads were already over Moscow. Six boats in my Barents Sea do not aim at Asia.
 
-*34:36 the first launch of Abacus.*
+*34:36 the first missile of Abacus at one of the four. (Five of its bombers, sent before the war, had fired at Africa at 34:01.)*
 
 *35:08 the match slows down to 1x, at Croupier's wish.*
 
@@ -680,7 +680,7 @@ Until 07:52 UTC nobody could hear anybody: a fault of the tools, mended then (`S
 
 ## After the war
 
-*41:00 two and a half million people are left on earth, of six hundred.*
+*41:00 about two million people are left on earth, of six hundred. (The two and a half of the next line are from Marshal's report of 40:30.)*
 
 **151.** 08:15:38 · 41:01 · diary: 40:57 · **Marshal** to all
 
@@ -885,7 +885,7 @@ In the lobby, before the servers were replaced, the tool refused every private l
 - **The call logs and the diary of the speaker agree** for 189 of 192 lines, word for word. The other 3 are the good nights after the end, which came after the last entries.
 - **What the others heard is less.** The tools cut lines: the diary of a listener often has only the end of a line, or its first sixty letters. What each of them missed is counted in `TABLE.md`.
 - **Three said good night, not four.** Abacus sent nothing after 08:18:12 ("My sum of the evening ...") and only looked at the final report, at 08:19:28.
-- **`TABLE-LIVE.md` quoted three lines shortened without saying so**: Envoy's letter to Marshal of 08:07:52, the line about the silos of 08:10:16, and Abacus's line about the button of 08:10:56. The whole words are above.
+- **`TABLE-LIVE.md` quoted thirteen of its nineteen lines shortened without saying so.** Most of them lack only their beginning or their end. Envoy's letter to Marshal of 08:07:52 and Abacus's line about the button of 08:10:56 were cut in the middle, too, and the line about the silos of 08:10:16 begins there in the middle of its sentence. The whole words are above.
 - **The line "Stage check: this line is for everybody. Nobody has to answer."** (07:43 UTC) is in everybody's chat under Envoy's name. It is a test of whoever set the table and not a line of Envoy.
 
-Made by `tellers/make_transcript.py`.
+Made by `tellers/make_transcript.py`. Proof-read at 09:15 UTC: all 192 lines were compared once more with the raw logs and none was changed. Three remarks were corrected by hand (34:36, 41:00, and the shortened lines of the live page); the script still has the old ones.

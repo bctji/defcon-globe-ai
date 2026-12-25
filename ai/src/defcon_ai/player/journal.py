@@ -11,13 +11,16 @@ import json
 import threading
 import time
 from pathlib import Path
-from typing import Any, Iterator, Sequence, TextIO
+from typing import TYPE_CHECKING, Any, Iterator, Sequence, TextIO
 
 from ..models import Picture
 from ..report import clock
 from .budget import Usage
 from .keys import Secret, redact
 from .model import Message, ModelFailure, Reply, ToolCall
+
+if TYPE_CHECKING:
+    from .memory import Memory
 
 SHORT = 4                           # Lines of a report that the terminal shows
 
@@ -57,6 +60,8 @@ def story(record: dict[str, Any], brief: bool = False) -> list[str]:
         return [f"{when}DOES {record.get('tool')}({arguments})", *block(f"  {mark}", record.get("result", ""), 3)[0:1 if brief else None]]
     if kind == "plan":
         return block("PLAN", record.get("text", ""), 6)
+    if kind in ("heard", "event"):      # For the memory (memory.py). The reports and the talk tell the same
+        return []
     if kind == "talk":                  # What was said to us, what we thought about it, and what came of it
         lines = [f"{when}HEARD {line}" for line in record.get("heard") or []]
         lines += [f"{when}THINKS {record['thought']}"] if record.get("thought") else []
@@ -89,10 +94,12 @@ def _without_keys(value: Any, secrets: Sequence[Secret | None]) -> Any:
 
 
 class Journal:
-    """`folder`: where the two files go, None for no files. `echo`: where the short version goes while the match runs."""
+    """`folder`: where the two files go, None for no files. `echo`: where the short version goes while the match runs. `memory`: the place of this player (memory.py), which gets
+    every record after the keys were taken out of it, and nothing in any other way. What goes wrong there is said here."""
 
-    def __init__(self, folder: Path | None, title: str, secrets: Sequence[Secret | None] = (), echo: TextIO | None = None, keep_pictures: bool = False) -> None:
+    def __init__(self, folder: Path | None, title: str, secrets: Sequence[Secret | None] = (), echo: TextIO | None = None, keep_pictures: bool = False, memory: Memory | None = None) -> None:
         self.secrets = list(secrets)
+        self.memory = memory
         self.echo = echo
         self.started = time.monotonic()
         self.log_path: Path | None = None
@@ -127,6 +134,10 @@ class Journal:
                 self._log.flush()
             if self.echo and short:
                 print("\n".join(short), file=self.echo, flush=True)
+        if self.memory is not None:
+            self.memory.take(record)
+            for trouble in self.memory.troubles():          # Each of them comes once, so this ends
+                self.write("note", time_, defcon, text=trouble)
 
     def picture(self, picture: Picture, tokens: int) -> dict[str, Any]:
         """What the transcript says about a picture, and the file if pictures are kept."""

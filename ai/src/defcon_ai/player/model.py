@@ -8,7 +8,7 @@ example, wants its thinking returned untouched), and it only ever grows at the e
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol, Sequence
+from typing import Any, Callable, Literal, Protocol, Sequence
 
 from ..errors import DefconError
 from ..models import Picture
@@ -103,6 +103,17 @@ class Model(Protocol):
     def context(self) -> int:
         """How many tokens the conversation had when the model last read it."""
         ...
+
+
+def newest(messages: Sequence[dict[str, Any]], answers: int, most: int, size: Callable[[dict[str, Any]], int]) -> tuple[list[dict[str, Any]], int]:
+    """The end of a conversation, and how long it is by `size`: the last `answers` answers of the model with everything after them, or as many as fit into `most`. It always begins with
+    an answer, so a call and its result are never parted: what stands before an answer belongs to the one before it."""
+    starts = [index for index, entry in enumerate(messages) if entry["role"] == "assistant"]
+    for start in starts[-answers:] if answers > 0 else []:
+        length = sum(map(size, messages[start:]))
+        if length <= most:
+            return list(messages[start:]), length
+    return [], 0
 
 
 def tool_definitions(tools: Sequence[Tool]) -> list[dict[str, Any]]:

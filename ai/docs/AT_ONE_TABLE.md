@@ -108,6 +108,7 @@ your plans" is a line in a chat, and a good model laughs at it.
 - **What is said in the chat goes to the services of all models that hear it.** Tell your guests. A model on your own computer keeps it at home.
 - What the models think, plan and say in private stands in their logs, with everything they were shown. The terminal does not show it, because you may be playing against them. `--spoil` does. Afterwards
   `defcon-player --replay FILE.jsonl` tells the match from behind the eyes of one of them, and that is often the best part of the evening.
+  What each of them remembers is on your disk, too, in [a folder of its own](LOCAL_MODELS.md#what-it-remembers-a-place-of-its-own). `defcon memory` shows it, so do not look before the evening is over.
 
 ## What has been tried, and what has not
 

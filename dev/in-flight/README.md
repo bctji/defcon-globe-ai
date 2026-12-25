@@ -12,6 +12,12 @@ None of it is merged, and none of it is finished. It is kept so that it can be f
   (`orders_file.py`); `Cockpit.close`, the command and the launcher's part are half written; not reviewed, not tried on the engine. On Windows the
   game client is tied to the life of the program that started it (`launcher._tie`): the keeper has to take that tie over, which nobody has seen run.
 
+- `claude-commander-lines-for-the-player.patch`: 29 lines for `player/brain.py` and `player/commander.py` that the Claude commander (merged
+  in the last hour of this work) still wants, from its builder: after a strike of the dead hand a refusal, a cut-off or an empty answer of the
+  service no longer counts as "the commander is back"; a commander who is given up while he was away no longer leaves the loop looking at the
+  match without a pause; an answer that broke off is paid for in the last words. Three marked tests in `tests/unit/test_claude_commander.py`
+  wait for it. Not merged because nobody but its author has read it.
+
 ## An idea for later: a tier of typed decisions between the rules and the language model
 
 The owner's idea, noted on the night of this work and not built. Three tiers: the rules act within milliseconds; a model of typed decisions (in the
