@@ -153,3 +153,17 @@ It goes to the orchestrator, not to the user. Make it complete and exact, becaus
 survives: what you did, the files you changed or created (paths), how you verified each claim (commands and
 what you saw), what is not done, what you are unsure about, and what you would do next. Give numbers where you
 have them. If you found defects outside your brief, list each with file, line and a concrete failing scenario.
+
+## The machine is small: rules since its restart
+
+The machine (4 processors, 16 GB, no swap) was restarted once in the middle of the work, with a load above 20. Since then:
+
+- Everything runs at `nice -n 19`. Only a language model's server that plays a match does not.
+- The whole offline suite (`tests/unit tests/recorded`) runs ONE AT A TIME for everybody, through
+  `bash /home/user/work/dev/suite.sh tests/unit tests/recorded -q` from your `ai` folder with your `PYTHONPATH`. It waits for its
+  turn (start it in the background) and then takes two to three minutes. Single test files are run directly.
+  Run the whole suite only before you name a commit for a merge; otherwise the files you touched. After every merge it is
+  run once more on main (in `/home/user/wt/verify`), and the owner hears what failed. Turns go in the order of arrival.
+- One heavy job at a time per agent: a suite run, or a batch of matches, or a Windows Python, not two of them.
+- Nothing over 1 GB. Never read all of `runs/` into memory.
+- `/home/user/work/runs/main/watch/machine.log` says every 15 seconds what the machine is doing.

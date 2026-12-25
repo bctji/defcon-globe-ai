@@ -109,7 +109,7 @@ def test_the_marks_of_a_picture_are_names_that_can_be_used(sight: SimpleNamespac
 
 
 def test_the_tool_shows_the_picture(sight: SimpleNamespace) -> None:
-    outcome = sight.tools.look()
+    outcome = sight.tools.look(zoom=1)
     assert [picture.width for picture in outcome.pictures] == [PICTURE[0]]
     assert outcome.text.startswith("Picture at 00:00:0") and "u57 is your unit" in outcome.text
     closer = sight.tools.look("10,50", 4, "globe", ["radar"])

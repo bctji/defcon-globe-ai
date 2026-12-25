@@ -13,7 +13,7 @@ import pytest
 
 from defcon_ai.board import Board, parse_ref, switching
 from defcon_ai.models import Event
-from defcon_ai.report import Reporter, summarise_events
+from defcon_ai.report import ON_ORDER, Reporter, summarise_events
 from defcon_testkit.golden import check_golden
 from defcon_testkit.tape import tape
 from defcon_testkit.world import RecordedClient, World
@@ -151,7 +151,7 @@ def test_every_real_event_has_words_or_is_told_elsewhere(seat: Seat, name: str) 
     moment = [moment for moment in tape(name).moments if moment not in ("idle", "lobby")][-1] if tape(name).moments else None
     board = seat(name, moment).board if moment and name != "lobby" else seat("match", "defcon1_late").board
     missiles = [event for event in events_of(name) if event.event == "sighted" and event.data["type"] == "nuke"]            # Those are under INCOMING MISSILES
-    empty = [event for event in events_of(name) if event.event == "idle" and event.data["left"] == 0]                       # It shows in the numbers of the unit
+    empty = [event for event in events_of(name) if event.event == "idle" and (event.data["left"] == 0 or event.data["state"] not in ON_ORDER)]      # It shows in the numbers of the unit, or the unit goes on by itself
     silent = {event.event for event in events_of(name) if event not in missiles + empty and not summarise_events([event], board)}
     assert silent <= {"phase", "speed", "chat", "launch", "placed", "arrived"}
 

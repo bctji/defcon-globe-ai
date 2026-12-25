@@ -19,7 +19,7 @@ YOUR FORCES
   radars: u34 u35 u36 u37 u38 u39 u40
   u50 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Poland
   u51 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Southern Russia
-  u52 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Western Mediterranean
+  u52 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Spain
   u53 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Sweden
   f0 4 sub at Greenland Sea 73N 10E; subs u81 u82 u83 u84: 40 missiles and 40 MIRVs, passive
   f1 4 sub at Norwegian Sea 66N 2W; subs u85 u86 u87 u88: 40 missiles and 40 MIRVs, passive
@@ -32,7 +32,7 @@ ENEMIES YOU KNOW OF
   t2 airbase: e46 Tibet, e47 Manchuria, e48 Pakistan, e49 Sichuan
   t2 battleship: e119 Central Indian Ocean 2N 86E, seen 4 s ago, e120 Central Indian Ocean 4S 86E, seen 4 s ago, e121 Central Indian Ocean 2S 89E, seen 4 s ago, e126 Waters off Japan 31N 140E, seen 4 s ago, e127 Philippine Sea 25N 140E, seen 4 s ago, e128 Philippine Sea 26N 143E, seen 4 s ago, e132 Northwest Pacific 40N 151E, seen 4 s ago, e133 Waters off Japan 34N 151E, seen 4 s ago, e134 Northwest Pacific 36N 154E, seen 4 s ago, e138 Philippine Sea 22N 131E, seen 4 s ago, e139 Philippine Sea 16N 131E, seen 4 s ago, e140 Philippine Sea 18N 134E, seen 4 s ago
   t2 carrier: e122 Central Indian Ocean 2S 83E, seen 4 s ago, e123 Central Indian Ocean 1N 89E, seen 4 s ago, e124 Central Indian Ocean 1N 83E, seen 4 s ago, e129 Philippine Sea 26N 137E, seen 4 s ago, e130 Waters off Japan 30N 143E, seen 4 s ago, e131 Philippine Sea 30N 137E, seen 4 s ago, e135 Waters off Japan 36N 148E, seen 4 s ago, e136 Northwest Pacific 38N 154E, seen 4 s ago, e137 Waters off Japan 38N 148E, seen 4 s ago, e141 Philippine Sea 18N 128E, seen 4 s ago, e142 Philippine Sea 20N 134E, seen 4 s ago, e143 Philippine Sea 20N 128E, seen 4 s ago
-  t2 radar: e27 Xinjiang, e28 Sichuan, e29 Arabia, e30 Manchuria, e31 Southern India, e32 Southern Russia, e33 South China Sea
+  t2 radar: e27 Xinjiang, e28 Sichuan, e29 Arabia, e30 Manchuria, e31 Southern India, e32 Southern Russia, e33 Indochina
   t2 silo: e7 North China defend, e8 Central India defend, e9 Tibet defend, e10 Japan defend, e11 Bengal defend, e12 South China defend
 WHAT HAPPENED since the last report
   vote 0 (t2: join alliance 0) accepted

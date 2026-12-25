@@ -27,7 +27,7 @@ ENEMIES YOU KNOW OF
   t1 bomber: e1117 Northwest Atlantic 40N 52W, e1102 South Atlantic 40S 21W, e1072 Waters off South Africa 39S 12E, e1118 Mali 20N 4W, e1091 Waters off South Africa 38S 13E, e1069 South Atlantic 42S 3W
   t1 carrier: e98 South Atlantic 38S 23W, e99 South Atlantic 38S 29W, e121 Mid-Atlantic 40N 30W, e122 Northeast Atlantic 42N 26W, e123 Mid-Atlantic 42N 32W, e159 Southwest Atlantic 49S 51W
   t1 fighter: e1126 Baffin Bay 71N 60W
-  t1 radar: e10 US Southwest, e12 Arctic Canada, e21 Alaska, e23 Hudson Bay, e25 Canadian Prairies, e31 British Columbia
+  t1 radar: e10 US Southwest, e12 Arctic Canada, e21 Alaska, e23 Arctic Canada, e25 Canadian Prairies, e31 British Columbia
   t1 silo: e35 California defend, e55 US Northwest defend
   t1 sub: e96 South Atlantic 40S 19W, e97 South Atlantic 40S 25W, e155 Southwest Atlantic 53S 44W, e156 Southwest Atlantic 52S 42W, e157 Southwest Atlantic 52S 48W, e158 Southwest Atlantic 49S 45W
   t2 airbase: e62 West Africa, e70 Angola, e86 Somalia
@@ -43,7 +43,7 @@ BEST TARGETS for missiles (people alive, flight time from your nearest shooter, 
   e62 airbase at West Africa of t2, 261 s
   e79 airbase at Arctic Canada of t1, 254 s
   e21 radar at Alaska of t1, 521 s
-  e23 radar at Hudson Bay of t1, 301 s
+  e23 radar at Arctic Canada of t1, 301 s
   e86 airbase at Somalia of t2, 496 s
 WHAT HAPPENED since the last report
   DEFCON 1 since 00:30:01

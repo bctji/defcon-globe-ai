@@ -52,13 +52,13 @@ def playback(tmp_path: Path) -> Path:
 
 
 def test_a_client_is_started_found_and_stopped(playback: Path, home: Path) -> None:
-    info = launcher.start(name="bo", port=launcher.free_port(0), program=str(playback), eyes=False, timeout=20)
+    info = launcher.start(name="Guest", port=launcher.free_port(0), program=str(playback), eyes=False, timeout=20)
     try:
         assert [client.port for client in launcher.running()] == [info.port]
-        assert json.loads((home / "clients" / f"{info.port}.json").read_text("utf-8"))["name"] == "bo"
+        assert json.loads((home / "clients" / f"{info.port}.json").read_text("utf-8"))["name"] == "Guest"
         with GameClient(port=info.port, timeout=5.0) as client:
             assert client.status().phase == "idle"
-        assert "--name', 'bo'" in Path(info.log).read_text("utf-8")
+        assert "--name', 'Guest'" in Path(info.log).read_text("utf-8")
         with GameClient(port=info.port, timeout=5.0) as client:
             connected, started = launcher.connect_or_start(f"127.0.0.1:{info.port}")
             assert started is None and connected.status().phase == "idle"

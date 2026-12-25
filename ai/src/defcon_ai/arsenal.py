@@ -4,7 +4,7 @@ A silo has 20 missiles for its state `launch` and 10 more for `doomsday`, a subm
 game counts only the first kind. How many of the others are left it tells in `unit`, for one unit at a time.
 
 A MIRV flies half of its way as one missile. There one warhead goes on to the target, and nine more start from the same point, each to a city near the target. Which
-cities these are follows a rule (`spread`), so a strike can say beforehand whom it hits and when. tests/live/test_tools_arsenal.py holds the rule against the game.
+cities these are follows a rule (`spread`), so a strike can say beforehand whom it hits and when. tests/live/test_contract_orders.py holds the rule against the game.
 """
 
 from __future__ import annotations

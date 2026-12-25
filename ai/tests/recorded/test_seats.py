@@ -76,7 +76,7 @@ def another() -> Iterator[Callable[..., tuple[int, Callable[[], None]]]]:
 def register(port: int, pid: int = 0, **more: Any) -> ClientInfo:
     """Writes down a client as one that we started. The process is ours, which certainly lives."""
     pid = pid or os.getpid()
-    info = ClientInfo(pid, port, "bo", ["defcon-headless"], "", time.time(), **{"born": launcher._born(pid), **more})
+    info = ClientInfo(pid, port, "Guest", ["defcon-headless"], "", time.time(), **{"born": launcher._born(pid), **more})
     info.file.parent.mkdir(parents=True, exist_ok=True)
     info.file.write_text(json.dumps(info.__dict__), encoding="utf-8")
     return info

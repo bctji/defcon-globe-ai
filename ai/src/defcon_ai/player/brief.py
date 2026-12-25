@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Any, Iterable, Mapping
 
-from ..board import Board, city_ref, missiles_left
-from ..models import City, Event
-from ..report import clock, plural, quote, read_chat
+from ..arsenal import WARHEADS, Magazine
+from ..board import Attack, Board, city_ref
+from ..doctrine import Doctrine
+from ..models import City, Event, Fleet
+from ..report import clock, listing, plural, quote, read_chat
 from .orders import NOTE_LIMIT, SAY_LIMIT, WHY_LIMIT, Field
 
 LANDS = {"north_america": "North America", "south_america": "South America", "europe": "Europe", "russia": "Russia", "south_asia": "Southern Asia", "africa": "Africa"}
@@ -37,8 +39,8 @@ def minutes(seconds: float) -> str:
 class Arsenal:
     """What we could still fire."""
 
-    subs: int                       # Missiles in submarines
-    silos: int                      # Missiles in silos
+    subs: Magazine                  # Of all submarines together
+    silos: Magazine
     silo_count: int
     defending: int
     bombers: int
@@ -47,20 +49,21 @@ class Arsenal:
     @classmethod
     def of(cls, board: Board) -> "Arsenal":
         silos = board.units("silo")
-        bombers = sum(max(0, min(base.bombers or 0, base.nukes or 0) - base.queue) for base in board.units("airbase", "carrier"))
-        return cls(sum(map(missiles_left, board.units("sub"))), sum(map(missiles_left, silos)), len(silos), sum(1 for silo in silos if silo.state == "defend"),
-                   bombers, sum(1 for missile in board.state.nukes if missile.mine))
+        return cls(board.stocks("sub"), board.stocks("silo"), len(silos), sum(1 for silo in silos if silo.state == "defend"),
+                   board.bombers_ready(), sum(1 for missile in board.state.nukes if missile.mine))
 
     @property
     def total(self) -> int:
-        return self.subs + self.silos + self.bombers
+        return self.subs.launch + self.subs.extra + self.silos.launch + self.silos.extra + self.bombers
 
     def text(self) -> str:
-        parts = [f"{self.subs} missiles in submarines" if self.subs else "",
-                 f"{self.silos} missiles in {plural(self.silo_count, 'silo')} ({self.defending} of them defending)" if self.silos else "",
+        subs = listing([plural(self.subs.launch, "missile")] * bool(self.subs.launch) + [f"{plural(self.subs.extra, 'MIRV')} of {WARHEADS} warheads each"] * bool(self.subs.extra))
+        silos = listing([plural(self.silos.launch, "missile")] * bool(self.silos.launch) + [plural(self.silos.extra, "doomsday missile")] * bool(self.silos.extra))
+        parts = [f"{subs} in submarines" if subs else "",
+                 f"{silos} in {plural(self.silo_count, 'silo')} ({self.defending} of them defending)" if silos else "",
                  f"{plural(self.bombers, 'bomber')} with a missile each" if self.bombers else ""]
         ready = ", ".join(filter(None, parts)) or "nothing. All your nuclear weapons are used up"
-        return f"YOU STILL HAVE {ready}." + (f" {self.flying} of your missiles are in the air." if self.flying else "")
+        return f"YOU STILL HAVE {ready}." + (f" {plural(self.flying, 'warhead')} of yours {'are' if self.flying > 1 else 'is'} in the air." if self.flying else "")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -84,34 +87,33 @@ def largest(board: Board, team: int, most: int) -> list[City]:
 
 def losses(board: Board, since: int) -> Counter[int]:
     """People that each team has killed of ours after event number `since`. -1: nobody knows who it was."""
-    found: Counter[int] = Counter()
-    for event in board.events:
-        if event.seq > since and event.event == "city_hit" and event.data.get("team") == board.me:
-            by = event.data.get("by")
-            found[by if isinstance(by, int) else -1] += int(event.data.get("deaths") or 0)
-    return found
+    return Counter({by: dead for (by, whose), dead in board.killed(since).items() if whose == board.me})
 
 
-def standing(board: Board, harm: dict[int, float], cities: int = 3) -> list[str]:
+def standing(board: Board, harm: Mapping[int, int], cities: int = 3) -> list[str]:
     """Us and everybody else, one line each. `harm`: people that each team has killed of ours. `cities`: how many of each enemy are named."""
     me, scores, level = board.state.me, {seat.id: seat.score for seat in board.status.teams}, board.state.defcon
-    start: Counter[int] = Counter()
-    for city in board.state.cities:
-        start[city.team] += city.population_start
     lines = []
     if me:
-        lines.append(f"YOU hold {lands_of(me.territories)}: {scores.get(board.me, me.score):g} points, {me.population / 1e6:.0f} of {me.population_start / 1e6:.0f} million people alive.")
+        mine = scores.get(board.me, me.score)
+        ahead, all = sum(score > mine for score in scores.values()), len(scores)
+        rank = " (nobody has more)" if not ahead else " (the fewest of all)" if ahead == all - 1 else f" (place {ahead + 1} of {all})"
+        lines.append(f"YOU hold {lands_of(me.territories)}: {mine:g} points{rank if any(scores.values()) else ''}, {me.population / 1e6:.0f} of {me.population_start / 1e6:.0f} million people alive.")
     for team in board.state.teams:
-        silos = [enemy for enemy in board.state.enemies if enemy.team == team.id and enemy.type == "silo"]
-        firing = sum(1 for silo in silos if silo.state and silo.state != "defend")
+        alive, start = board.people(team.id)
+        shown = board.shown(team.id)
+        silos, firing = shown.known["silo"], shown.firing
         side = "your ally" if team.ally else "you have a ceasefire with him" if team.we_ceasefire else "enemy"
         who = f't{team.id} "{team.name}"' + (", a human," if team.kind == "human" else "")
-        parts = [f"{who} holds {lands_of(team.territories)}, {side}: {team.score:g} points, {team.population / 1e6:.0f} of {start[team.id] / 1e6:.0f} million alive."]
+        parts = [f"{who} holds {lands_of(team.territories)}, {side}: {team.score:g} points, {alive / 1e6:.0f} of {start / 1e6:.0f} million alive."]
         if level == 1:
-            parts.append(f"He killed {people(harm.get(team.id, 0))} of yours." if harm.get(team.id) else "He has killed none of yours.")
+            parts.append(f"He killed {people(harm.get(team.id, 0))} of yours." if harm.get(team.id) else "He has killed none of yours as far as you know." if harm.get(-1) else
+                         "He has killed none of yours.")
+            parts.append(f"He has launched missiles, the last ones {minutes(board.time - shown.last_launch)} ago." if shown.last_launch is not None else "Nobody has seen him launch a missile.")
+        if level <= 3:
+            parts.append("You have seen none of his silos." if not silos else f"You have seen {plural(silos, 'silo')} of his, " +
+                         (f"{firing} of them {'fires' if firing == 1 else 'fire'} and cannot defend him." if firing else "none of them fires."))
         if level <= 2:
-            if silos:
-                parts.append(f"You know {len(silos)} of his silos, " + (f"{firing} of them fire and cannot defend him." if firing else "all of them defend him."))
             large = largest(board, team.id, cities)
             parts.append("His largest cities: " + ", ".join(f"{city_ref(city.id)} {city.name} {city.population / 1e6:.0f}" for city in large) + " million." if large else "No large city of his is left.")
         lines.append(" ".join(parts))
@@ -119,28 +121,26 @@ def standing(board: Board, harm: dict[int, float], cities: int = 3) -> list[str]
 
 
 def incoming(board: Board) -> str:
-    """Missiles that come at us, by place. From the game's own tracking where it has it, else from our own estimate."""
-    threats = board.state.raw.get("threats")
-    places: Counter[str] = Counter()
-    first: float | None = None
-    if isinstance(threats, dict) and threats.get("inbound") is not None:
-        total = int(threats["inbound"]) + int(threats.get("unresolved") or 0)
-        first = threats.get("first_impact_in")
-        for place in threats.get("places") or []:
-            places[place.get("name") or f"your {place.get('type')}"] += int(place.get("missiles") or 1)
-    else:
-        tracks = board.incoming()
-        total = len(tracks)
-        times = [track.impact_at - board.time for track in tracks if track.aim is not None and track.impact_at is not None]
-        first = min(times, default=None)
-        for track in tracks:
-            if track.aim is not None:
-                places[track.aim.name if isinstance(track.aim, City) else f"your {track.aim.type}"] += 1
-    if not total:
-        return "No missiles are coming at you." if board.state.defcon == 1 else ""
-    named = ", ".join(f"{name} {number}" for name, number in places.most_common(5))
-    more = f" and {plural(len(places) - 5, 'more place')}" if len(places) > 5 else ""
-    return f"COMING AT YOU: {plural(total, 'missile')}" + (f", the first hits in {minutes(max(0.0, first))}" if first is not None else "") + (f": {named}{more}." if named else ".")
+    """Missiles that come at us, by place: what our radar has seen, and what everybody has heard. It never says that nothing is coming, only that we see nothing."""
+    attacks, unclear = board.attacks(), sum(1 for track in board.incoming() if track.may_hit_us and track.impact is None)
+    unseen = [f"t{team.id}" for team in board.state.teams if not team.ally and board.unseen(team.id)]
+    heard = f" {listing(unseen)} launched missiles that your radar has not seen, and they may be for you." if unseen else ""
+    if not attacks and not unclear:
+        if board.state.defcon > 1:
+            return ""
+        return ("You see no missile that comes at you." if board.units("radar") else "You have no radar left that would show you missiles.") + heard
+
+    def name(attack: Attack) -> str:
+        return attack.place.name if isinstance(attack.place, City) else "your fleet" if isinstance(attack.place, Fleet) else f"your {attack.place.type}"
+
+    text = ""
+    if attacks:
+        first = min(attack.tracks[0].impact_at or 0.0 for attack in attacks) - board.time
+        gravest = sorted(attacks, key=lambda attack: -len(attack.tracks))
+        named = ", ".join(f"{name(attack)} {len(attack.tracks)}" for attack in gravest[:5]) + (f" and {plural(len(attacks) - 5, 'more place')}" if len(attacks) > 5 else "")
+        text = f"COMING AT YOU: {plural(sum(len(attack.tracks) for attack in attacks), 'missile')}, the first hits in {minutes(first)}: {named}."
+    more = f"{plural(unclear, 'more missile' if text else 'missile')} may be for you, it is too early to tell." if unclear else ""
+    return " ".join(filter(None, [text, more])) + heard
 
 
 def news(board: Board, since: int, most: int = 7) -> list[str]:
@@ -149,8 +149,10 @@ def news(board: Board, since: int, most: int = 7) -> list[str]:
     killed: Counter[int] = Counter()                    # Of an enemy, by us
     dead: Counter[tuple[str, int]] = Counter()          # In a city of ours, by whom
     lost: Counter[str] = Counter()
-    sunk: Counter[str] = Counter()
+    sunk: Counter[tuple[str, int]] = Counter()          # What we destroyed, and what we saw others destroy
+    fell: Counter[tuple[str, int]] = Counter()
     found: Counter[int] = Counter()
+    sides: dict[int, str] = {}
     launched: list[int] = []
     shot_down = 0
     for event in board.events:
@@ -169,14 +171,15 @@ def news(board: Board, since: int, most: int = 7) -> list[str]:
             shot_down += 1
         elif event.event == "lost" and data.get("type") in ("silo", "radar", "airbase", "battleship", "carrier", "sub"):
             lost[str(data["type"])] += 1
-        elif event.event == "destroyed" and data.get("type") in ("silo", "airbase", "battleship", "carrier", "sub"):
-            sunk[f"{data['type']} of t{data.get('team', '?')}"] += 1
+        elif event.event == "destroyed" and data.get("type") in ("silo", "airbase", "battleship", "carrier", "sub") and isinstance(team, int):
+            (sunk if by == board.me else fell)[str(data["type"]), team] += 1
         elif event.event == "sighted" and data.get("type") == "silo" and isinstance(team, int):
             found[team] += 1
-        elif event.event == "alliance":
-            lines.append(f"{'you' if team == board.me else f't{team}'} joined alliance {data.get('alliance')}")
+        elif event.event == "alliance" and isinstance(team, int):       # Also when an alliance ends, and when an ally begins or stops to share his radar
+            sides[team] = _side(board, team, data)
         elif event.event == "vote":
             lines.append(f"vote {data.get('vote')} by t{data.get('by')}: {data.get('what')}, {data.get('result') or 'open'}")
+    lines += [text for text in sides.values() if text]
     lines += [f"t{team} has launched missiles" for team in dict.fromkeys(launched)]
     lines += [f"{f't{by}' if by >= 0 else 'somebody'} hit your city {city}, {people(count)} dead" for (city, by), count in dead.most_common(3)]
     if len(dead) > 3:
@@ -185,9 +188,39 @@ def news(board: Board, since: int, most: int = 7) -> list[str]:
     if shot_down:
         lines.append(f"{plural(shot_down, 'missile')} of yours shot down")
     lines += [f"you lost {plural(number, kind)}" for kind, number in lost.items()]
-    lines += [f"you destroyed {number} {what}" for what, number in sunk.items()]
-    lines += [f"your scouts found {plural(number, 'silo')} of t{team}" for team, number in found.items()]
+    lines += [f"you destroyed {plural(number, kind)} of t{team}" for (kind, team), number in sunk.items()]
+    lines += [f"t{team} lost {plural(number, kind)}" for (kind, team), number in fell.items()]
+    lines += [f"{plural(number, 'silo')} of t{team} came into sight" for team, number in found.items()]
     return lines[:most]
+
+
+def _side(board: Board, team: int, data: Mapping[str, Any]) -> str:
+    """Where a team stands after a change of alliances. Whoever is thrown out of one hears it from nothing else."""
+    if team == board.me:
+        allies = [f"t{other.id}" for other in board.state.teams if other.ally]
+        return f"your alliance has changed, {' and '.join(allies)} {'are' if len(allies) > 1 else 'is'} in it with you" if allies else "you are in an alliance with nobody now"
+    if not data.get("ally"):
+        return f"t{team} is in alliance {data.get('alliance')}, not in yours"
+    return f"t{team} is your ally" + (" and shows you what his radar sees" if data.get("shares_radar") else "")
+
+
+def contradictions(board: Board, orders: Doctrine, harm: Mapping[int, int]) -> list[str]:
+    """Where the orders in force and the war do not go together, as facts side by side. A small model holds on to what it has once decided and overlooks
+    that it was decided in another situation."""
+    found = []
+    for team in board.state.teams:
+        name = f"t{team.id}"
+        if harm.get(team.id) and name in orders.spare:
+            found.append(f"{name} has killed {people(harm[team.id])} of your people, and your order is not to fire at him.")
+        if name in orders.first and team.population < 1e7 and board.state.defcon == 1:
+            found.append(f"{name}, whom you hit first, has only {people(team.population)} people left.")
+    if board.state.defcon == 1 and orders.release in ("hold", "after_their_silos") and any(harm.values()) and Arsenal.of(board).total:
+        silos = [enemy for enemy in board.state.enemies if enemy.type == "silo"]
+        firing = sum(1 for silo in silos if silo.state and silo.state != "defend")
+        found.append("Nuclear weapons fall on your land, and " + (
+            "your order is to hold yours." if orders.release == "hold" else
+            f"yours wait until most enemy silos that you know are firing. You know {len(silos)}, and {firing or 'none'} of them {'fires' if firing <= 1 else 'fire'}."))
+    return found
 
 
 def chat(board: Board, since: int, most: int = 4) -> list[str]:
@@ -247,7 +280,7 @@ def say_field(spoken: bool) -> Field:
 
 def deal_field(options: Iterable[str]) -> Field:
     choices = ("none", *options)
-    return Field("deal", f"one of: {', '.join(choices)}. A ceasefire only stops your own units, he has to agree in the same way", choices, usual="none", optional=True)
+    return Field("deal", f"one of: {', '.join(choices)}. A ceasefire keeps your units from firing at him and destroys your missiles that are on their way to him. He has to agree in the same way", choices, usual="none", optional=True)
 
 
 def last_seq(events: Iterable[Event]) -> int:

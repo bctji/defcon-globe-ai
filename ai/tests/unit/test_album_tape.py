@@ -106,8 +106,8 @@ def test_entries_of_every_kind() -> None:
 @pytest.mark.parametrize("winner, found", [(1, 1), (0, 0), (999, None), (-1, None)])
 def test_who_has_won(tmp_path: Path, winner: int, found: int | None) -> None:
     """The game writes 999 when nobody has."""
-    head = Recording.read(recording(tmp_path, Winner=winner, Teams=2, Team0Id=0, Team0Name="bo", Team1Id=1, Team1Name="Player 1", Team1AI=True))
-    assert head.winner == found and [(team.name, team.computer) for team in head.teams] == [("bo", False), ("Player 1", True)]
+    head = Recording.read(recording(tmp_path, Winner=winner, Teams=2, Team0Id=0, Team0Name="Tester", Team1Id=1, Team1Name="Player 1", Team1AI=True))
+    assert head.winner == found and [(team.name, team.computer) for team in head.teams] == [("Tester", False), ("Player 1", True)]
 
 
 @pytest.mark.parametrize("data", [b"", b"DEFCON", b"MZ" + b"\x00" * 60])

@@ -14,7 +14,7 @@ SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
 YOUR FORCES
   silos defending: u3 20, u4 20, u5 20, u6 20, u7 20, u8 20 missiles, and 10 doomsday missiles each
   radars: u14 u16 u17 u18 u19 u20
-  u26 airbase 3 fighters 5 bombers 10 nukes, set to fighters at Western Mediterranean
+  u26 airbase 3 fighters 5 bombers 10 nukes, set to fighters at Spain
   u27 airbase 2 fighters 5 bombers 10 nukes, set to fighters, 1 queued at Baltic states
   u28 airbase 3 fighters 5 bombers 10 nukes, set to fighters at Britain
   u29 airbase 3 fighters 5 bombers 10 nukes, set to fighters at Southern Russia
@@ -31,7 +31,7 @@ ENEMIES YOU KNOW OF
   t1 bomber: e241 Northeast Atlantic 46N 32W, e327 Baffin Bay 70N 56W, e326 Labrador 52N 55W, e267 Northeast Atlantic 52N 36W
   t1 carrier: e111 Northwest Atlantic 46N 43W, e135 Mid-Atlantic 39N 41W, e146 Northwest Atlantic 46N 39W, e147 Northwest Atlantic 46N 45W
   t1 fighter: e300 Northeast Atlantic 58N 19W, e287 Norwegian Sea 61N 10W, e293 Northeast Atlantic 49N 21W
-  t1 radar: e12 Arctic Canada, e23 Hudson Bay
+  t1 radar: e12 Arctic Canada, e23 Arctic Canada
   t1 silo: e53 Quebec defend
   t2 airbase: e62 West Africa, e78 Nigeria, e86 Somalia
   t2 battleship: e88 Tropical Atlantic 12N 35W, e89 Tropical Atlantic 6N 35W, seen 94 s ago, e90 Tropical Atlantic 7N 32W, e126 Mid-Atlantic 33N 39W, e149 Mid-Atlantic 25N 27W
@@ -51,7 +51,7 @@ BEST TARGETS for missiles (people alive, flight time from your nearest shooter, 
   c69 Johannesburg 4.2M of t2, 521 s
 WHAT HAPPENED since the last report
   DEFCON 2 since 00:20:01
-  YOU LOST radar u15 at Denmark Strait 64N 18W; 3 carriers, 1 sub and 2 battleships of f5 f1 near Mid-Atlantic 39N 43W by t1; battleship of f5 at Northwest Atlantic 44N 41W; 1 carrier and 1 battleship of f6 near Northeast Atlantic 52N 23W by t1; carrier of f4 at Waters off Portugal 42N 18W by t1; 34 fighters, 33 of them by t1 and t2; 9 fighters out of fuel
+  YOU LOST radar u15 at Iceland 64N 18W; 3 carriers, 1 sub and 2 battleships of f5 f1 near Mid-Atlantic 39N 43W by t1; battleship of f5 at Northwest Atlantic 44N 41W; 1 carrier and 1 battleship of f6 near Northeast Atlantic 52N 23W by t1; carrier of f4 at Waters off Portugal 42N 18W by t1; 34 fighters, 33 of them by t1 and t2; 9 fighters out of fuel
   nothing left to do for: u29 u26 u28
   destroyed: 2 carrier of t1, 23 fighter of t1, 4 battleship of t2, 17 fighter of t2, 3 bomber of t2, 3 carrier of t2, 6 bomber of t1, 1 battleship of t1
   new on radar: 5 radar of t2, 2 radar of t1, 3 silo of t2, 1 silo of t1, 3 airbase of t2, 3 airbase of t1, 12 battleship of t2, 11 carrier of t2, 6 battleship of t1, 6 carrier of t1, 37 fighter of t1, 43 fighter of t2, 10 bomber of t1, 6 bomber of t2

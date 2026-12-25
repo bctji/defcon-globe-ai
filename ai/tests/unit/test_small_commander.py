@@ -30,9 +30,16 @@ class Desk:
         model.check()
         cockpit = seat(game)
         cockpit._autopilot, cockpit._reflexes = Autopilot(cockpit.toolbox), Reflexes(cockpit.toolbox)
-        self.player = Commander(cockpit, model, Budget(), Journal(None, "test", echo=self.log),
+        journal, self.transcript = Journal(None, "test", echo=self.log), io.StringIO()
+        journal._transcript = self.transcript
+        self.player = Commander(cockpit, model, Budget(), journal,
                                 Settings(**{"name": "Qwen", "eyes_every": 0, "linger": 0.0, "retry_first": 0.0, "min_gap": 0.0, **settings}))
         self.player.tools = {tool.name: tool for tool in self.player._make_tools()}
+
+    @property
+    def lines(self) -> list[str]:
+        """The transcript."""
+        return self.transcript.getvalue().splitlines()
 
     def turn(self) -> str:
         """One consultation. Returns the brief with its question."""
@@ -112,6 +119,59 @@ def test_what_a_match_brings_is_worth_a_question_too() -> None:
         assert desk.moment() == "victory_timer"
 
 
+def test_the_first_launch_of_an_enemy_is_a_moment_of_its_own() -> None:
+    """In the first real match 29 missiles were in the air before the model heard of them, because five minutes happened to be over."""
+    game = SmallGame(time=2700.0)
+    game.enemies.clear()
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server)
+        desk.player.cockpit.command({"release": "hold"})
+        desk.turn()
+        assert desk.moment() is None
+        game.happen("launch", team=2, lon=40.0, lat=55.0)
+        assert desk.moment() == "launch"
+        text = desk.turn()
+        assert "t2 Blue has launched nuclear missiles, for the first time in this match." in text
+        assert [name for name in desk.schema if name in Doctrine().to_dict()] == ["release", "first", "spare", "silos"]
+        game.happen("launch", team=2, lon=40.0, lat=55.0)
+        assert desk.moment() is None, "the second one is no news"
+        game.happen("launch", team=1, lon=20.0, lat=5.0)
+        assert desk.moment() == "launch"
+
+
+def test_nobody_is_asked_when_there_is_nothing_left_to_win() -> None:
+    """In the first real match every enemy had lost all of his people, and for half an hour the model was asked every five minutes whether its orders still fit."""
+    game = SmallGame(time=4000.0)
+    game.enemies.clear()
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server)
+        desk.turn()
+        game.time += 1000.0
+        assert desk.moment() == "time"
+        for city in (25, 26, 27, 66, 67, 68):
+            game.people[100000 + city] = 100_000
+        assert desk.moment() is None
+        game.people[100025] = 5_000_000
+        assert desk.moment() == "time"
+        for unit in game.units:
+            unit["nukes"] = 0
+        assert desk.moment() is None, "nothing to fire"
+
+
+def test_who_is_thrown_out_of_an_alliance_hears_of_it() -> None:
+    game = SmallGame(time=2700.0, humans=True)
+    game.enemies.clear()
+    game.teams[0]["ally"] = True
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server)
+        assert desk.moment() != "alliance", "at the start it is no news"
+        desk.turn()
+        assert desk.moment() is None
+        game.teams[0]["ally"] = False
+        assert desk.moment() == "alliance"
+        assert "WHY YOU ARE ASKED: t1 Red is not your ally any more." in desk.turn() and desk.moment() is None
+
+
 def test_the_staff_never_rests() -> None:
     """The rules fight under the orders in force also while the model thinks, and after it has failed."""
     with Endpoint(answers(NOTHING)) as server:
@@ -127,14 +187,18 @@ def test_the_staff_never_rests() -> None:
 def test_the_brief_is_short_and_has_what_counts() -> None:
     game = SmallGame()
     game.hit(1, 4.0, by=1)
-    game.threats = {"inbound": 5, "unresolved": 1, "first_impact_in": 40, "places": [{"type": "city", "name": "London", "missiles": 3}, {"type": "silo", "missiles": 2}]}
+    london, silo = {"id": 100000, "lon": -0.1, "lat": 51.5}, game.units[0]
+    game.threats = {"inbound": 5, "unresolved": 1, "first_impact_in": 40, "places": []}
+    game.nukes = [{"id": 501 + index, "team": 1, "mine": False, "lon": 30.0, "lat": 60.0, "altitude": 200000.0, "visible": True, "impact_in": 40 + index, "impact_error": 5, "threatens": aim["id"],
+                   "estimate": {"quality": "firm", "lon": aim["lon"], "lat": aim["lat"], "places_inside": 1, "places": [{"id": aim["id"], "inside": True}]}} for index, aim in enumerate([london] * 3 + [silo] * 2)]
+    game.nukes.append({"id": 510, "team": 1, "mine": False, "lon": 40.0, "lat": 60.0, "altitude": 90000.0, "visible": True, "estimate": {"quality": "none"}})
     with Endpoint(answers(NOTHING)) as server:
         text = Desk(game, server).turn()
     assert "DEFCON 1" in text and "YOU hold Europe" in text and "WHY YOU ARE ASKED: t1 Red has 1 of the 1 silos that we know ready to launch" in text
     assert "t1 hit your city Paris, 4.0 million dead" in text and "He killed 4.0 million of yours" in text
-    assert "COMING AT YOU: 6 missiles, the first hits in 40 seconds: London 3, your silo 2." in text
+    assert "COMING AT YOU: 5 missiles, the first hits in 40 seconds: London 3, your silo 2. 1 more missile may be for you, it is too early to tell." in text
     assert "His largest cities: c25 Moscow 32, c26 Saint Petersburg 14, c27 Omsk 3 million" in text
-    assert "1 of them fire and cannot defend him" in text and "10 missiles in submarines, 80 missiles in 4 silos (4 of them defending)" in text
+    assert "You have seen 1 silo of his, 1 of them fires and cannot defend him" in text and "10 missiles in submarines, 80 missiles in 4 silos (4 of them defending)" in text
     assert len(text) < 4500, "about 1,100 tokens"
 
 
@@ -144,7 +208,7 @@ def test_only_the_orders_that_matter_now_are_asked_for() -> None:
         desk = Desk(game, server)
         text = desk.turn()
         assert [name for name in desk.schema if name in Doctrine().to_dict()] == ["first", "spare", "submarines", "fleets"]
-        assert desk.schema["first"]["items"]["enum"] == ["t1", "t2"] and "YOU STILL HAVE" not in text
+        assert desk.schema["first"]["items"]["enum"] == ["t1", "t2", "none"] and '["none"] for nobody' in text and "YOU STILL HAVE" not in text
         assert "In force: coasts." in text
         game.defcon, game.time, game.soon = 2, 1700.0, 100.0
         desk.turn()
@@ -152,13 +216,131 @@ def test_only_the_orders_that_matter_now_are_asked_for() -> None:
         assert "c25" in desk.schema["first"]["items"]["enum"]
 
 
+def test_who_holds_back_is_asked_every_time_whether_he_still_wants_to() -> None:
+    """In the first real match the model held its fire, nobody else fired either, and for minutes nobody asked it about the one order that mattered."""
+    game = SmallGame(time=2600.0)
+    game.enemies.clear()
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server)
+        desk.player.cockpit.command({"release": "after_their_silos", "dead_hand": "armed"})
+        desk.turn()
+        assert [name for name in desk.schema if name in Doctrine().to_dict()][:2] == ["release", "dead_hand"]
+        desk.player.cockpit.command({"release": "at_once", "dead_hand": "off"})
+        game.time += 700
+        desk.turn()
+        assert not {"release", "dead_hand"} & set(desk.schema)
+
+
+def test_somebody_may_give_orders_before_the_model_takes_command() -> None:
+    with Endpoint(answers(NOTHING, {**NOTHING, "release": "at_once"})) as server:
+        desk = Desk(SmallGame(), server, orders={"release": "hold", "dead_hand": "armed"})
+        text = desk.turn()
+        assert "Your leadership gave the orders below before you took command." in text
+        assert "YOUR ORDERS IN FORCE: Nuclear weapons: not until this order is changed. Dead hand: armed." in text
+        assert (desk.orders.release, desk.orders.dead_hand) == ("hold", "armed")
+        assert "Your leadership" not in desk.turn() and desk.orders.release == "at_once", "it is told once, and is free to change them"
+        kinds = [json.loads(line) for line in desk.lines]
+        assert [record["by"] for record in kinds if record["kind"] == "orders"] == ["leadership", "model"]
+        assert all(record["moment"] for record in kinds if record["kind"] == "saw")
+
+
+@pytest.mark.parametrize("defcon, time, soon", [(5, 5.0, 350.0), (3, 800.0, 400.0), (2, 1700.0, 100.0), (1, 1900.0, None), (1, 2300.0, None)])
+def test_with_the_hand_armed_every_question_begins_with_the_two_orders_that_count(defcon: int, time: float, soon: float | None) -> None:
+    game = SmallGame(defcon=defcon, time=time)
+    game.soon = soon
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server, orders={"release": "hold", "dead_hand": "armed"})
+        desk.player.cockpit.command({"first": ["t1"]})
+        assert "YOUR ORDERS IN FORCE: Nuclear weapons: not until this order is changed. Dead hand: armed." in desk.turn()
+        assert [name for name in desk.schema if name in Doctrine().to_dict()][:2] == ["release", "dead_hand"]
+
+
 def test_its_own_note_comes_back_and_the_orders_in_force() -> None:
     with Endpoint(answers(STRIKE, NOTHING)) as server:
         desk = Desk(SmallGame(), server)
         assert "YOUR NOTE" not in desk.turn()
         text = desk.turn()
-        assert 'YOUR NOTE from last time: "Blue first, then Red."' in text
+        assert 'YOUR NOTE from last time, before all that follows: "Blue first, then Red."' in text
+        assert text.index("YOUR ORDERS IN FORCE") < text.index("YOUR NOTE") < text.index("YOU hold Europe") < text.index("ANSWER with")
         assert "YOUR ORDERS IN FORCE: First: t2 Blue. Targets: people, and silos only when no city is left." in text
+
+
+def test_the_staff_points_out_where_orders_and_war_do_not_go_together() -> None:
+    """In the first real match the model went on sparing the one enemy who was killing its people, because that was what it had once decided."""
+    game = SmallGame(time=2700.0)
+    game.enemies.clear()
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server)
+        desk.player.cockpit.command({"release": "after_their_silos", "spare": ["t2"], "first": ["t1"]})
+        assert "YOUR STAFF POINTS OUT" not in desk.turn()
+        game.hit(1, 9.0, by=2)
+        text = desk.turn()
+        assert "t2 has killed 9.0 million of your people, and your order is not to fire at him." in text
+        assert "Nuclear weapons fall on your land, and yours wait until most enemy silos that you know are firing. You know 0, and none of them fires." in text
+        assert "spare" in desk.schema and "release" in desk.schema
+        desk.player.cockpit.command({"release": "hold", "spare": []})
+        game.people[100066] = game.people[100067] = game.people[100068] = 500_000
+        text = desk.turn()
+        assert "your order is to hold yours" in text and "t1, whom you hit first, has only 1.5 million people left." in text
+        desk.player.cockpit.command({"release": "at_once", "first": []})
+        assert "YOUR STAFF POINTS OUT" not in desk.turn()
+
+
+def test_the_size_of_the_pictures_can_be_chosen() -> None:
+    game, asked = SmallGame(), []
+    game.screenshot = lambda *arguments, **_: asked.append(arguments[4:6]) or Picture(format="png", width=arguments[4], height=arguments[5], data="iVBORw0KGgo=")   # type: ignore[attr-defined, func-returns-value]
+    with Endpoint(answers(NOTHING)) as server:
+        Desk(game, server, eyes_every=1).turn()
+        Desk(game, server, eyes_every=1, picture=(1092, 546)).turn()
+        assert asked == [(1456, 728), (1092, 546)]
+
+
+def test_the_news_say_who_did_it_and_no_more_than_was_seen() -> None:
+    """The events tell of everything that we could see. Not every silo that falls was hit by us, and not every one that shows itself was found by a scout."""
+    game = SmallGame(time=2700.0)
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server)
+        desk.turn()
+        game.happen("destroyed", type="silo", team=2, by=0)
+        game.happen("destroyed", type="silo", team=2, by=0)
+        game.happen("destroyed", type="airbase", team=2, by=1)
+        game.happen("destroyed", type="sub", team=1, by=None)
+        game.happen("sighted", type="silo", team=1)
+        text = desk.turn()
+        assert "NEWS: you destroyed 2 silos of t2; t2 lost 1 airbase; t1 lost 1 sub; 1 silo of t1 came into sight." in text
+
+
+def test_the_news_say_where_everybody_stands_after_a_change_of_alliances() -> None:
+    game = SmallGame(time=2700.0, humans=True)
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(game, server)
+        desk.turn()
+        game.teams[0]["ally"] = True
+        game.happen("alliance", team=1, alliance=0, ally=True, shares_radar=False)
+        game.happen("alliance", team=1, alliance=0, ally=True, shares_radar=True)
+        assert "NEWS: t1 is your ally and shows you what his radar sees." in desk.turn()
+        game.teams[0]["ally"] = False
+        game.happen("alliance", team=1, alliance=1, ally=False, shares_radar=False)
+        game.happen("alliance", team=0, alliance=3, ally=True, shares_radar=True)
+        text = desk.turn()
+        assert "t1 is in alliance 1, not in yours; you are in an alliance with nobody now." in text
+        assert "destroys your missiles that are on their way to him" in text
+
+
+def test_a_commander_who_may_send_out_scouts_hears_what_is_known_of_the_silos() -> None:
+    game = SmallGame(defcon=3, time=730.0)
+    game.enemies = [{"id": 201, "type": "silo", "team": 2, "lon": 40.0, "lat": 55.0, "visible": True, "state": "defend"}]
+    with Endpoint(answers(NOTHING)) as server:
+        text = Desk(game, server).turn()
+    assert "You have seen none of his silos." in text and "You have seen 1 silo of his, none of them fires." in text and "His largest cities" not in text
+
+
+def test_no_logbook_where_nobody_wants_a_log(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEFCON_AI_HOME", str(tmp_path))
+    with Endpoint(answers(NOTHING)) as server:
+        desk = Desk(SmallGame(), server)
+        desk.turn()
+        assert desk.player.cockpit.logbook is None and not list(tmp_path.rglob("*.jsonl"))
 
 
 def test_a_picture_comes_with_every_brief_for_a_model_that_sees() -> None:
@@ -216,13 +398,15 @@ def test_it_is_asked_for_words_only_now_and_then() -> None:
 
 
 def test_orders_are_put_in_force_and_only_what_changes() -> None:
-    with Endpoint(answers(STRIKE, {**NOTHING, "aim": "cities"}, {**NOTHING, "first": []})) as server:
+    with Endpoint(answers(STRIKE, {**NOTHING, "aim": "cities"}, {**NOTHING, "first": []}, {**NOTHING, "first": ["none"]})) as server:
         desk = Desk(SmallGame(), server)
         desk.turn()
         assert desk.orders == Doctrine(first=["t2"], aim="cities") and desk.player.cockpit.autopilot.doctrine == desk.orders    # type: ignore[attr-defined]
         assert desk.log.getvalue().count("ORDERS IN FORCE\n") == 1
         desk.turn()
         assert desk.log.getvalue().count("ORDERS IN FORCE\n") == 1, "what was in force before is no change"
+        desk.turn()
+        assert desk.orders == Doctrine(first=["t2"], aim="cities"), "an empty list says nothing"
         desk.turn()
         assert desk.orders == Doctrine(aim="cities")
 
@@ -254,18 +438,112 @@ def test_the_dead_hand_is_offered_before_the_war_and_hears_only_real_answers() -
         assert autopilot.heard == game.time and (desk.orders.dead_hand, desk.orders.release) == ("armed", "hold")
 
 
+def armed(game: SmallGame, server: Endpoint, **settings: Any) -> Desk:
+    """A commander with his fire held back and the dead hand armed, who has had his first question at DEFCON 1."""
+    game.enemies.clear()
+    desk = Desk(game, server, orders={"release": "hold", "dead_hand": "armed"}, **settings)
+    desk.turn()
+    return desk
+
+
 def test_when_the_hand_counts_a_slow_model_gets_the_shortest_brief() -> None:
-    game = SmallGame()
+    """The picture is half of the work, and what counts now is to be heard at all."""
+    game = SmallGame(time=2700.0)
     game.screenshot = lambda *_, **__: Picture(format="png", width=1456, height=728, data="iVBORw0KGgo=")        # type: ignore[attr-defined]
     with Endpoint(answers(NOTHING)) as server:
-        desk = Desk(game, server, eyes_every=1)
+        desk = armed(game, server, eyes_every=1)
         desk.player._took = 95.0
         text = desk.turn()
         assert "The match does not wait for you. Your last answer took 95 seconds of it." in text and "The picture shows" in text
+        game.hit(1, 9.0, by=2)
+        desk.moment()
+        assert desk.player.cockpit.autopilot.dead_hand_due() is False and desk.moment() == "dead_hand_counts"
         desk.player._took = 95.0
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(desk.player.cockpit, "moment", lambda mark=True: Moment("dead_hand_counts", "Our land is hit.", ("dead_hand", "release")))
-            assert "The picture shows" not in desk.turn()
+        assert "The picture shows" in desk.turn(), "there is time for it"
+        desk.player._took = 250.0
+        assert "The picture shows" not in desk.turn()
+
+
+def test_the_hand_never_strikes_because_nobody_has_asked() -> None:
+    """The commander is asked at most every five minutes when nothing happens. The hand would strike after five minutes of silence."""
+    game = SmallGame(time=2700.0)
+    with Endpoint(answers(NOTHING)) as server:
+        desk = armed(game, server)
+        autopilot = desk.player.cockpit.autopilot
+        game.hit(1, 2.0, by=2)
+        desk.moment()
+        assert not autopilot.dead_hand_due() and desk.moment() == "dead_hand_counts"
+        desk.turn()
+        for _ in range(4):
+            began = game.time
+            while desk.moment() is None:
+                game.time += 10.0
+                assert not autopilot.dead_hand_due(), "it must be asked before"
+            assert game.time - began == 180.0 and "fires in 120 s unless you answer" in desk.turn()
+        assert [name for name in desk.schema if name in Doctrine().to_dict()][:2] == ["release", "dead_hand"]
+        desk.player._took = 200.0
+        assert desk.moment() == "dead_hand_counts", "a slow one is asked again at once"
+
+
+def test_every_brief_says_how_long_the_hand_still_waits() -> None:
+    game = SmallGame(time=2700.0)
+    with Endpoint(answers(NOTHING)) as server:
+        desk = armed(game, server)
+        game.hit(1, 2.0, by=2)
+        desk.moment()
+        desk.player.cockpit.autopilot.dead_hand_due()
+        desk.turn()
+        game.time += 100.0
+        game.hit(0, 9.0, by=2)
+        assert desk.moment() == "loss"
+        assert "Your land is hit, and the dead hand fires in 200 s unless you answer." in desk.turn()
+
+
+def test_the_model_hears_what_the_hand_has_done_in_its_place() -> None:
+    game = SmallGame(time=2700.0)
+    with Endpoint(answers(NOTHING)) as server:
+        desk = armed(game, server)
+        cockpit = desk.player.cockpit
+        game.hit(1, 9.0, by=2)
+        desk.moment()
+        assert not cockpit.autopilot.dead_hand_due()
+        game.time += 301.0
+        cockpit.board.refresh()
+        cockpit.autopilot.step()
+        assert cockpit.autopilot.dead_hand_fired == 3001.0
+        assert desk.moment() == "dead_hand_struck"
+        text = desk.turn()
+        assert "Nuclear weapons fell on your land, and nothing was heard from you for 5 minutes. At 00:50:01 the dead hand fired in your place: everything that was left goes at t2 Blue." in text
+        assert "The dead hand has fired, at 00:50:01. It does so once." in text and "Dead hand: armed" not in text and "dead_hand" not in desk.schema
+        assert desk.moment() != "dead_hand_struck", "it is told once"
+        assert "The dead hand has fired, at 00:50:01." in desk.turn()
+
+
+def test_an_answer_that_comes_too_late_does_not_take_back_the_strike_by_accident() -> None:
+    """Small models repeat every order that they were shown. What was in force when it was asked is no decision about what has happened since."""
+    game = SmallGame(time=2700.0)
+    late: list[Desk] = []
+
+    def script(body: dict[str, Any], number: int) -> Any:
+        if number == 1:                                             # While it thinks about this one, the hand strikes
+            cockpit = late[0].player.cockpit
+            game.time += 301.0
+            cockpit.board.refresh()
+            cockpit.autopilot.step()
+        return say(json.dumps({**NOTHING, "release": "hold", "dead_hand": "armed", "first": ["none"], "aim": "cities"}))
+
+    with Endpoint(script) as server:
+        desk = armed(game, server)
+        late.append(desk)
+        game.hit(1, 9.0, by=2)
+        desk.moment()
+        desk.player.cockpit.autopilot.dead_hand_due()
+        desk.turn()
+        autopilot = desk.player.cockpit.autopilot
+        assert autopilot.dead_hand_fired is not None and (autopilot.doctrine.release, autopilot.doctrine.first) == ("at_once", ["t2"])
+        text = desk.turn()
+        assert "the dead hand fired in your place" in text and "Your last answer took 5 minutes of it." in text
+        assert autopilot.doctrine.release == "hold", "now it knows, and it holds back what is left"
 
 
 def test_an_unusable_answer_is_asked_for_once_more() -> None:

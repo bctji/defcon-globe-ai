@@ -28,7 +28,7 @@ from .models import EVENT_NAMES, SPEEDS, Event, Record, Status, Unit
 from .places import region_name
 from .report import Reporter, clock, millions, quote, read_chat, seconds, summarise_events
 from .toolbox import Toolbox
-from .tooling import Outcome, ToolFailure
+from .tooling import Outcome, ToolFailure, parameters
 from .worldmap import VIEWS, draw
 
 TEAM_COLOURS = eyes.TEAM_COLOURS
@@ -220,7 +220,7 @@ class Commands:
         return 0
 
     def speed(self) -> int:
-        return self._outcome(self._toolbox().set_speed(self.arguments.speed))
+        return self._outcome(self._toolbox().set_speed(speed=self.arguments.speed))
 
     # -- Looking
 
@@ -280,8 +280,8 @@ class Commands:
         else:
             print("No such units.")
         for fleet in board.state.fleets if self.arguments.type is None else []:
-            goal = f" -> {region_name(fleet.target['lon'], fleet.target['lat'])} in {seconds(fleet.eta)}" if fleet.moving and fleet.target else ""
-            print(f"{ref('f', fleet.id)}: {len(fleet.units)} ships, {region_name(fleet.lon, fleet.lat)} {geo.format_position(fleet.lon, fleet.lat)}{goal}")
+            goal = f" -> {region_name(fleet.target['lon'], fleet.target['lat'], 'fleet')} in {seconds(fleet.eta)}" if fleet.moving and fleet.target else ""
+            print(f"{ref('f', fleet.id)}: {len(fleet.units)} ships, {region_name(fleet.lon, fleet.lat, 'fleet')} {geo.format_position(fleet.lon, fleet.lat)}{goal}")
         return 0
 
     @staticmethod
@@ -294,7 +294,7 @@ class Commands:
         if unit.fuel is not None:
             load.append(f"fuel {unit.fuel:.0f}")
         return [ref("u", unit.id), unit.type, unit.state, seconds(unit.busy_for) if unit.busy_for > 0 else "now", " ".join(load), str(unit.queue or ""),
-                ref("f", unit.fleet) if unit.fleet is not None else "", f"{region_name(unit.lon, unit.lat)} {geo.format_position(unit.lon, unit.lat)}"]
+                ref("f", unit.fleet) if unit.fleet is not None else "", f"{region_name(unit.lon, unit.lat, unit.type)} {geo.format_position(unit.lon, unit.lat)}"]
 
     def enemies(self) -> int:
         board = self._board()
@@ -304,7 +304,7 @@ class Commands:
             self.out.data({"enemies": enemies})
         elif enemies:
             self.out.table([[ref("e", enemy.id), enemy.type, self.out.team(enemy.team, board.team_name(enemy.team)), enemy.state or "",
-                             "on radar" if enemy.visible else f"{enemy.seen_ago:.0f} s ago", f"{region_name(enemy.lon, enemy.lat)} {geo.format_position(enemy.lon, enemy.lat)}"]
+                             "on radar" if enemy.visible else f"{enemy.seen_ago:.0f} s ago", f"{region_name(enemy.lon, enemy.lat, enemy.type)} {geo.format_position(enemy.lon, enemy.lat)}"]
                             for enemy in enemies], ["id", "type", "team", "state", "seen", "where"])
         else:
             print("Nothing found yet. Send fighters to look: defcon order u70 attack --state fighters --to Moscow")
@@ -348,18 +348,20 @@ class Commands:
         if a.what != "fleet" and a.ships:
             raise ToolFailure("--ships is only for fleets.")
         ships = [ship.strip().rstrip("s") for ship in a.ships.split(",")] if a.ships else None
-        return self._outcome(self._toolbox().place(a.what, a.count, a.near, ships))
+        return self._outcome(self._toolbox().place(what=a.what, count=a.count, near=a.near, ships=ships))
 
     def launch(self) -> int:
         a = self.arguments
-        return self._outcome(self._toolbox().strike(a.targets, a.count, a.weapons, [a.unit] if a.unit else None, a.all_out))
+        # By name: `missiles` came into the middle of the tool's list, and by position --weapons filled it. No strike from a shell worked
+        return self._outcome(self._toolbox().strike(targets=a.targets, missiles_each=a.count, missiles=a.missiles, weapons=a.weapons,
+                                                    units=[a.unit] if a.unit else None, all_out=a.all_out))
 
     def order(self) -> int:
         a = self.arguments
-        return self._outcome(self._toolbox().order(a.units, a.action, a.state, a.target, a.to, a.count))
+        return self._outcome(self._toolbox().order(units=a.units, action=a.action, state=a.state, target=a.target, to=a.to, count=a.count))
 
     def move(self) -> int:
-        return self._outcome(self._toolbox().order([self.arguments.unit], "move", to=" ".join(self.arguments.to)))
+        return self._outcome(self._toolbox().order(units=[self.arguments.unit], action="move", to=" ".join(self.arguments.to)))
 
     def chat(self) -> int:
         board = self._board()
@@ -367,7 +369,7 @@ class Commands:
 
     def diplomacy(self) -> int:
         a = self.arguments
-        return self._outcome(self._toolbox().diplomacy(a.action, a.team, a.vote))
+        return self._outcome(self._toolbox().diplomacy(action=a.action, team=a.team, vote=a.vote))
 
     # -- Following
 
@@ -411,7 +413,7 @@ class Commands:
             text = f"{event.event} {data.get(event.event)}" + (f": {data['error']}" if data.get("error") else "")
         elif event.event in ("placed", "sighted") and "lon" in data:
             owner = "" if event.event == "placed" else f" of {board.team_name(int(data.get('team', -1)))}"
-            text = f"{event.event} {data.get('type')}{owner} at {region_name(float(data['lon']), float(data['lat']))}"
+            text = f"{event.event} {data.get('type')}{owner} at {region_name(float(data['lon']), float(data['lat']), data.get('type'))}"
         else:
             text = "; ".join(summarise_events([event], board)) or f"{event.event} " + " ".join(f"{key}={value}" for key, value in data.items() if value is not None)
         print(f"{out.dim(clock(event.time))} {out.team(team if isinstance(team, int) else None, text)}", flush=True)
@@ -868,11 +870,15 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("count", nargs="?", type=int, default=1)
     c.add_argument("--near", metavar="PLACE", help="without it the game picks good spots")
     c.add_argument("--ships", metavar="LIST", help="for fleets: battleship,carrier,sub (1 to 6)")
-    c = add("launch", "launch nuclear missiles (DEFCON 1)", Commands.launch, "strike")
-    c.add_argument("targets", nargs="+", metavar="TARGET", help="cities or enemy buildings: Moscow, c31, e210")
-    c.add_argument("--count", type=int, default=2, metavar="N", help="missiles per target (default 2)")
+    c = add("strike", "launch nuclear missiles (DEFCON 1)", Commands.launch, "launch")
+    c.add_argument("targets", nargs="+", metavar="TARGET", help='cities, enemy buildings, whole teams: Moscow, c31, e210, t1, "silos of t1". c31*5 asks for five hits there')
+    c.add_argument("--count", type=int, metavar="N", help="hits per target (default: what destroys it, 2 for a city or an airbase, 5 for a silo, 1 for a radar)")
+    c.add_argument("--missiles", type=int, metavar="N", help="instead of --count: so many missiles in all, each where it kills most")
     c.add_argument("--from", dest="unit", metavar="UNITS", help='fire from these: u57, f3, "2 silos"')
-    c.add_argument("--weapons", choices=("auto", "silos", "subs", "bombers"), default="auto")
+    # The words of the tool itself, so that the two cannot drift apart again: mirv and doomsday were missing here
+    c.add_argument("--weapons", choices=tuple(parameters(Toolbox.strike)["properties"]["weapons"]["enum"]), default="auto",
+                   help="mirv: the 10 extra missiles of every submarine, each of which splits over ten cities. doomsday: the 10 extra ones of every silo. "
+                        "subs, silos, bombers: their ordinary missiles. auto (default): MIRVs where one covers several targets, then submarines, then silos")
     c.add_argument("--all-out", action="store_true", help="do not keep half of the silos in defence")
     c = add("order", "give other orders to units", Commands.order)
     c.add_argument("units", nargs="+", metavar="UNITS", help='u57, f3, "all silos"')

@@ -110,6 +110,8 @@ def consultations(lines: Sequence[Mapping[str, Any]], given: Sequence[Voice] = (
                 voice.orders, voice.acts = [words.strip() for words in re.findall(r"[^.]+\.", order.text)], order.acts
                 force = order.force
             voice.force = force
+        elif kind == "switch" and line.get("to") == "autopilot" and found and not found[-1].text:
+            found[-1].text = "No answer. The model could not be reached, and the rules went on by themselves."
     for voice in found:
         voice.text = voice.text or "No answer."
     return found

@@ -10,7 +10,6 @@ from defcon_ai import geo
 from defcon_ai.places import CLOSED_SEAS, LANDS, SEAS, TERRITORIES, PlaceNotFound, Region, describe, find_place, parse_position, region_name
 from defcon_ai.models import TERRITORY_NAMES
 from defcon_ai.worldmap import is_land
-from defcon_testkit import defect
 
 CITIES = [("London", -0.1, 51.5), ("Paris", 2.4, 48.9), ("Moscow", 37.6, 55.8), ("Washington, D.C.", -77.0, 38.9), ("N'Djamena", 15.0, 12.1), ("Rostov-On-Don", 39.7, 47.2), ("New York", -74.0, 40.8),
           ("The Hague", 4.3, 52.1), ("Saint Petersburg", 30.3, 59.9)]
@@ -120,11 +119,7 @@ def test_every_city_is_found_by_its_name(name: str, lon: float, lat: float) -> N
 @pytest.mark.parametrize("text, name", [("Washington", "Washington, D.C."), ("washington dc", "Washington, D.C."), ("Ndjamena", "N'Djamena"), ("Rostov", "Rostov-On-Don"), ("rostov on don", "Rostov-On-Don"), ("Hague", "The Hague"),
                                         ("St Petersburg", "Saint Petersburg"), ("London, UK", "London"), ("Norwegain Sea", "Norwegian Sea"), ("the coast of Norway", "Norway"), ("Paris, France", "Paris")])
 def test_names_that_are_not_quite_right(text: str, name: str) -> None:
-    if text == "Paris, France":                     # A city and a land in one text: nobody can tell which is meant, and we say so
-        with pytest.raises(PlaceNotFound, match="Did you mean one of: France, Paris"):
-            find_place(text, CITIES)
-    else:
-        assert find_place(text, CITIES)[0] == name
+    assert find_place(text, CITIES)[0] == name
 
 
 def test_a_city_comes_before_a_region_of_the_same_name() -> None:
@@ -150,7 +145,6 @@ def test_a_name_that_fits_several_places_is_asked_back() -> None:
         find_place("Norwegain Sea", exact=True)
 
 
-@defect("places.py:146-153", "names are found inside of other words, and two letters are enough for a beginning, so that a city that is not in the match becomes some other place without a word")
 @pytest.mark.parametrize("name, lon, lat", [("Tirana", 19.8, 41.3), ("Perugia", 12.4, 43.1), ("Mykolaiv", 32.0, 46.97), ("Akola", 77.0, 20.7), ("Cali", -76.5, 3.4), ("Fort-de-France", -61.1, 14.6),
                                             ("Port of Spain", -61.5, 10.7), ("Man", -7.5, 7.4), ("UK", -2.0, 54.0)], ids=lambda value: value if isinstance(value, str) else "")
 def test_an_unknown_name_never_becomes_another_place(name: str, lon: float, lat: float) -> None:

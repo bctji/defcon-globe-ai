@@ -314,7 +314,6 @@ def test_a_line_of_chat_holds_120_characters(war_room: GameClient) -> None:
     assert not contract.raw_events(war_room, since, "chat"), "nobody hears himself"
 
 
-@pytest.mark.xfail(strict=False, reason="drift: toolbox.CHAT_LIMIT is 128, the engine splits after 120 characters")
 def test_the_toolbox_splits_where_the_game_does() -> None:
     assert toolbox.CHAT_LIMIT <= 120
     assert all(len(part) <= 120 for part in toolbox.tidy_chat("a word and one more, " * 20))

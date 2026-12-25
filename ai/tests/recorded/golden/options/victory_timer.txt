@@ -1,13 +1,13 @@
 > options(unit='sub')
 u36 sub at Tropical Atlantic 10N 31W, state passive, ready
-  state passive: no limit, reaches 5 degrees, ready 240 s after switching, then every 20 s
-  state active: no limit, reaches 8 degrees, ready 20 s after switching, then every 15 s
-  state launch: 0 left, reaches everywhere, ready 20 s after switching, then every 10 s - NOT NOW: Nothing is left for 'launch'.
-  state mirv: 10 left, reaches everywhere, ready 10 s after switching, then every 10 s
+  state passive: reaches 5 degrees, first 240 s after switching, then every 20 s. Hidden
+  state active: reaches 8 degrees, first 20 s after switching, then every 15 s. Sonar: finds ships and submarines, and is found
+  state launch: 0 left, reaches everywhere, first 20 s after switching, then every 10 s - NOT NOW: Nothing is left for 'launch'.
+  state mirv: 10 left, reaches everywhere, first 10 s after switching, then every 10 s. Extra missiles, each splits half-way into 10 warheads for the cities around its target
 No targets in state passive.
 
 > options(unit='bomber')
-u928 bomber at US South 31N 87W, state naval, ready
-  state naval: no limit, reaches 20 degrees, ready 60 s after switching, then every 30 s
-  state launch: 0 left, reaches 25 degrees, ready 240 s after switching, then every 120 s - NOT NOW: Nothing is left for 'launch'.
+u928 bomber at US South 31N 87W, state naval, ready, fuel for 74 degrees, sees 10 degrees around
+  state naval: reaches 20 degrees, first 60 s after switching, then every 30 s
+  state launch: 0 left, reaches 25 degrees, first 240 s after switching, then every 120 s - NOT NOW: Nothing is left for 'launch'.
 No targets in state naval.
