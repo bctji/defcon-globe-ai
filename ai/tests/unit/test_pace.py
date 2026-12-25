@@ -151,4 +151,7 @@ def test_refusals_are_no_reason_to_stop(trouble: Exception) -> None:
     assert turn.think()
     game.refuses = trouble
     turn.go()
-    assert not turn.still
+    assert turn.still == isinstance(trouble, ConnectionLost), "nobody has heard it, so it is said again the next time"
+    game.refuses = None
+    turn.go()
+    assert not turn.still and game.speed == FAST

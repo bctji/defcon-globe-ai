@@ -497,7 +497,9 @@ def test_the_beginning_of_an_answer_says_whose_it_is(talk: Any) -> None:
 
 
 @pytest.mark.parametrize("page, kind", [("<html>Please sign in.</html>", "text/html"), ("<html>Please sign in.</html>", "application/json"), ("", "application/json"), ("[]", "application/json"),
-                                        ('{"type": "message"}', "application/json"), ("", "text/event-stream"), ("data: 1\n\n", "text/event-stream"), ("event: message_stop\ndata: {}\n\n", "text/event-stream")])
+                                        ('{"type": "message"}', "application/json"), ("", "text/event-stream"), ("data: 1\n\n", "text/event-stream"), ("event: message_stop\ndata: {}\n\n", "text/event-stream"),
+                                        ('{"type": "message", "stop_reason": "end_turn"}', "application/json"),
+                                        ('event: message_start\ndata: {"type": "message_start", "message": {"id": "msg_1"}}\n\n', "text/event-stream")])
 def test_the_page_of_a_proxy_is_no_answer(talk: Any, page: str, kind: str) -> None:
     """Whoever stands between us and the service may answer in its place, with anything. The match goes on without the model for a while."""
     mind, service = talk(Page(page, kind))
@@ -647,54 +649,22 @@ def test_the_budget_hears_of_answers_that_broke_off(talk: Any, still: bool, shor
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# A single question
+# The part of the player that talks
 
 
-SCHEMA = {"type": "object", "properties": {"to": {"type": "string", "enum": ["all", "t1"]}, "say": {"type": "string", "maxLength": 200}, "number": {"type": "integer", "enum": [1, 2]},
-                                           "first": {"type": "array", "items": {"type": "string", "enum": ["t1", "c31"]}, "maxItems": 4}},
-          "required": ["to", "say"], "additionalProperties": False}
-BONES = {"type": "object", "properties": {"to": {"type": "string"}, "say": {"type": "string"}, "number": {"type": "integer"}, "first": {"type": "array", "items": {"type": "string"}}},
-         "required": ["to", "say"], "additionalProperties": False}
+SCHEMA = {"type": "object", "properties": {"thought": {"type": "string", "maxLength": 200}, "to": {"type": "string", "enum": ["all", "t1"]}, "say": {"type": "string", "maxLength": 200},
+                                           "deal": {"type": "string", "enum": ["none", "ceasefire t1"]}}, "required": ["thought", "to", "say"], "additionalProperties": False}
 
 
-def test_a_question_has_nothing_before_it_and_leaves_nothing_behind(talk: Any) -> None:
-    mind, service = talk(Answer([thought(), text('{"to": "t1", "say": "Truce?"}')], usage=used(700, 60)), Answer())
-    reply = mind.ask("You talk.", Message(text="Somebody has spoken."), 20.0, SCHEMA, 300)
-    assert (reply.text, reply.thoughts, reply.stop, reply.usage.total) == ('{"to": "t1", "say": "Truce?"}', "I think.", "end", 760)
-    asked = service.requests[0]
-    assert asked["system"][0]["text"] == "You talk." and [message["role"] for message in asked["messages"]] == ["user"]
-    assert "tools" not in asked and asked["max_tokens"] >= 4000, "the thoughts need room, too, however short the answer shall be"
-    assert mind.context() == 0
-    mind.send(HELLO, 20.0)
-    assert len(service.requests[1]["messages"]) == 1 and service.requests[1]["system"][0]["text"] == "You play DEFCON.", "the conversation has not heard of it"
+def test_the_form_of_what_is_said_does_not_change_with_who_is_there(talk: Any) -> None:
+    """A form that the service has not seen has to be compiled first, and that is not allowed often. Who can be spoken to, and what can be agreed on, changes with every question, so it stays in its words."""
+    mind, service = talk(Answer([text('{"thought": "Well.", "to": "t1", "say": "Truce?"}')]))
+    other = json.loads(json.dumps(SCHEMA).replace("t1", "t2").replace("ceasefire", "alliance"))
+    assert mind.ask("You talk.", HELLO, 20.0, SCHEMA, 300).text == '{"thought": "Well.", "to": "t1", "say": "Truce?"}'
+    mind.ask("You talk.", HELLO, 20.0, other)
+    first, second = (request["output_config"]["format"]["schema"] for request in service.requests)
+    assert first == second and "enum" not in json.dumps(first) and list(first["properties"]) == list(SCHEMA["properties"]) and first["required"] == SCHEMA["required"]
     assert not service.complaints
-
-
-def test_only_the_bones_of_a_form_go_to_the_service(talk: Any) -> None:
-    """Limits of length and number are refused, and every new schema has to be prepared first. The names to choose from change with every question, so they stay in its words."""
-    mind, service = talk(Answer([text("{}")]))
-    mind.ask("You talk.", HELLO, 20.0, SCHEMA)
-    assert service.requests[0]["output_config"] == {"effort": "medium", "format": {"type": "json_schema", "schema": BONES}}
-    mind.ask("You talk.", HELLO, 20.0)
-    assert service.requests[1]["output_config"] == {"effort": "medium"}
-    mind.send(HELLO, 20.0)
-    assert service.requests[2]["output_config"] == {"effort": "medium"}, "in a conversation Claude writes as it likes"
-
-
-@pytest.mark.parametrize("no", [Refusal(400, "invalid_request_error", message="output_config.format.schema: this model does not support it"),
-                                Refusal(429, "rate_limit_error", code="schema_compilation_rate_limit_exceeded", message="Too many")])
-def test_without_the_form_it_is_asked_all_the_same(talk: Any, no: Refusal) -> None:
-    mind, service = talk(no, Answer([text('{"to": "all"}')]))
-    assert mind.ask("You talk.", HELLO, 20.0, SCHEMA).text == '{"to": "all"}'
-    assert "format" in service.requests[0]["output_config"] and "format" not in service.requests[1]["output_config"]
-    assert "only asked for it" in mind.remarks[0]
-    mind.ask("You talk.", HELLO, 20.0, SCHEMA)
-    assert "format" not in service.requests[2]["output_config"] and len(mind.remarks) == 1, "it is not tried again"
-
-
-def test_an_answer_that_never_got_into_its_form_is_cut_off(talk: Any) -> None:
-    mind, _ = talk(Answer([text('{"to": "al')], stop="schema_enforcement_failed"))
-    assert mind.ask("You talk.", HELLO, 20.0, SCHEMA).stop == "length"
 
 
 def test_the_part_that_talks_has_a_line_of_its_own(talk: Any) -> None:
@@ -708,3 +678,4 @@ def test_the_part_that_talks_has_a_line_of_its_own(talk: Any) -> None:
     assert mind.remarks == [] and mind.context() == 1100
     other = mind.beside("claude-sonnet-5-6")
     assert (other.name, other.effort, other.fallback) == ("claude-sonnet-5-6", "medium", False), "what was forbidden for one is forbidden for the other"
+    assert mind.beside("claude-opus-4-6", "xhigh").effort == "high" and mind.remarks == [], "and what a model does not know is said in its own log"

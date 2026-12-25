@@ -37,6 +37,7 @@ from .brain import Player, Settings
 from .budget import Budget, Prices
 from .commander import Commander
 from .keys import Secret
+from .memory import OFF, Memory, place_of
 from .model import Model, ModelFailure
 from .voice import SLOWEST, Voice, programs_of
 
@@ -51,6 +52,7 @@ SLOWEST_TURN = 60.0                 # Seconds for that request and an answer. Sl
 SMALLEST_FULL = 6.0                 # Billions of parameters
 TALK_REQUEST, TALK_ANSWER = 1_400, 130          # Tokens of a question of the voice (voice.py) with three players and some talk, and of its answer
 LONGEST_CONVERSATION = 60_000       # Tokens. Beyond it the old reports only stand in the way
+LONG_CONVERSATION, OFTEN = 40_000, 15.0         # Tokens, and game minutes between two reminders in conversations that get so long. The more stands behind the premise, the more of it fades
 UNKNOWN_CONVERSATION = 24_000       # Where a server does not tell its window. If that is too much it says so, and the player makes it shorter
 
 
@@ -126,6 +128,18 @@ def build_parser() -> argparse.ArgumentParser:
     money.add_argument("--max-cost", type=float, metavar="DOLLARS", help=f"default {DEFAULT_COST:g} where the price is known, 0 for no limit")
     money.add_argument("--max-tokens", type=int, metavar="N", help=f"input and output together. Default: none where --max-cost applies or the model runs on your own computer, else {DEFAULT_TOKENS:,}. 0 for no limit")
     money.add_argument("--price", metavar="IN,OUT[,CACHED]", help="dollars per million tokens, if the built-in list is out of date or does not know the model. 0,0 for your own")
+
+    mine = parser.add_argument_group("its memory")
+    mine.add_argument("--memory", metavar="NAME|PATH|off", help="the place of its own where this player keeps what it did, said and noted, and finds it again when it is started anew in the same "
+                      "match: a folder under this name in the memory folder of defcon-ai, or the folder at this path (default: its name in the match. None with --no-log). See: defcon memory")
+    mine.add_argument("--fresh", action="store_true", help="do not tell the model what its memory has of this match already. It is kept all the same")
+    mine.add_argument("--refresh", type=float, metavar="GAME_MINUTES", help="how often the model is reminded: a commander of the course of the match and of his notebook, a model with all tools of who it is, what holds "
+                      f"now, its plan, its notes, and what it did wrong. 0 for never. Default: {Settings.refresh:g}, and {OFTEN:g} for --profile full with conversations of {LONG_CONVERSATION:,} tokens or more, whose beginning "
+                      "is far away by then. A shorter one begins anew before that, with all of it at its beginning")
+    mine.add_argument("--keep", type=int, default=Settings.keep, metavar="N", help="for --profile full: how many of its last answers, with what followed them, a conversation keeps word for word when it has grown too long "
+                      f"and begins anew (default {Settings.keep}). What was before them the model gets from its own record")
+    mine.add_argument("--sliding", action="store_true", help="for --profile full: put every turn together anew, out of the premise, what the model's own record says about the match, its last answers (--keep) and the "
+                      "situation. For a server with a small window. At a service it costs more: nothing is read from a cache any more, and Claude loses its thoughts at every turn")
 
     record = parser.add_argument_group("the record")
     record.add_argument("--log", metavar="DIR", help="folder for the log and the transcript of the match (default: the matches folder of defcon-ai)")
@@ -237,6 +251,14 @@ def folder_of(arguments: argparse.Namespace) -> Path | None:
     return folder
 
 
+def memory_of(arguments: argparse.Namespace, name: str, model: Model | None, secrets: Sequence[Secret | None]) -> Memory | None:
+    """The place of its own for this player. The rules and recorded answers have none unless somebody asks for it: they cannot read what is in it."""
+    asked = (arguments.memory or "").strip()
+    if asked.lower() in OFF or not asked and (arguments.no_log or model is None or model.provider == "replay"):
+        return None
+    return Memory(place_of(asked) if asked else place_of(name, only_a_name=True), secrets)
+
+
 def get_ready(model: Model, say: Callable[[str], None]) -> None:
     """Asks whether key and model are fine, and has a server at home load the model, so that the match does not begin with waiting for it."""
     remark, home = model.check() or "", getattr(model, "at_home", False)
@@ -290,6 +312,12 @@ def limit_of(asked: int | None, model: Model | None) -> int:
     if not window:
         return UNKNOWN_CONVERSATION
     return max(4000, min(LONGEST_CONVERSATION, window - max(4500, window // 5)))
+
+
+def refresh_of(asked: float | None, profile: str, limit: int) -> float:
+    """Game minutes after which the model is reminded. A conversation that begins anew every few turns has everything at its beginning, and there a reminder would only take room. In a
+    long one the premise is far away."""
+    return max(0.0, asked) if asked is not None else OFTEN if profile == "full" and limit >= LONG_CONVERSATION else Settings.refresh
 
 
 def make_budget(arguments: argparse.Namespace, model: Model | None) -> Budget:
@@ -478,6 +506,7 @@ def main(words: Sequence[str] | None = None) -> int:
     cockpit: Cockpit | None = None
     voice: Voice | None = None
     journal: journals.Journal | None = None
+    memory: Memory | None = None
     secrets: list[Secret | None] = []
     entered: list[str] = []
     _heed_signals()
@@ -508,7 +537,8 @@ def main(words: Sequence[str] | None = None) -> int:
                             eyes_every=int(eyes) if eyes.isdigit() else 0 if eyes else 1 if profile == "commander" else 4,
                             turn_timeout=arguments.turn_timeout or (600.0 if getattr(model, "at_home", False) else 120.0),
                             context_limit=limit_of(arguments.context_limit, model), hands_over=hasattr(model, "ask"), orders=orders, picture=picture_of(arguments),
-                            staff=staff, knows=None if arguments.riddle else known_of(arguments), own=own_words_of(arguments))
+                            staff=staff, knows=None if arguments.riddle else known_of(arguments), own=own_words_of(arguments),
+                            refresh=refresh_of(arguments.refresh, profile, limit_of(arguments.context_limit, model)), keep=max(0, arguments.keep), sliding=arguments.sliding)
         folder = folder_of(arguments)
         cockpit = Cockpit(arguments.api, may_start=not arguments.no_start, player=name, program="defcon-player", fierceness=arguments.fierceness)
         voice = make_voice(arguments, model, cockpit, budget, settings)
@@ -516,10 +546,17 @@ def main(words: Sequence[str] | None = None) -> int:
         begin_to_talk(voice, model, arguments, name, say)
         take_seat(cockpit, arguments, name, say, voice)
 
-        journal = journals.Journal(folder, name, secrets, None if arguments.quiet else sys.stderr, arguments.keep_pictures)
+        memory = memory_of(arguments, name, model, secrets)
+        if memory:
+            with cockpit.lock:
+                cockpit.board.refresh()
+                remembers = memory.enter(cockpit.board, arguments.fresh)
+        journal = journals.Journal(folder, name, secrets, None if arguments.quiet else sys.stderr, arguments.keep_pictures, memory)
         journal.write("start", name=name, provider=model.provider if model else "autopilot", model=model.name if model else "the built-in rules", profile=profile if model else "",
                       personality=arguments.personality, picture=arguments.picture or "", speed=arguments.speed, think_speed=think_speed_of(arguments), budget=budget.line().split("budget: ")[-1] if budget.max_cost or budget.max_tokens else "",
                       version=__version__)
+        if memory:
+            journal.write("memory", cockpit.board.time, cockpit.board.state.defcon, text=remembers)
         player = (Commander(cockpit, model, budget, journal, settings, voice, looks=looks_of(arguments.look, model)) if profile == "commander"
                   else Player(cockpit, model, budget, journal, settings, voice))
         status = player.play()
@@ -560,6 +597,8 @@ def main(words: Sequence[str] | None = None) -> int:
             voice.stop()
         if journal:
             journal.close()
+        if memory:
+            memory.close()
         if cockpit:
             try:
                 if entered:

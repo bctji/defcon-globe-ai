@@ -623,23 +623,30 @@ def _last_words(log: Path) -> str:
     return " / ".join(_log_text(log).strip().splitlines()[-4:]) or "nothing"
 
 
-def running() -> list[ClientInfo]:
-    """Clients that we started and that still answer. Forgets those that have ended."""
+def started_here() -> list[ClientInfo]:
+    """Clients that we started and whose process has not ended, also if they do not answer just now: on a busy computer that can take longer than anybody wants to wait.
+    Forgets those that have ended."""
     found = []
     for file in sorted((home() / "clients").glob("*.json")):
         try:
             info = ClientInfo(**json.loads(file.read_text(encoding="utf-8")))
         except (OSError, ValueError, TypeError):
             continue                                        # The file is from another version
-        if info.born and not _lives(info.pid, info.born):
+        # The file of an earlier version does not say when the process began, and its number alone can be anybody's by now. That one has to answer, or `stop` could end a stranger
+        if _lives(info.pid, info.born) and (info.born or _answers(info.port)):
+            found.append(info)
+        else:
             _remove(file)                                   # Whoever answers at its port by now is somebody else
-            continue
+    return found
+
+
+def running() -> list[ClientInfo]:
+    """Those of them that answer within a few seconds, so that somebody can play in them."""
+    found = []
+    for info in started_here():
         try:
             with GameClient(port=info.port, name="launcher", timeout=5.0, connect_timeout=1.0, token=os.environ.get("DEFCON_API_TOKEN")):
                 found.append(info)
-        except NotReachable:
-            if not info.born:
-                _remove(file)
         except DefconError:
             pass
     return found

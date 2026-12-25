@@ -92,7 +92,10 @@ def ask(what: str) -> Secret:
     """Asks at the terminal. What is typed is not shown and not kept anywhere but in this process."""
     if not sys.stdin or not sys.stdin.isatty():
         raise ValueError("--ask-key needs a terminal to ask at. Without one, put the key into an environment variable.")
-    key = Secret(getpass.getpass(f"{what} (it is not shown and not stored): "))
+    try:
+        key = Secret(getpass.getpass(f"{what} (it is not shown and not stored): "))
+    except EOFError:                            # Ctrl+D
+        key = Secret("")
     if not key:
         raise ValueError("No key was typed.")
     return key
@@ -107,8 +110,8 @@ def from_input() -> Secret:
 
 
 def redact(text: str, secrets: Iterable[Secret | None]) -> str:
-    """Takes keys out of a text that is about to be shown or written, in case a server or a library has repeated one."""
-    for secret in secrets:
-        if secret and len(secret.reveal()) >= 6:
-            text = text.replace(secret.reveal(), "[key]")
+    """Takes keys out of a text that is about to be shown or written, in case a server or a library has repeated one. The longest first: one can be the beginning of another."""
+    for value in sorted((secret.reveal() for secret in secrets if secret), key=len, reverse=True):
+        if len(value) >= 6:
+            text = text.replace(value, "[key]")
     return text

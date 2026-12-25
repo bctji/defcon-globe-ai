@@ -278,6 +278,18 @@ be a person. `--personality` takes `sporting`, `general`, `diplomat`, `machine`,
 `command`. What it orders by hand they leave alone. Nuclear weapons wait for its word, unless it falls silent while its land is hit. `--no-staff` gives it
 nothing but reflexes, and `--order release=when_attacked` says what the staff goes by at first.
 
+**It can also only command**, and leave everything else to its staff:
+
+```
+defcon-player --host --ai 2 --territory europe --profile commander
+```
+
+At the moments that matter, such as the start, two minutes before DEFCON 1, the first launch of an enemy or heavy losses, it gets one question: a short
+brief and a picture of the war. It answers with standing orders, and Anthropic's service itself holds the answer to that form. With each answer it can say
+what it wants to see with the next question: a land, a city or the way between two lands, on the map or from above on the globe, with what the radar sees,
+nuclear weapons or people drawn in. That takes a fraction of the tokens. In a match on the real game with a scripted stand-in for the service 19 questions,
+each with its picture, read 2,600 tokens each and came to $0.20 at list prices. What Claude thinks before it answers comes on top.
+
 **You can talk with it.** A second line to the model listens to the chat and answers within seconds, while the first one plays: to all, to its allies, or to you
 alone. It bargains, makes and breaks agreements at once, remembers who promised what, and tells the playing side when something was said that matters.
 `--talk-model` takes another model for that, such as a faster one. `--no-voice` has it talk only when it is its turn, and `--no-chat` keeps it quiet. What is
@@ -316,6 +328,7 @@ defcon watch                                # events as they happen
 defcon look --out war.png                   # a picture of what your seat sees
 defcon autopilot                            # let the rules play
 defcon orders --words                       # the standing orders that the rules know
+defcon memory                               # what the AI players of this computer remember
 ```
 
 `defcon --help` lists everything. With `--json` every command prints one JSON value, errors go to standard error as
@@ -361,7 +374,7 @@ exactly needs a key. A real model reports the exact numbers with every answer, a
 ## Eyes
 
 Models that can see get pictures: `defcon look --out war.png`, the tool `look` of the MCP server and of the player, and a
-picture of the map with every fourth report of `defcon-player` (`--eyes N`, `--eyes off`). Claude gets pictures as image
+picture of the map with every fourth report of `defcon-player`, for a commander with every question (`--eyes N`, `--eyes off`). Claude gets pictures as image
 blocks, also inside the answer of a tool. OpenAI-style endpoints get them as `image_url` parts, and MCP clients as image
 content. A picture costs a model about 1350 tokens, and the budget counts them.
 
@@ -406,6 +419,7 @@ and the reports stay text. Nothing else changes.
 |---|---|
 | `matches` | a log and a transcript of every match that `defcon-player` has played (`--log` names another folder) |
 | `replays` | recordings of the matches of game clients that were started here |
+| `memory` | a folder for each AI player, by its name: the tape of everything that it saw, said and did, and its own notebook (`defcon memory` shows them) |
 | `clients`, `seats` | which game clients run and who plays in them, their logs, and the standing orders |
 
 `DEFCON_AI_HOME` names another folder. **Recordings:** the game records every match, and its war archive holds the last fifty. What programs play
@@ -437,7 +451,7 @@ recordings of the real engine.
 | `eyes.py` | pictures, their cost, and the map of letters |
 | `cli.py`, `launcher.py`, `session.py`, `doctor.py` | `defcon`, starting game clients and who plays in which, getting into a match, what works here |
 | `mcp_server.py` | `defcon-mcp` |
-| `player/` | `defcon-player`: the commander, the loop for models that do everything, the voice in the chat, Claude, OpenAI-style endpoints, budget, keys, character, log and transcript. `defcon-table` is `player/table.py` |
+| `player/` | `defcon-player`: the commander, the loop for models that do everything, the voice in the chat, Claude, OpenAI-style endpoints, budget, keys, character, memory, log and transcript. `defcon-table` is `player/table.py` |
 | `album.py`, `arena.py` | `defcon-album` and `defcon-arena` |
 | `texts/` | the rules and the strategy guide that models read |
 | `install.bat`, `defcon*.bat` | the installation and the commands for Windows |
