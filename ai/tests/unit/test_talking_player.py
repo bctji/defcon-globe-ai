@@ -162,7 +162,7 @@ def test_what_the_voice_has_done_stands_in_the_next_report() -> None:
 
         made.game.wait = talk                                                                       # type: ignore[method-assign]
         made.play()
-    assert "FOR YOU ALONE, what the playing half of you intends:\n  Blue first.\n  The orders of your staff: Nuclear weapons" in mind.asked[0][1]
+    assert "YOUR PLAN, which nobody else knows:\n  Blue first.\n  The orders of your staff: Nuclear weapons" in mind.asked[0][1]
     told = next(text for text in reports(server) if "YOUR VOICE IN THE CHAT" in text)
     assert 't1 Red to you alone: "Peace?"' in told
     for line in ("it has dealt with that at once (ceasefire with t1)", 'it has said to t1 alone: "Agreed."', "it has noted: t1 wants peace.", "it tells you: Do not hit t1."):
@@ -258,7 +258,7 @@ def test_a_commander_with_a_voice_leaves_the_talking_to_it() -> None:
         voice.step()
         assert desk.moment() != "chat", "the commander is not asked because somebody talks"
         now += EAR
-        assert voice.step() and "FOR YOU ALONE, what the playing half of you intends:\n  Wait for Blue to fire." in mind.asked[0][1]
+        assert voice.step() and "YOUR PLAN, which nobody else knows:\n  Wait for Blue to fire." in mind.asked[0][1]
         assert desk.moment() == "chat", "but because of what came of it"
         text = desk.turn()
     assert 'WHY YOU ARE ASKED: You have talked with the others, and this came of it: "Hit t1 now."' in text

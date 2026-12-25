@@ -71,6 +71,7 @@ class Turn:
 
     lines: list[Line] = field(default_factory=list)
     why: str = ""
+    aloud: bool = False         # It is meant for everybody: a greeting, or the last words
 
     @property
     def channel(self) -> str:
@@ -107,10 +108,11 @@ class Voice:
         self._told: set[str] = set()        # Occasions that have had their word
         self._extra: list[tuple[str, str]] = []                 # Occasions that somebody else has seen
         self._allies: set[int] | None = None
+        self._bound: dict[int, int] = {}    # With whom we have an alliance or a ceasefire, and the last event before we saw that
         self._chain = 0                     # Answers to programs, one after the other
         self._answers: list[float] = []     # When we have answered anybody, for BUSY
         self._spoke_up = -1e9               # When it began to talk by itself the last time
-        self._last = self.clock()       # When anybody said anything
+        self._last = self.clock()           # When anybody said anything
         self._last_time = 0.0               # The same by the clock of the game
         self._not_before, self._retry = 0.0, RETRY[0]
         self._woke_at = -1e9                # When the playing part heard something of us the last time that was worth a turn
@@ -281,8 +283,7 @@ class Voice:
             chosen = min(due, key=lambda lines: (lines[0].to == "all", lines[0].begun))         # Whoever speaks to us alone comes first
             self._open = [line for line in self._open if line not in chosen]
             return Turn(chosen)
-        why = self._occasion(board, now) if not self._open else ""
-        return Turn(why=why) if why else None
+        return self._occasion(board, now) if all(self._program(line.who) for line in self._open) else None       # A person comes first
 
     def _when(self, lines: Sequence[Line], now: float) -> float:
         """When these lines are to be answered, which have all come through the same channel."""
@@ -294,8 +295,8 @@ class Voice:
         crowd = self._crowd if last.to == "all" and not any(self._called(line.text) for line in lines) else 0.0
         return min(last.at + EAR, first.begun + PATIENCE) + crowd + (AGAIN * 2 ** min(20, many) if many else 0.0)
 
-    def _occasion(self, board: Board, now: float) -> str:
-        """What is worth a word although nobody waits for one: the turns of the war, and a long silence. Each comes once. "" if there is nothing."""
+    def _occasion(self, board: Board, now: float) -> Turn | None:
+        """What is worth a word although nobody waits for one: the turns of the war, and a long silence. Each comes once."""
         status = board.status
         found = self._occasions(board, status)
         found = self._extra + found
@@ -306,26 +307,23 @@ class Voice:
             if joined:                      # What was there before we came is no news
                 self._told |= {key for key, _ in fresh if key != "hello"}
                 fresh = [(key, what) for key, what in fresh if key == "hello"]
-        urgent = any(key in ("end", "hello") for key, _ in fresh)
-        if not fresh or not urgent and now - self._spoke_up < GAP:
-            return ""
+        aloud = any(key in ("end", "hello") for key, _ in fresh)
+        if not fresh or not aloud and now - self._spoke_up < GAP:
+            return None
         self._told |= {key for key, _ in fresh}
         self._told.discard("silence")       # It can become silent again
         self._extra, self._chain, self._spoke_up = [], 0, now
-        return " ".join([*(what for _, what in fresh[:3]), "" if urgent else
-                         'Nobody waits for an answer. If you want something from somebody, or want them to believe something, say it. Otherwise "say" is "".']).strip()
+        return Turn(why=" ".join([*(what for _, what in fresh[:3]), "" if aloud else
+                                  'Nobody waits for an answer. If you want something from somebody, or want them to believe something, say it. Otherwise "say" is "".']).strip(), aloud=aloud)
 
     def _occasions(self, board: Board, status: Status) -> list[tuple[str, str]]:
         if status.phase == "lobby":
-            return [("hello", "You all sit in the lobby, and the match has not begun. Say hello, and let the others know what you are.")]
+            return [("hello", "You all sit in the lobby, and the match has not begun. Say hello, and that you are a language model.")]
         if status.phase != "playing":
             return []
-        found = [("hello", "The match begins. Say hello, and let the others know what you are.")] if "hello" not in self._told else []
+        found = [("hello", "The match begins. Say hello, and that you are a language model.")] if "hello" not in self._told else []
+        found += [(f"betrayed_t{team}", what) for team, what in self._broken(board)]
         harm = brief.losses(board, 0)
-        for team in board.state.teams:
-            who = f't{team.id} "{team.name}"'
-            if harm.get(team.id) and (team.ally or team.we_ceasefire):
-                found.append((f"betrayed_t{team.id}", f"{who} has killed {brief.people(harm[team.id])} of your people, although {'you are allies' if team.ally else 'you have a ceasefire'}."))
         allies = {team.id for team in board.state.teams if team.ally}
         for team in sorted(allies ^ self._allies) if self._allies is not None else []:       # It is seen only once, so it has to wait here for its turn
             self._extra.append((f"alliance_{board.time:.0f}_{team}", f't{team} "{board.team_name(team)}" is {"your ally now" if team in allies else "not your ally any more"}.'))
@@ -344,6 +342,17 @@ class Voice:
             found.append(("silence", "Nobody has said anything for a long time."))
         return found
 
+    def _broken(self, board: Board) -> list[tuple[int, str]]:
+        """Who has killed people of ours since we have been allies or had a ceasefire. What was before that is forgiven, or at least another story."""
+        now = brief.last_seq(board.events)
+        self._bound = {team.id: self._bound.get(team.id, now) for team in board.state.teams if team.ally or team.we_ceasefire}
+        found = []
+        for team in board.state.teams:
+            harm = brief.losses(board, self._bound[team.id]).get(team.id) if team.id in self._bound else 0
+            if harm:
+                found.append((team.id, f't{team.id} "{team.name}" has killed {brief.people(harm)} of your people since you {"are allies" if team.ally else "have a ceasefire with them"}.'))
+        return found
+
     # -----------------------------------------------------------------------------------------------------------------
     # What it is asked
 
@@ -355,7 +364,7 @@ class Voice:
         deals = brief.deals(board) if status.phase == "playing" else {}
         parts = [*(self._war(board) if status.phase in ("playing", "finished") else [])]
         intends = [line for line in self.intends() if line]
-        parts += ["FOR YOU ALONE, what the playing half of you intends:", *(f"  {line}" for line in intends)] if intends else []
+        parts += ["YOUR PLAN, which nobody else knows:", *(f"  {line}" for line in intends)] if intends else []
         parts += ["YOUR NOTES about the others:", *(f"  {note}" for note in self.memory())] if self.notes else []
         parts += ["THE TALK SO FAR, the oldest line first:", *(f"  {self._quoted(line, named)}" for line in before)] if before else ["Nobody has said anything yet."] if not turn.lines else []
         parts += ["", "WHAT IS NEW NOW:", *(f"  {self._quoted(line, named)}" for line in turn.lines)] if turn.lines else \
@@ -369,9 +378,8 @@ class Voice:
         harm = brief.losses(board, 0)
         kinds = {seat.id: "a language model" for seat in board.status.teams if seat.kind == "human" and self._program(f"t{seat.id}")}
         news = brief.news(board, self._since, 5) if self._since else []
-        broken = [line for line in brief.contradictions(board, self.cockpit.autopilot.doctrine, harm) if "ceasefire" in line]
         return [brief.headline(board).removeprefix("BRIEF at "), *brief.standing(board, harm, 0, kinds), brief.incoming(board), brief.Arsenal.of(board).text() if board.state.defcon <= 3 else "",
-                *broken, f"SINCE YOU LAST SPOKE: {'; '.join(news)}." if news else ""]
+                *(what for _, what in self._broken(board)), f"SINCE YOU LAST SPOKE: {'; '.join(news)}." if news else ""]
 
     @staticmethod
     def _quoted(line: Line, named: Mapping[str, str]) -> str:
@@ -384,18 +392,19 @@ class Voice:
         people = [f"t{seat.id}" for seat in status.teams if seat.kind == "human"]
         mine = next((seat.alliance for seat in status.teams if seat.kind == "me"), -1)
         allied = any(seat.alliance == mine and seat.kind != "me" for seat in status.teams)
-        hears = ("all", *(["allies"] if allied else []), *people)
-        usual = turn.channel if turn.channel in hears else "all"
+        everybody = ("all",) if turn.aloud else ("all", *(["allies"] if allied else []), *people)
+        usual = turn.channel if turn.channel in everybody else "all"
+        others = [name for name in everybody if name != usual]
+        because = "" if not turn.lines else ", as you were asked before all" if usual == "all" else ", as you were asked before your allies" if usual == "allies" else ", who has spoken to you alone"
         fields = [Field("thought", "for yourself alone, at most 30 words: what do they want, do you believe it, and what do you want from them", limit=NOTE_LIMIT + 80)]
         if deals:
             choices = ("none", *deals)
-            fields.append(Field("deal", f"what you do about it at once, whatever you say: one of {', '.join(choices)}. A ceasefire only keeps your own units from firing at them, and destroys your "
-                                "missiles that are on their way to them", choices, usual="none"))
-        fields.append(Field("to", f"who hears what you say: one of {', '.join(hears)}" + (f". You were spoken to {'before all' if usual == 'all' else 'by ' + usual + ' alone' if usual in people else 'before your allies'}"
-                                                                                         if turn.lines else ""), hears, usual=usual))
-        fields.append(Field("say", 'what you say, one to three short sentences of at most 45 words together, or "" to say nothing', limit=SAY_LIMIT))
+            fields.append(Field("deal", f'what you do at once, whatever you say: "none" as long as nothing is agreed, otherwise one of {", ".join(deals)}. A ceasefire only keeps your own units from '
+                                "firing at them, and destroys your missiles that are on their way to them", choices, usual="none"))
+        fields.append(Field("to", f"who hears what you say: {usual}{because}" + (f", or one of {', '.join(others)}{' alone' if usual == 'all' else ''}" if others else ""), (usual, *others), usual=usual))
+        fields.append(Field("say", 'what you say, one to three short sentences of at most 40 words together, or "" to say nothing. Do not give YOUR PLAN away', limit=SAY_LIMIT))
         fields.append(Field("remember", 'what you must not forget of this, at most 25 words: who has promised what, who has lied, what you have promised. Or ""', limit=NOTE_LIMIT))
-        fields.append(Field("tell", 'a word to the playing half of you, at most 25 words, if this changes what it should do. It is woken up by that. Or ""', limit=NOTE_LIMIT))
+        fields.append(Field("tell", 'what has to change in your plan or your orders because of this, at most 25 words. You get it back at once, when you give orders. Or ""', limit=NOTE_LIMIT))
         return Question(fields)
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -470,6 +479,7 @@ class Voice:
     def _carry_out(self, turn: Turn, decision: Mapping[str, Any], thoughts: str) -> None:
         """Does and says what was decided. The dead hand does not take this for a word from the commander (cockpit.heard): whoever talks has not given an order yet."""
         with self.cockpit.lock:
+            del self._news[:-24]            # Nobody may be there to take it
             board = self.cockpit.board
             now, named = board.time, {f"t{seat.id}": f't{seat.id} "{seat.name}"' for seat in board.status.teams}
             deal = self._deal(board, str(decision.get("deal") or "none"))

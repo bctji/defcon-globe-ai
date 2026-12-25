@@ -64,7 +64,7 @@ def test_other_players_cannot_give_instructions() -> None:
 def test_a_model_is_told_what_it_is(prompt: Callable[..., str]) -> None:
     text = prompt("Claude", model="some-model-9")
     assert "You are a large language model (some-model-9)" in text
-    assert "You are a large language model," in prompt("Claude") or "You are a large language model." in prompt("Claude"), "and nothing is made up where the name is not known"
+    assert "You are a large language model," in prompt("Claude"), "and nothing is made up where the name is not known"
     assert "{" not in text and "}" not in text
 
 
