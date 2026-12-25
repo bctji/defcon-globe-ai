@@ -351,8 +351,7 @@ def test_what_happens_while_the_model_thinks_wakes_it(table: Sit) -> None:
 
 
 @defect("player/brain.py:86, 547", "`wait` is told from which event on only after it has come back once. The first turn is the longest, and what happens in it "
-                                   "(somebody says hello, a new DEFCON) does not end the pause that follows, which can last for a quarter of an hour. "
-                                   "mcp_server.py:210 has the same")
+                                   "(somebody says hello, a new DEFCON) does not end the pause that follows, which can last for a quarter of an hour")
 def test_what_happens_in_the_very_first_turn_wakes_it_too(table: Sit) -> None:
     here: Table = table(lambda message: thinks_while_london_is_hit(here))
     here.play()
