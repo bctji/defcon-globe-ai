@@ -129,6 +129,12 @@ _CALLED = """
     Ho Chi Minh City: Saigon; Yangon: Rangoon; Beijing: Peking; Nanjing: Nanking
 """
 
+# Parts of a country that lie outside of the circle which stands for it here
+_FAR_PARTS = """
+    United States: Alaska, Hawaii, Puerto Rico, Guam; Canada: Newfoundland, Labrador, Yukon, Arctic Canada; China: Xinjiang, Tibet, Manchuria; Russia: Chukotka, Kamchatka
+    Argentina: Patagonia; Denmark: Greenland, Faroe Islands; Norway: Svalbard; Spain: Canary Islands; Portugal: Azores; Britain: Bermuda, Falkland Islands; France: French Guiana, New Caledonia
+"""
+
 TERRITORIES = {
     "north_america": "North America (USA and Canada)",
     "south_america": "South America (Mexico to Patagonia)",
@@ -158,20 +164,24 @@ def describe(lon: float, lat: float, of: str | None = None) -> str:
     return f"{region_name(lon, lat, of)} {geo.format_position(lon, lat)}"
 
 
+_MINUS = str.maketrans(dict.fromkeys("\u2212\u2010\u2011\u2012\u2013\ufe63\uff0d", "-"))          # The minus of the typographers, and what else is printed for it
+
+
 def parse_position(text: str) -> tuple[float, float] | None:
-    """Reads "9.1,48.2" (longitude first, as in the game's API), "48.2N 9.1E" and "9.1E 48.2N". None if it is neither."""
-    text = text.strip()
+    """Reads "9.1,48.2" (longitude first, as in the game's API), "48.2N 9.1E" and "9.1E 48.2N", also with a decimal comma or a sign, as in "48,2N 9,1E" and "40.7N -74E". None if it is
+    neither. Each number is read whole or not at all: what is left of it would be another place."""
+    text = text.strip().translate(_MINUS)
     match = re.fullmatch(r"\(?\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*\)?", text)
     if match:
         lon, lat = float(match[1]), float(match[2])
     else:
-        parts = re.findall(r"(\d+(?:\.\d+)?)\s*\u00b0?\s*([NSEWnsew])\b", text)
+        parts = re.findall(r"(?<![\w-])(?<!\d[.,])(-?\d+(?:[.,]\d+)?)\s*\u00b0?\s*([NSEWnsew])\b", text)
         letters = "".join(letter.upper() for _, letter in parts)
         if len(parts) != 2 or not re.fullmatch(r"[NS][EW]|[EW][NS]", letters):
             return None
-        values = {letter.upper(): float(number) for number, letter in parts}
-        lat = values["N"] if "N" in values else -values["S"]
-        lon = values["E"] if "E" in values else -values["W"]
+        values = {letter.upper(): float(number.replace(",", ".")) for number, letter in parts}
+        lat = values["N"] if "N" in values else -abs(values["S"])           # -12.5S is south, whoever writes it
+        lon = values["E"] if "E" in values else -abs(values["W"])
     if not (-180 <= lon <= 180 and -90 <= lat <= 90):
         raise ValueError(f"{text} is not on the globe. Longitude comes first, -180 to 180, then latitude, -90 to 90.")
     return lon, lat
@@ -211,7 +221,23 @@ def _within(key: str) -> list[str]:
 def _other_names() -> dict[str, str]:
     """Key of a name: key of the name in the tables."""
     entries = [entry.split(":") for entry in _CALLED.replace("\n", ";").split(";") if entry.strip()]
-    return {_key(other): _key(name) for name, others in entries for other in others.split(",")}
+    oceans = {_key(f"{sea.name} Ocean"): _key(sea.name) for sea in SEAS if sea.name.endswith(("Atlantic", "Pacific"))}
+    return {**oceans, **{_key(other): _key(name) for name, others in entries for other in others.split(",")}}
+
+
+@functools.lru_cache(maxsize=1)
+def _far_parts() -> dict[str, list[Region]]:
+    """By the name of the country."""
+    known = {region.name: region for region in (*LANDS, *AREAS)}
+    entries = [entry.split(":") for entry in _FAR_PARTS.replace("\n", ";").split(";") if entry.strip()]
+    return {country.strip(): [known[part.strip()] for part in parts.split(",")] for country, parts in entries}
+
+
+def _slip_of_the_pen(one: str, other: str) -> bool:
+    """Whether what differs between two long names looks like one. "Waters off South America" is nine tenths like "Waters off South Africa", and the rest is another continent."""
+    mine, theirs = ([word for word in words if word not in _SMALL_WORDS] for words in (one.split(), other.split()))
+    left, right = ("".join(word for word in words if word not in against) for words, against in ((mine, theirs), (theirs, mine)))
+    return difflib.SequenceMatcher(None, left, right).ratio() >= 0.8
 
 
 class _Atlas:
@@ -259,7 +285,7 @@ class _Atlas:
     def misspelt(self, wanted: str) -> list[Region]:
         """ "Norwegain Sea". Only long names, because a letter makes another city of a short one, as with Yumen and Tyumen. And never another direction."""
         close = difflib.get_close_matches(wanted, self.places, n=3, cutoff=0.9) if len(wanted) >= 10 else []
-        return [self.places[key][0] for key in close if _DIRECTIONS.intersection(key.split()) == _DIRECTIONS.intersection(wanted.split())]
+        return [self.places[key][0] for key in close if _DIRECTIONS.intersection(key.split()) == _DIRECTIONS.intersection(wanted.split()) and _slip_of_the_pen(wanted, key)]
 
     def find(self, text: str) -> list[Region]:
         """The place that is meant, or all that can be."""
@@ -283,6 +309,8 @@ class _Atlas:
 def _inside(place: Region, area: Region) -> bool:
     """Whether a city or a smaller region is in an area. Areas are not round, so a city may be some way off, but not in the middle of another land:
     San Jose in Costa Rica is not in the United States."""
+    if any(place == part or not place.size and geo.distance(place.lon, place.lat, part.lon, part.lat) <= part.size for part in _far_parts().get(area.name, ())):
+        return True
     away = geo.distance(place.lon, place.lat, area.lon, area.lat)
     if place == area or place.size:
         return place == area or away + place.size / 2 <= 1.3 * area.size

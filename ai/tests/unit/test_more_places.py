@@ -6,7 +6,6 @@ import pytest
 
 from defcon_ai import geo
 from defcon_ai.places import SEAS, PlaceNotFound, find_place, parse_position
-from defcon_testkit import defect
 
 # A town in each of them, as an atlas gives it
 TOWNS = """
@@ -54,9 +53,6 @@ def test_every_country_and_every_island_is_where_its_towns_are() -> None:
     assert astray == {}
 
 
-@defect("places.py:259-262", "a name of ten letters or more is taken for another one that is nine tenths like it. Where both begin with the same words, what tells one "
-                             "continent from another passes for a slip of the pen: a fleet for the waters off South America sails to South Africa, and one for those "
-                             "off Java to Japan")
 @pytest.mark.parametrize("text, lon, lat", [("Waters off South America", -60, -20), ("Waters off South Asia", 80, 10), ("Southern America", -65, -20), ("Waters off Java", 110, -8)])
 def test_a_long_name_is_not_taken_for_another_continent(text: str, lon: float, lat: float) -> None:
     """It may be refused."""
@@ -67,8 +63,6 @@ def test_a_long_name_is_not_taken_for_another_continent(text: str, lon: float, l
     assert geo.distance(lon, lat, *found[1:]) < 45, found
 
 
-@defect("places.py:185-187, 254-257", "Barents is understood without its Sea, but South Pacific, North Pacific and South Atlantic are not with their Ocean: the full "
-                                      "names of the oceans are refused, with a list of eight seas that may have been meant")
 def test_an_ocean_may_be_called_an_ocean() -> None:
     oceans = [sea.name for sea in SEAS if sea.name.endswith(("Atlantic", "Pacific"))]
     assert len(oceans) >= 12 and find_place("Barents")[0] == "Barents Sea"
@@ -81,9 +75,6 @@ def test_an_ocean_may_be_called_an_ocean() -> None:
     assert refused == []
 
 
-@defect("places.py:238-246, 283-290", "a country is a circle around its middle, and what lies outside of it is taken for a namesake in another land. Alaska, USA is "
-                                      "refused with the question whether Alaska or the United States were meant, although there is only one Alaska. So are Hawaii, "
-                                      "Newfoundland and Xinjiang with their countries, and every city in Alaska")
 @pytest.mark.parametrize("text", ["Alaska, USA", "Hawaii, USA", "Newfoundland, Canada", "Xinjiang, China"])
 def test_what_lies_at_the_edge_of_a_country_is_in_it(text: str) -> None:
     assert find_place("Texas, USA") == find_place("Texas")
@@ -94,16 +85,33 @@ def test_what_lies_at_the_edge_of_a_country_is_in_it(text: str) -> None:
     assert found == find_place(text.split(",")[0])
 
 
-@defect("places.py:168", "the number in front of a letter is looked for without what stands before it. A minus is lost, so that 40.7N -74E is in Central Asia and not "
-                         "in New York, and -12.5N is in the north. Of 48,2N 9,1E, as half of Europe writes it, only 2N 1E is left, a point in the Gulf of Guinea")
 @pytest.mark.parametrize("text, meant", [("40.7N -74E", (-74.0, 40.7)), ("40.7N, -74.0E", (-74.0, 40.7)), ("-12.5N 28.3E", (28.3, -12.5)), ("48,2N 9,1E", (9.1, 48.2))])
 def test_a_position_is_read_whole_or_not_at_all(text: str, meant: tuple[float, float]) -> None:
     assert parse_position("40.7N 74W") == (-74.0, 40.7)
     assert parse_position(text) in (meant, None)
 
 
-@defect("places.py:164", "only a hyphen counts as a minus. Whoever writes the longer one of the typographers (U+2212) is told to give the position as "
-                         "longitude,latitude, which is what he did")
 def test_a_printed_minus_is_a_minus() -> None:
     assert parse_position("-74.0,40.7") == (-74.0, 40.7)
     assert parse_position("\u221274.0,40.7") == (-74.0, 40.7)
+
+
+@pytest.mark.parametrize("text, meant", [("(48.2N,9.1E)", (9.1, 48.2)), ("Norwegian Sea 67N 3E", (3.0, 67.0)), ("-12.5S 28E", (28.0, -12.5)), ("\u201374.0, 40.7", (-74.0, 40.7)), ("10-20N 30W", None), ("12.48,2N 9E", None)],
+                         ids=["a comma between them", "as the reports write it", "south with a minus", "another dash", "a range", "three numbers in one"])
+def test_only_what_is_a_position_is_read_as_one(text: str, meant: tuple[float, float] | None) -> None:
+    assert parse_position(text) == meant
+
+
+@pytest.mark.parametrize("text, found", [("Anchorage, USA", "Anchorage"), ("Urumqi, China", "Urumqi"), ("Anchorage, Canada", None), ("Paris, Texas", None)])
+def test_a_city_at_the_edge_of_its_country_is_in_it_and_in_no_other(text: str, found: str | None) -> None:
+    cities = [("Anchorage", -150.0, 61.2), ("Urumqi", 87.6, 43.8), ("Paris", 2.3, 48.8)]
+    if found:
+        assert find_place(text, cities)[0] == found
+    else:
+        with pytest.raises(PlaceNotFound):
+            find_place(text, cities)
+
+
+@pytest.mark.parametrize("text, name", [("Norwegain Sea", "Norwegian Sea"), ("Carribean Sea", "Caribbean Sea"), ("Phillipine Sea", "Philippine Sea"), ("Barants Sea", "Barents Sea")])
+def test_a_slip_of_the_pen_is_understood_as_before(text: str, name: str) -> None:
+    assert find_place(text)[0] == name
