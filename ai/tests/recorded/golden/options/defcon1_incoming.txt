@@ -1,110 +1,116 @@
 > options(unit='silo')
-u3 silo at Germany 48N 8E, state launch, busy for 16 s, 9 orders waiting
-  state launch: 8 left, reaches everywhere, ready 35 s after switching, then every 30 s
-  state defend: no limit, reaches 30 degrees, ready 340 s after switching, then every 60 s
-  state doomsday: 10 left, reaches everywhere, ready 1 s after switching, then every 1 s
+u3 silo at Germany 48N 8E, state launch, busy for 16 s, sees 10 degrees around
+  9 orders waiting
+  state launch: 8 left, reaches everywhere, first 35 s after switching, then every 30 s
+  state defend: reaches 30 degrees, first 340 s after switching, then every 60 s. Shoots at missiles and aircraft, one shot in four hits
+  state doomsday: 10 left, reaches everywhere, first 1 s after switching, then every 1 s. Extra missiles, the same as the others, but out within seconds
 Best targets in state launch:
-  e53 silo at Quebec of t1: 49 degrees, 388 s, 97% to hit
-  e32 silo at Nigeria of t2: 40 degrees, 310 s, 88% to hit
-  e34 silo at Mali of t2: 34 degrees, 265 s, 88% to hit
-  e46 silo at Algeria of t2: 16 degrees, 126 s, 84% to hit
-  e12 radar at Arctic Canada of t1: 58 degrees, 459 s, 99% to hit
-  e13 radar at Ethiopia of t2: 46 degrees, 359 s, 99% to hit
-  e86 airbase at Somalia of t2: 51 degrees, 401 s, 99% to hit
-  e71 airbase at Labrador of t1: 42 degrees, 331 s, 96% to hit
-  e23 radar at Hudson Bay of t1: 48 degrees, 375 s, 95% to hit
-  e79 airbase at Arctic Canada of t1: 41 degrees, 323 s, 95% to hit
+  e53 silo at Quebec of t1: 49 degrees, 388 s, 97% to get through alone
+  e32 silo at Nigeria of t2: 40 degrees, 310 s, 88% to get through alone
+  e34 silo at Mali of t2: 34 degrees, 265 s, 88% to get through alone
+  e46 silo at Algeria of t2: 16 degrees, 126 s, 84% to get through alone
+  e12 radar at Arctic Canada of t1: 58 degrees, 459 s, 99% to get through alone
+  e13 radar at Ethiopia of t2: 46 degrees, 359 s, 99% to get through alone
+  e86 airbase at Somalia of t2: 51 degrees, 401 s, 99% to get through alone
+  e71 airbase at Labrador of t1: 42 degrees, 331 s, 96% to get through alone
+  e23 radar at Hudson Bay of t1: 48 degrees, 375 s, 95% to get through alone
+  e79 airbase at Arctic Canada of t1: 41 degrees, 323 s, 95% to get through alone
+The chance is that of one missile alone. Every silo that defends there has one shot a minute, so many at once get through.
 
 > options(unit='radar')
-u14 radar at Morocco 36N 5W, state scan, ready
-  state scan: no limit, reaches 0 degrees, ready 0 s after switching, then every 0 s
-No targets in state scan.
+u14 radar at Morocco 36N 5W, state scan, ready, sees 40 degrees around
 
 > options(unit='airbase')
-u26 airbase at Western Mediterranean 38N 1E, state bombers, busy for 44 s, 1 orders waiting
-  state fighters: 1 left, reaches 65 degrees, ready 18 s after switching, then every 20 s
-  state bombers: 4 left, reaches 140 degrees, ready 120 s after switching, then every 120 s
+u26 airbase at Western Mediterranean 38N 1E, state bombers, busy for 44 s, sees 10 degrees around
+  1 order waiting
+  state fighters: 1 left, flies 45 degrees, half of that if it shall come back, first 18 s after switching, then every 20 s
+  state bombers: 4 left, flies 140 degrees, fires its missile from 25, first 120 s after switching, then every 120 s
 Best targets in state bombers:
-  e53 silo at Quebec of t1: 50 degrees, 692 s, 97% to hit
-  e32 silo at Nigeria of t2: 30 degrees, 289 s, 88% to hit
-  e34 silo at Mali of t2: 23 degrees, 179 s, 88% to hit
-  e46 silo at Algeria of t2: 5 degrees, 39 s, 84% to hit
-  e12 radar at Arctic Canada of t1: 65 degrees, 1003 s, 99% to hit
-  e13 radar at Ethiopia of t2: 43 degrees, 549 s, 99% to hit
-  e86 airbase at Somalia of t2: 51 degrees, 709 s, 99% to hit
-  e71 airbase at Labrador of t1: 44 degrees, 586 s, 96% to hit
-  e23 radar at Hudson Bay of t1: 53 degrees, 765 s, 95% to hit
-  e79 airbase at Arctic Canada of t1: 47 degrees, 641 s, 95% to hit
+  e53 silo at Quebec of t1: 50 degrees, 692 s, 97% to get through alone
+  e32 silo at Nigeria of t2: 30 degrees, 378 s, 88% to get through alone
+  e34 silo at Mali of t2: 23 degrees, 325 s, 88% to get through alone
+  e46 silo at Algeria of t2: 5 degrees, 296 s, 84% to get through alone
+  e12 radar at Arctic Canada of t1: 65 degrees, 1003 s, 99% to get through alone
+  e13 radar at Ethiopia of t2: 43 degrees, 549 s, 99% to get through alone
+  e86 airbase at Somalia of t2: 51 degrees, 709 s, 99% to get through alone
+  e71 airbase at Labrador of t1: 44 degrees, 586 s, 96% to get through alone
+  e23 radar at Hudson Bay of t1: 53 degrees, 765 s, 95% to get through alone
+  e79 airbase at Arctic Canada of t1: 47 degrees, 641 s, 95% to get through alone
+The chance is that of one missile alone. Every silo that defends there has one shot a minute, so many at once get through.
 
 > options(unit='sub')
 u36 sub at Tropical Atlantic 10N 31W, state passive, ready
-  state passive: no limit, reaches 5 degrees, ready 240 s after switching, then every 20 s
-  state active: no limit, reaches 8 degrees, ready 20 s after switching, then every 15 s
-  state launch: 10 left, reaches everywhere, ready 20 s after switching, then every 10 s
-  state mirv: 10 left, reaches everywhere, ready 10 s after switching, then every 10 s
+  state passive: reaches 5 degrees, first 240 s after switching, then every 20 s. Hidden
+  state active: reaches 8 degrees, first 20 s after switching, then every 15 s. Sonar: finds ships and submarines, and is found
+  state launch: 10 left, reaches everywhere, first 20 s after switching, then every 10 s
+  state mirv: 10 left, reaches everywhere, first 10 s after switching, then every 10 s. Extra missiles, each splits half-way into 10 warheads for the cities around its target
 Best targets in state passive:
-  e116 carrier at Tropical Atlantic of t2: 8 degrees, 281 s, 20% to hit
-  e115 carrier at Tropical Atlantic of t2: 12 degrees, 390 s, 20% to hit
-  e117 carrier at Tropical Atlantic of t2: 13 degrees, 431 s, 20% to hit
-  e92 carrier at Mid-Atlantic of t2: 14 degrees, 460 s, 20% to hit
-  e90 battleship at Tropical Atlantic of t2: 12 degrees, 418 s, 20% to hit
-  e149 battleship at Mid-Atlantic of t2: 15 degrees, 500 s, 20% to hit
-  e88 battleship at Mid-Atlantic of t2: 17 degrees, 570 s, 20% to hit
-  e151 sub at Mid-Atlantic of t2: 16 degrees, 535 s, 10% to hit
-  e130 battleship at Mid-Atlantic of t1: 25 degrees, 829 s, 20% to hit
-  e146 carrier at Northwest Atlantic of t1: 37 degrees, 1220 s, 20% to hit
+  e116 carrier at Tropical Atlantic of t2: 8 degrees, 281 s, 20% to hit, out of reach
+  e115 carrier at Tropical Atlantic of t2: 12 degrees, 390 s, 20% to hit, out of reach
+  e117 carrier at Tropical Atlantic of t2: 13 degrees, 431 s, 20% to hit, out of reach
+  e92 carrier at Mid-Atlantic of t2: 14 degrees, 460 s, 20% to hit, out of reach
+  e90 battleship at Tropical Atlantic of t2: 12 degrees, 418 s, 20% to hit, out of reach
+  e149 battleship at Mid-Atlantic of t2: 15 degrees, 500 s, 20% to hit, out of reach
+  e88 battleship at Mid-Atlantic of t2: 17 degrees, 570 s, 20% to hit, out of reach
+  e151 sub at Mid-Atlantic of t2: 16 degrees, 535 s, 10% to hit, out of reach
+  e130 battleship at Mid-Atlantic of t1: 25 degrees, 829 s, 20% to hit, out of reach
+  e146 carrier at Northwest Atlantic of t1: 37 degrees, 1220 s, 20% to hit, out of reach
+An order to attack what is out of reach makes the whole fleet sail there.
 
 > options(unit='battleship')
-u56 battleship at Norwegian Sea 70N 1E, state attack, ready
-  state attack: no limit, reaches 10 degrees, ready 60 s after switching, then every 20 s
+u56 battleship at Norwegian Sea 70N 1E, state attack, ready, sees 10 degrees around
+  state attack: reaches 10 degrees, first 60 s after switching, then every 20 s
 Best targets in state attack:
-  e144 sub at Mid-Atlantic of t1: 33 degrees, 1113 s, 30% to hit
-  e109 sub at Northwest Atlantic of t1: 34 degrees, 1137 s, 30% to hit
-  e145 sub at Northwest Atlantic of t1: 35 degrees, 1173 s, 30% to hit
-  e108 sub at Northwest Atlantic of t1: 35 degrees, 1174 s, 30% to hit
-  e152 sub at Mid-Atlantic of t2: 43 degrees, 1437 s, 30% to hit
-  e133 sub at Mid-Atlantic of t1: 44 degrees, 1458 s, 30% to hit
-  e132 sub at Mid-Atlantic of t1: 44 degrees, 1470 s, 30% to hit
-  e153 sub at Mid-Atlantic of t2: 44 degrees, 1477 s, 30% to hit
-  e151 sub at Mid-Atlantic of t2: 47 degrees, 1574 s, 30% to hit
-  e434 bomber at Baffin Bay of t1: 22 degrees, 733 s, 20% to hit
+  e144 sub at Mid-Atlantic of t1: 33 degrees, 1113 s, 30% to hit, out of reach
+  e109 sub at Northwest Atlantic of t1: 34 degrees, 1137 s, 30% to hit, out of reach
+  e145 sub at Northwest Atlantic of t1: 35 degrees, 1173 s, 30% to hit, out of reach
+  e108 sub at Northwest Atlantic of t1: 35 degrees, 1174 s, 30% to hit, out of reach
+  e152 sub at Mid-Atlantic of t2: 43 degrees, 1437 s, 30% to hit, out of reach
+  e133 sub at Mid-Atlantic of t1: 44 degrees, 1458 s, 30% to hit, out of reach
+  e132 sub at Mid-Atlantic of t1: 44 degrees, 1470 s, 30% to hit, out of reach
+  e153 sub at Mid-Atlantic of t2: 44 degrees, 1477 s, 30% to hit, out of reach
+  e151 sub at Mid-Atlantic of t2: 47 degrees, 1574 s, 30% to hit, out of reach
+  e434 bomber at Baffin Bay of t1: 22 degrees, 733 s, 20% to hit, out of reach
+An order to attack what is out of reach makes the whole fleet sail there.
 
 > options(unit='carrier')
-u59 carrier at Norwegian Sea 66N 2W, state bombers, ready
-  state fighters: 1 left, reaches 45 degrees, ready 10 s after switching, then every 20 s
-  state bombers: 2 left, reaches 140 degrees, ready 120 s after switching, then every 120 s
-  state antisub: no limit, reaches 5 degrees, ready 240 s after switching, then every 60 s
+u59 carrier at Norwegian Sea 66N 2W, state bombers, ready, sees 15 degrees around
+  state fighters: 1 left, flies 45 degrees, half of that if it shall come back, first 10 s after switching, then every 20 s
+  state bombers: 2 left, flies 140 degrees, fires its missile from 25, first 120 s after switching, then every 120 s
+  state antisub: reaches 5 degrees, first 240 s after switching, then every 60 s. Depth charges
 Best targets in state bombers:
-  e53 silo at Quebec of t1: 40 degrees, 492 s, 97% to hit
-  e32 silo at Nigeria of t2: 57 degrees, 829 s, 88% to hit
-  e34 silo at Mali of t2: 50 degrees, 688 s, 88% to hit
-  e46 silo at Algeria of t2: 32 degrees, 330 s, 84% to hit
-  e12 radar at Arctic Canada of t1: 41 degrees, 520 s, 99% to hit
-  e13 radar at Ethiopia of t2: 62 degrees, 938 s, 99% to hit
-  e86 airbase at Somalia of t2: 65 degrees, 1003 s, 99% to hit
-  e71 airbase at Labrador of t1: 31 degrees, 310 s, 96% to hit
-  e23 radar at Hudson Bay of t1: 32 degrees, 330 s, 95% to hit
-  e79 airbase at Arctic Canada of t1: 25 degrees, 196 s, 95% to hit
+  e53 silo at Quebec of t1: 40 degrees, 492 s, 97% to get through alone
+  e32 silo at Nigeria of t2: 57 degrees, 829 s, 88% to get through alone
+  e34 silo at Mali of t2: 50 degrees, 688 s, 88% to get through alone
+  e46 silo at Algeria of t2: 32 degrees, 395 s, 84% to get through alone
+  e12 radar at Arctic Canada of t1: 41 degrees, 520 s, 99% to get through alone
+  e13 radar at Ethiopia of t2: 62 degrees, 938 s, 99% to get through alone
+  e86 airbase at Somalia of t2: 65 degrees, 1003 s, 99% to get through alone
+  e71 airbase at Labrador of t1: 31 degrees, 387 s, 96% to get through alone
+  e23 radar at Hudson Bay of t1: 32 degrees, 395 s, 95% to get through alone
+  e79 airbase at Arctic Canada of t1: 25 degrees, 342 s, 95% to get through alone
+The chance is that of one missile alone. Every silo that defends there has one shot a minute, so many at once get through.
 
 > options(unit='bomber')
-u375 bomber at Northeast Atlantic 52N 23W, state launch, busy for 168 s
-  state naval: no limit, reaches 20 degrees, ready 60 s after switching, then every 30 s
-  state launch: 1 left, reaches 25 degrees, ready 240 s after switching, then every 120 s
+u375 bomber at Northeast Atlantic 52N 23W, state launch, busy for 168 s, fuel for 146 degrees, sees 5 degrees around
+  state naval: reaches 20 degrees, first 60 s after switching, then every 30 s
+  state launch: 1 left, reaches 25 degrees, first 240 s after switching, then every 120 s
 Best targets in state launch:
-  e53 silo at Quebec of t1: 30 degrees, 294 s, 97% to hit
-  e32 silo at Nigeria of t2: 48 degrees, 665 s, 88% to hit
-  e34 silo at Mali of t2: 39 degrees, 483 s, 88% to hit
-  e46 silo at Algeria of t2: 24 degrees, 188 s, 84% to hit
-  e12 radar at Arctic Canada of t1: 45 degrees, 603 s, 99% to hit
-  e13 radar at Ethiopia of t2: 64 degrees, 965 s, 99% to hit
-  e86 airbase at Somalia of t2: 70 degrees, 1100 s, 99% to hit
-  e71 airbase at Labrador of t1: 23 degrees, 184 s, 96% to hit
-  e23 radar at Hudson Bay of t1: 33 degrees, 353 s, 95% to hit
-  e79 airbase at Arctic Canada of t1: 27 degrees, 238 s, 95% to hit
+  e53 silo at Quebec of t1: 30 degrees, 294 s, 97% to get through alone
+  e32 silo at Nigeria of t2: 48 degrees, 665 s, 88% to get through alone
+  e34 silo at Mali of t2: 39 degrees, 483 s, 88% to get through alone
+  e46 silo at Algeria of t2: 24 degrees, 188 s, 84% to get through alone
+  e12 radar at Arctic Canada of t1: 45 degrees, 603 s, 99% to get through alone
+  e13 radar at Ethiopia of t2: 64 degrees, 965 s, 99% to get through alone
+  e86 airbase at Somalia of t2: 70 degrees, 1100 s, 99% to get through alone
+  e71 airbase at Labrador of t1: 23 degrees, 184 s, 96% to get through alone
+  e23 radar at Hudson Bay of t1: 33 degrees, 353 s, 95% to get through alone
+  e79 airbase at Arctic Canada of t1: 27 degrees, 238 s, 95% to get through alone
+The chance is that of one missile alone. Every silo that defends there has one shot a minute, so many at once get through.
 
 > options(unit='fighter')
-u355 fighter at France 45N 1E, state attack, ready
-  state attack: no limit, reaches 12 degrees, ready 40 s after switching, then every 15 s
+u355 fighter at France 45N 1E, state attack, ready, fuel for 32 degrees, sees 6 degrees around
+  state attack: reaches 12 degrees, first 40 s after switching, then every 15 s
 Best targets in state attack:
   e324 bomber at Mauritania of t2: 21 degrees, 208 s, 30% to hit
   e322 bomber at Mid-Atlantic of t2: 22 degrees, 216 s, 30% to hit

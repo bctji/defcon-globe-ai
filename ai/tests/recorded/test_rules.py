@@ -12,13 +12,13 @@ from typing import Any, Iterator
 
 import pytest
 
-from defcon_ai import guide
+from defcon_ai import geo, guide
 from defcon_ai.arsenal import EXTRA
 from defcon_ai.autopilot import FIGHTER_WAY
 from defcon_ai.models import AIRCRAFT, SHIPS
 from defcon_ai.toolbox import BOMBER_REACH, CHAT_LIMIT, NUCLEAR_STATES, Toolbox
 from defcon_ai.tooling import parameters
-from defcon_testkit import DATA, defect
+from defcon_testkit import DATA
 from defcon_testkit.tape import ENDING, Exchange, tape
 from defcon_testkit.world import World
 
@@ -64,6 +64,37 @@ def test_what_a_territory_gets() -> None:
     told = dict(zip(("silo", "radar", "airbase", "battleship", "carrier", "sub"), map(int, sentence.groups())))
     assert World.at("match", "defcon5_empty").result("state")["me"]["units_left"] == told
     assert World.at("worlds", "three_lands").result("state")["me"]["units_left"] == {kind: 3 * count for kind, count in told.items()}
+
+
+def test_the_table_of_the_units(modes: dict[str, dict[str, Any]]) -> None:
+    """ "| silo | launch | all | 35 | 30 | fires its 20 missiles |" and so on: every number as the game gives it, and no state is missing."""
+    rows = re.findall(r"^\| (\w+) \| (\w+) \| (all|\d+) \| (\d+) \| (\d+) \|(.*)\|$", RULES, re.MULTILINE)
+    told = {(kind, state): (180.0 if reach == "all" else float(reach), float(ready), float(every)) for kind, state, reach, ready, every, _ in rows}
+    real = {(kind, name): (float(state["range"]), float(state["prepare"]), float(state["reload"])) for kind, states in modes.items() for name, state in states.items()
+            if (kind, name) not in (("radar", "scan"), ("fighter", "attack"))}
+    real[("airbase", "fighters")] = (45.0, *real[("airbase", "fighters")][1:])          # The game says 65, but they have fuel for 45
+    assert told == real
+    stock = {(kind, state): int(number) for kind, state, _, _, _, what in rows for number in re.findall(r"fires (?:its )?(\d+) (?:missiles|more)", what)}
+    assert stock == {("silo", "launch"): 20, ("silo", "doomsday"): 10, ("sub", "launch"): 10, ("sub", "mirv"): 10}
+    aboard = {kind: (int(number), int(more)) for kind, _, _, _, _, what in rows for number, more in re.findall(r"its (\d+) bombers. Has (\d+) missiles", what)}
+    assert aboard == {"airbase": (5, 10), "carrier": (2, 6)}
+
+
+def test_how_long_a_degree_takes() -> None:
+    """ "For one degree a missile needs 8 seconds, a fighter 10, a bomber 20, a warship 33, a submarine 50." """
+    told = [int(number) for number in re.findall(r"\d+", next(line for line in RULES.splitlines() if "For one degree a missile needs" in line))]
+    assert told == [round(geo.nuke_time(60) / 60), *(round(1 / speed) for speed in (geo.FIGHTER_SPEED, geo.BOMBER_SPEED, geo.SHIP_SPEED, geo.SUB_SPEED))]
+
+
+def test_what_everybody_sees(modes: dict[str, dict[str, Any]]) -> None:
+    """ "They see: radar station 40 degrees, airbase and carrier 15, silo, battleship and bomber 10, fighter 6." """
+    sight: dict[str, float] = {}
+    for exchange in exchanges("state"):
+        for unit in exchange.result.get("units") or []:
+            sight[unit["type"]] = max(sight.get(unit["type"], 0.0), unit.get("radar") or 0.0)
+    line = next(line for line in RULES.splitlines() if "They see:" in line)
+    for words, kinds in (("radar station 40", ["radar"]), ("airbase and carrier 15", ["airbase", "carrier"]), ("silo, battleship and bomber 10", ["silo", "battleship", "bomber"]), ("fighter 6", ["fighter"])):
+        assert words in line and {sight[kind] for kind in kinds} == {float(words.split()[-1])}, words
 
 
 def test_the_odds_of_defence() -> None:
@@ -123,8 +154,7 @@ def test_the_states_that_the_tools_name(modes: dict[str, dict[str, Any]]) -> Non
     named = {kind: re.split(r",\s+", states) for kind, states in re.findall(r"(\w+): ([a-z]+(?:,\s+[a-z]+)*)\.", text)}
     assert set(named) == {"silo", "airbase", "carrier", "sub", "bomber"}
     for kind, states in named.items():
-        assert set(states) <= set(modes[kind]), kind
-        assert set(modes[kind]) - set(states) <= {"doomsday"}, f"{kind} can do more than the tool says"
+        assert set(states) == set(modes[kind]), kind
 
 
 def test_states_that_fire_nuclear_missiles_are_known(modes: dict[str, dict[str, Any]]) -> None:
@@ -201,6 +231,5 @@ def test_how_long_a_line_of_the_chat_can_be() -> None:
     assert [split_into(length) for length in (119, 120, 121, 128, 240)] == [1, 1, 2, 2, 2]
 
 
-@defect("toolbox.py:26", "lines of 121 to 128 characters are split again by the game, and the second message is a stub of a few letters")
 def test_the_tools_know_how_long_a_line_can_be() -> None:
     assert split_into(CHAT_LIMIT) == 1

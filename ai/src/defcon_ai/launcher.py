@@ -74,10 +74,11 @@ def typed(command: str = "defcon") -> str:
     if (package / f"{command}.bat").is_file() and Path(sys.prefix).resolve() == package / ".venv":
         try:
             shown = str((package / command).relative_to(Path.cwd()))
-            return shown if "\\" in shown else f".\\{shown}"          # PowerShell does not look into the current folder by itself
         except ValueError:
             shown = str(package / command)
-            return f'"{shown}"' if " " in shown else shown
+        if "\\" not in shown:
+            shown = f".\\{shown}"                 # PowerShell does not look into the current folder by itself
+        return f'"{shown}"' if " " in shown else shown
     return f"py -{sys.version_info[0]}.{sys.version_info[1]} -m {_MODULES[command]}"
 
 
@@ -326,10 +327,13 @@ def _command(program: str) -> list[str]:
 
 
 def _package_folders() -> list[Path]:
-    """Folders around the current one and around this file that look like the Windows package: the programs next to their "data" folder."""
-    found = []
-    for start in (Path.cwd(), Path(__file__).resolve().parent):
-        for folder in (start, *start.parents[:5]):
+    """Folders around the current one and around this file that look like the Windows package: the programs next to their "data" folder. And the one that
+    DEFCON_GAME or DEFCON_DATA names: DEFCON_HEADLESS would say more, that the client without pictures is wanted always."""
+    found: list[Path] = []
+    named = [Path(os.environ["DEFCON_GAME"]).expanduser().parent] if os.environ.get("DEFCON_GAME") else []
+    named += [Path(os.environ["DEFCON_DATA"]).expanduser()] if os.environ.get("DEFCON_DATA") else []
+    for start in (*named, Path.cwd(), Path(__file__).resolve().parent):
+        for folder in (start, *([] if start in named else start.parents[:5])):
             if (folder / "data").is_dir() and (folder / f"{PROGRAM}.exe").is_file() and folder not in found:
                 found.append(folder)
     return found

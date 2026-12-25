@@ -104,7 +104,7 @@ def test_options_for_another_state(seat: Seat) -> None:
     here = seat("match", "defcon1_begins")
     text = here.tools.options("airbase", "bombers", 3).text
     assert "Best targets in state bombers:" in text
-    assert len(text.split("Best targets in state bombers:")[1].strip().splitlines()) == 3
+    assert len(re.findall(r"^  [ce]\d+ ", text.split("Best targets in state bombers:")[1], re.MULTILINE)) == 3
 
 
 def test_options_of_what_is_not_there(seat: Seat) -> None:
@@ -212,19 +212,18 @@ def test_without_a_free_silo_there_is_nothing_to_strike_with(seat: Seat) -> None
     """The text tells the model which door is still open."""
     here = seat("match", "victory_timer")
     target = city_ref(max(here.board.enemy_cities(), key=lambda city: city.population).id)
-    armed = [unit for unit in here.board.units("silo", "sub") if (unit.nukes or 0) > unit.queue]
+    armed = [unit for unit in here.board.units("sub") if (unit.nukes or 0) > unit.queue]
     if armed:
         pytest.skip("something is still armed in this recording")
-    ordered_nothing(here, lambda: here.tools.strike([target]), "No unit can launch: there are no missiles left of that kind.")
+    ordered_nothing(here, lambda: here.tools.strike([target], weapons="subs"), "No unit can launch: there are no missiles left of that kind. Left to fire: 0 missiles and .* MIRVs on submarines")
 
 
-@defect("toolbox.py:390", "whoever names units that cannot launch hears that everything keeps defending and that all_out=true helps, which it does not")
 def test_naming_units_that_cannot_launch(seat: Seat) -> None:
     here = seat("match", "defcon1_begins")
     target = city_ref(here.board.enemy_cities()[0].id)
     with pytest.raises(ToolFailure) as refused:
         here.tools.strike([target], units=["all battleships"])
-    assert "all_out" not in refused.value.message
+    assert refused.value.message.startswith("There are no nuclear missiles on a battleship.") and "all_out" not in refused.value.message
 
 
 # ---------------------------------------------------------------------------------------------------------------------

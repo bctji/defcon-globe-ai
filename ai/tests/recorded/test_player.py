@@ -7,13 +7,11 @@ from typing import Any, Callable, Iterator
 import pytest
 
 from defcon_ai.cockpit import Cockpit
-from defcon_ai.errors import ConnectionLost
 from defcon_ai.player import brain
 from defcon_ai.player.brain import Player, Settings
 from defcon_ai.player.budget import Budget, Usage
 from defcon_ai.player.journal import Journal
 from defcon_ai.player.model import Message, Reply, ToolCall
-from defcon_testkit import defect
 from defcon_testkit.server import TapeServer, Trouble
 from defcon_testkit.world import Clock, World
 
@@ -87,8 +85,6 @@ def test_a_game_that_stalls_for_a_moment_does_not_end_the_match(match: TapeServe
     assert len(match.asked("wait")) > 1, "it went on"
 
 
-@defect("player/brain.py:144-168", "when the game does not answer, the time is noted, and forgotten only when the next pause is over. A pause can last for minutes: if the game is away for a moment "
-                                   "again, more than `game_patience` after the first time, the player gives up the match, although it was there all the while in between", raises=ConnectionLost)
 def test_a_game_that_is_away_for_a_moment_twice_does_not_end_the_match(server: Serve, seat_for: Callable[[Scripted], Player], match: TapeServer, monkeypatch: pytest.MonkeyPatch) -> None:
     clock = Clock()
     monkeypatch.setattr(brain, "time", clock)

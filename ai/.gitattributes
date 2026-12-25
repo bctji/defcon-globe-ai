@@ -1,0 +1,2 @@
+# cmd.exe loses its way in batch files without carriage returns
+*.bat text eol=crlf

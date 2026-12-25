@@ -86,7 +86,24 @@ def test_the_entry_for_mcp_clients_has_full_paths(tmp_path: Path, monkeypatch: p
     monkeypatch.delenv("DEFCON_DATA", raising=False)
     entry = doctor.mcp_config()["mcpServers"]["defcon"]
     assert Path(entry["command"]).is_absolute()
-    assert entry["env"] == {"DEFCON_HEADLESS": str(program), "DEFCON_DATA": str(tmp_path), "DEFCON_GAME": str(game)}
+    # No DEFCON_HEADLESS beside the game: that variable means "never pictures" to the launcher, and Claude Desktop got none
+    assert entry["env"] == {"DEFCON_DATA": str(tmp_path), "DEFCON_GAME": str(game)}
+
+
+def test_without_a_game_that_draws_the_entry_names_the_client_without_pictures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    program = tmp_path / "defcon-headless"
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(launcher, "find_program", lambda explicit=None: [str(program)])
+    monkeypatch.setattr(launcher, "find_game", lambda explicit=None: None)
+    monkeypatch.delenv("DEFCON_DATA", raising=False)
+    assert doctor.mcp_config()["mcpServers"]["defcon"]["env"] == {"DEFCON_HEADLESS": str(program), "DEFCON_DATA": str(tmp_path)}
+
+
+def test_no_advice_names_a_package_on_an_index() -> None:
+    """There is no project of our name on PyPI. Whoever registered it would have his code installed by everybody who follows such advice."""
+    for extra in ("mcp", "anthropic", "all"):
+        advice = doctor.how_to_install(extra)
+        assert "defcon-ai[" not in advice and ("pip install" in advice or "install.bat" in advice)
 
 
 def test_a_client_through_wine_is_left_to_the_launcher(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

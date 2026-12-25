@@ -107,7 +107,7 @@ def _ollama(ask: Ask, model: str, found: Server) -> bool:
 def _lm_studio(ask: Ask, model: str, found: Server) -> bool:
     listed = ask("/api/v0/models")
     entries = [entry for entry in (_part(listed, "data") or []) if isinstance(entry, dict)]
-    if not entries:
+    if not any(entry.get("type") in ("llm", "vlm") or "max_context_length" in entry for entry in entries):      # Some servers answer every path with their list
         return False
     found.kind = "LM Studio"
     entry = next((entry for entry in entries if entry.get("id") == model), None)
