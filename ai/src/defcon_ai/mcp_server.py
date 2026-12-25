@@ -31,7 +31,7 @@ from .models import SPEEDS, Status, Waited
 from .pace import Pace
 from .player import brief
 from .report import clock
-from .tooling import Doc, Outcome, Tool, ToolFailure, description, tools_of
+from .tooling import Doc, Outcome, Tool, ToolFailure, tools_of
 
 if TYPE_CHECKING:
     from mcp.server.lowlevel import Server
@@ -471,21 +471,12 @@ def _worth(moment: doctrine.Moment | None) -> str:
     return f" Worth deciding now with command: {', '.join(moment.orders)}." if moment and moment.orders else ""
 
 
-class _Orders(Tool):
-    """The tool `command`. The doctrine checks its own words, and forgives more than a schema does."""
-
-    def call(self, arguments: Any) -> Outcome:
-        if not isinstance(arguments, (dict, type(None))):
-            raise ToolFailure("The arguments must be a JSON object.")
-        return self.function(**{name: value for name, value in (arguments or {}).items() if value is not None})
-
-
 def all_tools(cockpit: Cockpit, player: str | None = None, match_tools: MatchTools | None = None) -> list[Tool]:
     """The tools of the server, in the order in which a model should read them."""
     own = match_tools or MatchTools(cockpit, player)
     game = {tool.name: tool if tool.name in LOOKING else own.ordering(tool) for tool in cockpit.tools([name for name in GAME_TOOLS if name != "set_speed"])}
     game["situation"] = dataclasses.replace(game["situation"], function=own.situation)
-    command = _Orders("command", description(own.command), doctrine.schema(), own.command)
+    command = doctrine.orders_tool(own.command)
     tools = [*tools_of(own, ["host_match", "join_match", "lobby", "wait"]), *game.values(), command, *tools_of(own, ["set_speed", "autopilot", "leave_match"])]
     return [dataclasses.replace(tool, function=_heard(own, tool.function)) for tool in tools]
 

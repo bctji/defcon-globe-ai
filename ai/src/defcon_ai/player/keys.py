@@ -61,6 +61,14 @@ def ask(what: str) -> Secret:
     return key
 
 
+def from_input() -> Secret:
+    """The first line of what is piped into this program: for another program that starts this one, and has asked for the key itself."""
+    key = Secret(sys.stdin.readline() if sys.stdin else "")
+    if not key:
+        raise ValueError("--key-stdin found no key in the first line of the input.")
+    return key
+
+
 def redact(text: str, secrets: Iterable[Secret | None]) -> str:
     """Takes keys out of a text that is about to be shown or written, in case a server or a library has repeated one."""
     for secret in secrets:

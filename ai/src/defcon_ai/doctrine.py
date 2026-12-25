@@ -21,7 +21,7 @@ from typing import Annotated, Any, Callable, Collection, Literal, Mapping, Seque
 
 from . import geo
 from .board import Board, nuclear_hit
-from .tooling import Doc, ToolFailure, check, parameters
+from .tooling import Doc, Outcome, Tool, ToolFailure, check, description, parameters
 
 DEFCON_1 = 1800.0               # Game time at which nuclear weapons are allowed
 LAST_WORD = 120.0               # Seconds before that at which the opening has to be decided
@@ -170,6 +170,20 @@ def schema(names: Sequence[str] = ()) -> dict[str, Any]:
         for key in LISTS:
             result["properties"][key]["items"] = {"type": "string", "enum": list(names)}
     return result
+
+
+class _Orders(Tool):
+    """The doctrine checks its own words, and forgives more than a schema does."""
+
+    def call(self, arguments: Any) -> Outcome:
+        if not isinstance(arguments, (dict, type(None))):
+            raise ToolFailure("The arguments must be a JSON object.")
+        return self.function(**{name: value for name, value in (arguments or {}).items() if value is not None})
+
+
+def orders_tool(function: Callable[..., Outcome]) -> Tool:
+    """A method that takes standing orders by their names, as a tool for a language model."""
+    return _Orders(function.__name__, description(function), schema(), function)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
