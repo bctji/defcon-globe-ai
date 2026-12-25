@@ -9,7 +9,7 @@
 what they can do, and the tests that need no game run (`tests/unit`, `tests/recorded`). The Pythons come from uv, which comes from PyPI. Everything goes into
 the folder runs/pythons of this repository, which git does not see, and stays there: the second time is quicker, and `--new` makes the environments again.
 
-Nothing here is for the user of the package. It needs Linux, any Python from 3.10 on, and about ten minutes on four processors.
+Nothing here is for the user of the package. It needs Linux, any Python from 3.10 on, and a quarter of an hour on four processors.
 """
 
 from __future__ import annotations
@@ -73,13 +73,17 @@ class Environment:
     def name(self) -> str:
         return f"{self.version}-{self.kind}"
 
+    @property
+    def pytest(self) -> str:
+        return "pytest>=8,<9.2" if self.version == "3.10.0" else "pytest>=8"       # 9.2 cannot run even an empty test on this one
+
     def run(self, *words: str, timeout: float = 1800.0, **more: str) -> subprocess.CompletedProcess[bytes]:
         """Runs this Python in the folder ai. Through pipes, because Windows programs under Wine do not take /dev/null."""
         return subprocess.run([*self.command, *words], cwd=AI, env={**(os.environ if self.variables is None else self.variables), **more}, input=b"", capture_output=True, timeout=timeout)
 
 
 def shell(*words: str | Path, **more: str) -> str:
-    done = subprocess.run([str(word) for word in words], env={**os.environ, **more}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    done = subprocess.run([str(word) for word in words], env={**os.environ, **more}, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace")
     if done.returncode:
         raise SystemExit(f"{' '.join(map(str, words))}\n{done.stdout}{done.stderr}")
     return done.stdout
@@ -113,12 +117,12 @@ def prepare(environment: Environment, uv: Path, python: Path, wine: bool, new: b
             if environment.run("-c", "import sys, pip; sys.exit(int(pip.__version__.split('.')[0]) < 22)").returncode:
                 environment.remarks.append("its own pip is too old for `pip install -e`, so it was renewed")
                 shell(place / "bin" / "python", "-m", "pip", "install", "-q", "--disable-pip-version-check", "--upgrade", "pip")
-            shell(place / "bin" / "python", "-m", "pip", "install", "-q", "--disable-pip-version-check", "-e", f"{AI}{EXTRAS[environment.kind]}", "pytest>=8")
+            shell(place / "bin" / "python", "-m", "pip", "install", "-q", "--disable-pip-version-check", "-e", f"{AI}{EXTRAS[environment.kind]}", environment.pytest)
     else:
         wanted = re.findall(r'^all = \[(.*)\]$', (AI / "pyproject.toml").read_text(encoding="utf-8"), re.MULTILINE)[0] if environment.kind == "full" else ""
         if not place.exists():
             shell(uv, "pip", "install", "-q", "--python-platform", "x86_64-pc-windows-msvc", "--python-version", environment.version, "--only-binary", ":all:", "--target", place / "lib",
-                  "pytest>=8", *re.findall(r'"([^"]+)"', wanted))
+                  environment.pytest, *re.findall(r'"([^"]+)"', wanted))
             (place / "lib" / "sitecustomize.py").write_text(WINE_GAPS, encoding="utf-8")
         environment.command = ["wine", str(python)]
         environment.variables = {"PATH": "/usr/bin:/bin", "HOME": str(place), "LC_ALL": "C.UTF-8", "WINEARCH": "win64", "WINEPREFIX": str(place / "prefix"), "WINEDEBUG": "-all",
