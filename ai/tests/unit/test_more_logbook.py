@@ -143,3 +143,11 @@ def test_what_is_broken_is_left_out_and_the_rest_is_read(tmp_path: Path) -> None
     path = tmp_path / "book.jsonl"
     path.write_text('{"kind": "match", "time": 1}\n{"kind": "act", "text": "Sil\n17\n"text"\n[]\nnull\n\n{"kind": "act", "text": "Fleet f1 sails."}\n', encoding="utf-8")
     assert logbook.read(path) == [{"kind": "match", "time": 1}, {"kind": "act", "text": "Fleet f1 sails."}]
+
+
+@defect("logbook.py:124-127", "only what cannot be opened is forgiven. A line that was cut off in the middle of a letter that takes two bytes (a disk that was full, a name such as Zoë) is no UTF-8, and "
+                              "`read` ends with a UnicodeDecodeError, and the album with it, although all lines before it are whole", raises=UnicodeDecodeError)
+def test_a_line_that_ends_in_the_middle_of_a_letter_is_left_out(tmp_path: Path) -> None:
+    path = tmp_path / "book.jsonl"
+    path.write_bytes('{"kind": "match", "time": 1}\n{"kind": "act", "text": "Zoë'.encode()[:-1])
+    assert logbook.read(path) == [{"kind": "match", "time": 1}]

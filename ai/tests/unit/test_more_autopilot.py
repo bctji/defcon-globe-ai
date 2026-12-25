@@ -302,7 +302,6 @@ def flown(game: SmallGame, pilot: Autopilot) -> list[tuple[float, float]]:
 def test_scouts_fly_from_defcon_3_on() -> None:
     for defcon, sent in ((4, 0), (3, 1), (2, 1)):
         game = SmallGame(defcon=defcon, time=1000.0)
-        game.fleets = {}
         assert len(flown(game, rules(game, fighters="scout"))) == sent, f"DEFCON {defcon}"
 
 
