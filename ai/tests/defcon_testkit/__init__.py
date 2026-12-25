@@ -19,6 +19,7 @@ Tests that take more than half a minute are marked `slow` and run only when DEFC
 
 from __future__ import annotations
 
+import itertools
 import os
 import socket
 from pathlib import Path
@@ -65,3 +66,12 @@ def leave_the_usual_port_alone(monkeypatch: pytest.MonkeyPatch) -> None:
         return connect(address, *arguments, **options)
 
     monkeypatch.setattr(socket, "create_connection", create_connection)
+
+
+def leave_the_home_folder_alone(monkeypatch: pytest.MonkeyPatch, factory: pytest.TempPathFactory) -> None:
+    """For the same tests: what the package writes down by itself (seats, logbooks, clients) goes into a folder of this one test, and not among the files of whoever runs
+    it. Nothing is made there before something is written."""
+    monkeypatch.setenv("DEFCON_AI_HOME", str(factory.getbasetemp() / "homes" / str(next(_homes))))
+
+
+_homes = itertools.count()
