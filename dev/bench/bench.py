@@ -2,6 +2,7 @@
 
     python dev/bench/bench.py run --base-url http://127.0.0.1:8811/v1 --model local             5 answers to every situation, without thinking first
     python dev/bench/bench.py run ... --effort high --runs 2 --by-turns                          with it. --by-turns: once through all of them, then once more
+    python dev/bench/bench.py run ... --kit                                                      the 26 situations of qwen_kit.json instead, which somebody else has written (kit.py)
     python dev/bench/bench.py table dev/bench/results/*.json --out dev/bench/RESULTS.md          what came of it
     python dev/bench/bench.py show dead_hand_europe                                              what the model gets, word by word
     python dev/bench/bench.py check                                                              the keys against the orders in force and against chance. Needs no model
@@ -18,13 +19,14 @@ import re
 import sys
 import time
 from pathlib import Path
-from typing import Any, Iterator, Sequence
+from typing import Any, Callable, Iterator, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import kit                                                                          # noqa: E402
 import tables                                                                       # noqa: E402
 from judge import by_chance, order_fields, valid, verdict                           # noqa: E402
-from stage import HERE, Desk, Raw, load, set_up                                     # noqa: E402
+from stage import HERE, Desk, Raw, edition, key_of, load, set_up                    # noqa: E402
 
 from defcon_ai.player.chat_completions import ChatCompletions                       # noqa: E402  (stage has found the package)
 from defcon_ai.player.model import Message, ModelFailure, Reply                     # noqa: E402
@@ -90,7 +92,7 @@ def consult(made: Desk, situation: Raw, model: Any) -> Raw:
     said = (find_object(last.get("text", "")) or {}) if not failure else {}
     asked = [part.name for part in order_fields(made.question)]
     return {
-        "id": situation["id"], "verdict": verdict(situation.get("key"), after, board) if not failure else None, "failure": failure,
+        "id": situation["id"], "moment": commander._now_asked[0], "verdict": verdict(key_of(situation, made.question), after, board) if not failure else None, "failure": failure,
         "changed": {name: after[name] for name in after if after[name] != before[name]}, "after": {name: after[name] for name in after if name in asked or after[name] != before[name]},
         "repeated": [name for name in asked if name in said and said[name] == before[name]],            # Named although it stays as it is
         "why": str(said.get("why", "")), "note": commander.note if commander.note != note else str(said.get("note", "")), "say": str(said.get("say", "")), "deal": said.get("deal"),
@@ -112,14 +114,22 @@ def run(arguments: argparse.Namespace) -> int:
     print(model.check(), flush=True)
     speed = "" if arguments.no_warm_up else model.warm_up()
     print(speed, flush=True)
-    wanted = [(number, item) for number in range(1, arguments.runs + 1) for item in items(load(), arguments.only)]
+    asking: Callable[..., Iterator[Raw]] = kit.ask if arguments.kit else ask
+    questions = kit.items(arguments.only, arguments.effort != "none") if arguments.kit else items(load(), arguments.only)
+    wanted = [(number, item) for number in range(1, arguments.runs + 1) for item in questions]
     if not arguments.by_turns:                          # The same question again and again, so that the server has read it already
         wanted.sort(key=lambda entry: entry[1][0]["id"])
-    out = Path(arguments.out) if arguments.out else HERE / "results" / f"{_file_name(arguments.label or f'{arguments.model}-{arguments.effort}')}.json"
+    out = Path(arguments.out) if arguments.out else HERE / "results" / f"{'kit-' if arguments.kit else ''}{_file_name(arguments.label or f'{arguments.model}-{arguments.effort}')}.json"
     result: Raw = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
     result.setdefault("answers", [])
+    mark = kit.mark() if arguments.kit else edition()
+    if result.get("edition", mark) != mark:
+        print(f"{out} has answers to another version of the player's questions ({result['edition']}, now it is {mark}). Give another --out.")
+        return 2
     result |= {"label": arguments.label or f"{arguments.model}, {'without thinking' if arguments.effort == 'none' else 'thinking first'}", "model": arguments.model, "effort": arguments.effort,
-               "server": model.server.kind, "about": model.server.about(), "speed": result.get("speed") or speed}
+               "server": model.server.kind, "about": model.server.about(), "speed": result.get("speed") or speed, "edition": mark, "kit": arguments.kit}
+    if not arguments.kit and "chance" not in result:
+        result["chance"] = tables.Book().chance         # What blind answers to these very questions would do
     done = {(answer["id"], answer["run"]) for answer in result["answers"]}
     out.parent.mkdir(parents=True, exist_ok=True)
     began = time.monotonic()
@@ -129,7 +139,7 @@ def run(arguments: argparse.Namespace) -> int:
         if arguments.minutes and time.monotonic() - began > 60 * arguments.minutes:
             print("The time is up. Start it again to go on.")
             return 3
-        for answer in ask(item, model, arguments.name):
+        for answer in asking(item, model, arguments.name):
             answer["run"] = number
             if arguments.thoughts:
                 with open(arguments.thoughts, "a", encoding="utf-8") as file:
@@ -169,7 +179,7 @@ def show(arguments: argparse.Namespace) -> int:
             if arguments.system:
                 print(made.commander.system)
             print(f"{made.message.text}\n")
-            print(f"KEY {json.dumps(situation.get('key'))}\nWHY {situation['why']}\n")
+            print(f"KEY {json.dumps(key_of(situation, made.question))}\nWHY {situation['why']}\n")
     return 0
 
 
@@ -179,10 +189,11 @@ def check(_: argparse.Namespace) -> int:
     print(f"{'':36} {'unchanged':10} {'by chance: good':>16} {'wrong':>6}")
     for situation in load():
         made = set_up(situation)
-        unchanged = verdict(situation.get("key"), made.orders, made.commander.cockpit.board)
-        fits = unchanged in {True: ("wrong",), False: ("good",)}.get(situation.get("change"), (None, "doubtful"))
+        key = key_of(situation, made.question)
+        unchanged = verdict(key, made.orders, made.commander.cockpit.board)
+        fits = unchanged in {True: ("wrong",), False: ("good",)}.get(tables.has_to_change(situation, made), (None, "doubtful"))
         wrong += not fits
-        chance = by_chance(situation, made) if situation.get("key") else {}
+        chance = by_chance(situation, made) if key else {}
         print(f"{situation['id']:36} {unchanged or '-':10} {chance.get('good', 0):16.0%} {chance.get('wrong', 0):6.0%}{'' if fits else '  the file says something else'}")
     return 1 if wrong else 0
 
@@ -198,6 +209,7 @@ def main(words: Sequence[str] | None = None) -> int:
     asking.add_argument("--runs", type=int, default=5)
     asking.add_argument("--by-turns", action="store_true", help="once through all situations, then once more, so that a run that is broken off is still a fair one")
     asking.add_argument("--only", nargs="*", default=[], metavar="ID", help="only these situations")
+    asking.add_argument("--kit", action="store_true", help="ask the situations of qwen_kit.json. With --effort only the twelve that it marks for models that think")
     asking.add_argument("--name", default="local", help="how the player is called (default: local, as with --model local)")
     asking.add_argument("--label", help="what the tables call this run")
     asking.add_argument("--minutes", type=float, help="stop after so long. The same command goes on from there")

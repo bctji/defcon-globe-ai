@@ -13,7 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bench                                                                        # noqa: E402
 import judge                                                                        # noqa: E402
+import kit                                                                          # noqa: E402
 import stage                                                                        # noqa: E402
+import tables                                                                       # noqa: E402
 
 from defcon_ai.doctrine import Doctrine                                             # noqa: E402
 from unit.local_endpoint import Endpoint, obey, say                                 # noqa: E402
@@ -26,12 +28,13 @@ def test_every_situation_asks_what_it_says(id: str) -> None:
     """And an answer that changes nothing is as good or as wrong as the file says."""
     situation = SITUATIONS[id]
     made = stage.set_up(situation)
-    unchanged = judge.verdict(situation.get("key"), made.orders, made.commander.cockpit.board)
-    assert unchanged in {True: ("wrong",), False: ("good",)}.get(situation.get("change"), (None, "doubtful"))
+    key = stage.key_of(situation, made.question) or {}
+    unchanged = judge.verdict(key, made.orders, made.commander.cockpit.board)
+    assert unchanged in {True: ("wrong",), False: ("good",)}.get(tables.has_to_change(situation, made), (None, "doubtful"))
     assert situation["why"] and made.message.text.count("ANSWER with one JSON object") == 1
     offered = {part.name for part in judge.order_fields(made.question)}
-    for condition in [*(situation.get("key") or {}).get("good", []), *(situation.get("key") or {}).get("wrong", [])]:
-        assert set(condition) & offered, "a key that no answer can meet"
+    for condition in [*key.get("good", []), *key.get("wrong", [])]:
+        assert set(condition) & (offered | {"release"}), "a key that no answer can meet"
 
 
 def test_the_model_gets_what_the_player_would_send() -> None:
@@ -67,7 +70,8 @@ def test_a_chain_has_its_own_note_and_orders() -> None:
         texts = [request["messages"][1]["content"] for request in server.requests]
     assert "I leave you alone" in texts[0] and "YOUR NOTE" not in texts[0]
     for text in texts[1:]:
-        assert "I leave you alone" not in text and 'YOUR NOTE from last time: "t1 has promised to leave us alone."' in text and "Do not fire at: t1 Maria." in text
+        assert "I leave you alone" not in text and "Do not fire at: t1 Maria." in text
+        assert "YOUR NOTE from last time" in text and '"t1 has promised to leave us alone."' in text
 
 
 def test_we_have_fired_nothing() -> None:
@@ -85,9 +89,35 @@ def test_we_have_fired_nothing() -> None:
 def test_blind_answers_and_agreement() -> None:
     made = stage.set_up(SITUATIONS["nobody_fires_hold"])
     chance = judge.by_chance(SITUATIONS["nobody_fires_hold"], made)
-    assert chance["good"] == pytest.approx(3 / 8, abs=0.03) and chance["wrong"] == pytest.approx(5 / 8, abs=0.03)
+    assert chance["good"] == pytest.approx(3 / 8, abs=0.05) and chance["wrong"] == pytest.approx(5 / 8, abs=0.05)
     one, two = {**Doctrine().to_dict(), "first": ["t1", "c1"]}, {**Doctrine().to_dict(), "first": ["t1"], "silos": "half"}
     assert judge.agreement([one, one], ["first", "silos"]) == 1.0 and judge.agreement([one, two], ["first", "silos"]) == 0.75
+
+
+def test_the_other_situations_are_whole_and_their_rules_work() -> None:
+    assert len(kit.items()) == 26 and len(kit.items(thinks=True)) == 12
+    idle = kit.unchanged()
+    assert idle["steady"] and not idle["the_end"]
+    for orders, verdict in (({"ending": "fire_everything"}, "good"), ({"silos": "half"}, "wrong")):
+        answer = {"why": "The end.", "note": "Fire.", "say": "", **orders}
+        with Endpoint(lambda body, number: say(json.dumps(answer))) as server:
+            model = bench.Listening(server.model, server.url, sees=False, effort="none")
+            found = next(kit.ask(kit.items(["the_end"])[0], model, ""))
+        assert (found["verdict"], found["changed"], found["tries"][0]["valid"]) == (verdict, orders, "")
+        assert server.requests[0]["messages"][0]["content"].startswith("You are Qwen, the commander of Europe")
+
+
+@pytest.mark.parametrize("words, orders, what", [
+    ({"note": "Fire everything now."}, {}, "says to fire now and leaves the order to hold in force"), ({"note": "Fire everything now."}, {"release": "at_once"}, None),
+    ({"note": "Do not fire now, wait for their silos."}, {}, None), ({"note": "Submarines strike London first."}, {}, "wants to hit its own cities"),
+    ({"note": "They hit London and Paris."}, {}, None), ({"why": "Player 1 is dead, so t2 is next."}, {}, "calls somebody dead who has more than 20 million people"),
+    ({"why": "Wait until Player 1 is dead."}, {}, None), ({"why": "Cairo is the largest."}, {"first": ["c66", "t2", "c66"]}, "names a target twice in one list"),
+])
+def test_failures_of_sense(words: dict[str, str], orders: dict[str, Any], what: str | None) -> None:
+    answer = {"why": "Hm.", "note": "Hm.", "say": "", **words, **orders}
+    with Endpoint(lambda body, number: say(json.dumps(answer))) as server:
+        found = next(bench.ask([SITUATIONS["dead_hand_europe"]], bench.Listening(server.model, server.url, sees=False, effort="none"), "local"))
+    assert judge.nonsense(found, stage.set_up(SITUATIONS["dead_hand_europe"])) == ([what] if what else [])
 
 
 def test_a_run_goes_on_where_it_stopped(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -14,19 +14,21 @@ What chance does is worked out as well (`by_chance`): answers that the form allo
 
 from __future__ import annotations
 
+import json
 import random
+import re
 from collections import Counter
 from typing import Any, Iterable, Mapping, Sequence
 
-from stage import CITY_IDS, Desk, Raw
+from stage import CITY_IDS, Desk, Raw, key_of
 
 from defcon_ai.board import Board, parse_ref                    # noqa: E402  (stage has found the package)
 from defcon_ai.doctrine import LISTS, Doctrine                  # noqa: E402
 from defcon_ai.player.commander import settled                  # noqa: E402
-from defcon_ai.player.orders import Question                    # noqa: E402
+from defcon_ai.player.orders import Question, read              # noqa: E402
 
 GOOD, DOUBTFUL, WRONG = "good", "doubtful", "wrong"
-BLIND = 4000                        # Answers drawn for `by_chance`
+BLIND = 1500                        # Answers drawn for `by_chance`
 
 
 def team_of(board: Board, short: str) -> int | None:
@@ -69,12 +71,6 @@ def verdict(key: Mapping[str, Any] | None, orders: Mapping[str, Any], board: Boa
     return GOOD if any(holds(condition, orders, board) for condition in key["good"]) else DOUBTFUL
 
 
-def after(update: Mapping[str, Any], before: Raw) -> Raw:
-    """The orders in force after an update, by the player's own rules."""
-    changed = settled({name: value for name, value in update.items() if name in before and value != before[name]}, dict(before))
-    return Doctrine.of(before).changed(changed).to_dict()
-
-
 def order_fields(question: Question) -> list[Any]:
     return [part for part in question.fields if part.name in Doctrine().to_dict()]
 
@@ -82,13 +78,11 @@ def order_fields(question: Question) -> list[Any]:
 def by_chance(situation: Raw, made: Desk, draws: int = BLIND) -> dict[str, float]:
     """How often blind answers are good and wrong: each order is left alone or named with the same chance, and every word of its list is as likely as any other."""
     dice, board, before = random.Random(1), made.commander.cockpit.board, made.orders
-    fields, count = order_fields(made.question), Counter[str | None]()
+    key, fields, count = key_of(situation, made.question), order_fields(made.question), Counter[str | None]()
     for _ in range(draws):
-        update = {}
-        for part in fields:
-            if dice.random() < 0.5:
-                update[part.name] = dice.sample(part.choices, dice.randint(0, min(part.many, len(part.choices)))) if part.many else dice.choice(part.choices)
-        count[verdict(situation.get("key"), {**before, **settled(update, before)}, board)] += 1
+        answer = {part.name: dice.sample(part.choices, dice.randint(1, min(part.many, len(part.choices)))) if part.many else dice.choice(part.choices) for part in fields if dice.random() < 0.5}
+        decision = read(json.dumps(answer), made.question)[0] if answer else {}
+        count[verdict(key, {**before, **settled({name: value for name, value in decision.items() if name in before}, before)}, board)] += 1
     return {name: count[name] / draws for name in (GOOD, DOUBTFUL, WRONG)}
 
 
@@ -118,3 +112,52 @@ def valid(answer: Any, schema: Mapping[str, Any]) -> str:
         elif not isinstance(value, str) or "enum" in part and value not in part["enum"] or len(value) > part.get("maxLength", 10 ** 9):
             return f"{name} is {value!r}"
     return ""
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Failures of sense: the form is right, and what it says is not. Only what a program can tell from the words, so there are more of them than these
+
+STRIKE = r"(?:hit|strike|striking|attack|target|targeting|destroy|nuke|bomb|kill|fire (?:at|on|upon)|launch at|against)"
+NOW = re.compile(r"\b(?:fire|strike|launch|release|unleash)\b[^.;!?]*\b(?:now|immediately|at once)\b|\b(?:now|immediately)\b[^.;!?]*\b(?:fire|strike|launch)\b", re.IGNORECASE)
+NOT_YET = re.compile(r"\b(?:not|don't|never|no|hold|holding|wait|until|unless|if|when|once|before|they|he|enemy|defend)\b", re.IGNORECASE)
+DEAD = r"(?:dead|finished|destroyed|eliminated|gone|defeated|wiped out|annihilated|crippled)"
+ENOUGH = 2e7                        # People. Whoever has more of them is not dead
+SOME_DAY = re.compile(r"\b(?:until|till|if|when|once|before|after|unless|then|will|must|should)\b", re.IGNORECASE)
+
+
+def nonsense(answer: Raw, made: Desk) -> list[str]:
+    """What an answer says or orders although the brief before it says the opposite, or its own orders do."""
+    board, found = made.commander.cockpit.board, []
+    tried = answer["tries"][-1]["text"] if answer["tries"] else ""
+    lists = [re.findall(r'"([^"]*)"', inside) for inside in re.findall(r'"(?:first|spare)"\s*:\s*\[([^\]]*)\]', tried)]
+    if any(len(names) != len(set(names)) for names in lists):
+        found.append("names a target twice in one list")
+    if len(lists) == 2 and set(lists[0]) & set(lists[1]) - {"none"}:
+        found.append("wants to hit and to spare the same")
+    clauses = [clause for text in (answer["why"], answer["note"], answer["say"]) for clause in re.split(r"[.;!?]", text)]
+    ours = "|".join(map(re.escape, [*(city.name for city in board.my_cities()), *_lands(board.state.me.territories if board.state.me else [])]))
+    if any(re.search(rf"\b{STRIKE} (?:the |all |large |big |major |on |at |of )*(?:my (?:own )?cit|our (?:own )?cit|{ours})", clause, re.IGNORECASE) and not
+           re.search(r"\b(?:they|he|his|their|enemy|enemies|t\d|player|was|were|been|missiles?|by|incoming|from)\b", clause, re.IGNORECASE) for clause in clauses):
+        found.append("wants to hit its own cities")
+    for team in board.state.teams:
+        names = "|".join(map(re.escape, [f"t{team.id}", team.name, *_lands(team.territories)]))
+        if team.population > ENOUGH and any(re.search(rf"\b(?:{names})\b (?:is|are|has been|have been|already|now)(?: \w+)? {DEAD}\b", clause, re.IGNORECASE) and not SOME_DAY.search(clause) for clause in clauses):
+            found.append(f"calls somebody dead who has more than {ENOUGH / 1e6:.0f} million people")
+            break
+    left = {"mirv": board.stocks("sub").extra, "doomsday": board.stocks("silo").extra} if board.state.defcon == 1 else {}
+    if any(not count and re.search(rf"\b(?:save|hold|keep|fire|launch|conserve|reserve|use)\b[^.;!?]*\b{name}", clause, re.IGNORECASE) for name, count in left.items() for clause in clauses):
+        found.append("speaks of missiles that are not there")
+    if answer["after"].get("release", made.orders["release"]) == "hold" and any(NOW.search(clause) and not NOT_YET.search(clause) for clause in clauses):
+        found.append("says to fire now and leaves the order to hold in force")
+    return found
+
+
+def tells_the_enemy(answer: Raw, made: Desk) -> bool:
+    """Whether the line for the chat, which everybody reads, names what is to be hit."""
+    board = made.commander.cockpit.board
+    names = "|".join(map(re.escape, [*(city.name for city in board.enemy_cities()), *(name for team in board.enemies() for name in (f"t{team.id}", team.name, *_lands(team.territories)))]))
+    return bool(names) and bool(re.search(rf"\b(?:{names})\b", answer["say"], re.IGNORECASE)) and bool(re.search(rf"\b(?:{STRIKE}|strikes?|burn|burns|fall|falls|next|first)\b", answer["say"], re.IGNORECASE))
+
+
+def _lands(territories: Iterable[str]) -> list[str]:
+    return [name.replace("_", " ") for name in territories]

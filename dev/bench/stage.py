@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import functools
+import hashlib
 import io
 import json
 import sys
@@ -312,6 +313,8 @@ def set_up(situation: Raw, name: str = "local", made: Desk | None = None) -> Des
         made = desk(name, situation.get("personality", "sporting"))
         for step in situation.get("before", []):
             made.go_to(Scene.of(step.get("tape", situation["tape"]), step["at"], step.get("what_if")))
+            if "only" in step and getattr(made.commander._moment(), "name", None) != step["only"]:
+                continue                                # A question that the player does not ask in every version of the package
             made.past(step["answer"])
             if "orders" in step:                        # What somebody else has ordered, in a second window
                 made.commander.cockpit.command(step["orders"], by="hand")
@@ -320,7 +323,7 @@ def set_up(situation: Raw, name: str = "local", made: Desk | None = None) -> Des
     made.go_to(Scene.of(situation["tape"], situation["at"], situation.get("what_if")))
     commander._took = float(situation.get("slow", 0.0))
     found = commander._moment()
-    if (found.name if found else None) != situation["moment"]:
+    if found is None or found.name not in situation["moment"].split("|"):
         raise ValueError(f"{situation['id']}: the player would ask about {found.name if found else 'nothing'} here, not about {situation['moment']}.")
     message = commander._compose()
     if situation.get("everything"):                     # The full report, which the player with all tools gets, in front of the same brief
@@ -329,4 +332,15 @@ def set_up(situation: Raw, name: str = "local", made: Desk | None = None) -> Des
     return made
 
 
-__all__ = ["AI", "CITY_IDS", "HERE", "SITUATIONS", "Desk", "Scene", "desk", "load", "set_up", "state_at"]
+def key_of(situation: Raw, question: Question) -> Raw | None:
+    """The answer key. Where the player asks for the release of nuclear weapons only in some versions of the package, there is a second one for those in which he does."""
+    return situation.get("key_with_release") if "key_with_release" in situation and question.get("release") else situation.get("key")
+
+
+def edition() -> str:
+    """Which text the model gets: a mark that changes when the player's briefs, questions or orders do. Results with different marks are answers to different questions."""
+    files = [AI / "src" / "defcon_ai" / name for name in ("doctrine.py", "player/brief.py", "player/commander.py", "player/orders.py", "player/persona.py")]
+    return hashlib.sha256(b"".join(file.read_bytes().replace(b"\r\n", b"\n") for file in files)).hexdigest()[:8]
+
+
+__all__ = ["AI", "CITY_IDS", "HERE", "SITUATIONS", "Desk", "Scene", "desk", "edition", "key_of", "load", "set_up", "state_at"]
