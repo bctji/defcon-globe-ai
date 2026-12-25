@@ -8,10 +8,13 @@ Nobody plays while `send` waits, so it never sleeps and never takes longer than 
 long as the service says, and then asks again with the full time. So that is switched off, and when to ask again is for the player to decide (a
 `ModelFailure` tells what the service said). Answers are streamed although nobody reads along: that is how we know that Claude is still there, how
 long answers get through at all, and what one has cost that broke off.
+
+`ask` is for a single question with nothing before and nothing after it: what a commander orders (commander.py), or what to say to somebody in the chat (voice.py).
 """
 
 from __future__ import annotations
 
+import copy
 import functools
 import math
 import threading
@@ -27,8 +30,9 @@ from ..tooling import Tool
 from .budget import Usage, estimate_tokens
 from .keys import Secret
 from .model import Message, ModelFailure, Reply, Stop, ToolCall
+from .services import CLAUDE
 
-DEFAULT_MODEL = "claude-opus-5-6"
+DEFAULT_MODEL = CLAUDE
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 MAX_OUTPUT = 16000                  # Thinking included. Answers are short, but a turn that is cut off is a lost turn
 MORE_OUTPUT = {"high": 32000, "xhigh": 64000, "max": 64000}     # The same for those who are asked to think harder. What ends an answer in practice is the time
@@ -145,6 +149,17 @@ def _kept(content: Sequence[Any]) -> list[Any]:
     return [block for index, block in enumerate(content) if index > last or block.type in ("text", "fallback")]
 
 
+def _form(schema: Mapping[str, Any]) -> dict[str, Any]:
+    """The bones of a schema: which keys there are, and of what kind. The service refuses limits of length and number, and it has to prepare every schema that it has not seen before,
+    which takes time and is not allowed often. So what changes from one question to the next, the names to choose from, stays in the words of the question."""
+    kept: dict[str, Any] = {name: schema[name] for name in ("type", "required", "additionalProperties") if name in schema}
+    if "properties" in schema:
+        kept["properties"] = {name: _form(part) for name, part in schema["properties"].items()}
+    if "items" in schema:
+        kept["items"] = _form(schema["items"])
+    return kept
+
+
 def _tokens(counted: Any) -> Usage:
     """What the service has counted for one attempt. It counts what came from the cache and what went into it apart from the rest of the input."""
     plain, output, cached, stored = (int(getattr(counted, name, None) or 0) for name in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
@@ -158,9 +173,7 @@ class Claude:
     def __init__(self, name: str = DEFAULT_MODEL, key: Secret | None = None, effort: str = "medium", base_url: str | None = None,
                  fallback: bool = True) -> None:
         """Without a `key` the SDK looks for credentials itself: ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, or the profile of `ant auth login`."""
-        self.name, self.effort = name, effort
-        self.fallback = fallback and _one_of(name, _FALLBACK)
-        self._room = MORE_OUTPUT.get(effort, MAX_OUTPUT) if _one_of(name, _ADAPTIVE) else MAX_OUTPUT
+        self._take(name, effort, fallback)
         self.remarks: list[str] = []            # What changed by itself, for the log
         options: dict[str, Any] = {"max_retries": 0}
         if key:
@@ -175,7 +188,21 @@ class Claude:
         self._tools: list[dict[str, Any]] = []
         self._messages: list[dict[str, Any]] = []
         self._context = 0
+        self._forms = True                      # Whether the service holds Claude to a schema, as far as we know
         self._not_before = 0.0                  # When the service wants to be asked again, on the monotonic clock
+
+    def _take(self, name: str, effort: str, fallback: bool) -> None:
+        self.name, self.effort, self._may_pass_on = name, effort, fallback
+        self.fallback = fallback and _one_of(name, _FALLBACK)
+        self._room = MORE_OUTPUT.get(effort, MAX_OUTPUT) if _one_of(name, _ADAPTIVE) else MAX_OUTPUT
+
+    def beside(self, name: str | None = None, effort: str | None = None) -> "Claude":
+        """Another one at the same service with the same key, for a part of the player that talks while this one thinks. It has a conversation of its own, and may be another model."""
+        other = copy.copy(self)
+        other._take(name or self.name, effort or self.effort, self._may_pass_on)
+        other.remarks, other._not_before = [], 0.0
+        other.begin("", [])
+        return other
 
     def check(self) -> str | None:
         try:
@@ -204,6 +231,24 @@ class Claude:
     # -----------------------------------------------------------------------------------------------------------------
 
     def send(self, message: Message, timeout: float) -> Reply:
+        messages = [*self._messages, self._said(message)]
+        answer, seconds = self._ask({"system": self._system, "tools": self._tools, "messages": messages, "cache_control": {"type": "ephemeral"}}, timeout)
+        reply, kept = self._read(answer, seconds)
+        if reply.stop in ("end", "tools"):      # Anything else leaves the conversation as it was. So does an answer with nothing in it: the service takes no empty messages
+            self._messages = [*messages, {"role": "assistant", "content": kept}] if kept else messages
+            self._context = _tokens(answer.usage).total
+        return reply
+
+    def ask(self, system: str, message: Message, timeout: float, schema: dict[str, Any] | None = None, most: int | None = None) -> Reply:
+        """One question without a conversation before or after it. With a `schema`, the service holds Claude to its keys. `most` is for models at home: Claude needs room
+        for its thoughts, and its answers are as long as the question says."""
+        request: dict[str, Any] = {"system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}], "messages": [self._said(message)]}
+        reply, _ = self._read(*self._ask(request, timeout, schema))
+        return reply
+
+    @staticmethod
+    def _said(message: Message) -> dict[str, Any]:
+        """A message in the form that the service wants."""
         content: list[dict[str, Any]] = []
         for result in message.results:
             inner: Any = [{"type": "text", "text": result.text}, *map(_image, result.pictures)] if result.pictures else result.text
@@ -212,12 +257,11 @@ class Claude:
         content += map(_image, message.pictures)
         if message.text or not content:
             content.append({"type": "text", "text": message.text or "Nothing new."})
-        messages = [*self._messages, {"role": "user", "content": content}]
+        return {"role": "user", "content": content}
 
-        started = time.monotonic()
-        answer = self._ask(messages, timeout)
-        seconds = time.monotonic() - started
-        usage, kept = self._bill(answer), _kept(answer.content)
+    def _read(self, answer: Any, seconds: float) -> tuple[Reply, list[Any]]:
+        """An answer as the player wants it, and once more as it goes back into the conversation."""
+        kept = _kept(answer.content)
         stop = _STOPS.get(answer.stop_reason, "length")
         if answer.stop_reason not in _STOPS:
             self.remarks.append(f'Claude stopped for a reason that is not known here ("{answer.stop_reason}"), so its answer counts as cut off.')
@@ -231,23 +275,24 @@ class Claude:
                 calls.append(ToolCall(block.id, block.name, block.input))
         if calls and stop != "tools":           # Claude did not stop for them, so they are not complete, and must not run
             calls, stop = [], "length" if stop == "end" else stop
-        if stop in ("end", "tools"):            # Anything else leaves the conversation as it was. So does an answer with nothing in it: the service takes no empty messages
-            self._messages = [*messages, {"role": "assistant", "content": kept}] if kept else messages
-            self._context = _tokens(answer.usage).total
-        return Reply("\n".join(texts).strip(), "\n".join(thoughts).strip(), calls, stop, usage, answer.model or "", seconds)
+        return Reply("\n".join(texts).strip(), "\n".join(thoughts).strip(), calls, stop, self._bill(answer), answer.model or "", seconds), kept
 
-    def _ask(self, messages: list[dict[str, Any]], timeout: float) -> Any:
-        """The complete answer, or a `ModelFailure` within the time. After a mere hiccup it asks once more, at once: the player would let the autopilot play for a while."""
+    def _ask(self, asked: dict[str, Any], timeout: float, schema: dict[str, Any] | None = None) -> tuple[Any, float]:
+        """The complete answer and how long it took, or a `ModelFailure` within the time. After a mere hiccup it asks once more, at once: the player would let the autopilot play for a while."""
         early = self._not_before - time.monotonic()
         if early > 0:                           # Whoever asks before the time only prolongs it
             raise ModelFailure(f"Anthropic wants to be asked again in {early:.0f} s and not before.", retry_after=early)
         began, again = time.monotonic(), False
         while True:
-            incoming = _Incoming(functools.partial(self._open, messages))
+            incoming = _Incoming(functools.partial(self._open, asked, schema if self._forms else None))
             try:
-                return incoming.wait(began + timeout)
+                return incoming.wait(began + timeout), time.monotonic() - began
             except Exception as caught:  # noqa: BLE001 - whatever it is, it is sorted below
                 error = caught
+            if schema and self._forms and isinstance(error, anthropic.APIStatusError) and "schema" in f"{error.message} {error.body}".lower():
+                self._forms = False             # Too many different ones, or a model that is too old for them. Every question says in words, too, how to answer
+                self.remarks.append("The service does not hold Claude to a form now. From now on Claude is only asked for it.")
+                continue
             if self.fallback and isinstance(error, anthropic.BadRequestError) and "fallback" in str(error.message).lower():
                 self.fallback = False
                 self.remarks.append("The service does not know the fallback option, so it is left out from now on.")
@@ -258,13 +303,14 @@ class Claude:
                 raise failure from None
             again = True
 
-    def _open(self, messages: list[dict[str, Any]]) -> Any:
+    def _open(self, asked: dict[str, Any], schema: dict[str, Any] | None) -> Any:
         """Asks. Returns the SDK's stream, for use with `with`."""
-        request: dict[str, Any] = {"model": self.name, "max_tokens": self._room, "system": self._system, "tools": self._tools, "messages": messages,
-                                   "cache_control": {"type": "ephemeral"}}
+        request: dict[str, Any] = {"model": self.name, "max_tokens": self._room, **asked}
         if _one_of(self.name, _ADAPTIVE):
             request["thinking"] = {"type": "adaptive", "display": "summarized"}
             request["output_config"] = {"effort": self.effort}
+        if schema:
+            request["output_config"] = {**request.get("output_config", {}), "format": {"type": "json_schema", "schema": _form(schema)}}
         client = self._client.with_options(timeout=anthropic.Timeout(SILENCE, connect=CONNECT))
         if self.fallback:
             return client.beta.messages.stream(**request, betas=[FALLBACK_BETA], fallbacks="default")

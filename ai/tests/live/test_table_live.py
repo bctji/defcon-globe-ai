@@ -4,15 +4,13 @@ from __future__ import annotations
 
 import threading
 import time
-from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 import pytest
 
 from defcon_ai import launcher
 from defcon_ai.client import GameClient
 from defcon_ai.cockpit import Cockpit
-from defcon_ai.errors import DefconError
 from defcon_ai.mcp_server import MatchTools, all_tools
 
 
@@ -22,14 +20,9 @@ def sit(port: int) -> dict[str, Any]:
 
 
 @pytest.fixture
-def table(game: GameClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
+def table(game: GameClient, guest: GameClient, guest_info: launcher.ClientInfo) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
     """Marshal hosts and Envoy has joined. Both are in the lobby."""
-    monkeypatch.setenv("DEFCON_AI_HOME", str(tmp_path))
-    try:
-        guest = launcher.start(name="Guest", port=launcher.free_port(5400), eyes=False)
-    except DefconError as error:
-        pytest.skip(f"no second game client can be started here: {error.message}")
-    seats = sit(game.port), sit(guest.port)
+    seats = sit(game.port), sit(guest_info.port)
     try:
         seats[0]["host_match"].call({"computer_players": 1, "player_name": "Marshal", "territory": "russia"})
         connection = game.status().connection
@@ -39,7 +32,6 @@ def table(game: GameClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     finally:
         for seat in reversed(seats):
             seat["cockpit"].close()
-        launcher.stop(guest)
 
 
 def meanwhile(tool: Any, **arguments: Any) -> tuple[threading.Thread, list[str]]:
@@ -48,6 +40,50 @@ def meanwhile(tool: Any, **arguments: Any) -> tuple[threading.Thread, list[str]]
     thread = threading.Thread(target=lambda: answers.append(tool.call(arguments).text))
     thread.start()
     return thread, answers
+
+
+def soon(condition: Callable[[], bool], within: float = 8.0) -> bool:
+    give_up = time.monotonic() + within
+    while time.monotonic() < give_up:
+        if condition():
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def test_a_change_of_alliance_does_not_break_our_word(table: tuple[dict[str, Any], dict[str, Any]]) -> None:
+    """Whoever joins or leaves an alliance loses all his ceasefires, and others theirs with him, without a word from the game."""
+    marshal, envoy = table
+    for seat in (envoy, marshal):
+        seat["lobby"].call({"ready": True})
+    for seat in table:
+        assert seat["wait"].call({}).text.startswith("The match has begun.")
+    board = marshal["cockpit"].board
+
+    def truces() -> set[int]:
+        return {team.id for team in marshal["cockpit"].client.state("teams").teams if team.we_ceasefire}
+
+    marshal["diplomacy"].call({"action": "ceasefire", "team": "t1"})
+    assert soon(lambda: truces() == {1})
+    marshal["diplomacy"].call({"action": "propose_alliance", "team": "Envoy"})
+    assert soon(lambda: bool(envoy["cockpit"].client.state("votes").votes))
+    envoy["diplomacy"].call({"action": "vote_yes"})
+    assert soon(lambda: truces() == {1, 2}), "the ally, and the one whom the game had forgotten"
+    text = marshal["wait"].call({"seconds": 5}).text
+    assert "t2 Envoy is your ally now" in text and "your ceasefire with t1" in text and "is set again" in text
+    # What an ally has can be read, and not only seen on pictures
+    envoy["place"].call({"what": "silo", "count": 2})
+    envoy["place"].call({"what": "fleet", "ships": ["battleship", "battleship", "sub", "sub"], "near": "60N 10W"})
+    assert soon(lambda: len(marshal["cockpit"].client.state("allies").allies) >= 4)
+    time.sleep(1.0)
+    board.refresh()
+    assert {thing.type for thing in board.state.allies} == {"silo", "battleship"}, "submarines stay hidden from allies, too"
+    # He leaves. Whatever we wait for, that ends it
+    waiting, heard = meanwhile(marshal["wait"], seconds=600, until=["finished"])
+    time.sleep(1.0)
+    assert envoy["diplomacy"].call({"action": "leave_alliance"}).text.startswith("You leave the alliance.")
+    waiting.join(timeout=15)
+    assert heard and heard[0].startswith("Woken by: t2 Envoy is not your ally any more.") and truces() == {1}
 
 
 def test_two_who_can_talk(table: tuple[dict[str, Any], dict[str, Any]]) -> None:

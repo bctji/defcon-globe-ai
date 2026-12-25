@@ -265,13 +265,15 @@ def run_script(file: Path, data: Path, timeout: float = 1200.0) -> None:
     wine = len(game) > 1 and game[-1].lower().endswith(".exe")          # The paths in the script need nothing: the game finds them there, too
     environment = {**(launcher.wine_environment() if wine else os.environ), "DEFCON_FILM": str(file)}
     command = [*game, "--data", launcher.windows_path(str(data), game[0]) if wine else str(data)]
-    try:
-        done = subprocess.run(command, cwd=data, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        raise CinemaError(f"The game did not finish the film within {timeout:.0f} seconds.") from None
-    except OSError as error:
-        raise CinemaError(f"Cannot start {game[0]}: {error.strerror or error}") from error
-    said = re.findall(r"DEFCON_(?:FILM|REPLAY): (.*)", done.stdout.decode("latin-1"))
+    with tempfile.TemporaryFile() as words:         # Not a pipe: the first program under Wine starts Wine's own services, which hold on to it, and we would wait for them
+        try:
+            subprocess.run(command, cwd=data, env=environment, stdin=subprocess.DEVNULL, stdout=words, stderr=subprocess.STDOUT, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise CinemaError(f"The game did not finish the film within {timeout:.0f} seconds.") from None
+        except OSError as error:
+            raise CinemaError(f"Cannot start {game[0]}: {error.strerror or error}") from error
+        words.seek(0)
+        said = re.findall(r"DEFCON_(?:FILM|REPLAY): (.*)", words.read().decode("latin-1"))
     if said:
         raise CinemaError(f"The game cannot make the film: {said[-1].strip()}")
 

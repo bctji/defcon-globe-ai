@@ -453,6 +453,22 @@ def test_other_orders_leave_the_queues_alone(seat: Seat, orders: dict[str, Any])
 # What the game refuses
 
 
+def test_nobody_sails_away_who_was_just_told_to_fire(seat: Seat) -> None:
+    """Rules that get the controls in the middle of a war have sent no fleet yet. In one step they ordered 98 MIRVs and sent the first fleet with 30 of them to a better sea. It dived, and they stayed on board."""
+    here = seat("match", "defcon1_begins", obliging=True)
+    here.client.can_move_fleet = lambda id, lon, lat: {"ok": True, "eta": 60.0}
+    pilot = Autopilot(here.tools, seed=1)
+    fired: set[int] = set()
+    for _ in range(12):                                             # One fleet in every step
+        pilot._next.clear()
+        pilot.step()
+        fired |= {params["id"] for params in shots(here) if here.board.unit(params["id"]).type == "sub"}
+        here.board.refresh()
+    sailed = {params["fleet"] for method, params in here.world.orders() if method == "move_fleet"}
+    crews = {fleet.id: set(fleet.units) for fleet in here.board.state.fleets}
+    assert len(fired) > 5 and sailed and not any(crews[fleet] & fired for fleet in sailed)
+
+
 def test_a_fleet_that_was_refused_is_sent_again_and_keeps_nobody_waiting(seat: Seat) -> None:
     here = seat("match", "defcon4_sailing", obliging=True)
     fleets = here.board.state.fleets

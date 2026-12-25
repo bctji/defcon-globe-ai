@@ -1,7 +1,7 @@
 # DEFCON: the rules that matter
 
-DEFCON is a real-time strategy game about nuclear war, played on the globe. Up to six players each hold a territory with 100 million people:
-North America, South America, Europe, Russia, South Asia or Africa. Nobody can save all of them. You win by killing more people than you lose.
+Up to six players each hold a territory with 100 million people: North America, South America, Europe, Russia, South Asia or Africa. Nobody can
+save all of them. You win by killing more people than you lose.
 
 ## The clock
 
@@ -76,11 +76,9 @@ has run down the highest score wins. Weapons that are still in their silos then 
 
 ## Other players
 
-- **Allies** have the same alliance number. They do not shoot at each other and can share radar. The members of an alliance vote on who joins it
-  and who is thrown out. Only one player wins in the end.
+- **Allies** have the same alliance number. They do not shoot at each other and share their radar, which does not show submarines. The members of
+  an alliance vote on who joins it and who is thrown out. Only one player wins in the end.
 - **A ceasefire binds only you**, and he is not told: your units hold their fire, your silos do not shoot at his missiles either, and missiles of
   yours that fly to him at that moment destroy themselves. What you order later flies, and the ceasefire stays. So whoever keeps one has no
-  defence against the one who breaks it.
+  defence against the one who breaks it. Whoever joins or leaves an alliance loses all his ceasefires, and others theirs with him.
 - Everybody can talk in the chat, to all, to the allies, or to one player in private. Computer players do not talk, do not vote and make no deals.
-- **An armed dead hand** fires everything that is left at those who hit you, if nuclear weapons have hit your land and nothing is heard from you for
-  five minutes of the game. Any call of a tool, and a wait that is running, tells it that you are there.

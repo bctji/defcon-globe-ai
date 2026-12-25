@@ -22,7 +22,8 @@ Seat = Callable[..., SimpleNamespace]
 
 MOMENTS = [(name, moment) for name in ("match", "russia", "seats", "worlds", "spectator") for moment in tape(name).moments if moment not in ("idle", "lobby", "watching_later", "second_match", "allies", "three_allies")]
 ALWAYS = ("SITUATION at ", "SCORE ")
-SECTIONS = ["FLEETS", "THE WORLD AFTER IT", "INCOMING MISSILES", "LAUNCHES DETECTED", "NOT FIRED YET", "YOUR PEOPLE NOW", "YOUR FORCES", "ENEMIES YOU KNOW OF", "BEST TARGETS", "WHAT HAPPENED", "CHAT"]
+SECTIONS = ["CEASEFIRE", "FLEETS", "THE WORLD AFTER IT", "MISSILES IN THE AIR", "INCOMING MISSILES", "LAUNCHES DETECTED", "NOT FIRED YET", "NEVER FIRED", "YOUR PEOPLE NOW", "YOUR FORCES", "YOUR ALLIES",
+            "ENEMIES YOU KNOW OF", "UNITS OF ALL TEAMS", "BEST TARGETS", "WHAT HAPPENED", "CHAT"]
 
 
 @pytest.mark.parametrize("name, moment", MOMENTS)
@@ -226,9 +227,9 @@ def test_messages_are_quoted(seat: Seat) -> None:
     """What other players say stands in quotes and on one line, with who said it and to whom."""
     text = seat("seats", "open_vote").reporter.full()
     chat = text.split("CHAT, said by other players\n")[1].splitlines()
-    assert '  t1 Ally to the alliance: "I cover the south"' in chat
-    assert '  t2 Third to you alone: "Tester, let me in and we finish them together"' in chat
-    assert '  t2 Third to all: "Hello everybody"' in chat
+    assert '  t1 "Ally" to the alliance: "I cover the south"' in chat
+    assert '  t2 "Third" to you alone: "Tester, let me in and we finish them together"' in chat
+    assert '  t2 "Third" to all: "Hello everybody"' in chat
     assert "  open vote 0: t2 proposes to join alliance 0" in chat
 
 

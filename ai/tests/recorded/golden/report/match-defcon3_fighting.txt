@@ -10,7 +10,7 @@ CITIES OF t2 (centre 47 degrees from yours: missiles take 369 s, bombers 938 s, 
 c66 Cairo 15.4 30N 31E; c67 Lagos 10.3 6N 3E; c65 Kinshasa 10.1 4S 15E; c64 Luanda 6.0 9S 13E; c68 Dar Es Salaam 4.6 7S 39E; c63 Khartoum 4.2 16N 33E; c69 Johannesburg 4.2 26S 28E; c62 Abidjan 3.8 5N 4W; c59 Nairobi 3.4 1S 37E; c60 Addis Ababa 3.4 9N 39E; c61 Cape Town 3.4 34S 19E; c70 Kano 2.9 12N 9E; c58 Yaounde 2.8 4N 12E; c71 Casablanca 2.8 34N 8W; c72 Durban 2.4 30S 31E; c56 Kampala 2.3 0N 33E; c57 Antananarivo 2.3 19S 48E; c55 Abuja 2.2 9N 7E; c54 Algiers 2.1 37N 3E; c73 Port Harcourt 2.1 5N 7E; c50 Accra 1.9 6N 0E; c51 Bamako 1.9 13N 8W; c52 Lusaka 1.9 15S 28E; c53 Ouagadougou 1.9 12N 2W; c74 Mbuji-Mayi 1.8 6S 24E
 
 SITUATION at 00:16:51 (1012 s) DEFCON 3, DEFCON 2 in 188 s | speed paused
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" 0 (100M)
 FLEETS on their way: f0 1041 s, f1 323 s, f3 144 s, f6; lying still: f2 f4
 YOUR FORCES
   silos defending: u3 20, u4 20, u5 20, u6 20, u7 20, u8 20 missiles, and 10 doomsday missiles each
@@ -28,22 +28,20 @@ YOUR FORCES
   fighters in the air: u250 over Northeast Atlantic, fuel 39; u175 over Algeria, fuel 18; u225 over Eastern Mediterranean, fuel 29; u227 over Mid-Atlantic, fuel 29; u226 over Mid-Atlantic, fuel 29; u232 over Mid-Atlantic, fuel 32; u256 over Northeast Atlantic, fuel 42; u254 over Northeast Atlantic, fuel 42 and 17 more
 ENEMIES YOU KNOW OF
   t1 airbase: e71 Labrador 54N 62W; e79 Arctic Canada 69N 69W; e87 Arctic Canada 65N 100W
-  t1 battleship: e106 Northwest Atlantic 48N 46W; e107 Northwest Atlantic 42N 49W; e130 Northwest Atlantic 45N 44W; e131 Northwest Atlantic 39N 44W; e142 Northwest Atlantic 42N 43W; e143 Mid-Atlantic 36N 43W
   t1 bomber: e241 Northwest Atlantic 42N 52W; e240 Northwest Atlantic 43N 44W; e243 Northwest Atlantic 44N 47W; e242 Northwest Atlantic 43N 44W
-  t1 carrier: e111 Northwest Atlantic 45N 48W; e135 Northwest Atlantic 44N 47W; e146 Mid-Atlantic 40N 40W; e147 Northwest Atlantic 40N 46W
   t1 fighter: 20, the nearest to you are e195 Northwest Atlantic 42N 45W; e179 Mid-Atlantic 41N 42W; e171 Northwest Atlantic 42N 41W; e192 Mid-Atlantic 42N 41W; e166 Mid-Atlantic 38N 42W; e194 Northwest Atlantic 44N 43W
   t1 radar: e12 Arctic Canada 65N 115W; e23 Arctic Canada 65N 84W
+  t1 ships: round Northwest Atlantic 42N 45W: battleships e131 e106 e107 e130 e142 e143, carriers e111 e135 e146 e147
   t1 silo: e53 Quebec 46N 68W defend
   t2 airbase: e62 West Africa 13N 16W; e78 Nigeria 5N 8E; e86 Somalia 10N 47E
-  t2 battleship: e88 Tropical Atlantic 4N 23W; e90 Tropical Atlantic 1S 20W; e102 Tropical Atlantic 13N 48W, seen 142 s ago; e124 Mid-Atlantic 29N 34W; e125 Mid-Atlantic 23N 34W; e126 Mid-Atlantic 25N 31W; e149 Mid-Atlantic 25N 27W; e150 Mid-Atlantic 26N 24W
   t2 bomber: e261 Mid-Atlantic 28N 37W
-  t2 carrier: e92 Tropical Atlantic 2N 20W; e93 Tropical Atlantic 2N 26W; e104 Mid-Atlantic 16N 48W, seen 80 s ago; e115 Tropical Atlantic 3N 29W; e116 Tropical Atlantic 6N 23W; e117 Tropical Atlantic 6N 29W; e127 Mid-Atlantic 25N 37W; e128 Mid-Atlantic 28N 31W; e129 Mid-Atlantic 28N 37W
   t2 fighter: 9, the nearest to you are e230 Mid-Atlantic 26N 22W; e237 Mid-Atlantic 27N 25W; e201 Spain 37N 7W; e222 Waters off Portugal 35N 15W; e244 Mid-Atlantic 28N 28W; e199 Morocco 28N 7W
   t2 radar: e1 Ivory Coast 8N 3W; e11 Algeria 32N 5E; e13 Ethiopia 9N 35E; e24 Congo 1N 17E; e30 Egypt 27N 29E
+  t2 ships: round Tropical Atlantic 3N 24W, sailing north-west: battleships e88 e90, carriers e92 e93 e115 e116 e117; round Tropical Atlantic 15N 48W, sailing south-west: battleship e102 seen 142 s ago, carrier e104 seen 80 s ago; round Mid-Atlantic 26N 34W, sailing north-west: battleships e124 e125 e126, carriers e127 e128 e129; round Mid-Atlantic 26N 25W: battleships e149 e150
   t2 silo: e32 Nigeria 9N 4E defend; e34 Mali 16N 3W defend; e46 Algeria 34N 1W defend
 WHAT HAPPENED since the last report
   DEFCON 3 since 00:12:01
-  YOU LOST 3 carriers, 1 sub and 2 battleships of f5 f1 near Mid-Atlantic 39N 43W by t1; battleship u72 of f5 at Northwest Atlantic 44N 41W by the explosion of something that you shot down there; 19 fighters by t1, t2 and the explosion of something that you shot down there
+  YOU LOST sub u44 of f1 at Mid-Atlantic 38N 41W by t1; 3 carriers and 2 battleships of f5 near Mid-Atlantic 39N 43W by t1; battleship u72 of f5 at Northwest Atlantic 44N 41W by the explosion of something that you shot down there; 19 fighters by t1, t2 and the explosion of something that you shot down there
   nothing left to do for: u29 u26
   destroyed by you: carrier e110 of t1, carrier e134 of t1, 5 fighter of t1, 6 fighter of t2; by explosions of what t1 shot down itself: 1 fighter of t1; by explosions of what t2 shot down itself: battleship e148 of t2, 1 fighter of t2; by t1: 2 fighter of t2; by t2: 1 fighter of t1
   new on radar: 5 radar of t2, 2 radar of t1, 3 silo of t2, 1 silo of t1, 3 airbase of t2, 3 airbase of t1, 11 battleship of t2, 11 carrier of t2, 6 battleship of t1, 6 carrier of t1, 27 fighter of t1, 19 fighter of t2, 4 bomber of t1, 1 bomber of t2

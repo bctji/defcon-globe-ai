@@ -25,7 +25,7 @@ c8 Mexico City 13.2 19N 99W; c9 Sao Paulo 13.2 24S 47W; c7 Buenos Aires 9.1 35S 
 Your fleets start in your own waters: Northeast Atlantic 42-60N 33-9W, Mid-Atlantic 33-45N 42-21W, Greenland Sea 72-75N 12W-15E, Norwegian Sea 63-69N 12W-9E, Waters off Portugal 36-42N 21-12W. No ship can enter: Baltic Sea, North Sea, Bay of Biscay, Western Mediterranean, Black Sea, Eastern Mediterranean, Baffin Bay, Red Sea, Persian Gulf.
 
 SITUATION at 00:00:00 (0 s) DEFCON 5, DEFCON 4 in 360 s | speed 1x
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" 0 (100M)
 NOT PLACED YET 6 silo, 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub (lost at DEFCON 3)
 
 > options(unit='u1')
@@ -91,7 +91,7 @@ Placed 1 fleet of 1 carrier: f13 Greenland Sea 72N 9W. Still to place: 9 carrier
 > situation()
 Only what changed. Anything that is not mentioned is as before, but whatever sails or flies has moved on.
 SITUATION at 00:00:14 (14 s) DEFCON 5, DEFCON 4 in 346 s | speed 1x
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" 0 (100M)
 NOT PLACED YET 9 carrier (lost at DEFCON 3)
 FLEETS lying still: f0 f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13
 YOUR FORCES
@@ -227,79 +227,79 @@ In state fighters: u17, u18, u19, u20 ready.
 The game client runs without graphics. Here is the map as text.
 Map at 00:00:17, DEFCON 5: longitude -34 to 56, latitude 30 to 67, north is up. Every row begins with its latitude, and every bar in the first line stands above its longitude
          |30W       |20W       |10W       |0         |10E       |20E       |30E       |40E        |50E
- 66N             ..........                             ...........   ...........      ..................
- 64N            R                                    ............  ......................................
- 62N                                             ..............   .......................................
- 60N                                            ...............    .....R................................
- 59N                  W              ..          ....  ...... ,      ....................................
- 57N                                .,. A          .... ,...      .......................................
- 55N       W                     ...  ...            .      .S.. ..........R.............................
- 53N                             .R.   .o..      A...o...o.......,.......o...............................
- 51N              W                   ....o.   o............................o............................
- 49N                                    .....S..........A.................A.........R....................
- 48N                                   ................,....o....S.......................................
- 46N                     W               ......,....o.... ..................   ..   ............     ....
- 44N    U       W       W  C            S.......,.......S  ......,.....o...          ..........   .......
- 42N   U                         ...........o.         .o.     ...........               .......     ....
- 40N            U                .....o.....       ...     .... .S...  .. o.......................   ....
- 39N        U      U    W       o..........                       ..o    ........................      ..
- 37N   W                            .       ...........            .       .. ..   ......................
- 35N          U   U                .R.................                             ................o.....
- 33N                              .....................                          ........................
+ 66N             ....::::::    ~~~~~~~~~~~~~~~~~        ..:::::::::   ::::::::...      ..................
+ 64N            R              ~~~~~~~~~~~~~         ::::::::::::  :::::::::::...........................
+ 62N                           ~~~~~~~~~~~~~     ..::::::::::::   ::::::::::::...........................
+ 60N       ~~~~~~~~~~~~~~~~~~~~~~~              :::::::::::::::    .::::R:...............................
+ 59N       ~~~~~~~~~~~W~~~~~~~~~~~   ..          ::::  :::::: ,      :::::...............................
+ 57N    ~~~~~~~~~~~~~~~~~~~~        .,: A          :::: ,:::      ..::::::...............................
+ 55N    ~~~W~~~~~~~~~~~~~~~~     :::  :::            :      :S:: ::::::::::R::...........................
+ 53N    ~~~~~~~~~~~~~~~~~~~~     :R:   :o::      A.::o:::o:::::::,:::::::o::::...........................
+ 51N ~~~~~~~~~~~~~W~~~~~~~~~          ::::o:   o::::::::::::::::::::::::::::o::::........................
+ 49N ~~~~~~~~~~~~~~~~~~~~~~~~~~         .::::S::::::::::A:::::::::::::::::A:::::::::R:::.................
+ 48N ~~~~~~~~~~~~~~~~~~~~~~~~~~        ..::::::::::::::,::::o::::S::::::::::::::::::::::.................
+ 46N ~~~~~~~~~~~~~~~~~~~~W~~~~~          ::::::,::::o:::: ::::::::::::::::::   ..   ............     ....
+ 44N ~~~U~~~~~~~W~~~~~~~W~~C~~~         S:::::::,:::::::S  ::::::,:::::o:::          ..........   .......
+ 42N ~~U~~~~~~~~~~~~~~~~~~~~~~~  :::::::::::o:         :o:     .::::::::::               .......     ....
+ 40N ~~~~~~~~~~~U~~~~~~~~~~~~~~  :::::o:::::       ...     ::.. :S:::  .. o.......................   ....
+ 39N ~~~~~~~U~~~~~~U~~~~W~~~~~~ o::::::::::                       ::o    ........................      ..
+ 37N ~~W~~~~~~~~~~~~~~~~~~~~        .       ...........            .       .. ..   ......................
+ 35N ~~~~~~~~~U~~~U~~~~~~~~~       .R.................                             ................o.....
+ 33N ~~~~~~~~~                    .....................                          ........................
  31N                           .............................     ........   .    ........................
-S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land
+S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land  : land where you can build  ~ water where your fleets can start
 
 > look(at='Paris', zoom=6)
 The game client runs without graphics. Here is the map as text.
 Map at 00:00:18, DEFCON 5: longitude -28 to 32, latitude 37 to 61, north is up. Every row begins with its latitude, and every bar in the first line stands above its longitude
          |25W    |20W     |15W    |10W    |5W      |0      |5E     |10E     |15E    |20E    |25E     |30E
- 60N                                                       ......................       .................
- 59N                                                       ......................,           ...R .......
- 58N                W                    .......                    .  ........         .  ..............
- 57N                                     ..... A                .....  .......        ...................
- 56N                                     ...,...                .... ...,.            ...................
- 54N                                .....   .....                 ..          .S... .............o...R...
- 53N                                ...R.     .o...          A ....o.....o...............................
- 52N                                        ......o..     ............................,..................
- 51N           W                           ...       .....o..........................................o...
- 49N                                            ........................A................................
- 48N                                       ............S..............,.......o....................A.....
- 47N                      W                   ......................................S....................
- 46N                                             ..........,......o...... ...........................
- 45N       W           W    C                   S...................... S   .........,........o....
- 43N                                  .....     ............,..     ......    ....................
- 42N                                ....................             ..o..       .................
- 41N                                ........o.........o                .......     ..S............ o    .
- 40N       U                        ...............             ....          .     .....     ...........
- 39N  U         U      W           o...............                                   ....o     .........
- 37N                                .............                        ...          ...       .........
-S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land
+ 60N ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                    ::::::::::::::::::::::       .::::::::::......
+ 59N ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                    ::::::::::::::::::::::,           :::R :......
+ 58N ~~~~~~~~~~~~~~~W~~~~~~~~            ...::::                    :  ::::::::         .  ::::::::......
+ 57N ~~~~~~~~~~~~~~~~~~~~~~~~            ...:: A                :::::  :::::::        ...::::::::::......
+ 56N ~~~~~~~~~~~~~~~~~~~~~~~~            ...,:::                :::: :::,:            ...::::::::::......
+ 54N ~~~~~~~~~~~~~~~~~~~~~~~~       :::::   :::::                 ::          :S::: :::::::::::::o:::R::.
+ 53N ~~~~~~~~~~~~~~~~~~~~~~~~       :::R:     :o:::          A .:::o:::::o::::::::::::::::::::::::::::::.
+ 52N ~~~~~~~~~~~~~~~~~~~~~~~~               ::::::o::     .:::::::::::::::::::::::::::,::::::::::::::::::
+ 51N ~~~~~~~~~~W~~~~~~~~~~~~~              .::       :....o::::::::::::::::::::::::::::::::::::::::::o:::
+ 49N ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~              .:::::::::::::::::::::::A::::::::::::::::::::::::::::::::
+ 48N ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~         ......::::::S::::::::::::::,:::::::o::::::::::::::::::::A:::::
+ 47N ~~~~~~~~~~~~~~~~~~~~~W~~~~~~~            ...:::::::::::::::::::::::::::::::::::S::::::::::::::::::::
+ 46N ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~               ::::::::::,::::::o:::::: :::::::::::::::::::::::::::
+ 45N ~~~~~~W~~~~~~~~~~~W~~~~C~~~~~              S:::::::::::::::::::::: S   :::::::::,::::::::o::::
+ 43N ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    :::::     :::::::::::.,..     .:::::    :.....::::::::::::::
+ 42N ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ::::::::::::::::::::             ::o::       ...::::::::::::::
+ 41N ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ::::::::o:::::::::o                :::::::     .:S:::::::::::: o    .
+ 40N ~~~~~~U~~~~~~~~~~~~~~~~~~~~~~  :::::::::::::::             ....          :     :::::     ...........
+ 39N ~U~~~~~~~~~U~~~~~~W~~~~~~~~~~ o:::::::::::::::                                   ::::o     .........
+ 37N ~~~~~~~~~~~~~~~~~~~~~~~~       .............                        ...          ...       .........
+S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land  : land where you can build  ~ water where your fleets can start
 
 > look(at='f0', zoom=12, view='globe')
 The game client runs without graphics. Here is the map as text.
 Map at 00:00:18, DEFCON 5: longitude -14 to 16, latitude 61 to 73, north is up. Every row begins with its latitude, and every bar in the first line stands above its longitude
                   |10W             |5W             |0               |5E              |10E            |15E
- 73N
- 72N
- 71N                C
- 71N
- 70N
- 70N
- 69N
- 68N
- 68N                                                                                              .......
- 67N                                                                                              .......
- 67N                                              U         U                                  ..........
- 66N                                                                                           ..........
- 65N                                                                                        .............
- 65N                                                                                    .................
- 64N                                                                                    .................
- 64N                                                                              .......................
- 63N                                                                              .......................
- 62N                                                                    .................................
- 62N                                                                .....................................
- 61N                                                                .....................................
-S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land
+ 73N   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 72N   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 71N   ~~~~~~~~~~~~~C~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 71N   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 70N   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 70N   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 69N   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 68N   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 68N   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~           .......
+ 67N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                               :::::::
+ 67N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~U~~~~~~~~~U~~~~~~                            ..::::::::
+ 66N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                            ..::::::::
+ 65N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                         .....::::::::
+ 65N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                     .........::::::::
+ 64N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                               :::::::::::::::::
+ 64N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                         :::::::::::::::::::::::
+ 63N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~                         :::::::::::::::::::::::
+ 62N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~               .....::::::::::::::::::::::::::::
+ 62N             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~           .........::::::::::::::::::::::::::::
+ 61N ~~~~~~~~~~~~~~~~~~~~~~                                         :::::::::::::::::::::::::::::::::::::
+S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land  : land where you can build  ~ water where your fleets can start
 
 > look(at='Atlantis')
 ! I do not know a place called "Atlantis". Did you mean one of: Mid-Atlantic, Northeast Atlantic, Northwest Atlantic, South Atlantic, Southwest Atlantic, Tropical Atlantic? Or give its position as "longitude,latitude".
@@ -376,7 +376,7 @@ You asked for 20x. The match runs at 20x.
 > situation()
 Only what changed. Anything that is not mentioned is as before, but whatever sails or flies has moved on.
 SITUATION at 00:00:23 (23 s) DEFCON 5, DEFCON 4 in 337 s | speed 20x
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" 0 (100M)
 NOT PLACED YET 9 carrier (lost at DEFCON 3)
 FLEETS on their way: f0 142 s, f1 458 s; lying still: f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13
 YOUR FORCES
@@ -391,7 +391,7 @@ WHAT HAPPENED since the last report
 > situation()
 Only what changed. Anything that is not mentioned is as before, but whatever sails or flies has moved on.
 SITUATION at 00:12:05 (726 s) DEFCON 3, DEFCON 2 in 474 s | speed 5x
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" 0 (100M)
 NOT PLACED BEFORE DEFCON 3, so lost: 9 carrier
 FLEETS lying still: f0 f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13
 YOUR FORCES
@@ -401,8 +401,7 @@ ENEMIES YOU KNOW OF
   t1 airbase: e74 Arabia 14N 44E
   t1 radar: e26 Iraq 34N 47E; e47 Tibet 28N 80E; e54 Central Asia 40N 68E; e58 Xinjiang 43N 92E
   t1 silo: e62 Iran 34N 56E defend
-  t2 battleship: e139 Mid-Atlantic 21N 52W, seen 79 s ago; e141 Mid-Atlantic 17N 48W, seen 71 s ago; e143 Mid-Atlantic 20N 48W, seen 45 s ago
-  t2 carrier: e82 Tropical Atlantic 12N 35W; e83 Tropical Atlantic 15N 29W; e84 Tropical Atlantic 15N 35W
+  t2 ships: round Tropical Atlantic 14N 35W, sailing north: carriers e82 e84; Tropical Atlantic 15N 29W, sailing north: carrier e83; round Mid-Atlantic 19N 49W, sailing west: battleships e139 seen 79 s ago, e141 seen 71 s ago, e143 seen 45 s ago
   t2 silo: none seen yet
 WHAT HAPPENED since the last report
   DEFCON 3 since 00:12:01
@@ -463,7 +462,7 @@ u43, u23, u24, u45, u48 attack e82 carrier, 20% to hit with each shot. They go o
 > situation()
 Only what changed. Anything that is not mentioned is as before, but whatever sails or flies has moved on.
 SITUATION at 00:12:20 (740 s) DEFCON 3, DEFCON 2 in 460 s | speed 5x
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" 0 (100M)
 FLEETS on their way: f0 1956 s, f1 188 s, f2 433 s, f3 883 s, f4 971 s, f5 954 s, f6 209 s, f7 98 s, f8 489 s, f9 851 s, f10 665 s, f11 1777 s, f12 594 s, f13 1487 s
 YOUR FORCES
   u17 airbase 5 fighters 5 bombers 10 nukes, set to bombers, 1 queued at Britain
@@ -490,9 +489,9 @@ WHAT HAPPENED since the last report
 > situation()
 Only what changed. Anything that is not mentioned is as before, but whatever sails or flies has moved on.
 SITUATION at 00:30:06 (1807 s) DEFCON 1 | speed 5x
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" 0 (100M)
 FLEETS on their way: f0 889 s, f11 670 s, f12 53 s, f13 313 s; lying still: f1 f2 f3 f4 f5 f6 f8 f9 f10
-NOT FIRED YET 120 missiles and 60 doomsday missiles in 6 silos (none in launch mode); 120 missiles and 120 MIRVs in 12 subs (none in launch mode); 22 bombers with a missile on the ground
+NOT FIRED YET 120 missiles and 60 doomsday missiles in 6 silos (none in launch mode); 120 missiles and 120 MIRVs in 12 subs (none in launch mode); bombers with a missile: 22 on the ground, 4 in the air; in airbases and carriers 32 more missiles for bombers
 YOUR FORCES
   u17 airbase 5 fighters 4 bombers 9 nukes, set to bombers at Britain
   u18 airbase 5 fighters 4 bombers 9 nukes, set to bombers at Germany
@@ -511,11 +510,10 @@ YOUR FORCES
   f11 1 battleship at Northeast Atlantic 45N 23W, sailing to Mid-Atlantic 25N 29W, 670 s
   f12 1 battleship at Mid-Atlantic 27N 28W, sailing to Mid-Atlantic 25N 29W, 53 s
   f13 1 carrier at Northeast Atlantic 40N 22W, sailing to Mid-Atlantic 31N 24W, 313 s; carriers u50 5 fighters 2 bombers 6 nukes, set to fighters
-  bombers in the air: u158 over Tropical Atlantic, fuel 103; u157 over Tropical Atlantic, fuel 103; u159 over Tropical Atlantic, fuel 103; u160 over Mid-Atlantic, fuel 103
+  bombers in the air, 4 with a missile: u158 over Tropical Atlantic, fuel 103; u157 over Tropical Atlantic, fuel 103; u159 over Tropical Atlantic, fuel 103; u160 over Mid-Atlantic, fuel 103
   none any more: fleet f7
 ENEMIES YOU KNOW OF
-  t2 battleship: e139 Sargasso Sea 30N 52W; e140 Sargasso Sea 27N 54W, seen 101 s ago; e141 Mid-Atlantic 29N 51W; e142 Sargasso Sea 29N 57W, seen 49 s ago; e143 Mid-Atlantic 29N 49W; e144 Sargasso Sea 29N 55W, seen 41 s ago
-  none any more: t2 carrier
+  t2 ships: round Sargasso Sea 29N 53W, sailing south: battleships e139, e140 seen 101 s ago, e141, e142 seen 49 s ago, e143, e144 seen 41 s ago
 BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
   c8 Mexico City 13.2M of t2, 414 s
   c9 Sao Paulo 13.2M of t2, 358 s
@@ -653,9 +651,9 @@ In state defend: u4, u5, u6 ready, u1, u2, u3 ready in 340 s. With its state a u
 > situation()
 Only what changed. Anything that is not mentioned is as before, but whatever sails or flies has moved on.
 SITUATION at 00:30:30 (1830 s) DEFCON 1 | speed 5x
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 0 (100M)
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" 0 (100M)
 FLEETS on their way: f11 646 s, f12, f13 289 s; lying still: f0 f1 f2 f3 f4 f5 f6 f8 f9 f10
-NOT FIRED YET 120 missiles and 52 doomsday missiles in 6 silos (none in launch mode); 80 missiles and 77 MIRVs in 12 subs (12 in launch mode); 20 bombers with a missile on the ground
+NOT FIRED YET 120 missiles and 52 doomsday missiles in 6 silos (none in launch mode); 118 missiles (38 with orders) and 114 MIRVs (37 with orders) in 12 subs (12 in launch mode); bombers with a missile: 20 on the ground, 6 in the air; in airbases and carriers 32 more missiles for bombers
 YOUR FORCES
   silos defending: u1 20 (defends in 340 s), u2 20 (defends in 340 s), u3 20 (defends in 340 s), u4 20, u5 20, u6 20 missiles, and doomsday missiles: u1 5, u2 9, u3 8, u4 10, u5 10, u6 10
   f0 2 sub at Northeast Atlantic 48N 26W; subs u21 u22: 10 missiles and 10 MIRVs, launch, mirv
@@ -664,7 +662,7 @@ YOUR FORCES
   f3 5 sub at Mid-Atlantic 27N 29W; subs u30 u31 u32 u33 u34: 40 missiles and 29 MIRVs, mirv, launch
   f4 5 sub at Mid-Atlantic 24N 39W; 10 degrees from e143, a battleship of t2; subs u35 u36 u37 u38 u39: 30 missiles and 38 MIRVs, mirv, launch
   f12 1 battleship at Mid-Atlantic 26N 29W
-  bombers in the air: u158 over Tropical Atlantic, fuel 102; u157 over Tropical Atlantic, fuel 102; u159 over Tropical Atlantic, fuel 102; u160 over Mid-Atlantic, fuel 102; u203 over Mid-Atlantic, fuel 149; u202 over Mid-Atlantic, fuel 149
+  bombers in the air, 6 with a missile: u158 over Tropical Atlantic, fuel 102; u157 over Tropical Atlantic, fuel 102; u159 over Tropical Atlantic, fuel 102; u160 over Mid-Atlantic, fuel 102; u203 over Mid-Atlantic, fuel 149; u202 over Mid-Atlantic, fuel 149
   your missiles in the air, 16: 2 to c8 Mexico City, 1 to c9 Sao Paulo, 1 to c57 Tokyo, 2 to c56 Delhi, 3 to c58 Shanghai, 2 to c6 Bogota, 1 to c59 Mumbai, 1 to c54 Dhaka, 1 to c55 Beijing, 1 to c53 Bangkok, 1 to c52 Seoul
 ENEMIES YOU KNOW OF
   t1 bomber: e221 Arabia 14N 44E
@@ -686,9 +684,9 @@ Nothing was fired. Skipped, because nobody is left there: c16 Fortaleza.
 > situation()
 Only what changed. Anything that is not mentioned is as before, but whatever sails or flies has moved on.
 SITUATION at 00:35:35 (2135 s) DEFCON 1 | speed 1x
-SCORE you 5 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 -2 (93.6M)
+SCORE you 5 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" -2 (93.6M)
 FLEETS on their way: f11 342 s; lying still: f0 f1 f2 f3 f4 f5 f6 f8 f9 f10 f12 f13
-NOT FIRED YET 120 missiles and 52 doomsday missiles in 6 silos (none in launch mode); 80 missiles and 67 MIRVs in 11 subs (8 in launch mode); 20 bombers with a missile on the ground
+NOT FIRED YET 120 missiles and 52 doomsday missiles in 6 silos (none in launch mode); 80 missiles and 67 MIRVs in 11 subs (8 in launch mode); bombers with a missile: 20 on the ground, 3 in the air; in airbases and carriers 32 more missiles for bombers
 YOUR FORCES
   f0 2 sub at Northeast Atlantic 48N 26W; subs u21 u22: 10 missiles and 10 MIRVs, passive, mirv
   f3 5 sub at Mid-Atlantic 27N 29W; subs u30 u31 u32 u33 u34: 40 missiles and 29 MIRVs, mirv, passive
@@ -696,15 +694,15 @@ YOUR FORCES
   f11 1 battleship at Mid-Atlantic 35N 26W, sailing to Mid-Atlantic 25N 29W, 342 s
   f12 1 battleship at Mid-Atlantic 25N 29W
   f13 1 carrier at Mid-Atlantic 31N 24W; carriers u50 5 fighters 2 bombers 6 nukes, set to fighters
-  bombers in the air: u159 over Tropical Atlantic, fuel 86; u160 over Tropical Atlantic, fuel 86; u203 over Tropical Atlantic, fuel 134; u202 over Tropical Atlantic, fuel 134
+  bombers in the air, 3 with a missile: u160 over Tropical Atlantic, fuel 86; u203 over Tropical Atlantic, fuel 134; u202 over Tropical Atlantic, fuel 134; u159 over Tropical Atlantic, fuel 86, empty
   your missiles in the air, 157: 6 to c8 Mexico City, 12 to c9 Sao Paulo, 1 to c57 Tokyo, 11 to c7 Buenos Aires, 12 to c10 Rio De Janeiro, 6 to c56 Delhi, 3 to c58 Shanghai, 6 to c6 Bogota, 3 to c5 Lima, 2 to c59 Mumbai, 6 to c54 Dhaka, 6 to c55 Beijing, 77 to 22 cities with fewer people, 6 to buildings, see your enemies
 ENEMIES YOU KNOW OF
   t1 bomber: e394 Arabia 17N 43E; e322 Arabia 23N 43E
   t1 fighter: e323 Pakistan 26N 69E; e339 Northwest India 24N 70E; e340 Tibet 31N 81E; e346 Northwest India 23N 71E; e347 Tibet 29N 83E
   t1 radar: e26 Iraq 34N 47E, 1 on the way; e47 Tibet 28N 80E; e54 Central Asia 40N 68E; e58 Xinjiang 43N 92E
   t1 silo: e62 Iran 34N 56E defend, 5 on the way
-  t2 battleship: e141 Mid-Atlantic 19N 49W, seen 76 s ago
   t2 fighter: e198 Mid-Atlantic 23N 41W; e197 Tropical Atlantic 5N 41W; e207 Tropical Atlantic 17N 42W; e239 Mid-Atlantic 22N 45W
+  t2 ships: Mid-Atlantic 19N 49W, sailing south: battleship e141 seen 76 s ago
 BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
   c0 Guatemala City 1.7M of t2, 371 s, 1 on the way
   c5 Lima 6.3M of t2, 383 s, 3 on the way
@@ -736,13 +734,13 @@ YOUR CITIES, millions of people at the start, position:
 c41 Istanbul 16.1 41N 29E; c40 Paris 11.9 49N 2E; c39 London 9.9 52N 0E; c38 Madrid 7.1 40N 4W; c42 Barcelona 6.0 41N 2E; c37 Rome 4.6 42N 12E; c36 Berlin 3.9 53N 13E; c35 Athens 3.5 38N 24E; c43 Milan 3.4 45N 9E; c33 Lisbon 3.2 39N 9W; c34 Kyiv 3.2 50N 31E; c44 Manchester 2.9 53N 2W; c31 Minsk 2.2 54N 28E; c32 Brussels 2.2 51N 4E; c30 Vienna 2.1 48N 16E; c29 Bucharest 2.0 44N 26E; c45 Hamburg 2.0 54N 10E; c28 Warsaw 1.9 52N 21E; c46 Lyon 1.8 46N 5E; c47 Glasgow 1.8 56N 4W; c27 Stockholm 1.7 59N 18E; c48 Marseille 1.7 43N 5E; c49 Munich 1.6 48N 12E; c26 Belgrade 1.5 45N 20E; c25 Copenhagen 1.4 56N 13E
 CITIES OF t1 (centre 67 degrees from yours: missiles take 523 s, bombers 1332 s, ships 2220 s, submarines 3330 s), millions of people at the start, position:
 c57 Tokyo 10.7 36N 140E; c56 Delhi 8.1 29N 77E; c58 Shanghai 7.3 31N 121E; c59 Mumbai 5.7 19N 73E; c54 Dhaka 5.6 24N 90E; c55 Beijing 5.6 40N 116E; c60 Osaka 5.5 35N 136E; c61 Karachi 4.4 25N 67E; c62 Chongqing 4.2 30N 107E; c63 Kolkata 4.2 23N 88E; c64 Lahore 3.4 32N 74E; c65 Bengaluru 3.3 13N 78E; c66 Chennai 3.0 13N 80E; c53 Bangkok 2.9 14N 101E; c52 Seoul 2.8 38N 127E; c67 Hyderabad 2.7 17N 78E; c51 Tehran 2.5 36N 51E; c68 Chengdu 2.5 31N 104E; c69 Nanjing 2.4 32N 119E; c70 Wuhan 2.3 31N 114E; c71 Ho Chi Minh City 2.3 11N 107E; c72 Ahmedabad 2.2 23N 73E; c50 Hong Kong 2.1 22N 114E; c73 Xi'An 2.1 34N 109E; c74 Shenyang 2.0 42N 123E
-CITIES OF t2 (centre 85 degrees from yours: missiles take 671 s, bombers 1708 s, ships 2847 s, submarines 4270 s), millions of people at the start, position:
-c8 Mexico City 13.2 19N 99W; c9 Sao Paulo 13.2 24S 47W; c7 Buenos Aires 9.1 35S 58W; c10 Rio De Janeiro 8.1 23S 43W; c6 Bogota 6.4 5N 74W; c5 Lima 6.3 12S 77W; c4 Santiago 4.1 33S 71W; c11 Belo Horizonte 3.6 20S 44W; c12 Guadalajara 3.1 21N 103W; c13 Monterrey 2.9 26N 100W; c3 Brasilia 2.7 16S 48W; c14 Porto Alegre 2.5 30S 51W; c15 Recife 2.5 8S 35W; c16 Fortaleza 2.4 4S 39W; c17 Medellin 2.4 6N 76W; c18 Salvador 2.3 13S 38W; c19 Curitiba 2.2 25S 49W; c2 Asuncion 2.0 25S 58W; c1 Caracas 1.8 11N 67W; c20 Guayaquil 1.8 2S 80W; c0 Guatemala City 1.7 15N 91W; c21 Cali 1.7 3N 77W; c22 Belem 1.4 1S 48W; c23 Barranquilla 1.4 11N 75W; c24 Maracaibo 1.3 11N 72W
+CITIES OF t2 (centre 85 degrees from yours: missiles take 671 s, bombers 1708 s, ships 2847 s, submarines 4270 s), millions of people now (of so many at the start), position:
+c8 Mexico City 13.2 19N 99W; c9 Sao Paulo 13.2 24S 47W; c7 Buenos Aires 9.1 35S 58W; c10 Rio De Janeiro 8.1 23S 43W; c6 Bogota 6.4 5N 74W; c5 Lima 6.3 12S 77W; c4 Santiago 4.1 33S 71W; c11 Belo Horizonte 3.6 20S 44W; c12 Guadalajara 3.1 21N 103W; c13 Monterrey 2.9 26N 100W; c3 Brasilia 2.7 16S 48W; c14 Porto Alegre 2.5 30S 51W; c17 Medellin 2.4 6N 76W; c18 Salvador 2.3 13S 38W; c19 Curitiba 2.2 25S 49W; c2 Asuncion 2.0 25S 58W; c20 Guayaquil 1.8 2S 80W; c0 Guatemala City 1.7 15N 91W; c21 Cali 1.7 3N 77W; c23 Barranquilla 1.4 11N 75W; c24 Maracaibo 1.3 11N 72W; c15 Recife 0.7 of 2.5 8S 35W; c1 Caracas 0.5 of 1.8 11N 67W; c22 Belem 0.4 of 1.4 1S 48W; c16 Fortaleza 0.0 of 2.4 4S 39W
 
 SITUATION at 00:35:35 (2135 s) DEFCON 1 | speed 1x
-SCORE you 5 (100M of 100M alive) | t1 Player 1 0 (100M) | t2 Player 2 -2 (93.6M)
+SCORE you 5 (100M of 100M alive) | t1 "Player 1" 0 (100M) | t2 "Player 2" -2 (93.6M)
 FLEETS on their way: f11 341 s; lying still: f0 f1 f2 f3 f4 f5 f6 f8 f9 f10 f12 f13
-NOT FIRED YET 120 missiles and 52 doomsday missiles in 6 silos (none in launch mode); 80 missiles and 67 MIRVs in 11 subs (8 in launch mode); 20 bombers with a missile on the ground
+NOT FIRED YET 120 missiles and 52 doomsday missiles in 6 silos (none in launch mode); 80 missiles and 67 MIRVs in 11 subs (8 in launch mode); bombers with a missile: 20 on the ground, 3 in the air; in airbases and carriers 32 more missiles for bombers
 YOUR FORCES
   silos defending: u1 20 (defends in 34 s), u2 20 (defends in 34 s), u3 20 (defends in 34 s), u4 20, u5 20, u6 20 missiles, and doomsday missiles: u1 5, u2 9, u3 8, u4 10, u5 10, u6 10
   radars: u9 u10 u11 u13 u14 u15 u16
@@ -763,7 +761,7 @@ YOUR FORCES
   f11 1 battleship at Mid-Atlantic 35N 26W, sailing to Mid-Atlantic 25N 29W, 341 s
   f12 1 battleship at Mid-Atlantic 25N 29W
   f13 1 carrier at Mid-Atlantic 31N 24W; carriers u50 5 fighters 2 bombers 6 nukes, set to fighters
-  bombers in the air: u159 over Tropical Atlantic, fuel 86; u160 over Tropical Atlantic, fuel 86; u203 over Tropical Atlantic, fuel 134; u202 over Tropical Atlantic, fuel 134
+  bombers in the air, 3 with a missile: u160 over Tropical Atlantic, fuel 86; u203 over Tropical Atlantic, fuel 134; u202 over Tropical Atlantic, fuel 134; u159 over Tropical Atlantic, fuel 86, empty
   your missiles in the air, 157: 6 to c8 Mexico City, 12 to c9 Sao Paulo, 1 to c57 Tokyo, 11 to c7 Buenos Aires, 12 to c10 Rio De Janeiro, 6 to c56 Delhi, 3 to c58 Shanghai, 6 to c6 Bogota, 3 to c5 Lima, 2 to c59 Mumbai, 6 to c54 Dhaka, 6 to c55 Beijing, 77 to 22 cities with fewer people, 6 to buildings, see your enemies
 ENEMIES YOU KNOW OF
   t1 airbase: e74 Arabia 14N 44E
@@ -771,8 +769,8 @@ ENEMIES YOU KNOW OF
   t1 fighter: e323 Pakistan 26N 69E; e339 Northwest India 24N 70E; e340 Tibet 31N 81E; e346 Northwest India 23N 71E; e347 Tibet 29N 83E; e350 Central India 21N 72E
   t1 radar: e26 Iraq 34N 47E, 1 on the way; e47 Tibet 28N 80E; e54 Central Asia 40N 68E; e58 Xinjiang 43N 92E
   t1 silo: e62 Iran 34N 56E defend, 5 on the way
-  t2 battleship: e141 Mid-Atlantic 19N 49W, seen 77 s ago
   t2 fighter: e198 Mid-Atlantic 23N 41W; e197 Tropical Atlantic 5N 41W; e207 Tropical Atlantic 17N 42W; e239 Mid-Atlantic 22N 45W
+  t2 ships: Mid-Atlantic 19N 49W, sailing south: battleship e141 seen 77 s ago
   t2 silo: none seen yet
 BEST TARGETS for missiles (people alive, flight time from your nearest shooter, yours on the way)
   c0 Guatemala City 1.7M of t2, 371 s, 1 on the way

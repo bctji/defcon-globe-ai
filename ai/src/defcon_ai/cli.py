@@ -594,6 +594,7 @@ class Commands:
                 print(f"    {word.ljust(18)} {meaning.removeprefix(f'{word}. ')}{self.out.dim('  (as usual)') if getattr(usual, name) == word else ''}")
         print(f"{self.out.bold('first')}  {self.out.dim('whom and what to hit before everything else, in this order: first=t2,c31')}")
         print(f"{self.out.bold('spare')}  {self.out.dim('whom and what nothing is fired at: spare=t1    An empty value takes the order back: spare=')}")
+        print(f"{self.out.bold('turn')}  {self.out.dim('whom we turn on, and when, whatever we have agreed with them: turn=' + chr(34) + 't1 t3 at 30:00' + chr(34) + '    Nobody is told before')}")
         return 0
 
     def api(self) -> int:

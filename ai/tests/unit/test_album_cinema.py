@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import struct
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -135,6 +136,16 @@ def test_the_last_picture_of_a_take_is_the_one_that_counts(game: Path) -> None:
     takes = [Take("planet", "end"), Take("city", "hit 1", seconds=4), Take("planet", "end")]
     pictures = cinema.film(game / "war.dcrec", takes, game / "prints", (320, 180), game)
     assert [picture.read_text() for picture in pictures] == ["1", "5", "6"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Wine is what does this")
+def test_whoever_stays_behind_does_not_hold_us_up(game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first program under Wine starts services that inherit its output and stay for a while after it has ended."""
+    (game / "game.py").write_text("import subprocess, sys\nsubprocess.Popen([sys.executable, '-c', 'import time; time.sleep(8)'])\nprint('DEFCON_FILM: Done at once.')\n")
+    began = time.monotonic()
+    with pytest.raises(CinemaError, match="Done at once"):
+        cinema.film(game / "war.dcrec", [Take("planet", "end")], game / "prints", (320, 180), game)
+    assert time.monotonic() - began < 6
 
 
 def test_the_game_says_why_it_cannot(game: Path) -> None:

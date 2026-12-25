@@ -29,6 +29,7 @@ HANDS_OFF = 600.0               # Game seconds for which we leave a unit alone a
 PAUSE = 200.0                   # Game seconds without a step after which it was somebody else who played
 LATE = 1500.0                   # Seconds after DEFCON 1 from which on the end is near
 IN_TIME = 240.0                 # Seconds of flight after which a silo that has begun to fire still holds more than half of its missiles
+LETTING_GO = 2.0                # Seconds of real time that the game may need until an alliance or a ceasefire has ended
 QUIET = 2400.0                  # Seconds after DEFCON 1 after which most of what computer players fire has come down
 SILOS_EACH = 6                  # What a territory has in the usual match
 PLACES_AT_ONCE = 20             # More the game does not suggest
@@ -72,7 +73,7 @@ class Reflexes:
         """Looks at the board as it is and acts. Returns what it did, one sentence each."""
         if self.board.status.phase != "playing":
             return []
-        return [*self._defend(), *self._land(), *self.toolbox.sail_on(), *self._place_leftovers()]
+        return [*self._defend(), *self._land(), *self.toolbox.keep_truces(), *self.toolbox.sail_on(), *self._place_leftovers()]
 
     def under_attack(self) -> bool:
         """Enemy missiles are in the air that are for us or may be, whether we see them or only their launch."""
@@ -190,6 +191,8 @@ class Autopilot:
         self._last_will: Doctrine | None = None     # The orders that it gave then. As long as they are in force, nothing is kept back
         self._before: Doctrine | None = None        # Those that were in force before
         self._avenged = 0                           # Missiles that were ordered since it struck
+        self._parting = 0.0                         # When we began to end what we had agreed with those on whom we turn
+        self._parted: set[int] | None = None        # We have just left our alliance to turn on somebody in it: the others who were our friends
         self._land_hit: float | None = None         # When the first nuclear weapon hit our land
         self._wounds: Counter[int] = Counter()      # Whose weapons did, and how many people each of them killed. Buildings count for little
         self._cities_hit: set[int] = set()
@@ -220,7 +223,9 @@ class Autopilot:
         if orders.dead_hand == "armed" != before.dead_hand and self.board.time > 0:
             self.heard = self.board.time                    # Whoever arms it is there
         whom = (before.first, before.spare) != (orders.first, orders.spare)
-        turned = {id for id in self._sent if whom or (before.submarines != orders.submarines if id in self._diving else before.fleets != orders.fleets)}
+        if orders.turn != before.turn:
+            self._parted = None
+        turned = {id for id in self._sent if whom or (before.submarines != orders.submarines or before.turn != orders.turn if id in self._diving else before.fleets != orders.fleets)}
         self._turning |= turned
         self._sent = {id: goal for id, goal in self._sent.items() if id not in turned}
         self._goals.clear()
@@ -236,6 +241,9 @@ class Autopilot:
         defcon = self.board.state.defcon
         self._give_back(defcon <= 1)
         done: list[str | None] = [self._dead_hand() if self.dead_hand_due() else None]
+        whom, when = self.doctrine.turning()
+        if whom and now >= when - LETTING_GO * max(1, self.board.status.speed or 1):
+            done.append(self._turn(whom, when))
         if self._stand_down:
             done.append(self._recall())
         if defcon == 2:                                     # Every question takes the game a moment, and on a busy computer more than that. So nothing is asked when it counts
@@ -419,6 +427,46 @@ class Autopilot:
         return [done, stopped]
 
     # -----------------------------------------------------------------------------------------------------------------
+    # Turning on somebody
+
+    def _turn(self, whom: Sequence[str], when: float) -> str | None:
+        """Ends what we have agreed with these teams, and fires at them in the second that the commander has named. The game needs about a second of real time to end an alliance, so that comes a
+        little before. Nothing of it can be seen earlier by anybody, and whoever was our friend and is not named is spared."""
+        teams = [team for name in whom for team in self.board.state.teams if f"t{team.id}" == name]
+        if self._parted is None:
+            self._parted, self._parting = {team.id for team in self.board.state.teams if team.ally and team not in teams} if any(team.ally for team in teams) else set(), self.board.time
+            for team in teams:
+                if team.we_share_radar and not team.ally:
+                    self._tell("stop_sharing_radar", team.id)
+            if any(team.ally for team in teams):
+                self._tell("leave_alliance")
+        for team in teams:
+            if team.we_ceasefire and not team.ally:         # Through the toolbox, which remembers a truce and would set it again
+                self._tell("end_ceasefire", team.id)
+        friends = [team for team in teams if team.ally or team.we_ceasefire]
+        if self.board.time < when or friends and self.board.time < max(when, self._parting) + 5 * LETTING_GO * max(1, self.board.status.speed or 1):
+            return None
+        kept = [f"t{id}" for id in sorted(self._parted)]
+        for id in self._parted:                             # The alliance with them is over, too, but nobody has said a word against them
+            self._tell("ceasefire", id)
+        orders = self.doctrine
+        self._doctrine = dataclasses.replace(orders, turn="", first=[*whom, *(name for name in orders.first if name not in whom)], release="at_once",
+                                             spare=[name for name in orders.spare if name not in whom] + [name for name in kept if name not in orders.spare],
+                                             mirv="at_once" if orders.mirv == "reserve" else orders.mirv)
+        self._parted, self._next["strike"] = None, 0.0      # That is the next thing that is done, in this very step
+        return f"THE TURN: we have turned on {', then '.join(f't{team.id} {team.name}' for team in teams)}, and fire at them first." + \
+            (f" The game has not let us end what we have agreed with {', '.join(f't{team.id}' for team in friends)}, so nothing is fired there." if friends else "") + \
+            (f" Still spared: {', '.join(kept)}, with whom the alliance is over as well." if kept else "") + \
+            ("" if self.board.state.defcon <= 1 else f" Missiles may leave at DEFCON 1, at {clock(DEFCON_1)}.")
+
+    def _tell(self, action: Literal["ceasefire", "end_ceasefire", "stop_sharing_radar", "leave_alliance"], team: int | None = None) -> None:
+        """Something between us and others that the game may refuse. Then the rest must be done all the same."""
+        try:
+            self.toolbox.diplomacy(action, team=None if team is None else f"t{team}")
+        except (ToolFailure, ApiError):
+            pass
+
+    # -----------------------------------------------------------------------------------------------------------------
     # Building up
 
     def build_something(self) -> str | None:
@@ -491,8 +539,11 @@ class Autopilot:
     def _sail(self) -> str | None:
         """Sends one fleet to its place. Those that are under way under older orders turn round if the new ones want them elsewhere."""
         free = {unit.id: unit for unit in self._free("sub", "battleship", "carrier")}
-        idle = [fleet for fleet in self.board.state.fleets if fleet.units and fleet.id not in self._sent and (not fleet.moving or fleet.id in self._turning) and all(id in free for id in fleet.units)]
-        if not self._rivals() or not idle:
+        # Whoever fires stays where he is: a submarine that sails dives, and what it was told to fire stays on board
+        firing = {id for id, unit in free.items() if unit.type == "sub" and (unit.state in ("launch", "mirv") or self.board.state.defcon <= 1 and id in self._just_ordered())}
+        idle = [fleet for fleet in self.board.state.fleets if fleet.units and fleet.id not in self._sent and (not fleet.moving or fleet.id in self._turning) and
+                all(id in free and id not in firing for id in fleet.units)]
+        if not idle or not self._rivals() and not self.doctrine.turn:
             return None
         self._diving |= {fleet.id for fleet in idle if all(free[id].type == "sub" for id in fleet.units)}
         fleet = min(idle, key=lambda fleet: self._stuck[fleet.id])      # One that the game does not let go must not keep the others waiting
@@ -528,11 +579,13 @@ class Autopilot:
             goals = self._ambush(starts, waters, others, can_sail)
             where, time = "between", 3600.0                 # For those that are left over
         elif where == "home" or subs:                       # As near as possible to all of our people, or to all of theirs
-            whose = {self.board.me} if where == "home" else {team.id for team in self._rivals()}
+            whose = {self.board.me} if where == "home" else {team.id for team in self._rivals()} | {int(name[1:]) for name in self.doctrine.turning()[0]}
             people = [(city.lon, city.lat, float(city.population)) for city in self.board.state.cities if city.team in whose]
             goals = approach(starts, people, time * speed, can_sail, others)
         if not subs:
             self._hunters = self._hunters - set(starts) | (set(goals) if self.doctrine.fleets == "home" else set())
+        if not self._rivals():                              # Friends all around us, and we shall turn on some of them
+            return {**starts, **goals}
         home, enemy = self._home(), min((self._centre(team) for team in self._rivals()), key=lambda centre: geo.distance(*self._home(), *centre))
         middle = geo.between(*home, *enemy, 0.45)
         for id, here in starts.items():
@@ -675,6 +728,10 @@ class Autopilot:
     def _strike(self) -> str | None:
         """Submarines first, with all that is worth it: whoever hits a city first gets the points for it. What the silos do is a matter of orders."""
         board, orders, ending = self.board, self.doctrine, self.board.status.victory_timer is not None
+        broken = self._end_broken_truces() if orders.release == "when_attacked" else None
+        if broken:                                          # They are enemies from the next look on, and it is due again then
+            self._next.pop("strike", None)
+            return broken
         since = board.time - DEFCON_1
         silos = [enemy for enemy in board.state.enemies if enemy.type == "silo"]
         firing = {silo.id for silo in silos if silo.state not in (None, "defend")}
@@ -730,11 +787,20 @@ class Autopilot:
         """Units whose orders the game may not show yet."""
         return {id for id, when in self.toolbox.touched.items() if self.board.time - when < 45}
 
+    def _end_broken_truces(self) -> str | None:
+        """Under the order to strike back when we are attacked: whoever has hit our land with nuclear weapons in spite of a ceasefire has ended it, and our own units would
+        not fire at him otherwise. Not if the orders spare him by name. Under other orders it is the commander's to decide, and his brief tells him."""
+        over = [team for team in self.board.state.teams if team.we_ceasefire and not team.ally and self._wounds[team.id] and f"t{team.id}" not in self.doctrine.spare]
+        for team in over:
+            self.board.client.ceasefire(team.id, False)
+        return f"{' and '.join(f't{team.id} {team.name}' for team in over)} hit our land with nuclear weapons, so the ceasefire is over." if over else None
+
     def _may_fire(self) -> bool:
-        """Whether the orders let us use nuclear weapons now."""
+        """Whether the orders let us use nuclear weapons now. We are attacked when an enemy fires, whomever he fires at, and when anybody's nuclear weapon hits our land: also that of
+        somebody with whom we have a ceasefire, who is no enemy as long as he keeps it."""
         ending, enemies = self.board.status.victory_timer is not None, {team.id for team in self.board.enemies()}
         silos = [enemy.state not in (None, "defend") for enemy in self.board.state.enemies if enemy.type == "silo"]
-        attacked = any(launch.team in enemies for launch in self.board.launches)
+        attacked = self._land_hit is not None or any(launch.team in enemies for launch in self.board.launches)
         return {"at_once": True, "when_attacked": attacked or ending, "after_their_silos": bool(silos) and 2 * sum(silos) >= len(silos) or ending, "hold": False}[self.doctrine.release]
 
     def _volley(self, guns: Collection[Unit], state: str, least: float, only: Collection[int] | None, busy: set[int]) -> str | None:
@@ -762,6 +828,7 @@ class Autopilot:
         errors = self.board.client.batch([("attack", {"id": shot.gun, **order_for(shot.aim)}) for shot in shots])
         fired = [shot for shot, error in zip(shots, errors) if not error]
         for shot in fired:
+            self.toolbox.gave(shot.gun, shot.aim.id, shot.aim.lon, shot.aim.lat)
             falls = prospect.falls(shot.aim, state == "mirv")
             self._aimed += [(self.board.time + 60 + 1.15 * shot.after, id) for id in falls if id >= 0]
             self._blind.update(id for id in falls if id < 0)

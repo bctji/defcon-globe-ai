@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import math
 import zlib
-from typing import Iterable, NamedTuple
+from typing import Callable, Iterable, NamedTuple
 
 from . import geo
 from ._land import LAND
@@ -45,8 +45,8 @@ def is_land(lon: float, lat: float) -> bool:
 
 
 def draw(markers: Iterable[Marker], view: str | tuple[float, float, float, float] = "world", width: int = 100,
-         colour: bool = False) -> list[str]:
-    """Lines of text: dots for land, blanks for sea, and the markers on top."""
+         colour: bool = False, ground: Callable[[float, float], str] | None = None) -> list[str]:
+    """Lines of text: dots for land, blanks for sea, and the markers on top. `ground` can say another letter for a place (longitude, latitude)."""
     west, south, east, north = VIEWS[view] if isinstance(view, str) else view
     if east <= west:
         east += 360
@@ -76,8 +76,10 @@ def draw(markers: Iterable[Marker], view: str | tuple[float, float, float, float
             if found:
                 line.append(f"\033[1;{found.colour}m{found.symbol}\033[0m" if colour and found.colour else found.symbol)
             else:
-                land = is_land(west + (column + 0.5) * (east - west) / width, lat)
-                line.append(("\033[2m.\033[0m" if colour else ".") if land else " ")
+                lon = west + (column + 0.5) * (east - west) / width
+                letter = ground(lon, lat) if ground else ""
+                land = letter or ("." if is_land(lon, lat) else " ")
+                line.append(f"\033[2m{land}\033[0m" if colour and land != " " else land)
         lines.append("".join(line).rstrip())
     return lines
 

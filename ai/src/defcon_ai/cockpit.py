@@ -8,7 +8,6 @@ match when it is asked to, or when the model cannot.
 from __future__ import annotations
 
 import contextlib
-import dataclasses
 import functools
 import os
 import threading
@@ -209,8 +208,7 @@ class Cockpit:
             self.logbook.new_match()
         if self.doctrine is not None:
             # Orders stand until they are changed, also in the next match. But whom to hit first and whom to spare was said by the names of the last one
-            if self.doctrine.first or self.doctrine.spare:
-                self.doctrine = dataclasses.replace(self.doctrine, first=[], spare=[])
+            self.doctrine = self.doctrine.for_another_match()
             self._autopilot.doctrine = self.doctrine
         self._orders = self._autopilot.doctrine
 
@@ -280,6 +278,11 @@ class Cockpit:
         hold the lock meanwhile so that the reflexes do not act in the middle of an order."""
 
         def call(name: str, **arguments: Any) -> Outcome:
+            if name == "look":                      # The camera takes seconds for a picture, and the reflexes must not wait for it
+                with self.lock:
+                    self.heard()
+                    show = self.toolbox.looking(**arguments)
+                return show()
             with self.lock:
                 self.heard()
                 outcome: Outcome = getattr(self.toolbox, name)(**arguments)
@@ -356,12 +359,12 @@ class Cockpit:
             orders = before.changed(update)
             gone = []
             if board.status.phase in ("playing", "finished"):
-                for name in dict.fromkeys([*orders.first, *orders.spare]):
+                for name in dict.fromkeys([*orders.first, *orders.spare, *orders.turning()[0]]):
                     if self._name(name) != name:
                         continue
                     # Only a name that this order brings is a mistake. One that was right when it was given, a silo that our missiles have
                     # destroyed since, which is what it was named for, must not stand in the way of every later order
-                    if name not in before.first and name not in before.spare:
+                    if name not in before.first and name not in before.spare and name not in before.turning()[0]:
                         raise ToolFailure(f"I know nothing called {name}. Use the short names of the report: teams such as t1, cities such as c31, buildings such as e210.")
                     gone.append(name)
             self.doctrine = autopilot.doctrine = self._orders = orders

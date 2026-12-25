@@ -132,6 +132,10 @@ class Resolver:
     def fleet_units(self, fleet: Fleet) -> list[Unit]:
         return [unit for unit in (self.board.unit(id) for id in fleet.units) if unit]
 
+    def _ally(self, id: int) -> Enemy | None:
+        """Something that belongs to an ally. The game lists it apart."""
+        return next((thing for thing in self.board.state.allies if thing.id == id), None)
+
     def target(self, text: str) -> Aim:
         """A city or a unit that is not ours."""
         board = self.board
@@ -141,7 +145,7 @@ class Resolver:
             city = board.city(id) if kind in ("", "c") else None
             if city:
                 return self._city(city)
-            enemy = board.enemy(id) if kind in ("", "e") else None
+            enemy = (board.enemy(id) or self._ally(id)) if kind in ("", "e") else None        # Whether a friend may be shot at is asked later
             if enemy:
                 return Aim(id, enemy.team, enemy.type, enemy.lon, enemy.lat, f"{ref('e', id)} {enemy.type}")
             if kind in ("", "u") and board.unit(id) or kind == "f" and board.fleet(id):
@@ -149,13 +153,18 @@ class Resolver:
             if kind == "t":
                 raise ToolFailure(f'{text} is a team. Name one of its cities or units, such as c31 or e210.')
             raise ToolFailure(f"{text} is not a target that you know of. It may have been destroyed, or you lost sight of it.")
-        wanted = text.strip().lower()
+        wanted = " ".join(text.lower().split())
         cities: dict[str, list[City]] = {}
         for city in board.state.cities:
             cities.setdefault(city.name.lower(), []).append(city)
+        if wanted not in cities and (saint := re.sub(r"^st\.? ", "saint ", wanted)) in cities:
+            wanted = saint
         if wanted not in cities:
+            # A slip of the pen is understood: "Mosocw", "Sao Paolo", "Washington" for "Washington DC". A guess is not: "India" was Indianapolis, "Poland" Portland and "not Moscow" Moscow
             close = [name for name in cities if wanted and name.startswith(wanted)] or difflib.get_close_matches(wanted, cities, n=3, cutoff=0.75)
-            if len(close) != 1:
+            sure = [name for name in close if name.startswith(wanted) and not name[len(wanted)].isalpha() or abs(len(name) - len(wanted)) <= 1 and difflib.SequenceMatcher(None, wanted, name).ratio() >= 0.8]
+            close = sure if len(sure) == 1 else close
+            if len(sure) != 1:
                 hint = f" Did you mean {' or '.join(cities[name][0].name for name in close)}?" if close else ""
                 raise ToolFailure(f'"{text}" is not a target.{hint} Use names from the report such as c31 or e210, or the name of a city.')
             wanted = close[0]
@@ -243,7 +252,7 @@ class Resolver:
             kind, id = reference
             board = self.board
             things: list[City | Enemy | Unit | Fleet | None] = [
-                board.city(id) if kind in ("", "c") else None, board.enemy(id) if kind in ("", "e") else None, board.unit(id) if kind in ("", "u") else None,
+                board.city(id) if kind in ("", "c") else None, (board.enemy(id) or self._ally(id)) if kind in ("", "e") else None, board.unit(id) if kind in ("", "u") else None,
                 board.fleet(id) if kind in ("", "f") else None]
             for thing in things:
                 if thing:

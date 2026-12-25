@@ -26,7 +26,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Annotated, Any, Callable, Iterator, Literal, Sequence
 
 from . import __version__, doctrine, geo, guide, session
-from .alarm import AT_ONCE, BREATH, CAN_WAIT, COMMANDER, GAP, URGENT, WORDS, Alarm, in_words
+from .alarm import ALWAYS, AT_ONCE, BREATH, CAN_WAIT, COMMANDER, GAP, URGENT, WORDS, Alarm, in_words
 from .arsenal import Magazine
 from .board import Board, ref
 from .client import parse_address
@@ -34,13 +34,13 @@ from .cockpit import GAME_TOOLS, LOOKING, MODES, Cockpit, Mode
 from .doctor import how_to_install
 from .errors import ApiError, DefconError, NotReachable
 from .launcher import LaunchFailure
-from .models import AIRCRAFT, SHIPS, SPEEDS, Status, Waited
+from .models import AIRCRAFT, BUILDINGS, SHIPS, SPEEDS, Status, Waited
 from .pace import Pace
 from .places import describe, region_name
 from .player import brief, persona
-from .report import Reporter, clock, plural, quote, read_chat
+from .report import Reporter, clock, plural, quote, read_chat, seconds
 from .toolbox import NUCLEAR_STATES, conversation, plain
-from .tooling import Doc, Outcome, Tool, ToolFailure, description, parameters, tools_of
+from .tooling import Doc, Outcome, Tool, ToolFailure, parameters, tools_of
 
 if TYPE_CHECKING:
     from mcp.server.lowlevel import Server
@@ -58,7 +58,9 @@ LAST_SECONDS = 16.0                 # Before DEFCON 1, which we do not run past 
 BLIND = 20.0                        # Game seconds that may pass while the rules plan
 OPENING = 20.0                      # Game seconds after DEFCON 1 has begun, when the first missiles have left
 SEEN_LATELY = 120.0                 # Game seconds for which we take something for still being there
-MOST_LINES = 12                     # Of the chat with one answer
+MOST_LINES, LONGEST_LINE = 12, 400  # Of the chat with one answer: messages, and characters of each
+REST_OF_A_MESSAGE = 0.4             # Real seconds until the other lines of a long one are here. The first one ends a wait
+COMPANY = 10.0                      # Degrees. Foreign ships that near lie among ours, and shoot as soon as they may
 MOST_PAIRS = 40                     # Of places between which somebody wants to know the distance at once
 MOST_ACTS, LONGEST_ACT = 6, 210     # Of what the rules have done: things, and characters for each
 BESIDES = "nothing to do|^Ask for|silos defend|^Left to fire|^Fleets keep apart|^Skipped|^You wanted|^Still to place"      # What their answers say to somebody who plays by hand
@@ -127,6 +129,7 @@ class Told:
         self.alarm = Alarm(cockpit.board) if cockpit.connected else None
         self._brief: list[str] = []             # The lines of the last brief
         self.read = 0                           # Number of the last line of the chat that it was told
+        self._speed: float | None = None        # At which the match ran then
 
     def report(self, full: bool = False, briefing: bool = False) -> str:
         """What is new, everything, or everything with the list of all cities. The first report is always the longest."""
@@ -134,30 +137,36 @@ class Told:
             toolbox, board = self.cockpit.toolbox, self.cockpit.board
             if not self.briefed:
                 self.cockpit.watch()            # Also in a match that was there before this server: opened at the window of the game, or left behind when the server was started anew
+            board.refresh()
+            self._broken()                      # The report says itself if one is over
+            besides = [line for line in (self._clock(),) if line] + self._talk()
             if full and self.briefed and not briefing and board.refresh().phase in ("playing", "finished"):
                 text = toolbox.reporter.full()
             else:
                 text = toolbox.situation(full=briefing or not self.briefed).text
             self._remember()
-            return text
+            return "\n".join([text, *besides])
 
     def brief(self) -> str:
         """The war on half a page, for somebody who commands: what the rules have in hand is left out. In the words that the local commander reads (player/brief.py)."""
         with self.cockpit.lock:
             board, since = self.cockpit.board, self.seen or 0
             board.refresh()
-            happened, said, harm = brief.news(board, since), brief.chat(board, max(since, self.read)), brief.losses(board, 0)
+            happened, harm = brief.news(board, since), brief.losses(board, 0)
             odd = brief.contradictions(board, self.cockpit.autopilot.doctrine, harm)
             lines = [
                 brief.headline(board).replace(f"BRIEF at {clock(board.time)[:5]},", f"BRIEF at {clock(board.time)},", 1),          # Everything else tells the time with its seconds
+                self._clock(),
                 *brief.standing(board, harm),
+                *_beside(board),
+                self._broken(),
                 *(_at_sea(board) if board.state.defcon > 1 else [_who_fires(board)]),
                 brief.incoming(board),
                 brief.Arsenal.of(board).text(),
                 _in_hand(self.cockpit),
                 f"NEWS: {'; '.join(happened)}." if happened else "",
                 *_acts([*self.cockpit.notes]),
-                *(["CHAT, words of other players:", *(f"  {line}" for line in said)] if said else []),
+                *self._talk(),
                 *(["YOUR STAFF POINTS OUT:", *(f"  {line}" for line in odd)] if odd else []),
             ]
             if not self.briefed:
@@ -169,16 +178,46 @@ class Told:
 
     def said_meanwhile(self) -> str:
         """What others have said in the chat since the model was told of it last, whatever it was doing: people do not wait until somebody asks for a report. Each line once."""
-        cockpit = self.cockpit
-        if not cockpit.connected:
-            return ""
-        lines = []
-        for event, who, to, text in conversation([event for event in list(cockpit.board.events) if event.seq > self.read], cockpit.board.me):
+        return "\n".join(self._talk("SAID IN THE CHAT meanwhile, words of others:")) if self.cockpit.connected else ""
+
+    def _talk(self, title: str = "CHAT, words of other players:") -> list[str]:
+        """What others have said that the model has not read yet, each message in one piece and all of them: three of four players at a table lost lines that were for them alone, because the
+        brief had room for four. Now they are read."""
+        board, lines = self.cockpit.board, []
+        for event, who, to, text in conversation([event for event in list(board.talk) if event.seq > self.read], board.me):
             self.read = event.seq
-            name = f"t{who} {cockpit.board.team_name(who)}" if who >= 0 else f"a spectator, {quote(str(event.data.get('name')))},"
-            lines.append(f"  {name} to {to}: {quote(text)}")
+            name = f"t{who} {board.team_name(who)}" if who >= 0 else f"a spectator, {quote(str(event.data.get('name')))},"
+            lines.append(f"  {name} to {to}: {quote(text, LONGEST_LINE)}")
         self._has_read()
-        return "\n".join(["SAID IN THE CHAT meanwhile, words of others:", *lines[-MOST_LINES:]]) if lines else ""
+        if len(lines) > MOST_LINES:
+            lines = [f"  (and {len(lines) - MOST_LINES} before these: chat() without a text shows them)", *lines[-MOST_LINES:]]
+        return [title, *lines] if lines else []
+
+    def _clock(self) -> str:
+        """That the match runs at another speed than when it was told last, and at whose wish. Where others play they decide it with us, and whoever has a plan with minutes in it has to know: one
+        would have been five minutes early with everything that he had."""
+        status = self.cockpit.board.status
+        before, self._speed = self._speed, status.speed
+        if before is None or before == status.speed or not status.speed or status.phase != "playing" or not status.other_humans or self.cockpit.pace and self.cockpit.pace.thinking is not None:
+            return ""
+        slow = [f"t{seat.id} {seat.name}" for seat in status.other_humans if status.speed_requests.get(str(seat.id)) == status.speed]
+        wish = f": {' and '.join(slow)} {'asks' if len(slow) == 1 else 'ask'} for it" if slow else ""
+        left = f" DEFCON {status.defcon - 1} is {seconds(status.next_defcon_in / status.speed)} of real time away." if status.next_defcon_in else ""
+        return f"THE MATCH RUNS AT {status.speed:g}x now, and no longer at {before:g}x{wish}.{left}"
+
+    def _broken(self) -> str:
+        """Ceasefires of ours that the game has forgotten and that nobody sets again."""
+        cockpit, toolbox = self.cockpit, self.cockpit.toolbox
+        if cockpit.mode != "off" and cockpit.board.state.defcon > 1:        # The reflexes do that. We may only have come a moment before them
+            if done := toolbox.keep_truces():
+                cockpit.notes.extend((cockpit.board.time, text) for text in done)
+                toolbox.shown(lambda: not any(not team.we_ceasefire for team in cockpit.board.state.teams if team.id in toolbox.truces))    # Else the report below says that it is over
+            return ""
+        lost = toolbox.lost_truces()
+        for team in lost:                       # Told once. Whether he still wants it is his to say
+            del toolbox.truces[team.id]
+        names = " and ".join(f"t{team.id} {team.name}" for team in lost)
+        return (f"YOUR CEASEFIRE with {names} IS GONE: one of you has changed his alliance, and the game forgets it then. Your units fire at him. diplomacy(\"ceasefire\") sets it again." if lost else "")
 
     def _has_read(self) -> None:
         self.cockpit.toolbox.reporter.chat_read = self.read
@@ -191,8 +230,10 @@ class Told:
         if not others:
             return ""
         scripts = [f"t{seat.id}" for seat in self.cockpit.board.status.teams if seat.kind == "cpu"]
+        radar = session.radar_rule(self.cockpit.client)
         return (f"AT THE TABLE: {', '.join(f't{seat.id} {seat.name}' for seat in others)} can talk (tool chat). They are persons or language models, the game does not say which, and they want to win as you do."
-                + (f" {' and '.join(scripts)} {'is a script of the game and never answers' if len(scripts) == 1 else 'are scripts of the game and never answer'}." if scripts else ""))
+                + (f" {' and '.join(scripts)} {'is a script of the game and never answers' if len(scripts) == 1 else 'are scripts of the game and never answer'}." if scripts else "")
+                + (f" {radar}" if radar else ""))
 
     def _remember(self) -> None:
         board = self.cockpit.board
@@ -310,7 +351,8 @@ class MatchTools:
         ready = any(seat.kind == "me" and seat.ready for seat in status.teams)
         if status.spectator:
             return "\n".join(["In the lobby:", session.describe_lobby(status), *remarks, "You have no seat and can only watch. Use leave_match, ask the host for more room, and join again."])
-        return "\n".join(["In the lobby:", session.describe_lobby(status), *remarks, "The match starts when every player is ready. "
+        radar = session.radar_rule(self.cockpit.client) if status.other_humans else ""
+        return "\n".join(["In the lobby:", session.describe_lobby(status), *([f"  {radar}"] if radar else []), *remarks, "The match starts when every player is ready. "
                           + ("You are, so call wait()." if ready else "Say lobby(ready=true) when all are there, then call wait().")])
 
     def host_match(
@@ -410,7 +452,7 @@ class MatchTools:
     def wait(
         self,
         seconds: Annotated[float | None, Doc("Game seconds to let pass at most. Without it 120 if you play by hand, 300 if the rules play for you, 900 while there is nothing to decide", 1, 3600)] = None,
-        until: Annotated[list[Literal[tuple(WORDS)]] | None, Doc(f"Come back only for these. Without it, for all that needs you: {', '.join(URGENT)}. launch: an enemy fires from "  # type: ignore[valid-type]
+        until: Annotated[list[Literal[tuple(WORDS)]] | None, Doc(f"Come back only for these, and when alliances change. Without it, for all that needs you: {', '.join(URGENT)}. launch: an enemy fires from "  # type: ignore[valid-type]
                                                                  "a place that was quiet, city_hit: a city of yours, lost, destroyed and sighted: ships and buildings, not aircraft")] = None,
     ) -> Outcome:
         """Lets time pass, says what ended it, and reports what is new. Comes back when something needs you, or when the game seconds are over.
@@ -428,7 +470,7 @@ class MatchTools:
         if status.phase == "idle":
             raise ToolFailure("You are not in a match. Use host_match or join_match first.")
         if status.phase in ("lobby", "connecting"):
-            status = self._wait_for_the_start(number)
+            status = self._wait_for_the_start(number, seconds)
             if status.phase != "playing":
                 return Outcome("The match has not started yet.\n" + self._lobby_text(status) if status.phase == "lobby" else f"The phase is {status.phase}.")
         ended, strict, began = "", cockpit.mode == "full", status.time
@@ -439,6 +481,8 @@ class MatchTools:
             ended, found = self._let_pass(number, status, seconds, until, strict)
             if self._wait_number == number and not self.pace.still:
                 self.pace.run(1)                # The rules may be in the middle of something, and the match must not run away until we have the board
+            if any(word == "chat" for word, _ in found):
+                time.sleep(REST_OF_A_MESSAGE)
         with cockpit.lock:
             if self._wait_number != number:
                 return Outcome("Another wait has taken the place of this one.")
@@ -470,10 +514,11 @@ class MatchTools:
             return COMMANDER_WAIT if level == 1 else IDLE_WAIT      # Before that, the moments are what he waits for
         return USUAL_WAIT
 
-    def _wait_for_the_start(self, number: int) -> Status:
-        client, began = self.cockpit.client, time.monotonic()
+    def _wait_for_the_start(self, number: int, seconds: float | None = None) -> Status:
+        """The clock of the match stands still in the lobby, so these seconds are real ones."""
+        client, began, longest = self.cockpit.client, time.monotonic(), min(seconds or LONGEST_WAIT, LONGEST_WAIT)
         while True:
-            left = LONGEST_WAIT - (time.monotonic() - began)
+            left = longest - (time.monotonic() - began)
             status = client.status()
             if status.phase not in ("lobby", "connecting") or left <= 0 or self._wait_number != number:
                 return status
@@ -502,7 +547,8 @@ class MatchTools:
         The game wakes us for every event of a kind. Most of them need nobody (alarm.py), so we go back to sleep. `strict`: only the turns of the war need the model."""
         cockpit, told = self.cockpit, self.told
         longest = LONGEST_WAIT * (AT_REST if cockpit.toolbox.spent() else 1.0)
-        words, wanted, gap = list(until or URGENT), until or (COMMANDER if strict else URGENT), BREATH if strict else GAP
+        wanted = [*dict.fromkeys([*until, *ALWAYS])] if until else COMMANDER if strict else URGENT
+        words, gap = list(wanted if until else URGENT), BREATH if strict else GAP
         now = started = status.time
         began, since = time.monotonic(), told.seen
         war = started + status.next_defcon_in if status.defcon == 2 and status.next_defcon_in and "defcon" in wanted else None          # When everybody may fire
@@ -685,7 +731,7 @@ def _in_force(now: doctrine.Doctrine, before: doctrine.Doctrine | None, name_of:
         value = values[name]
         if isinstance(value, list):
             return f"  {name}: {', '.join(map(name_of, value)) or 'nobody'}{mark}"
-        return f"  {name}={value}{mark}: " + str(doctrine.WORDS[name][2][value]).removeprefix(f"{value}. ")
+        return f"  {name}={value or 'nobody'}{mark}" + (f": {doctrine.meaning(name, value)}" if value else "")
 
     if before is None:
         return "\n".join(["ORDERS IN FORCE", *(line(name, "" if values[name] == usual[name] else " (yours)") for name in values)])
@@ -695,13 +741,30 @@ def _in_force(now: doctrine.Doctrine, before: doctrine.Doctrine | None, name_of:
     return "\n".join(["ORDERS IN FORCE", *lines, *([f"  As the rules do it anyway: {', '.join(rest)}."] if rest else [])])
 
 
+def _beside(board: Board) -> list[str]:
+    """What our allies have, as far as we see it. It was in the pictures alone: one looked at them and found his friend's fleet in a ring around his submarines."""
+    lines = []
+    for team in board.state.teams:
+        things = [thing for thing in board.state.allies if thing.team == team.id and thing.type not in AIRCRAFT] if team.ally else []
+        if things:
+            silos = [ref("e", thing.id) for thing in things if thing.type == "silo"]
+            rest = Counter(thing.type for thing in things if thing.type in BUILDINGS and thing.type != "silo")
+            seas = Counter(region_name(thing.lon, thing.lat, "fleet") for thing in things if thing.type in SHIPS)
+            parts = [f"{plural(len(silos), 'silo')} ({', '.join(silos)})"] * bool(silos) + [plural(number, type) for type, number in rest.items()] + [f"{plural(number, 'ship')} {sea}" for sea, number in seas.most_common(6)]
+            lines.append(f"YOUR ALLY t{team.id} {team.name} has, as far as you see: {', '.join(parts)}.")
+    return lines
+
+
 def _at_sea(board: Board) -> list[str]:
     """Where fleets are, ours and those that we see: until DEFCON 1 a commander decides where they meet, and looked at the whole report each time to know that."""
     ours = []
+    foreign = [other for other in [*board.state.enemies, *board.state.allies] if other.type in SHIPS]
     for fleet in board.state.fleets:
         ships = Counter(unit.type for unit in map(board.unit, fleet.units) if unit)
         goal = f" to {region_name(fleet.target['lon'], fleet.target['lat'], 'fleet')}" if fleet.moving and fleet.target else ""
-        ours.append(f"{ref('f', fleet.id)} {' '.join(f'{number} {type}' for type, number in ships.items())} {describe(fleet.lon, fleet.lat, 'fleet')}{goal}")
+        near = Counter(other.team for other in foreign if geo.distance(fleet.lon, fleet.lat, other.lon, other.lat) < COMPANY)
+        among = f", {' and '.join(plural(number, 'ship') + f' of t{team}' for team, number in near.most_common())} within {COMPANY:.0f} degrees" if near else ""
+        ours.append(f"{ref('f', fleet.id)} {' '.join(f'{number} {type}' for type, number in ships.items())} {describe(fleet.lon, fleet.lat, 'fleet')}{goal}{among}")
     theirs: Counter[tuple[int, str]] = Counter((enemy.team, region_name(enemy.lon, enemy.lat, "fleet")) for enemy in board.state.enemies if enemy.type in SHIPS)
     seen = [f"t{team} {plural(number, 'ship')} {sea}" for (team, sea), number in theirs.most_common(8)]
     return [f"YOUR FLEETS: {'; '.join(ours)}."] * bool(ours) + [f"SHIPS OF OTHERS that you see: {'; '.join(seen)}."] * bool(seen)
@@ -724,7 +787,10 @@ def _in_hand(cockpit: Cockpit) -> str:
     fleets = {fleet.id: fleet for fleet in board.state.fleets if fleet.units and all(id in taken for id in fleet.units)}
     ships = {id for fleet in fleets.values() for id in fleet.units}
     names = [ref("f", id) for id in fleets] + [ref("u", id) for id in taken if id not in ships and (unit := board.unit(id)) and unit.type not in AIRCRAFT]
-    return f"IN YOUR HAND, until they have done what you ordered, {clock(max(taken.values()))} at the latest: {', '.join(names)}." if names else ""
+    # One had kept four fleets for a salvo of his own, and the rules emptied them in the first seconds of the war
+    war = " When DEFCON 1 begins your rules fire with those that have no missiles waiting. If you want to do that yourself: command(release=\"hold\")." if (
+        board.state.defcon > 1 and cockpit.autopilot.doctrine.release != "hold") else ""
+    return f"IN YOUR HAND, until they have done what you ordered, {clock(max(taken.values()))} at the latest: {', '.join(names)}.{war}" if names else ""
 
 
 def _acts(notes: Sequence[tuple[float, str]]) -> list[str]:
@@ -773,22 +839,12 @@ def _worth(moments: Sequence[doctrine.Moment]) -> str:
     return f" Worth deciding now with command: {', '.join(orders)}." if orders else ""
 
 
-class _Orders(Tool):
-    """The tool `command`. The doctrine checks its own words, and forgives more than a schema does."""
-
-    def call(self, arguments: Any) -> Outcome:
-        if not isinstance(arguments, (dict, type(None))):
-            raise ToolFailure("The arguments must be a JSON object.")
-        return self.function(**{name: value for name, value in (arguments or {}).items() if value is not None})
-
-
 def all_tools(cockpit: Cockpit, player: str | None = None, match_tools: MatchTools | None = None) -> list[Tool]:
     """The tools of the server, in the order in which a model should read them."""
     own = match_tools or MatchTools(cockpit, player)
     game = {tool.name: tool if tool.name in LOOKING else own.ordering(tool) for tool in cockpit.tools([name for name in GAME_TOOLS if name != "set_speed"])}
     game["situation"] = dataclasses.replace(game["situation"], schema=parameters(own.situation), function=own.situation)
-    usual = ", ".join(f"{name}={value}" for name, value in doctrine.Doctrine().to_dict().items() if value)
-    command = _Orders("command", f"{description(own.command)}\n\nAt the start: {usual}.", doctrine.schema(), own.command)
+    command = doctrine.orders_tool(own.command)
     tools = [*tools_of(own, ["host_match", "join_match", "lobby", "wait"]), *game.values(), *tools_of(own, ["measure"], ["measure"]), command,
              *tools_of(own, ["set_speed", "autopilot", "leave_match"])]
     return [dataclasses.replace(tool, function=_heard(own, tool.function)) for tool in tools]

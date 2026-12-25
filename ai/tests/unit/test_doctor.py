@@ -12,6 +12,7 @@ import pytest
 
 from defcon_ai import doctor, launcher
 from defcon_ai.doctor import Finding
+from defcon_ai.player import services
 
 
 @pytest.fixture
@@ -66,6 +67,18 @@ def test_keys_are_named_and_never_shown(monkeypatch: pytest.MonkeyPatch) -> None
     text = doctor.report(doctor.model_servers())
     assert "ANTHROPIC_API_KEY" in text
     assert "sk-ant" not in text and "0123456789" not in text
+
+
+def test_whoever_is_there_is_invited_to_one_table() -> None:
+    client, key, sdk = Finding("ok", "The headless game client: x"), Finding("ok", "A key for Anthropic is in the environment (ANTHROPIC_API_KEY)"), Finding("ok", "Anthropic SDK 2.1: defcon-player can ask Claude")
+    server = Finding("ok", "Ollama answers", data={"server": "Ollama", "base_url": "http://127.0.0.1:11434/v1", "models": ["qwen3.5:9b", "other"]})
+    command = doctor.launcher.typed("defcon-table")
+    assert f"    {command} claude qwen3.5:9b@http://127.0.0.1:11434/v1" in doctor.suggestions([client, key, sdk, server])
+    assert f"    {command} claude" in doctor.suggestions([client, key, sdk]) and not any(command in line for line in doctor.suggestions([client, key])), "without the SDK there is no Claude"
+
+
+def test_every_service_that_we_know_by_name_is_looked_for() -> None:
+    assert {service.key for service in services.SERVICES.values() if service.key} | {"ANTHROPIC_API_KEY"} == {variable for _, variable in doctor.KEYS}
 
 
 def test_without_a_game_client_nothing_is_suggested() -> None:

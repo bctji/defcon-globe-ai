@@ -12,6 +12,66 @@ Lines marked **engine** are in [ENGINE_NOTES.md](ENGINE_NOTES.md): things that o
 Whoever took the first zip over needs only this section. Everything in it is also in its place further down or in
 the files named.
 
+- **A model stands where it wants on the globe** (`toolbox.py`, `mcp_server.py`, on `cinema.py`). The tool `look`
+  has a third view beside the flat map and the globe from straight above: `look(view="camera", stand="Lisbon",
+  at="sea", height="low")`, above a pole, `stand="missile"` behind one that flies at `at`, `move="right 30,
+  closer"` from where it stood last, up to three pictures in one call. It shows what the seat itself sees and no
+  more. It films the recording that the game writes every 30 seconds, so the picture is up to half a minute old;
+  without a recording, or in a match too long to film in seconds, the globe from straight above answers and says
+  why. Seen on the engine: from Lisbon out to sea, from Paris towards Moscow, above the pole (5.5 s for two
+  pictures), and from behind a MIRV of ours that splits over the Urals (28 s, because it waited for the present of
+  a match that stood still).
+- **An order to turn on somebody** (`doctrine.py`, `autopilot.py`): `turn="t1 t3 at 30:00"` ends the alliance and
+  the ceasefire with them just before that second and fires at them first, whatever else is ordered. Other
+  friends are spared, "nobody" takes it back. Four language models at one table had written shell scripts for
+  this, and one of the scripts ran late. Tried in a real match: the alliance ended at 29:40, the first 23 MIRVs
+  were ordered at 30:06, and all 123 hits fell on the player who was named. `tests/recorded/test_turn.py`.
+- **Submarines that were told to fire stay where they are** (`autopilot.py`): rules that took over in the middle
+  of a war (a model is gone, the dead hand) sent a fleet to a better sea in the same step, and 30 MIRVs stayed on
+  board while they counted as fired.
+- **What a model writes is no longer taken for something else** (`resolver.py`, `tooling.py`, `toolbox.py`,
+  `doctrine.py`): a target that is not on the board is refused and not taken for the city whose name is most like
+  it (`strike(["India"])` fired at Indianapolis, "not Moscow" at Moscow); `release="none"` is asked back and no
+  longer counts as left out; an order that the game refuses leaves the unit to the rules.
+- **Keys** (`player/journal.py`): a key with a quote or a backslash in it stayed in log and transcript, and a key
+  of digits alone broke the transcript and ended the match. Keys are now taken out of a record's texts before
+  they become JSON.
+- **The talk of a whole match can be read again** (`board.py`, `toolbox.py`, `mcp_server.py`): the game keeps 2,000
+  events, a war fills them in minutes, and every promise of the peace was gone from `chat()`. The board keeps the
+  lines of the chat by themselves now, and `chat(to="t1")` without a text shows the talk with one player alone.
+- **Instructions that fit the window of the model, by rule** (`player/brain.py`): before every conversation the
+  full player reckons instructions, tools and room for a report against what the server holds, and leaves out, in
+  this order, the advice how to play well, then gives the rules in short, then cuts what is said about the tools to
+  its first sentence; if even that leaves no room, the commander takes the seat and the log says why. Tonight's
+  texts had outgrown a window of 7,000 tokens together, and the player gave up without a word.
+- **Language models at your table** (`player/persona.py`, `player/voice.py`, `player/table.py`, `player/brain.py`,
+  `player/commander.py`, `player/main.py`; the command `defcon-table` with `defcon-table.bat`; the guide is
+  [docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md)). The autonomous player is told plainly what it is: a language
+  model in a seat of this game, among people, other models and scripts, which may bluff and never passes for a
+  person; with a character in your own words (`--system-prompt`, `--knows`). It talks with everybody in the chat
+  within seconds while it plays: a talking half beside the playing half, the same model by default, with one
+  ledger of who promised what and how far to believe him. It chooses for every line whether all read it, its
+  allies or one player, and it may say nothing. It commands the built-in rules as its staff and can still order
+  any single unit. Several models with a key each sit at one table with people:
+  `defcon-table claude gpt-5@openai qwen3.5:9b@ollama --people 1`; `--riddle` tells no model which of the others
+  are models. Where a line would take more than 15 seconds (a small model on a processor) there is no talking half
+  and the commander speaks with its answers; the dead hand keeps still while the only server works on a line; a
+  promise can go to two players and nothing private is repeated to all. Tried on the real game with three clients
+  and scripted models (greetings in the lobby, private truces answered in private within two seconds, a broken
+  truce struck back by the rules). NOT tried: a real key, and a real model talking in a real match.
+- **The reports know what a table of talkers lives by** (`report.py`, `board.py`). What an ally has and where, how many
+  nuclear weapons he has left, what he fires at and when it lands, and that his submarines are shown to nobody; with
+  whom you have a ceasefire, and when it has ended because an alliance changed ("CEASEFIRE OVER with t3: your units
+  fire there again"); and "246 missiles of t3 dissolved in the air all at once: a ceasefire does that" instead of
+  "destroyed by somebody". Three of four models at the first table had seen their partner's silos only in a picture.
+- **Numbers that players took for wrong, and rightly** (`report.py`, `board.py`). Missiles that wait with an order are
+  still there ("102 missiles (54 with orders)"), the dead do not become fewer when the log forgets their events, and a
+  fleet that foreign warships slow down is eleven minutes away and not fifty-three. A missile that was still coming
+  vanished from the board when nobody looked for a minute: now 193 of 193 looks agree with the game, 189 before. One
+  whole match on the engine was held against the raw state, 455 of 455 weapon counts right.
+- **Foreign ships are fleets with a course, and the map of letters can be read** (`eyes.py`, `worldmap.py`). "Round
+  Tropical Atlantic 3N 24W, sailing north-west: battleships e88 e90, ..." for 24 positions; degrees at the edges of
+  the map, and until everything is placed it shows where you can build and where your fleets can start.
 - **A table of talkers** (`toolbox.py`, `mcp_server.py`, `texts/rules.md`, `texts/strategy.md`). Until tonight
   the tools had only met computer players, which never answer. In the first match of four language models at one
   table, nobody could hear anybody in the lobby. Now: `chat` takes a line to all, to the allies or to one player
@@ -28,7 +88,7 @@ the files named.
   With a ceasefire in force our silos shot down 0 of 8 missiles of the other side, twice; without it 5 and 6 of 8.
   Ships the same: all sunk, nothing destroyed. And a change of alliance wipes ceasefires without an event: whoever
   joins or leaves loses all of his. **engine**
-- **A look from anywhere at a match that is still being played** (`cinema.py`: `recording_of`, `glance_cost`,
+- **The camera behind it: a look from anywhere at a match that is still being played** (`cinema.py`: `recording_of`, `glance_cost`,
   `glance`, `vantage`). The live `screenshot` of the engine looks straight down at a place. The film renderer can
   stand anywhere, but only in a recording; the game writes the recording of a running match anew every 30 seconds,
   and it can be filmed while it grows. So a model can stand where it wants: over a place, above a pole, from one
@@ -36,7 +96,7 @@ the files named.
   satellite or from space, and in steps like arrow keys ("right 30, closer"). With `eyes N` the picture shows what
   that seat itself sees and no more. It is 0 to 30 real seconds old and costs 2 to 17 processor seconds for three
   sides up to game minute 62, 37 for six sides at minute 60, because the game plays the match again from its
-  beginning each time. Putting it behind the tool `look` is the next step. **engine**: the same camera in the live
+  beginning each time. **engine**: the same camera in the live
   `screenshot` would make it instant.
 - **`defcon replays`** (`replays.py`, `cli.py`): `list` shows the matches that were recorded (who played, how long,
   how it ended, whether the file is whole), `verify` plays one again in a client and compares. Recordings of our
@@ -69,15 +129,14 @@ the files named.
   `python -m defcon_testkit.record all` on an unchanged engine, 1,029 pass and none fails (27 failed before). A
   test that knows one match by heart says so (`@knows("match")`) and is skipped then. The stand-ins forget events
   as the game does (it keeps 2,000). Golden texts are written anew with `python -m defcon_testkit.golden --write`,
-  which also works in the shells of Windows. The whole offline suite: 4,150 passed.
+  which also works in the shells of Windows. The whole offline suite: 4,456 passed.
 - **Engine notes** (`ENGINE_NOTES.md`): a wish for a call that lets the game's own computer player hold a seat
   that a program has, and take it back.
 - **A sixth album**: "Two commanders" (87 pages): the same chair twice, a small model at home and a large one at
   the tool server, with what a commander has to know and no text had told it.
 
-On the way and NOT in this zip yet: a character and a talking half for the autonomous player with `defcon-table`
-(a key for each model), the look from anywhere behind the tool `look`, a dead hand that outlives the program of
-its commander, a memory of its own for every AI (a tape and a notebook), and what else the table found.
+NOT in this zip: a dead hand that outlives the program of its commander (half built: `dev/in-flight/keeper.patch`)
+and a memory of its own for every AI (a tape and a notebook; see `dev/in-flight/`).
 
 ## Defects of the 5b tools, found on the real engine
 
@@ -114,7 +173,28 @@ its commander, a memory of its own for every AI (a tape and a notebook), and wha
   11,618 real switches recognised, none of 7,051 reloads mistaken), and named lost units without place or attacker.
 - **A launch counted as an attack for 400 s; missiles fly up to 1,414 s** (`autopilot.py`, `Reflexes.under_attack`).
 
+- **Whoever broke a truce with us was never answered** (`autopilot.py`, `player/brief.py`). Under `release=when_attacked` the rules looked only for launches of
+  an enemy who is not in a ceasefire with us. One who had a ceasefire could empty his silos at our cities, and ours stayed shut. A hit on our land counts as an
+  attack now, whoever it was, our side of that ceasefire is ended (unless the orders spare him by name), and the brief of a commander says who has killed how many although there is
+  a ceasefire. `tests/unit/test_doctrine.py`, `tests/unit/test_small_commander.py`.
+- **A commander could never take back an order for his bombers** (`player/commander.py`, `player/brief.py`). It was offered at DEFCON 3 only, where it is wise to hunt ships, and about 40 bombers
+  with a nuclear missile each hunted ships for the rest of the match. Every question from DEFCON 2 on carries the order now, as long as it is another one than to strike.
+
 ## New
+
+- **A language model is somebody at the table: it knows what it is, talks with everybody while it plays, and commands the built-in rules** (`player/persona.py`, `player/voice.py`,
+  `player/brain.py`, `player/commander.py`, `player/main.py`, `player/claude.py`, `player/services.py`). The prompt called the model a player and left the rest to its imagination. Now it says
+  plainly that it is a large language model with a seat in this game, what it sees and with what it acts, who the others are as far as anybody knows, and that the game's own computer players follow a script
+  and it does not. It may bluff about the war and never claims to be a person. **The voice**: a second line to the model listens to the chat and answers within seconds, in private to whoever speaks in
+  private; before, a line in the chat waited for the model's next turn, a minute or more. It knows the war, the plan, the talk so far and its own notes on who promised what, makes and breaks
+  agreements at once, speaks up at the turns of the war, in the lobby and at the end, and wakes the playing side when something was said that matters. Two programs do not thank each other for ever, and
+  the talk gets two fifths of the budget at most. **The staff**: with all tools the model gave every order by hand and nothing but reflexes worked while it thought. Now the rules play every second by the
+  standing orders that it gives with the tool `command`, and leave alone what it orders by hand; nuclear weapons wait for its word, unless it falls silent under fire or never comes back.
+  Options: `--system-prompt`, `--knows`, `--no-staff`, `--no-voice`, `--talk-model`, `--talk-effort`, `--key-stdin`, `--order` for the full player too, short names for services with `--base-url`, and
+  `--profile commander` for Claude. `tests/unit/test_voice.py`, `tests/unit/test_talking_player.py`, `tests/unit/test_player_persona.py`, `tests/unit/test_harden_claude.py`. Not tried: a real key,
+  and the real game.
+- **`defcon-table`** (`player/table.py`, `defcon-table.bat`, one line in `pyproject.toml`): several language models and people in one match, each model with a key, a character and a memory of its
+  own: `defcon-table claude gpt-5@openai qwen3.5:9b@ollama`, or a file that says more. `docs/AT_ONE_TABLE.md`, `tests/unit/test_table.py`.
 
 - **Standing orders: somebody who thinks commands, and the rules fight** (`doctrine.py`, `autopilot.py`, `cockpit.py`,
   `logbook.py`, `arsenal.py`, `arena.py`, `cli.py`). Until now a model either gave every single order (381 and 417

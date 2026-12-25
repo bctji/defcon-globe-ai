@@ -275,7 +275,7 @@ def test_a_model_can_wait_for_what_it_wants(match_tools: Any, short_waits: None)
     here.tools.wait()
     here.tools.wait(seconds=300, until=["finished"])
     asked = here.game.asked("wait")[-1]
-    assert (asked["seconds"], asked["until"]) == (300, ["finished"]) and asked["timeout_real"] == pytest.approx(0.3, abs=0.05)
+    assert (asked["seconds"], asked["until"]) == (300, ["finished", "alliance"]) and asked["timeout_real"] == pytest.approx(0.3, abs=0.05), "an ally who leaves is news whatever one waits for"
 
 
 def test_what_happens_during_the_first_report_ends_the_next_wait(match_tools: Any, short_waits: None) -> None:

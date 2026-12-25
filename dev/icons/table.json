@@ -1,0 +1,5209 @@
+{
+ "what": "Boxes of unit icons in pictures of the game. Pixels; degrees are degrees of arc of the earth at the middle of the picture. tile: the side of the square on which the icon is drawn",
+ "icon_as_part_of_its_tile": {
+  "silo": [
+   0.848,
+   0.766
+  ],
+  "radar": [
+   0.938,
+   0.933
+  ],
+  "airbase": [
+   0.988,
+   0.649
+  ],
+  "carrier": [
+   1.0,
+   0.529
+  ],
+  "city": [
+   0.934,
+   0.934
+  ]
+ },
+ "live": [
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 28.34,
+   "height": 18.19,
+   "pixels_per_degree": 7.171,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.95,
+   "degrees_high": 2.54,
+   "percent_of_the_picture": 2.21,
+   "tile": 28.1,
+   "rule_says": 28.7,
+   "proposal_says": 17.9
+  },
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 43.72,
+   "height": 27.87,
+   "pixels_per_degree": 10.545,
+   "scale_from": "moving the view",
+   "degrees_wide": 4.15,
+   "degrees_high": 2.64,
+   "percent_of_the_picture": 3.42,
+   "tile": 43.7,
+   "rule_says": 42.2,
+   "proposal_says": 26.1
+  },
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 58.63,
+   "height": 37.15,
+   "pixels_per_degree": 14.152,
+   "scale_from": "moving the view",
+   "degrees_wide": 4.14,
+   "degrees_high": 2.62,
+   "percent_of_the_picture": 4.58,
+   "tile": 58.8,
+   "rule_says": 56.6,
+   "proposal_says": 34.2
+  },
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 59.16,
+   "height": 37.64,
+   "pixels_per_degree": 21.072,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.81,
+   "degrees_high": 1.79,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 45.9
+  },
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 59.16,
+   "height": 37.64,
+   "pixels_per_degree": 28.159,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.1,
+   "degrees_high": 1.34,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 52.1
+  },
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 59.16,
+   "height": 37.64,
+   "pixels_per_degree": 42.147,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.4,
+   "degrees_high": 0.89,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 55.7
+  },
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 59.16,
+   "height": 37.64,
+   "pixels_per_degree": 56.42,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.05,
+   "degrees_high": 0.67,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 56.5
+  },
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 59.16,
+   "height": 37.64,
+   "pixels_per_degree": 84.355,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.7,
+   "degrees_high": 0.45,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 56.8
+  },
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 59.16,
+   "height": 37.64,
+   "pixels_per_degree": 112.792,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.52,
+   "degrees_high": 0.33,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 56.9
+  },
+  {
+   "view": "globe",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 59.16,
+   "height": 37.64,
+   "pixels_per_degree": 140.824,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.42,
+   "degrees_high": 0.27,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 56.9
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 28.01,
+   "height": 15.07,
+   "pixels_per_degree": 7.04,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.98,
+   "degrees_high": 2.14,
+   "percent_of_the_picture": 2.19,
+   "tile": 27.5,
+   "rule_says": 28.2,
+   "proposal_says": 17.6
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 42.0,
+   "height": 22.73,
+   "pixels_per_degree": 10.538,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.99,
+   "degrees_high": 2.16,
+   "percent_of_the_picture": 3.28,
+   "tile": 41.5,
+   "rule_says": 42.2,
+   "proposal_says": 26.1
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 56.0,
+   "height": 30.3,
+   "pixels_per_degree": 14.07,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.98,
+   "degrees_high": 2.15,
+   "percent_of_the_picture": 4.38,
+   "tile": 55.5,
+   "rule_says": 56.3,
+   "proposal_says": 34.0
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 57.0,
+   "height": 30.66,
+   "pixels_per_degree": 21.084,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.7,
+   "degrees_high": 1.45,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 45.9
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 57.0,
+   "height": 30.66,
+   "pixels_per_degree": 28.149,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.02,
+   "degrees_high": 1.09,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 52.0
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 57.0,
+   "height": 30.66,
+   "pixels_per_degree": 42.193,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.35,
+   "degrees_high": 0.73,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 55.7
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 57.0,
+   "height": 30.66,
+   "pixels_per_degree": 56.238,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.01,
+   "degrees_high": 0.55,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 56.5
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 57.0,
+   "height": 30.66,
+   "pixels_per_degree": 84.404,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.68,
+   "degrees_high": 0.36,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 56.8
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 57.0,
+   "height": 30.66,
+   "pixels_per_degree": 112.585,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.51,
+   "degrees_high": 0.27,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 56.9
+  },
+  {
+   "view": "globe",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 57.0,
+   "height": 30.66,
+   "pixels_per_degree": 140.854,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.4,
+   "degrees_high": 0.22,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 56.9
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 11.59,
+   "height": 11.47,
+   "pixels_per_degree": 7.025,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.65,
+   "degrees_high": 1.63,
+   "percent_of_the_picture": 0.91,
+   "tile": 11.8
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 17.8,
+   "height": 17.59,
+   "pixels_per_degree": 10.533,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.69,
+   "degrees_high": 1.67,
+   "percent_of_the_picture": 1.39,
+   "tile": 18.5
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 24.0,
+   "height": 23.93,
+   "pixels_per_degree": 14.057,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.71,
+   "degrees_high": 1.7,
+   "percent_of_the_picture": 1.87,
+   "tile": 25.1
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 30.48,
+   "height": 30.31,
+   "pixels_per_degree": 21.143,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.44,
+   "degrees_high": 1.43,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 30.48,
+   "height": 30.34,
+   "pixels_per_degree": 28.157,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.08,
+   "degrees_high": 1.08,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 30.47,
+   "height": 30.32,
+   "pixels_per_degree": 42.222,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.72,
+   "degrees_high": 0.72,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.0
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 30.49,
+   "height": 30.33,
+   "pixels_per_degree": 56.265,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.54,
+   "degrees_high": 0.54,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 30.47,
+   "height": 30.32,
+   "pixels_per_degree": 84.464,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.36,
+   "degrees_high": 0.36,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.0
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 30.49,
+   "height": 30.34,
+   "pixels_per_degree": 112.572,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.27,
+   "degrees_high": 0.27,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "globe",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 30.49,
+   "height": 30.33,
+   "pixels_per_degree": 140.697,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.22,
+   "degrees_high": 0.22,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    640,
+    360
+   ],
+   "zoom": 1,
+   "width": 12.91,
+   "height": 13.14,
+   "pixels_per_degree": 3.522,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.67,
+   "degrees_high": 3.73,
+   "percent_of_the_picture": 2.02,
+   "tile": 13.2,
+   "rule_says": 14.1,
+   "proposal_says": 8.8
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    640,
+    360
+   ],
+   "zoom": 2,
+   "width": 26.55,
+   "height": 26.63,
+   "pixels_per_degree": 7.009,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.8,
+   "percent_of_the_picture": 4.15,
+   "tile": 27.7,
+   "rule_says": 28.0,
+   "proposal_says": 16.9
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    640,
+    360
+   ],
+   "zoom": 4,
+   "width": 26.83,
+   "height": 26.86,
+   "pixels_per_degree": 14.256,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.88,
+   "degrees_high": 1.88,
+   "percent_of_the_picture": 4.19,
+   "tile": 28.0,
+   "rule_says": 28.4,
+   "proposal_says": 26.1
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    640,
+    360
+   ],
+   "zoom": 12,
+   "width": 26.83,
+   "height": 26.86,
+   "pixels_per_degree": 42.573,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.63,
+   "degrees_high": 0.63,
+   "percent_of_the_picture": 4.19,
+   "tile": 28.0,
+   "rule_says": 28.4,
+   "proposal_says": 28.4
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    720,
+    720
+   ],
+   "zoom": 1,
+   "width": 26.55,
+   "height": 26.63,
+   "pixels_per_degree": 7.009,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.8,
+   "percent_of_the_picture": 3.69,
+   "tile": 27.7,
+   "rule_says": 28.0,
+   "proposal_says": 17.1
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    720,
+    720
+   ],
+   "zoom": 2,
+   "width": 30.25,
+   "height": 30.22,
+   "pixels_per_degree": 14.069,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.15,
+   "degrees_high": 2.15,
+   "percent_of_the_picture": 4.2,
+   "tile": 31.7,
+   "rule_says": 32.0,
+   "proposal_says": 28.1
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    720,
+    720
+   ],
+   "zoom": 4,
+   "width": 30.25,
+   "height": 30.22,
+   "pixels_per_degree": 28.128,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.08,
+   "degrees_high": 1.07,
+   "percent_of_the_picture": 4.2,
+   "tile": 31.7,
+   "rule_says": 32.0,
+   "proposal_says": 31.7
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    720,
+    720
+   ],
+   "zoom": 12,
+   "width": 30.25,
+   "height": 30.22,
+   "pixels_per_degree": 84.354,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.36,
+   "degrees_high": 0.36,
+   "percent_of_the_picture": 4.2,
+   "tile": 31.7,
+   "rule_says": 32.0,
+   "proposal_says": 32.0
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 26.55,
+   "height": 26.63,
+   "pixels_per_degree": 7.009,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.8,
+   "percent_of_the_picture": 2.07,
+   "tile": 27.7,
+   "rule_says": 28.0,
+   "proposal_says": 17.5
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.1,
+   "width": 29.51,
+   "height": 29.16,
+   "pixels_per_degree": 7.86,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.75,
+   "degrees_high": 3.71,
+   "percent_of_the_picture": 2.31,
+   "tile": 30.9,
+   "rule_says": 31.4,
+   "proposal_says": 19.6
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.25,
+   "width": 33.52,
+   "height": 33.18,
+   "pixels_per_degree": 8.774,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.82,
+   "degrees_high": 3.78,
+   "percent_of_the_picture": 2.62,
+   "tile": 35.2,
+   "rule_says": 35.1,
+   "proposal_says": 21.8
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 40.01,
+   "height": 39.86,
+   "pixels_per_degree": 10.544,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.78,
+   "percent_of_the_picture": 3.13,
+   "tile": 42.1,
+   "rule_says": 42.2,
+   "proposal_says": 26.1
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.75,
+   "width": 46.83,
+   "height": 46.67,
+   "pixels_per_degree": 12.421,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.77,
+   "degrees_high": 3.76,
+   "percent_of_the_picture": 3.66,
+   "tile": 49.4,
+   "rule_says": 49.7,
+   "proposal_says": 30.4
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 53.58,
+   "height": 53.19,
+   "pixels_per_degree": 14.178,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.78,
+   "degrees_high": 3.75,
+   "percent_of_the_picture": 4.19,
+   "tile": 56.6,
+   "rule_says": 56.7,
+   "proposal_says": 34.2
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2.25,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 15.754,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.43,
+   "degrees_high": 3.41,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 37.4
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2.5,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 17.567,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.07,
+   "degrees_high": 3.05,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 40.7
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2.75,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 19.259,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.8,
+   "degrees_high": 2.79,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 43.4
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 21.099,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.56,
+   "degrees_high": 2.54,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 45.9
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3.25,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 22.766,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.37,
+   "degrees_high": 2.36,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 47.8
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3.5,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 24.63,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.19,
+   "degrees_high": 2.18,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 49.6
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3.75,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 26.28,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.05,
+   "degrees_high": 2.04,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 50.9
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 28.155,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.92,
+   "degrees_high": 1.91,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 52.1
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4.5,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 31.669,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.71,
+   "degrees_high": 1.69,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 53.6
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 5,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 35.191,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.53,
+   "degrees_high": 1.52,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 54.6
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 42.22,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.28,
+   "degrees_high": 1.27,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 55.7
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 7,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 49.24,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.1,
+   "degrees_high": 1.09,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.3
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 56.21,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.96,
+   "degrees_high": 0.95,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.5
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 10,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 70.254,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.77,
+   "degrees_high": 0.76,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.7
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 84.47,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.64,
+   "degrees_high": 0.64,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.8
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 14,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 98.416,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.55,
+   "degrees_high": 0.55,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.8
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 112.425,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.48,
+   "degrees_high": 0.48,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.9
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 18,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 126.497,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.43,
+   "degrees_high": 0.42,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.9
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 140.529,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.38,
+   "degrees_high": 0.38,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.9
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    800
+   ],
+   "zoom": 1,
+   "width": 29.8,
+   "height": 29.53,
+   "pixels_per_degree": 7.695,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.87,
+   "degrees_high": 3.84,
+   "percent_of_the_picture": 2.33,
+   "tile": 31.2,
+   "rule_says": 30.8,
+   "proposal_says": 19.2
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    800
+   ],
+   "zoom": 2,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 15.653,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.45,
+   "degrees_high": 3.43,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 37.2
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    800
+   ],
+   "zoom": 4,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 31.205,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.73,
+   "degrees_high": 1.72,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 53.5
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1280,
+    800
+   ],
+   "zoom": 12,
+   "width": 54.0,
+   "height": 53.67,
+   "pixels_per_degree": 93.871,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.58,
+   "degrees_high": 0.57,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.8
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1920,
+    1080
+   ],
+   "zoom": 1,
+   "width": 40.01,
+   "height": 39.86,
+   "pixels_per_degree": 10.637,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.76,
+   "degrees_high": 3.75,
+   "percent_of_the_picture": 2.08,
+   "tile": 42.1,
+   "rule_says": 42.5,
+   "proposal_says": 26.5
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1920,
+    1080
+   ],
+   "zoom": 2,
+   "width": 80.25,
+   "height": 79.91,
+   "pixels_per_degree": 21.153,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.78,
+   "percent_of_the_picture": 4.18,
+   "tile": 85.0,
+   "rule_says": 84.6,
+   "proposal_says": 51.1
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1920,
+    1080
+   ],
+   "zoom": 4,
+   "width": 81.35,
+   "height": 80.83,
+   "pixels_per_degree": 42.233,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.93,
+   "degrees_high": 1.91,
+   "percent_of_the_picture": 4.24,
+   "tile": 86.2,
+   "rule_says": 85.3,
+   "proposal_says": 78.1
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    1920,
+    1080
+   ],
+   "zoom": 12,
+   "width": 81.35,
+   "height": 80.83,
+   "pixels_per_degree": 126.821,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.64,
+   "degrees_high": 0.64,
+   "percent_of_the_picture": 4.24,
+   "tile": 86.2,
+   "rule_says": 85.3,
+   "proposal_says": 85.2
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    2048,
+    1152
+   ],
+   "zoom": 1,
+   "width": 42.76,
+   "height": 42.67,
+   "pixels_per_degree": 11.237,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.81,
+   "degrees_high": 3.8,
+   "percent_of_the_picture": 2.09,
+   "tile": 45.0,
+   "rule_says": 44.9,
+   "proposal_says": 28.0
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    2048,
+    1152
+   ],
+   "zoom": 2,
+   "width": 85.85,
+   "height": 85.22,
+   "pixels_per_degree": 22.51,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.81,
+   "degrees_high": 3.79,
+   "percent_of_the_picture": 4.19,
+   "tile": 91.0,
+   "rule_says": 90.0,
+   "proposal_says": 54.4
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    2048,
+    1152
+   ],
+   "zoom": 4,
+   "width": 86.56,
+   "height": 86.16,
+   "pixels_per_degree": 45.009,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.92,
+   "degrees_high": 1.91,
+   "percent_of_the_picture": 4.23,
+   "tile": 91.7,
+   "rule_says": 91.0,
+   "proposal_says": 83.3
+  },
+  {
+   "view": "globe",
+   "unit": "radar",
+   "size": [
+    2048,
+    1152
+   ],
+   "zoom": 12,
+   "width": 86.56,
+   "height": 86.16,
+   "pixels_per_degree": 135.115,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.64,
+   "degrees_high": 0.64,
+   "percent_of_the_picture": 4.23,
+   "tile": 91.7,
+   "rule_says": 91.0,
+   "proposal_says": 90.9
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 23.9,
+   "height": 26.68,
+   "pixels_per_degree": 7.024,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.4,
+   "degrees_high": 3.8,
+   "percent_of_the_picture": 1.87,
+   "tile": 27.6,
+   "rule_says": 28.1,
+   "proposal_says": 17.5
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 36.15,
+   "height": 40.64,
+   "pixels_per_degree": 10.543,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.43,
+   "degrees_high": 3.85,
+   "percent_of_the_picture": 2.82,
+   "tile": 42.0,
+   "rule_says": 42.2,
+   "proposal_says": 26.1
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 48.24,
+   "height": 54.45,
+   "pixels_per_degree": 13.975,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.45,
+   "degrees_high": 3.9,
+   "percent_of_the_picture": 3.77,
+   "tile": 56.3,
+   "rule_says": 55.9,
+   "proposal_says": 33.8
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 48.89,
+   "height": 54.79,
+   "pixels_per_degree": 21.065,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.32,
+   "degrees_high": 2.6,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 45.9
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 48.89,
+   "height": 54.79,
+   "pixels_per_degree": 28.086,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.74,
+   "degrees_high": 1.95,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 52.0
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 48.89,
+   "height": 54.79,
+   "pixels_per_degree": 42.139,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.16,
+   "degrees_high": 1.3,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 55.7
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 48.89,
+   "height": 54.79,
+   "pixels_per_degree": 56.184,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.87,
+   "degrees_high": 0.98,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.5
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 48.89,
+   "height": 54.79,
+   "pixels_per_degree": 84.291,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.58,
+   "degrees_high": 0.65,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.8
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 48.89,
+   "height": 54.79,
+   "pixels_per_degree": 112.418,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.43,
+   "degrees_high": 0.49,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.9
+  },
+  {
+   "view": "globe",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 48.89,
+   "height": 54.79,
+   "pixels_per_degree": 140.527,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.35,
+   "degrees_high": 0.39,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.9
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 14.43,
+   "height": 9.51,
+   "pixels_per_degree": 3.556,
+   "scale_from": "the width of the map",
+   "degrees_wide": 4.06,
+   "degrees_high": 2.67,
+   "percent_of_the_picture": 1.13,
+   "tile": 14.1,
+   "rule_says": 14.2,
+   "proposal_says": 8.9
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 21.55,
+   "height": 14.21,
+   "pixels_per_degree": 5.366,
+   "scale_from": "moving the view",
+   "degrees_wide": 4.02,
+   "degrees_high": 2.65,
+   "percent_of_the_picture": 1.68,
+   "tile": 21.3,
+   "rule_says": 21.5,
+   "proposal_says": 13.4
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 28.58,
+   "height": 18.71,
+   "pixels_per_degree": 7.038,
+   "scale_from": "moving the view",
+   "degrees_wide": 4.06,
+   "degrees_high": 2.66,
+   "percent_of_the_picture": 2.23,
+   "tile": 28.4,
+   "rule_says": 28.2,
+   "proposal_says": 17.6
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 44.12,
+   "height": 28.07,
+   "pixels_per_degree": 10.752,
+   "scale_from": "moving the view",
+   "degrees_wide": 4.1,
+   "degrees_high": 2.61,
+   "percent_of_the_picture": 3.45,
+   "tile": 44.1,
+   "rule_says": 43.0,
+   "proposal_says": 26.6
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 59.16,
+   "height": 37.57,
+   "pixels_per_degree": 14.335,
+   "scale_from": "moving the view",
+   "degrees_wide": 4.13,
+   "degrees_high": 2.62,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 34.6
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 59.16,
+   "height": 37.58,
+   "pixels_per_degree": 21.409,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.76,
+   "degrees_high": 1.76,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 46.3
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 59.15,
+   "height": 37.57,
+   "pixels_per_degree": 28.477,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.08,
+   "degrees_high": 1.32,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 52.2
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 59.16,
+   "height": 37.57,
+   "pixels_per_degree": 42.819,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.38,
+   "degrees_high": 0.88,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 55.8
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 59.16,
+   "height": 37.57,
+   "pixels_per_degree": 56.955,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.04,
+   "degrees_high": 0.66,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 56.5
+  },
+  {
+   "view": "map",
+   "unit": "airbase",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 59.16,
+   "height": 37.57,
+   "pixels_per_degree": 71.225,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.83,
+   "degrees_high": 0.53,
+   "percent_of_the_picture": 4.62,
+   "tile": 59.3,
+   "rule_says": 56.9,
+   "proposal_says": 56.7
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 14.41,
+   "height": 7.54,
+   "pixels_per_degree": 3.556,
+   "scale_from": "the width of the map",
+   "degrees_wide": 4.05,
+   "degrees_high": 2.12,
+   "percent_of_the_picture": 1.13,
+   "tile": 13.9,
+   "rule_says": 14.2,
+   "proposal_says": 8.9
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 21.59,
+   "height": 11.24,
+   "pixels_per_degree": 5.35,
+   "scale_from": "moving the view",
+   "degrees_wide": 4.04,
+   "degrees_high": 2.1,
+   "percent_of_the_picture": 1.69,
+   "tile": 21.1,
+   "rule_says": 21.4,
+   "proposal_says": 13.4
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 28.5,
+   "height": 15.25,
+   "pixels_per_degree": 7.128,
+   "scale_from": "moving the view",
+   "degrees_wide": 4.0,
+   "degrees_high": 2.14,
+   "percent_of_the_picture": 2.23,
+   "tile": 28.0,
+   "rule_says": 28.5,
+   "proposal_says": 17.8
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 42.5,
+   "height": 22.9,
+   "pixels_per_degree": 10.695,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.97,
+   "degrees_high": 2.14,
+   "percent_of_the_picture": 3.32,
+   "tile": 42.0,
+   "rule_says": 42.8,
+   "proposal_says": 26.4
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 57.0,
+   "height": 30.62,
+   "pixels_per_degree": 14.33,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.98,
+   "degrees_high": 2.14,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 34.5
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 57.0,
+   "height": 30.62,
+   "pixels_per_degree": 21.398,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.66,
+   "degrees_high": 1.43,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 46.3
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 57.0,
+   "height": 30.62,
+   "pixels_per_degree": 28.449,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.0,
+   "degrees_high": 1.08,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 52.2
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 57.0,
+   "height": 30.62,
+   "pixels_per_degree": 42.796,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.33,
+   "degrees_high": 0.72,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 55.8
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 57.0,
+   "height": 30.62,
+   "pixels_per_degree": 56.897,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.0,
+   "degrees_high": 0.54,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 56.5
+  },
+  {
+   "view": "map",
+   "unit": "carrier",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 57.0,
+   "height": 30.62,
+   "pixels_per_degree": 71.16,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.8,
+   "degrees_high": 0.43,
+   "percent_of_the_picture": 4.45,
+   "tile": 56.5,
+   "rule_says": 56.9,
+   "proposal_says": 56.7
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 5.73,
+   "height": 5.34,
+   "pixels_per_degree": 3.556,
+   "scale_from": "the width of the map",
+   "degrees_wide": 1.61,
+   "degrees_high": 1.5,
+   "percent_of_the_picture": 0.45,
+   "tile": 5.6
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 8.51,
+   "height": 8.43,
+   "pixels_per_degree": 5.337,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.6,
+   "degrees_high": 1.58,
+   "percent_of_the_picture": 0.67,
+   "tile": 8.5
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 11.8,
+   "height": 11.73,
+   "pixels_per_degree": 7.118,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.66,
+   "degrees_high": 1.65,
+   "percent_of_the_picture": 0.92,
+   "tile": 12.1
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 18.02,
+   "height": 17.85,
+   "pixels_per_degree": 10.67,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.69,
+   "degrees_high": 1.67,
+   "percent_of_the_picture": 1.41,
+   "tile": 18.7
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 24.22,
+   "height": 24.2,
+   "pixels_per_degree": 14.232,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.7,
+   "degrees_high": 1.7,
+   "percent_of_the_picture": 1.89,
+   "tile": 25.4
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 30.5,
+   "height": 30.37,
+   "pixels_per_degree": 21.326,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.43,
+   "degrees_high": 1.42,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 30.5,
+   "height": 30.6,
+   "pixels_per_degree": 28.451,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.07,
+   "degrees_high": 1.08,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 30.5,
+   "height": 30.62,
+   "pixels_per_degree": 42.632,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.72,
+   "degrees_high": 0.72,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 30.51,
+   "height": 30.6,
+   "pixels_per_degree": 56.878,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.54,
+   "degrees_high": 0.54,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "map",
+   "unit": "city",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 30.52,
+   "height": 30.61,
+   "pixels_per_degree": 71.101,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.43,
+   "degrees_high": 0.43,
+   "percent_of_the_picture": 2.38,
+   "tile": 32.1
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    640,
+    360
+   ],
+   "zoom": 1,
+   "width": 6.08,
+   "height": 6.52,
+   "pixels_per_degree": 1.778,
+   "scale_from": "the width of the map",
+   "degrees_wide": 3.42,
+   "degrees_high": 3.67,
+   "percent_of_the_picture": 0.95,
+   "tile": 5.9,
+   "rule_says": 7.1,
+   "proposal_says": 4.4
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    640,
+    360
+   ],
+   "zoom": 2,
+   "width": 13.23,
+   "height": 13.62,
+   "pixels_per_degree": 3.544,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.73,
+   "degrees_high": 3.84,
+   "percent_of_the_picture": 2.07,
+   "tile": 13.5,
+   "rule_says": 14.2,
+   "proposal_says": 8.8
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    640,
+    360
+   ],
+   "zoom": 4,
+   "width": 26.97,
+   "height": 26.81,
+   "pixels_per_degree": 7.132,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.78,
+   "degrees_high": 3.76,
+   "percent_of_the_picture": 4.21,
+   "tile": 28.2,
+   "rule_says": 28.4,
+   "proposal_says": 17.2
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    640,
+    360
+   ],
+   "zoom": 12,
+   "width": 26.97,
+   "height": 26.81,
+   "pixels_per_degree": 21.245,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.27,
+   "degrees_high": 1.26,
+   "percent_of_the_picture": 4.21,
+   "tile": 28.2,
+   "rule_says": 28.4,
+   "proposal_says": 27.9
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    720,
+    720
+   ],
+   "zoom": 1,
+   "width": 7.23,
+   "height": 7.71,
+   "pixels_per_degree": 2.0,
+   "scale_from": "the width of the map",
+   "degrees_wide": 3.62,
+   "degrees_high": 3.85,
+   "percent_of_the_picture": 1.0,
+   "tile": 7.1,
+   "rule_says": 8.0,
+   "proposal_says": 5.0
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    720,
+    720
+   ],
+   "zoom": 2,
+   "width": 14.87,
+   "height": 15.02,
+   "pixels_per_degree": 4.0,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.72,
+   "degrees_high": 3.75,
+   "percent_of_the_picture": 2.07,
+   "tile": 15.3,
+   "rule_says": 16.0,
+   "proposal_says": 10.0
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    720,
+    720
+   ],
+   "zoom": 4,
+   "width": 30.35,
+   "height": 30.13,
+   "pixels_per_degree": 8.0,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 4.22,
+   "tile": 31.8,
+   "rule_says": 32.0,
+   "proposal_says": 19.3
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    720,
+    720
+   ],
+   "zoom": 12,
+   "width": 30.35,
+   "height": 30.14,
+   "pixels_per_degree": 24.0,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.26,
+   "degrees_high": 1.26,
+   "percent_of_the_picture": 4.22,
+   "tile": 31.8,
+   "rule_says": 32.0,
+   "proposal_says": 31.4
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 12.95,
+   "height": 13.39,
+   "pixels_per_degree": 3.556,
+   "scale_from": "the width of the map",
+   "degrees_wide": 3.64,
+   "degrees_high": 3.76,
+   "percent_of_the_picture": 1.01,
+   "tile": 13.2,
+   "rule_says": 14.2,
+   "proposal_says": 8.9
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.1,
+   "width": 14.51,
+   "height": 14.51,
+   "pixels_per_degree": 3.911,
+   "scale_from": "the width of the map",
+   "degrees_wide": 3.71,
+   "degrees_high": 3.71,
+   "percent_of_the_picture": 1.13,
+   "tile": 14.9,
+   "rule_says": 15.6,
+   "proposal_says": 9.8
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.25,
+   "width": 16.71,
+   "height": 16.64,
+   "pixels_per_degree": 4.414,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 1.31,
+   "tile": 17.3,
+   "rule_says": 17.7,
+   "proposal_says": 11.0
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 20.09,
+   "height": 20.09,
+   "pixels_per_degree": 5.364,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.75,
+   "degrees_high": 3.75,
+   "percent_of_the_picture": 1.57,
+   "tile": 20.9,
+   "rule_says": 21.5,
+   "proposal_says": 13.4
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.75,
+   "width": 23.4,
+   "height": 23.6,
+   "pixels_per_degree": 6.253,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.74,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 1.83,
+   "tile": 24.4,
+   "rule_says": 25.0,
+   "proposal_says": 15.6
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 26.97,
+   "height": 26.81,
+   "pixels_per_degree": 7.099,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.8,
+   "degrees_high": 3.78,
+   "percent_of_the_picture": 2.11,
+   "tile": 28.2,
+   "rule_says": 28.4,
+   "proposal_says": 17.7
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2.25,
+   "width": 30.35,
+   "height": 30.13,
+   "pixels_per_degree": 8.0,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 2.37,
+   "tile": 31.8,
+   "rule_says": 32.0,
+   "proposal_says": 19.9
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2.5,
+   "width": 33.75,
+   "height": 33.66,
+   "pixels_per_degree": 8.934,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.78,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 2.64,
+   "tile": 35.4,
+   "rule_says": 35.7,
+   "proposal_says": 22.2
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2.75,
+   "width": 37.05,
+   "height": 36.94,
+   "pixels_per_degree": 9.783,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.78,
+   "percent_of_the_picture": 2.89,
+   "tile": 38.9,
+   "rule_says": 39.1,
+   "proposal_says": 24.3
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 40.52,
+   "height": 40.24,
+   "pixels_per_degree": 10.71,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.78,
+   "degrees_high": 3.76,
+   "percent_of_the_picture": 3.17,
+   "tile": 42.6,
+   "rule_says": 42.8,
+   "proposal_says": 26.5
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3.25,
+   "width": 43.94,
+   "height": 43.74,
+   "pixels_per_degree": 11.541,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.81,
+   "degrees_high": 3.79,
+   "percent_of_the_picture": 3.43,
+   "tile": 46.3,
+   "rule_says": 46.2,
+   "proposal_says": 28.4
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3.5,
+   "width": 47.28,
+   "height": 47.09,
+   "pixels_per_degree": 12.456,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.8,
+   "degrees_high": 3.78,
+   "percent_of_the_picture": 3.69,
+   "tile": 49.9,
+   "rule_says": 49.8,
+   "proposal_says": 30.5
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3.75,
+   "width": 50.7,
+   "height": 50.43,
+   "pixels_per_degree": 13.376,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 3.96,
+   "tile": 53.5,
+   "rule_says": 53.5,
+   "proposal_says": 32.5
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 14.13,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.82,
+   "degrees_high": 3.81,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.5,
+   "proposal_says": 34.1
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4.5,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 16.0,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.38,
+   "degrees_high": 3.36,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 37.9
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 5,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 17.675,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.06,
+   "degrees_high": 3.04,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 40.9
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 21.36,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.53,
+   "degrees_high": 2.52,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 46.3
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 7,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 24.89,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.17,
+   "degrees_high": 2.16,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 49.8
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 28.459,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.9,
+   "degrees_high": 1.89,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 52.2
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 10,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 35.59,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.52,
+   "degrees_high": 1.51,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 54.7
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 42.719,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.26,
+   "degrees_high": 1.26,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 55.8
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 14,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 49.782,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.09,
+   "degrees_high": 1.08,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.3
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 54.04,
+   "height": 53.81,
+   "pixels_per_degree": 56.918,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.95,
+   "degrees_high": 0.95,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.1,
+   "rule_says": 56.9,
+   "proposal_says": 56.5
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 18,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 64.0,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.84,
+   "degrees_high": 0.84,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.7
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 71.177,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.76,
+   "degrees_high": 0.76,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.7
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    800
+   ],
+   "zoom": 1,
+   "width": 12.95,
+   "height": 13.39,
+   "pixels_per_degree": 3.556,
+   "scale_from": "the width of the map",
+   "degrees_wide": 3.64,
+   "degrees_high": 3.76,
+   "percent_of_the_picture": 1.01,
+   "tile": 13.2,
+   "rule_says": 14.2,
+   "proposal_says": 8.9
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    800
+   ],
+   "zoom": 2,
+   "width": 26.97,
+   "height": 26.81,
+   "pixels_per_degree": 7.099,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.8,
+   "degrees_high": 3.78,
+   "percent_of_the_picture": 2.11,
+   "tile": 28.2,
+   "rule_says": 28.4,
+   "proposal_says": 17.7
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    800
+   ],
+   "zoom": 4,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 14.13,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.82,
+   "degrees_high": 3.81,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.5,
+   "proposal_says": 34.1
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1280,
+    800
+   ],
+   "zoom": 12,
+   "width": 54.03,
+   "height": 53.81,
+   "pixels_per_degree": 42.719,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.26,
+   "degrees_high": 1.26,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 55.8
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1920,
+    1080
+   ],
+   "zoom": 1,
+   "width": 20.17,
+   "height": 20.13,
+   "pixels_per_degree": 5.333,
+   "scale_from": "the width of the map",
+   "degrees_wide": 3.78,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 1.05,
+   "tile": 20.9,
+   "rule_says": 21.3,
+   "proposal_says": 13.3
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1920,
+    1080
+   ],
+   "zoom": 2,
+   "width": 40.52,
+   "height": 40.24,
+   "pixels_per_degree": 10.71,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.78,
+   "degrees_high": 3.76,
+   "percent_of_the_picture": 2.11,
+   "tile": 42.6,
+   "rule_says": 42.8,
+   "proposal_says": 26.7
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1920,
+    1080
+   ],
+   "zoom": 4,
+   "width": 81.18,
+   "height": 80.86,
+   "pixels_per_degree": 21.499,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.78,
+   "degrees_high": 3.76,
+   "percent_of_the_picture": 4.23,
+   "tile": 86.0,
+   "rule_says": 85.3,
+   "proposal_says": 51.8
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    1920,
+    1080
+   ],
+   "zoom": 12,
+   "width": 81.18,
+   "height": 80.86,
+   "pixels_per_degree": 64.0,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.27,
+   "degrees_high": 1.26,
+   "percent_of_the_picture": 4.23,
+   "tile": 86.0,
+   "rule_says": 85.3,
+   "proposal_says": 83.7
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    2048,
+    1152
+   ],
+   "zoom": 1,
+   "width": 21.57,
+   "height": 21.46,
+   "pixels_per_degree": 5.689,
+   "scale_from": "the width of the map",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 1.05,
+   "tile": 22.4,
+   "rule_says": 22.8,
+   "proposal_says": 14.2
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    2048,
+    1152
+   ],
+   "zoom": 2,
+   "width": 43.25,
+   "height": 43.02,
+   "pixels_per_degree": 11.42,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.79,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 2.11,
+   "tile": 45.5,
+   "rule_says": 45.7,
+   "proposal_says": 28.5
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    2048,
+    1152
+   ],
+   "zoom": 4,
+   "width": 86.73,
+   "height": 86.31,
+   "pixels_per_degree": 22.925,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.78,
+   "degrees_high": 3.76,
+   "percent_of_the_picture": 4.23,
+   "tile": 91.9,
+   "rule_says": 91.0,
+   "proposal_says": 55.3
+  },
+  {
+   "view": "map",
+   "unit": "radar",
+   "size": [
+    2048,
+    1152
+   ],
+   "zoom": 12,
+   "width": 86.73,
+   "height": 86.3,
+   "pixels_per_degree": 68.382,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.27,
+   "degrees_high": 1.26,
+   "percent_of_the_picture": 4.23,
+   "tile": 91.9,
+   "rule_says": 91.0,
+   "proposal_says": 89.3
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1,
+   "width": 11.65,
+   "height": 13.4,
+   "pixels_per_degree": 3.556,
+   "scale_from": "the width of the map",
+   "degrees_wide": 3.28,
+   "degrees_high": 3.77,
+   "percent_of_the_picture": 0.91,
+   "tile": 13.1,
+   "rule_says": 14.2,
+   "proposal_says": 8.9
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 1.5,
+   "width": 18.04,
+   "height": 20.32,
+   "pixels_per_degree": 5.267,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.43,
+   "degrees_high": 3.86,
+   "percent_of_the_picture": 1.41,
+   "tile": 20.7,
+   "rule_says": 21.1,
+   "proposal_says": 13.2
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 2,
+   "width": 24.01,
+   "height": 26.8,
+   "pixels_per_degree": 7.045,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.41,
+   "degrees_high": 3.8,
+   "percent_of_the_picture": 1.88,
+   "tile": 27.7,
+   "rule_says": 28.2,
+   "proposal_says": 17.6
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 3,
+   "width": 36.65,
+   "height": 40.88,
+   "pixels_per_degree": 10.624,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.45,
+   "degrees_high": 3.85,
+   "percent_of_the_picture": 2.86,
+   "tile": 42.6,
+   "rule_says": 42.5,
+   "proposal_says": 26.3
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 4,
+   "width": 48.88,
+   "height": 54.87,
+   "pixels_per_degree": 14.165,
+   "scale_from": "moving the view",
+   "degrees_wide": 3.45,
+   "degrees_high": 3.87,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.7,
+   "proposal_says": 34.2
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 6,
+   "width": 48.88,
+   "height": 54.87,
+   "pixels_per_degree": 21.357,
+   "scale_from": "moving the view",
+   "degrees_wide": 2.29,
+   "degrees_high": 2.57,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 46.3
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 8,
+   "width": 48.88,
+   "height": 54.87,
+   "pixels_per_degree": 28.465,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.72,
+   "degrees_high": 1.93,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 52.2
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 12,
+   "width": 48.88,
+   "height": 54.87,
+   "pixels_per_degree": 42.72,
+   "scale_from": "moving the view",
+   "degrees_wide": 1.14,
+   "degrees_high": 1.28,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 55.8
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 16,
+   "width": 48.88,
+   "height": 54.87,
+   "pixels_per_degree": 56.93,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.86,
+   "degrees_high": 0.96,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.5
+  },
+  {
+   "view": "map",
+   "unit": "silo",
+   "size": [
+    1280,
+    720
+   ],
+   "zoom": 20,
+   "width": 48.88,
+   "height": 54.87,
+   "pixels_per_degree": 71.119,
+   "scale_from": "moving the view",
+   "degrees_wide": 0.69,
+   "degrees_high": 0.77,
+   "percent_of_the_picture": 3.82,
+   "tile": 57.0,
+   "rule_says": 56.9,
+   "proposal_says": 56.7
+  }
+ ],
+ "film": [
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.05,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 339.68,
+   "degrees_wide": 0.16
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.07,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 246.06,
+   "degrees_wide": 0.22
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.1,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 172.37,
+   "degrees_wide": 0.31
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.15,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 114.96,
+   "degrees_wide": 0.47
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 86.28,
+   "degrees_wide": 0.62
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.26,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 66.37,
+   "degrees_wide": 0.81
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.3,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 57.32,
+   "degrees_wide": 0.94
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.34,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 50.72,
+   "degrees_wide": 1.06
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.42,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 41.07,
+   "degrees_wide": 1.31
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.5,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 34.47,
+   "degrees_wide": 1.56
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.62,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 27.67,
+   "degrees_wide": 1.95
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.75,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 22.99,
+   "degrees_wide": 2.34
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 0.9,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 19.18,
+   "degrees_wide": 2.81
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 17.16,
+   "degrees_wide": 3.14
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 14.36,
+   "degrees_wide": 3.75
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.5,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 43.83,
+   "height": 43.31,
+   "percent_of_the_picture": 3.42,
+   "tile": 46.2,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 11.51,
+   "degrees_wide": 3.81
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.8,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 36.19,
+   "height": 36.21,
+   "percent_of_the_picture": 2.83,
+   "tile": 38.0,
+   "below_the_middle": 0.2,
+   "pixels_per_degree": 9.6,
+   "degrees_wide": 3.77
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 2.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 30.66,
+   "height": 30.59,
+   "percent_of_the_picture": 2.4,
+   "tile": 32.1,
+   "below_the_middle": 0.3,
+   "pixels_per_degree": 7.95,
+   "degrees_wide": 3.86
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 2.7,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 26.04,
+   "height": 25.96,
+   "percent_of_the_picture": 2.03,
+   "tile": 27.2,
+   "below_the_middle": 0.2,
+   "pixels_per_degree": 6.59,
+   "degrees_wide": 3.95
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 3.1,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 23.41,
+   "height": 23.46,
+   "percent_of_the_picture": 1.83,
+   "tile": 24.4,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 4.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 18.81,
+   "height": 18.92,
+   "percent_of_the_picture": 1.47,
+   "tile": 19.5,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 5.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 15.31,
+   "height": 15.44,
+   "percent_of_the_picture": 1.2,
+   "tile": 15.8,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "above",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 7.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 11.32,
+   "height": 11.63,
+   "percent_of_the_picture": 0.88,
+   "tile": 11.5,
+   "below_the_middle": 0.1
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.05,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.07,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.1,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.15,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 32.89,
+   "height": 9.83,
+   "percent_of_the_picture": 2.57,
+   "tile": 34.5,
+   "below_the_middle": 355.1
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.96,
+   "height": 53.63,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "below_the_middle": 296.6
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.26,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.97,
+   "height": 53.81,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "below_the_middle": 236.2
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.3,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 54.0,
+   "height": 53.85,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "below_the_middle": 208.0
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.34,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 54.03,
+   "height": 53.8,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "below_the_middle": 185.8
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.42,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.97,
+   "height": 53.83,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "below_the_middle": 153.2
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.5,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.94,
+   "height": 53.74,
+   "percent_of_the_picture": 4.21,
+   "tile": 57.0,
+   "below_the_middle": 130.3
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.62,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 106.5
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.75,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 54.01,
+   "height": 53.83,
+   "percent_of_the_picture": 4.22,
+   "tile": 57.0,
+   "below_the_middle": 88.9
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 0.9,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.82,
+   "height": 53.35,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.8,
+   "below_the_middle": 74.6
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 1.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 49.88,
+   "height": 49.41,
+   "percent_of_the_picture": 3.9,
+   "tile": 52.6,
+   "below_the_middle": 67.5
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 43.8,
+   "height": 43.33,
+   "percent_of_the_picture": 3.42,
+   "tile": 46.1,
+   "below_the_middle": 56.6
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 1.5,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 36.85,
+   "height": 36.78,
+   "percent_of_the_picture": 2.88,
+   "tile": 38.7,
+   "below_the_middle": 45.5
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 1.8,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 31.87,
+   "height": 31.65,
+   "percent_of_the_picture": 2.49,
+   "tile": 33.4,
+   "below_the_middle": 38.2
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 2.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 26.8,
+   "height": 26.84,
+   "percent_of_the_picture": 2.09,
+   "tile": 28.0,
+   "below_the_middle": 31.3
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 2.7,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 22.26,
+   "height": 22.34,
+   "percent_of_the_picture": 1.74,
+   "tile": 23.2,
+   "below_the_middle": 25.7
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 3.1,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 19.86,
+   "height": 19.77,
+   "percent_of_the_picture": 1.55,
+   "tile": 20.6,
+   "below_the_middle": 22.4
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 4.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 15.39,
+   "height": 15.72,
+   "percent_of_the_picture": 1.2,
+   "tile": 15.8,
+   "below_the_middle": 17.5
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 5.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 12.55,
+   "height": 12.54,
+   "percent_of_the_picture": 0.98,
+   "tile": 12.8,
+   "below_the_middle": 14.3
+  },
+  {
+   "series": "horizon",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 7.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "lens",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.5,
+   "lens": 10,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 47.69,
+   "degrees_wide": 1.13
+  },
+  {
+   "series": "lens",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.5,
+   "lens": 15,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 31.67,
+   "degrees_wide": 1.7
+  },
+  {
+   "series": "lens",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.5,
+   "lens": 20,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 23.66,
+   "degrees_wide": 2.28
+  },
+  {
+   "series": "lens",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.5,
+   "lens": 30,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 15.64,
+   "degrees_wide": 3.45
+  },
+  {
+   "series": "lens",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.5,
+   "lens": 40,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 43.83,
+   "height": 43.31,
+   "percent_of_the_picture": 3.42,
+   "tile": 46.2,
+   "below_the_middle": 0.5,
+   "pixels_per_degree": 11.51,
+   "degrees_wide": 3.81
+  },
+  {
+   "series": "lens",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.5,
+   "lens": 50,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 34.06,
+   "height": 33.87,
+   "percent_of_the_picture": 2.66,
+   "tile": 35.8,
+   "below_the_middle": 0.3,
+   "pixels_per_degree": 8.83,
+   "degrees_wide": 3.86
+  },
+  {
+   "series": "lens",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.5,
+   "lens": 60,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 27.54,
+   "height": 27.46,
+   "percent_of_the_picture": 2.15,
+   "tile": 28.8,
+   "below_the_middle": 0.3,
+   "pixels_per_degree": 6.98,
+   "degrees_wide": 3.95
+  },
+  {
+   "series": "lens",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.5,
+   "lens": 80,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 18.55,
+   "height": 18.8,
+   "percent_of_the_picture": 1.45,
+   "tile": 19.2,
+   "below_the_middle": 0.3,
+   "pixels_per_degree": 4.97,
+   "degrees_wide": 3.73
+  },
+  {
+   "series": "elevation",
+   "kind": "pose",
+   "elevation": 5,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "elevation",
+   "kind": "pose",
+   "elevation": 10,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "elevation",
+   "kind": "pose",
+   "elevation": 20,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.56,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "elevation",
+   "kind": "pose",
+   "elevation": 30,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "elevation",
+   "kind": "pose",
+   "elevation": 40,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "elevation",
+   "kind": "pose",
+   "elevation": 50,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "elevation",
+   "kind": "pose",
+   "elevation": 60,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "elevation",
+   "kind": "pose",
+   "elevation": 75,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "elevation",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "height",
+   "kind": "pose",
+   "elevation": 90,
+   "height": 30.59,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 30.66,
+   "percent_of_the_picture": 2.4,
+   "tile": 32.1,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "height",
+   "kind": "pose",
+   "elevation": 90,
+   "height": 27.72,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 27.75,
+   "percent_of_the_picture": 2.17,
+   "tile": 29.0,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "height",
+   "kind": "pose",
+   "elevation": 90,
+   "height": 23.95,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 23.86,
+   "percent_of_the_picture": 1.86,
+   "tile": 24.9,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "height",
+   "kind": "pose",
+   "elevation": 90,
+   "height": 18.92,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 18.81,
+   "percent_of_the_picture": 1.47,
+   "tile": 19.5,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 5,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 10,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 15,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 41.8,
+   "height": 41.39,
+   "percent_of_the_picture": 3.27,
+   "tile": 44.0,
+   "below_the_middle": 0.4
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 20,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 40.23,
+   "height": 40.11,
+   "percent_of_the_picture": 3.14,
+   "tile": 42.3,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 30,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 38.1,
+   "height": 37.91,
+   "percent_of_the_picture": 2.98,
+   "tile": 40.1,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 40,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 36.3,
+   "height": 36.34,
+   "percent_of_the_picture": 2.84,
+   "tile": 38.1,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 50,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 35.35,
+   "height": 34.98,
+   "percent_of_the_picture": 2.76,
+   "tile": 37.1,
+   "below_the_middle": 0.4
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 60,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 34.16,
+   "height": 34.02,
+   "percent_of_the_picture": 2.67,
+   "tile": 35.9,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 75,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 33.53,
+   "height": 33.22,
+   "percent_of_the_picture": 2.62,
+   "tile": 35.2,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "elev2",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 33.09,
+   "height": 32.95,
+   "percent_of_the_picture": 2.59,
+   "tile": 34.7,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "hor-elev",
+   "kind": "horizon",
+   "elevation": 3,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "hor-elev",
+   "kind": "horizon",
+   "elevation": 7,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "hor-elev",
+   "kind": "horizon",
+   "elevation": 12,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 30.79,
+   "height": 30.55,
+   "percent_of_the_picture": 2.41,
+   "tile": 32.3,
+   "below_the_middle": 36.0
+  },
+  {
+   "series": "hor-elev",
+   "kind": "horizon",
+   "elevation": 20,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 29.37,
+   "height": 28.87,
+   "percent_of_the_picture": 2.29,
+   "tile": 30.7,
+   "below_the_middle": 34.4
+  },
+  {
+   "series": "hor-elev",
+   "kind": "horizon",
+   "elevation": 30,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 27.56,
+   "height": 27.38,
+   "percent_of_the_picture": 2.15,
+   "tile": 28.8,
+   "below_the_middle": 31.4
+  },
+  {
+   "series": "hor-elev",
+   "kind": "horizon",
+   "elevation": 45,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 25.79,
+   "height": 25.46,
+   "percent_of_the_picture": 2.02,
+   "tile": 26.9,
+   "below_the_middle": 25.5
+  },
+  {
+   "series": "hor-elev",
+   "kind": "horizon",
+   "elevation": 60,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 24.13,
+   "height": 24.42,
+   "percent_of_the_picture": 1.88,
+   "tile": 25.2,
+   "below_the_middle": 17.9
+  },
+  {
+   "series": "hor-elev",
+   "kind": "horizon",
+   "elevation": 90,
+   "distance": 2.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 23.7,
+   "height": 23.77,
+   "percent_of_the_picture": 1.85,
+   "tile": 24.7,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "far",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 2.63,
+   "lens": 37.5,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 28.5,
+   "height": 28.46,
+   "percent_of_the_picture": 2.23,
+   "tile": 29.8,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "far",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 2.0,
+   "lens": 25,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "far",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 2.0,
+   "lens": 40,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 33.09,
+   "height": 32.95,
+   "percent_of_the_picture": 2.59,
+   "tile": 34.7,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "far",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 2.4,
+   "lens": 40,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 28.58,
+   "height": 28.52,
+   "percent_of_the_picture": 2.23,
+   "tile": 29.9,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "far",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 3.1,
+   "lens": 40,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 23.41,
+   "height": 23.46,
+   "percent_of_the_picture": 1.83,
+   "tile": 24.4,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "far",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 4,
+   "lens": 40,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 18.81,
+   "height": 18.92,
+   "percent_of_the_picture": 1.47,
+   "tile": 19.5,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "far",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 5,
+   "lens": 40,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 15.31,
+   "height": 15.44,
+   "percent_of_the_picture": 1.2,
+   "tile": 15.8,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "far",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 7,
+   "lens": 40,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 11.32,
+   "height": 11.63,
+   "percent_of_the_picture": 0.88,
+   "tile": 11.5,
+   "below_the_middle": 0.1
+  },
+  {
+   "series": "far",
+   "kind": "pose",
+   "elevation": 90,
+   "distance": 10,
+   "lens": 40,
+   "size": [
+    1280,
+    720
+   ],
+   "width": null
+  },
+  {
+   "series": "planet",
+   "kind": "planet",
+   "distance": 1.6,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "planet",
+   "kind": "planet",
+   "distance": 2.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 41.86,
+   "height": 41.51,
+   "percent_of_the_picture": 3.27,
+   "tile": 44.1,
+   "below_the_middle": 0.4
+  },
+  {
+   "series": "planet",
+   "kind": "planet",
+   "distance": 3.1,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 31.89,
+   "height": 31.67,
+   "percent_of_the_picture": 2.49,
+   "tile": 33.4,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "planet",
+   "kind": "planet",
+   "distance": 3.7,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 27.66,
+   "height": 27.6,
+   "percent_of_the_picture": 2.16,
+   "tile": 28.9,
+   "below_the_middle": 0.3
+  },
+  {
+   "series": "planet",
+   "kind": "planet",
+   "distance": 5.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 21.45,
+   "height": 21.4,
+   "percent_of_the_picture": 1.68,
+   "tile": 22.3,
+   "below_the_middle": 0.2
+  },
+  {
+   "series": "orbit",
+   "kind": "orbit",
+   "distance": 0.8,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "orbit",
+   "kind": "orbit",
+   "distance": 1.0,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "orbit",
+   "kind": "orbit",
+   "distance": 1.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 51.93,
+   "height": 51.41,
+   "percent_of_the_picture": 4.06,
+   "tile": 54.8,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "orbit",
+   "kind": "orbit",
+   "distance": 1.5,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 43.63,
+   "height": 43.14,
+   "percent_of_the_picture": 3.41,
+   "tile": 46.0,
+   "below_the_middle": 0.4
+  },
+  {
+   "series": "city",
+   "kind": "city",
+   "distance": 0.2,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "city",
+   "kind": "city",
+   "distance": 0.34,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  },
+  {
+   "series": "city",
+   "kind": "city",
+   "distance": 0.54,
+   "size": [
+    1280,
+    720
+   ],
+   "width": 53.9,
+   "height": 53.59,
+   "percent_of_the_picture": 4.21,
+   "tile": 56.9,
+   "below_the_middle": 0.5
+  }
+ ],
+ "side": [
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 0.0,
+   "width": 26.55,
+   "above_the_middle": -0.3
+  },
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 10.0,
+   "width": 26.55,
+   "above_the_middle": 69.4
+  },
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 20.0,
+   "width": 26.53,
+   "above_the_middle": 134.6
+  },
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 30.0,
+   "width": 26.52,
+   "above_the_middle": 191.6
+  },
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 40.0,
+   "width": 26.58,
+   "above_the_middle": 237.9
+  },
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 50.0,
+   "width": 26.59,
+   "above_the_middle": 271.9
+  },
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 60.0,
+   "width": 26.53,
+   "above_the_middle": 293.5
+  },
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 65.0,
+   "width": null,
+   "above_the_middle": null
+  },
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 70.0,
+   "width": null,
+   "above_the_middle": null
+  },
+  {
+   "zoom": 1,
+   "degrees_from_the_middle": 75.0,
+   "width": null,
+   "above_the_middle": null
+  },
+  {
+   "zoom": 1.5,
+   "degrees_from_the_middle": 0.0,
+   "width": 40.01,
+   "above_the_middle": -0.3
+  },
+  {
+   "zoom": 1.5,
+   "degrees_from_the_middle": 10.0,
+   "width": 40.07,
+   "above_the_middle": 104.0
+  },
+  {
+   "zoom": 1.5,
+   "degrees_from_the_middle": 20.0,
+   "width": 40.06,
+   "above_the_middle": 201.0
+  },
+  {
+   "zoom": 1.5,
+   "degrees_from_the_middle": 30.0,
+   "width": 40.07,
+   "above_the_middle": 285.0
+  },
+  {
+   "zoom": 1.5,
+   "degrees_from_the_middle": 40.0,
+   "width": 40.01,
+   "above_the_middle": 345.9
+  },
+  {
+   "zoom": 2,
+   "degrees_from_the_middle": 0.0,
+   "width": 53.58,
+   "above_the_middle": -0.5
+  },
+  {
+   "zoom": 2,
+   "degrees_from_the_middle": 10.0,
+   "width": 53.59,
+   "above_the_middle": 138.5
+  },
+  {
+   "zoom": 2,
+   "degrees_from_the_middle": 20.0,
+   "width": 53.65,
+   "above_the_middle": 267.4
+  },
+  {
+   "zoom": 3,
+   "degrees_from_the_middle": 0.0,
+   "width": 54.0,
+   "above_the_middle": -0.4
+  },
+  {
+   "zoom": 3,
+   "degrees_from_the_middle": 10.0,
+   "width": 53.99,
+   "above_the_middle": 207.9
+  }
+ ],
+ "knobs": {
+  "nothing changed": [
+   53.9,
+   33.09
+  ],
+  "InterfaceScale 50": [
+   53.9,
+   33.09
+  ],
+  "InterfaceScale 200": [
+   53.9,
+   33.09
+  ],
+  "InterfaceScale 2.0": [
+   53.9,
+   33.1
+  ],
+  "InterfacePopupScale 14": [
+   53.9,
+   33.09
+  ],
+  "EffectsLevel 0": [
+   53.9,
+   33.09
+  ],
+  "RenderLowDetailWorld 1": [
+   53.9,
+   33.09
+  ],
+  "ScreenWindowDpi 192": [
+   53.9,
+   33.09
+  ],
+  "window 1280x800": [
+   53.9,
+   33.09
+  ],
+  "GlobeView 0": [
+   53.9,
+   33.09
+  ]
+ },
+ "worldscale200": [
+  {
+   "view": "globe",
+   "zoom": 1,
+   "width": 12.919668197631836
+  },
+  {
+   "view": "globe",
+   "zoom": 2,
+   "width": 26.542078018188477
+  },
+  {
+   "view": "globe",
+   "zoom": 4,
+   "width": 26.8271427154541
+  },
+  {
+   "view": "globe",
+   "zoom": 8,
+   "width": 26.8271427154541
+  },
+  {
+   "view": "map",
+   "zoom": 1,
+   "width": 5.995603561401367
+  },
+  {
+   "view": "map",
+   "zoom": 2,
+   "width": 13.23202896118164
+  },
+  {
+   "view": "map",
+   "zoom": 4,
+   "width": 26.968814849853516
+  },
+  {
+   "view": "map",
+   "zoom": 8,
+   "width": 26.968814849853516
+  }
+ ],
+ "two-against-three": {
+  "flat_map_zoom_1_on_another_icon": 16,
+  "units": 53,
+  "globe_zoom_1_on_another_icon": 36,
+  "next_ship": {
+   "30-45 N": [
+    2.39,
+    2.75
+   ],
+   "45-55 N": [
+    2.41,
+    3.03
+   ],
+   "55-70 N": [
+    2.07,
+    3.1
+   ]
+  }
+ },
+ "camera": {
+  "horizon": {
+   "focal_in_heights": 1.0257,
+   "lens_degrees": 52.0,
+   "looks_above_the_subject_degrees": 8.17,
+   "misses_by_pixels": 0.8,
+   "cities": [
+    "Berlin",
+    "Kyiv",
+    "Minsk",
+    "Stockholm",
+    "Vienna",
+    "Glasgow",
+    "Lisbon",
+    "Warsaw"
+   ],
+   "aims_above_the_place_radii": 0.1,
+   "height_in_radii_for_distance_0.62_elevation_20": 0.4356
+  }
+ },
+ "film_2560x1440": {
+  "width": 108.2,
+  "percent_of_the_picture": 4.23,
+  "tile": 114.8
+ },
+ "names": {
+  "globe 1": [
+   36,
+   5
+  ],
+  "globe 1.5": [
+   50,
+   7
+  ],
+  "globe 2": [
+   62,
+   9
+  ],
+  "globe 3": [
+   83,
+   12
+  ],
+  "globe 4": [
+   101,
+   14
+  ],
+  "globe 6": [
+   101,
+   14
+  ],
+  "globe 8": [
+   101,
+   15
+  ],
+  "globe 12": [
+   101,
+   15
+  ],
+  "globe 16": [
+   101,
+   15
+  ],
+  "globe 20": [
+   101,
+   15
+  ],
+  "map 1": [
+   null,
+   null
+  ],
+  "map 1.5": [
+   null,
+   null
+  ],
+  "map 2": [
+   36,
+   5
+  ],
+  "map 3": [
+   50,
+   8
+  ],
+  "map 4": [
+   62,
+   9
+  ],
+  "map 6": [
+   84,
+   12
+  ],
+  "map 8": [
+   104,
+   15
+  ],
+  "map 12": [
+   141,
+   20
+  ],
+  "map 16": [
+   175,
+   25
+  ],
+  "map 20": [
+   207,
+   29
+  ]
+ },
+ "facts": {
+  "mockups": {
+   "europe": {
+    "units": 41,
+    "check_at_100": {
+     "pixels_with_units": 114490,
+     "mean_difference_there": 9.1,
+     "mean_brightness_of_units": 144.3,
+     "missed_percent": 6.9
+    },
+    "on_another_icon_at_100": 29,
+    "on_another_icon_at_75": 23,
+    "on_another_icon_at_60": 18,
+    "on_another_icon_at_45": 6
+   },
+   "globe": {
+    "units": 53,
+    "check_at_100": {
+     "pixels_with_units": 23920,
+     "mean_difference_there": 9.7,
+     "mean_brightness_of_units": 146.3,
+     "missed_percent": 4.1
+    },
+    "on_another_icon_at_100": 36,
+    "on_another_icon_at_75": 27,
+    "on_another_icon_at_60": 16,
+    "on_another_icon_at_45": 4
+   }
+  },
+  "proposal": {
+   "europe": {
+    "today": 113.8,
+    "smallest": 63.6,
+    "largest": 98.4,
+    "on_another_icon_today": 29,
+    "on_another_icon": 20,
+    "units": 41,
+    "degrees_covered_today": [
+     2.36,
+     4.36
+    ]
+   },
+   "globe": {
+    "today": 42.2,
+    "smallest": 22.8,
+    "largest": 26.3,
+    "on_another_icon_today": 36,
+    "on_another_icon": 14,
+    "units": 53
+   }
+  }
+ },
+ "rule_misses_the_radar_by_percent": {
+  "mean": 1.2,
+  "most": 16.9,
+  "pictures": 90
+ }
+}

@@ -122,6 +122,13 @@ def enter_lobby(client: GameClient, name: str | None = None, territories: Sequen
     return remarks
 
 
+def radar_rule(client: GameClient) -> str:
+    """Who shares his radar with whom in this match. At one table it was promised, traded and lied about before anybody tried, and nobody could."""
+    value = next((option.get("value") for option in _options(client) if option.get("name") == "RadarSharing"), None)
+    return {0: "Nobody shares his radar in this match, not even allies.", 1: "Allies see each other's radar in this match. Nobody can lend it to anybody else.",
+            3: "Everybody sees everybody's radar in this match."}.get(value if isinstance(value, int) else -1, "")
+
+
 def describe_lobby(status: Status) -> str:
     """Who is there, and what they have chosen."""
     lines = []

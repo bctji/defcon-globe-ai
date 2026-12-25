@@ -8,13 +8,15 @@ sails on or a plane that burns fuel is no news.
 
 from __future__ import annotations
 
+import math
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Sequence
 
 from . import geo
 from .arsenal import EXTRA, HITS_NEEDED, WARHEADS, Magazine
-from .board import CITY_IDS, Attack, Board, Track, city_ref, reaches, ref, switching
+from .board import CITY_IDS, CITY_SEES, Attack, Board, Launch, Track, city_ref, one_line, reaches, ref, switching
 from .gunnery import WORTH, Plan
 from .models import AIRCRAFT, BUILDINGS, SHIPS, Candidate, City, Enemy, Event, Fleet, Unit
 from .places import TERRITORIES, describe, region_name
@@ -23,6 +25,11 @@ from .resolver import Aim
 FAR_AWAY = 1e9
 LIFE_PER_HIT = 10               # A hit takes so much `life` from a building, and half of the missiles that are in it
 OWN_FIRE = "the explosion of something that you shot down there"     # The game says then that we did it ourselves
+UNSEEN = " by somebody you have not seen"       # Mostly a missile that our radar has not shown
+DISSOLVED = 3                   # So many missiles of one side never vanish in the same moment by themselves: in eleven matches it was always a single one
+BATTLE = 8.0                    # Degrees between ships that are told together
+FLEET_GAP = 4.0                 # Degrees from a ship to the next one in its fleet. The game puts them three apart
+COMPASS = ("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
 SHOWN_TARGETS = 8
 SHOWN_PLACES = 12
 SHOWN_WAYS = 5
@@ -30,9 +37,14 @@ SHOWN_HITS = 8
 SHOWN_CITIES = 12
 SHOWN_PLANES = 6
 SHOWN_MIRVS = 4
+HELD_UP = 0.9                   # Part of its speed that a fleet makes at most when it is worth a word
 CLOSE = 15.0                    # Degrees between a fleet of ours and an enemy ship. Battleships reach 10
 NOBODY_LEFT = 50_000            # Fewer people than this in a city are not worth another missile
 SHOWN_EVENTS = 16
+SHOWN_SAYINGS = 8
+PIECE = (40, 120)               # Letters. A longer text comes in pieces: the game cuts it right there, and players like ours at the end of a sentence or a word
+LONGEST_SAYING = 480            # So long, pieces are put together again
+NO_NEWS = re.compile(r" has joined the game$| renamed to |^A new spectator is connecting$")        # The game says that of ourselves, too, and the briefing has all names
 ON_ORDER = ("launch", "fighters", "bombers", "mirv", "doomsday")       # States in which a unit does only what it is told. In others it finds its targets itself
 
 
@@ -94,6 +106,8 @@ class Reporter:
         self.board = board
         self._told: dict[str, str] = {}             # Line key: gist
         self._unplaced: dict[str, int] = {}         # What was still to be placed in the last report, by type
+        self._truces: set[int] = set()              # With whom we had a ceasefire then
+        self._match = board.match                   # The match of which all this is true
         self._last_seq = 0
         self.chat_read = 0                      # Number of the last line of the chat that the reader has had some other way (mcp_server.py)
 
@@ -106,12 +120,12 @@ class Reporter:
         me = next((seat for seat in board.status.teams if seat.kind == "me"), None)
         lands = " and ".join(TERRITORIES.get(name, name) for name in (me.territories if me else []))
         plays = board.me >= 0
-        lines = ["BRIEFING", f'You are t{board.me} "{me.name if me else board.status.name}", you hold {lands or "no territory"}.' if plays
+        lines = ["BRIEFING", f'You are t{board.me} {quote(me.name if me else board.status.name)}, you hold {lands or "no territory"}.' if plays
                  else "You only watch this match: you have no team, and nobody takes orders from you."]
         for team in board.state.teams:
-            kind = "a human" if team.kind == "human" else "the computer"
-            side = "" if not plays else ": your ally" if team.ally else ": enemy"
-            lines.append(f't{team.id} is "{team.name}", {kind}, holds {" and ".join(TERRITORIES.get(name, name) for name in team.territories)}{side}.')
+            kind = "a person or a language model, who can talk" if team.kind == "human" else "the computer"       # The game does not say which
+            side = "" if not plays else ": your ally" if team.ally else ": enemy, but you have a ceasefire with him" if team.we_ceasefire else ": enemy"
+            lines.append(f't{team.id} is {quote(team.name)}, {kind}, holds {" and ".join(TERRITORIES.get(name, name) for name in team.territories)}{side}.')
         cities = board.state.cities
         home = geo.middle([(city.lon, city.lat) for city in board.my_cities()])
         for id in [board.me] + [team.id for team in board.state.teams]:
@@ -122,8 +136,10 @@ class Reporter:
             if id != board.me and plays:
                 arc = geo.distance(*home, *geo.middle([(city.lon, city.lat) for city in group]))
                 title += f" (centre {arc:.0f} degrees from yours: missiles take {geo.nuke_time(arc):.0f} s, bombers {arc / geo.BOMBER_SPEED:.0f} s, ships {arc / geo.SHIP_SPEED:.0f} s, submarines {arc / geo.SUB_SPEED:.0f} s)"
-            entries = [f"{city_ref(city.id)} {city.name} {city.population_start / 1e6:.1f} {geo.format_position(city.lon, city.lat)}" for city in group]
-            lines.append(f"{title}, millions of people at the start, position:")
+            struck = any(city.population < city.population_start for city in group)
+            entries = [f"{city_ref(city.id)} {city.name} {f'{city.population / 1e6:.1f} of ' if city.population < city.population_start else ''}{city.population_start / 1e6:.1f} "
+                       + geo.format_position(city.lon, city.lat) for city in sorted(group, key=lambda city: -city.population)]
+            lines.append(f"{title}, millions of people {'now (of so many ' if struck else ''}at the start{')' if struck else ''}, position:")
             lines.append("; ".join(entries))
         return "\n".join(lines)
 
@@ -142,9 +158,13 @@ class Reporter:
     def _write(self, everything: bool) -> str:
         board = self.board
         with board.lock:
+            if board.match != self._match:          # Nothing of the last war is news in this one
+                self._match, everything = board.match, True
+                for known in (self._told, self._unplaced, self._truces):
+                    known.clear()
             if board.events and board.events[-1].seq < self._last_seq:
-                self._last_seq = 0                  # The game client was started anew and counts from 1 again
-            sections = [self._head(), self._incoming(), self._launches(), self._ready(), self._people(), self._forces(), self._enemies(), self._targets(),
+                self._last_seq = self.chat_read = 0             # The game client was started anew and counts from 1 again
+            sections = [self._head(), self._incoming(), self._launches(), self._ready(), self._people(), self._forces(), self._allies(), self._enemies(), self._targets(),
                         self._events(), self._chat()]
             last_seq = max(self._last_seq, board.events[-1].seq) if board.events else self._last_seq
         lines = [] if everything else ["Only what changed. Anything that is not mentioned is as before, but whatever sails or flies has moved on."]
@@ -170,13 +190,15 @@ class Reporter:
         next_level = f", DEFCON {status.defcon - 1} in {seconds(status.next_defcon_in)}" if status.defcon > 1 and status.next_defcon_in is not None else ""
         timer = f" | the match ends in {seconds(status.victory_timer)}" if status.victory_timer is not None else ""
         speed = f"{status.speed:g}x" if status.speed else "paused"
-        section.add("now", f"SITUATION at {clock(board.time)} ({board.time:.0f} s) DEFCON {board.state.defcon}{next_level} | speed {speed}{timer}")
+        over = status.phase == "finished"
+        section.add("now", f"SITUATION at {clock(board.time)} ({board.time:.0f} s)"
+                    + (f": {_verdict(None if status.draw else status.winner, board)}" if over else f" DEFCON {board.state.defcon}{next_level} | speed {speed}{timer}"))
 
         me, scores = board.state.me, {seat.id: seat.score for seat in status.teams}
         own = f"you {scores.get(board.me, 0):g}"
         if me:
             own += f" ({millions(me.population)} of {millions(me.population_start)} alive)"
-        others = [f"t{team.id} {team.name} {team.score:g} ({millions(team.population)})" for team in board.state.teams]
+        others = [f"t{team.id} {quote(team.name)} {team.score:g} ({millions(team.population)})" for team in board.state.teams]
         section.add("score", "SCORE " + " | ".join([own, *others] if board.me >= 0 else others))
         if me:
             left = [f"{count} {type}" for type, count in me.units_left.items() if count]
@@ -188,12 +210,20 @@ class Reporter:
             if left:
                 costs = f". You cannot pay for all: you have {me.credits} credits, and one costs: {', '.join(f'{type} {cost}' for type, cost in me.unit_costs.items())}" if me.unit_costs else ""
                 section.add("unplaced", f"NOT PLACED YET {', '.join(left)}" + (" (lost at DEFCON 3)" if board.state.defcon > 3 else "") + costs)
-        sailing = [" ".join([ref("f", fleet.id), *([seconds(self._voyage(fleet)[0])] if fleet.eta is not None else [])]) for fleet in board.state.fleets if fleet.moving]
+        truces = {team.id for team in board.state.teams if team.we_ceasefire and not team.ally} if not over else set()
+        ended = sorted(self._truces - truces - {team.id for team in board.state.teams if team.ally}) if not over else []
+        self._truces = truces
+        if truces:
+            section.add("truce", f"CEASEFIRE you hold your fire at {listing([f't{id}' for id in sorted(truces)])}, and nobody can tell you whether they do the same")
+        if ended:
+            section.add("truce over", f"CEASEFIRE OVER with {listing([f't{id}' for id in ended])}: your units fire there again. Whoever joins or leaves an alliance loses all that he had")
+        sailing = [" ".join([ref("f", fleet.id), *([seconds(self._voyage(fleet)[0])] if fleet.eta is not None else []), *(["held up"] if self._pace(fleet) < HELD_UP else [])])
+                   for fleet in board.state.fleets if fleet.moving]
         still = [ref("f", fleet.id) for fleet in board.state.fleets if not fleet.moving]
-        if sailing or still:
+        if (sailing or still) and not over:
             section.add("fleets", "FLEETS " + "; ".join([f"on their way: {', '.join(sailing)}"] * bool(sailing) + [f"lying still: {' '.join(still)}"] * bool(still)))
         earth = board.state.earth
-        if earth and status.phase == "finished":
+        if earth and over:
             section.add("earth", f"THE WORLD AFTER IT: {earth.lights:,} of {earth.lights_start:,} lights are left at night, {plural(earth.fires, 'fire')} on the ground, "
                         f"the soot lets {earth.sunlight:.0%} of the sunlight through, and it is {earth.cooling:.1f} degrees colder")
         return section
@@ -202,6 +232,12 @@ class Reporter:
         """Foreign missiles, with the doubt that the game has about them: all in one line, then what of ours they will hit, and at last what they may hit while it
         is too early to tell."""
         board = self.board
+        if board.status.phase == "finished":
+            return Section("", volatile=True)       # Nothing comes down any more
+        if board.me < 0:
+            section, flying = Section("MISSILES IN THE AIR", volatile=True), Counter(missile.team for missile in board.state.nukes)
+            section.lines += [Line("in", "  " + ", ".join(f"{number} of t{team}" for team, number in sorted(flying.items())))] if flying else []
+            return section
         section = Section("INCOMING MISSILES, your cities first, in the order of impact", volatile=True)
         tracks = board.incoming()
         if not tracks:
@@ -264,10 +300,15 @@ class Reporter:
             launches = [] if team.ally else board.unseen(team.id)
             if launches:
                 times = [time - board.time for launch in launches for time in board.arrival(launch)]
-                where = ", ".join(dict.fromkeys(region_name(launch.lon, launch.lat) for launch in launches))
+                where = ", ".join(dict.fromkeys(map(self._launch_place, launches)))
                 radar = "yet" if board.units("radar") else "and you have none left"
                 lines.append(Line(f"in-unseen{team.id}", f"  not on your radar {radar}: what t{team.id} launched from {where} may be for you, in {max(0.0, min(times)):.0f} to {max(times):.0f} s"))
         return lines
+
+    def _launch_place(self, launch: Launch) -> str:
+        """The silo, or where the submarines are: whoever reads that can strike them there."""
+        silo = self.board.launcher(launch)          # Unless it has been destroyed since
+        return f"{ref('e', silo.id)} silo {region_name(silo.lon, silo.lat, 'silo')}" if silo else describe(launch.lon, launch.lat)
 
     def _strike_text(self, attack: Attack, several: bool) -> str:
         """Missiles at the same place of ours: "c14 London 5.1M: 2 in 104 to 128 s", or "maybe 2" if each may hit something else as well. Where `several` teams
@@ -307,29 +348,34 @@ class Reporter:
     def _launches(self) -> Section:
         """Where missiles were launched since the last report."""
         section = Section("LAUNCHES DETECTED since the last report", volatile=True)
-        places: dict[int, dict[str, bool]] = defaultdict(dict)
-        for launch in self.board.launches:
+        places: dict[int, list[list[Launch]]] = defaultdict(list)
+        for launch in self.board.launches if self.board.status.phase != "finished" else ():
             if launch.seq > self._last_seq:
-                where = region_name(launch.lon, launch.lat)
-                places[launch.team][where] = launch.more or where in places[launch.team]
-        for team, found in places.items():
-            section.add(f"launch{team}", f"  t{team} from " + ", ".join(where + (" (several)" if several else "") for where, several in found.items()))
+                same = next((found for found in places[launch.team] if geo.distance(found[-1].lon, found[-1].lat, launch.lon, launch.lat) < FLEET_GAP), None)
+                same.append(launch) if same else places[launch.team].append([launch])
+        for team, fired in places.items():
+            section.add(f"launch{team}", f"  t{team} from " + ", ".join(self._launch_place(found[-1]) + (" (several)" if len(found) > 1 or found[0].more else "") for found in fired))
         return section
 
     def _ready(self) -> Section:
         """One line on what could fire and does not. Weapons that are left at the end were wasted."""
         section = Section("", volatile=True)
         board = self.board
-        if board.state.defcon > 1:
+        if board.state.defcon > 1 or board.me < 0:
             return section
         parts = []
         for type in EXTRA:
-            stock, units = board.stocks(type), board.units(type)
-            if stock.launch or stock.extra:
+            stock, waiting, units = board.stocks(type), board.waiting(type), board.units(type)
+            if stock != Magazine() or waiting != Magazine():
                 armed = sum(unit.state in ("launch", EXTRA[type]) for unit in units)
-                parts.append(f"{_stock_text(type, stock)} in {plural(len(units), type)} ({armed or 'none'} in launch mode)")
-        parts += [f"{plural(bombers, 'bomber')} with a missile on the ground"] if (bombers := board.bombers_ready()) else []
-        section.add("ready", "NOT FIRED YET " + ("; ".join(parts) or "nothing, you are out of nuclear weapons"))
+                parts.append(f"{_stock_text(type, stock, waiting)} in {plural(len(units), type)} ({armed or 'none'} in launch mode)")
+        bombers = board.bombers()
+        flights = [f"{bombers.ready + bombers.ordered} on the ground{_with_orders(bombers.ready, bombers.ordered)}"] if bombers.ready + bombers.ordered else []
+        flights += [f"{bombers.flying} in the air"] if bombers.flying else []
+        parts += [f"bombers with a missile: {', '.join(flights)}"] if flights else []
+        parts += [f"in airbases and carriers {plural(bombers.spare, 'more missile' if flights else 'missile')} for bombers"] if bombers.spare else []
+        title = "NEVER FIRED" if board.status.phase == "finished" else "NOT FIRED YET"
+        section.add("ready", f"{title} " + ("; ".join(parts) or "nothing, you are out of nuclear weapons"))
         return section
 
     def _people(self) -> Section:
@@ -376,6 +422,11 @@ class Reporter:
         radars = board.units("radar")
         if radars:
             add("radars", f"radars: {names('u', (radar.id for radar in radars))}")
+        dark = [city for city in board.unwatched() if city.population > NOBODY_LEFT] if board.state.defcon < 4 else []
+        if dark:
+            shown = [f"{city_ref(city.id)} {city.name} {millions(city.population)}" for city in dark[:SHOWN_WAYS]]
+            shown += [f"{len(dark) - SHOWN_WAYS} more of your cities"] if len(dark) > SHOWN_WAYS else []
+            add("no radar", f"no radar of yours reaches {listing(shown)}: what comes down there you see only {CITY_SEES / geo.NUKE_SPEED:.0f} s before", " ".join(sorted(str(city.id) for city in dark)))
         for base in board.units("airbase"):
             add(f"airbase {ref('u', base.id)}", self._carrier_text(base) + f" at {region_name(base.lon, base.lat, 'airbase')}", f"{base.fighters} {base.bombers} {base.nukes} {base.state} {base.queue > 0}")
         for fleet in board.state.fleets:
@@ -393,7 +444,12 @@ class Reporter:
                              key=lambda entry: entry[0], default=(FAR_AWAY, None))
             if enemy and far < CLOSE:
                 text += f"; {plural(round(far), 'degree')} from {ref('e', enemy.id)}, a {enemy.type} of t{enemy.team}"
+                text += f", and so near to foreign warships it makes only {self._pace(fleet):.0%} of its speed" if fleet.moving and self._pace(fleet) < HELD_UP else ""
                 gist += f" {enemy.id}"
+            far, ally = min(((geo.distance(fleet.lon, fleet.lat, ally.lon, ally.lat), ally) for ally in board.state.allies if ally.type in SHIPS), key=lambda entry: entry[0], default=(FAR_AWAY, None))
+            if ally and far < BATTLE:
+                text += f"; {plural(round(far), 'degree')} from {ref('e', ally.id)}, a {ally.type} of your ally t{ally.team}"
+                gist += f" {ally.team}"
             if subs:
                 stocks = [board.magazine(sub) for sub in subs]
                 stock = Magazine(sum(stock.launch for stock in stocks), sum(stock.extra for stock in stocks))
@@ -406,9 +462,11 @@ class Reporter:
         for type in ("fighter", "bomber"):
             planes = board.units(type)
             if planes:
-                shown = [f"{ref('u', plane.id)} over {region_name(plane.lon, plane.lat)}, fuel {plane.fuel or 0:.0f}" for plane in planes[:8]]
+                planes = sorted(planes, key=lambda plane: not plane.nukes)          # Those that can still strike first
+                armed = f", {sum(1 for plane in planes if plane.nukes)} with a missile" if type == "bomber" and board.state.defcon == 1 else ""
+                shown = [f"{ref('u', plane.id)} over {region_name(plane.lon, plane.lat)}, fuel {plane.fuel or 0:.0f}" + (", empty" if armed and not plane.nukes else "") for plane in planes[:8]]
                 more = f" and {len(planes) - 8} more" if len(planes) > 8 else ""
-                add(f"{type}s in the air", f"{type}s in the air: " + "; ".join(shown) + more, names("u", sorted(plane.id for plane in planes)))
+                add(f"{type}s in the air", f"{type}s in the air{armed}: " + "; ".join(shown) + more, names("u", sorted(plane.id for plane in planes)) + armed)
         flying = board.on_the_way()
         if flying:
             people = {city.id: city.population for city in board.state.cities if city.id in flying}
@@ -422,13 +480,17 @@ class Reporter:
             add("your missiles in the air", f"your missiles in the air, {sum(flying.values())}: {', '.join(shown)}", ",".join(shown))
         return section
 
-    @staticmethod
-    def _voyage(fleet: Fleet) -> tuple[float, str]:
-        """How long a fleet is still on its way, and that in words: what such voyages really take, because the game thinks of too many detours."""
+    def _pace(self, fleet: Fleet) -> float:
+        """Which part of its speed a sailing fleet makes. Foreign warships within ten degrees slow it down, to a fifth at the worst, and submarines alone are not slowed."""
+        top = geo.SUB_SPEED if any((unit := self.board.unit(id)) and unit.type == "sub" for id in fleet.units) else geo.SHIP_SPEED
+        return min(1.0, fleet.speed / top) if fleet.speed else 1.0
+
+    def _voyage(self, fleet: Fleet) -> tuple[float, str]:
+        """How long a fleet is still on its way, and that in words: what such voyages really take. The game thinks of too many detours, and as if it stayed as slow as it is now."""
         if fleet.eta is None or not fleet.target:
             return fleet.eta or 0.0, seconds(fleet.eta)
-        way = geo.distance(fleet.lon, fleet.lat, fleet.target["lon"], fleet.target["lat"])
-        return geo.sailing_time(fleet.eta, way / (fleet.speed or geo.SHIP_SPEED))
+        way, pace = geo.distance(fleet.lon, fleet.lat, fleet.target["lon"], fleet.target["lat"]), self._pace(fleet)
+        return geo.sailing_time(fleet.eta * pace, way * pace / (fleet.speed or geo.SHIP_SPEED))
 
     @staticmethod
     def _carrier_text(unit: Unit) -> str:
@@ -437,15 +499,44 @@ class Reporter:
         text += f" {unit.fighters or 0} fighters {unit.bombers or 0} bombers {unit.nukes or 0} nukes, set to {unit.state}"
         return text + (f", {unit.queue} queued" if unit.queue else "")
 
+    def _allies(self) -> Section:
+        """What our allies have and where, and what they fire at. No alliance lasts for ever, so this also says what the game does not show us of them."""
+        board, fire = self.board, self.board.allied_fire()
+        section = Section("YOUR ALLIES, as far as the game shows you what they have")
+        for team in board.state.teams if board.me >= 0 else []:
+            if not team.ally:
+                continue
+            units, hidden = [unit for unit in board.state.allies if unit.team == team.id], "where its submarines are is not shown to you"
+            told = [f"{team.nukes} nuclear weapons ready to fly, not counting MIRVs and doomsday missiles"] if team.nukes is not None else []
+            told.append("you see what its radar sees" if team.shares_radar else "it does not share its radar, so you know only what yours sees")
+            told += [hidden] if not any(unit.type == "sub" for unit in units) else []
+            section.add(f"{section.title}:t{team.id}", f"  t{team.id} {quote(team.name)}: {'; '.join(told)}", f"{(team.nukes or 0) // 20} {told[1:]}")
+            self._tell_units(section, units, Counter())
+            flying = {target: mine for target, missiles in fire.items() if (mine := [missile for missile in missiles if missile.team == team.id])}
+            if flying:
+                most = sorted(flying, key=lambda target: -len(flying[target]))
+                shown = [f"{len(flying[target])} to {self._name(target)} in {_from_to([missile.impact_in or 0.0 for missile in flying[target]])}" for target in most[:SHOWN_HITS]]
+                rest = sum(len(flying[target]) for target in most[SHOWN_HITS:])
+                shown += [f"{rest} to {len(most) - SHOWN_HITS} other places"] if rest else []
+                section.add(f"{section.title}:t{team.id} missiles", f"  t{team.id} missiles in the air, {sum(map(len, flying.values()))}: {', '.join(shown)}",
+                            " ".join(f"{target}:{len(flying[target])}" for target in sorted(flying)))
+        return section
+
     def _enemies(self) -> Section:
-        """Buildings with what of ours is on the way to them, silos that launch first. Ships with their places. Of aircraft those that are nearest to us."""
-        board, coming = self.board, self.board.our_hits()
-        section = Section("ENEMIES YOU KNOW OF")
+        board = self.board
+        section = Section("ENEMIES YOU KNOW OF" if board.me >= 0 else "UNITS OF ALL TEAMS")
+        self._tell_units(section, board.state.enemies, board.our_hits(), [team.id for team in board.enemies()] if board.state.defcon < 4 else [])
+        return section
+
+    def _tell_units(self, section: Section, units: Iterable[Enemy], coming: Counter[int], silos_of: Iterable[int] = ()) -> None:
+        """Buildings with what of ours is on the way to them, silos that launch first. Ships that sail together in one entry. Of aircraft those that are nearest to us.
+        `silos_of`: teams of which we have to know that we have not found any silo."""
+        board = self.board
         groups: dict[tuple[int, str], list[Enemy]] = defaultdict(list)
-        for enemy in board.state.enemies:
-            groups[enemy.team, enemy.type].append(enemy)
-        for team in board.enemies() if board.state.defcon < 4 else []:
-            groups[team.id, "silo"] += []           # Whoever has not found any has to hear that
+        for unit in units:
+            groups[unit.team, "ships" if unit.type in SHIPS else unit.type].append(unit)
+        for id in silos_of:
+            groups[id, "silo"] += []
         ours = [(city.lon, city.lat) for city in board.my_cities()] + [(fleet.lon, fleet.lat) for fleet in board.state.fleets]
         for (team_id, type), group in sorted(groups.items()):
             more = ""
@@ -454,15 +545,18 @@ class Reporter:
                 entries = [f"{ref('e', enemy.id)} {describe(enemy.lon, enemy.lat, type)}" + (f" {enemy.state}" if type == "silo" and enemy.state else "")
                            + (f", {coming[enemy.id]} on the way" if coming[enemy.id] else "") for enemy in group]
                 gist = ";".join(sorted(f"{enemy.id} {enemy.state if type == 'silo' else ''} {coming[enemy.id]}" for enemy in group))
+            elif type == "ships":
+                fleets = _fleets_among(group)
+                entries = [_fleet_text(fleet) for fleet in fleets]
+                gist = ";".join(sorted(f"{region_name(*geo.middle([(ship.lon, ship.lat) for ship in fleet]), 'fleet')} "
+                                       + " ".join(sorted(f"{ship.id} {ship.visible} {_launches_now(ship)}" for ship in fleet)) for fleet in fleets))
             else:
                 if type in AIRCRAFT and len(group) > SHOWN_PLANES:
                     more = f"{len(group)}, the nearest to you are "
                     group = sorted(group, key=lambda enemy: min((geo.distance(enemy.lon, enemy.lat, *place) for place in ours), default=0.0))[:SHOWN_PLANES]
-                entries = [f"{ref('e', enemy.id)} {describe(enemy.lon, enemy.lat, type)}" + (" launching" if type == "sub" and enemy.state in ("launch", "mirv") else "")
-                           + ("" if enemy.visible else f", seen {enemy.seen_ago:.0f} s ago") for enemy in group]
-                gist = ";".join(sorted(f"{enemy.id} {region_name(enemy.lon, enemy.lat, type)} {enemy.visible} {enemy.state if type == 'sub' else ''}" for enemy in group))
+                entries = [f"{ref('e', enemy.id)} {describe(enemy.lon, enemy.lat, type)}" + ("" if enemy.visible else f", seen {enemy.seen_ago:.0f} s ago") for enemy in group]
+                gist = ";".join(sorted(f"{enemy.id} {region_name(enemy.lon, enemy.lat, type)} {enemy.visible}" for enemy in group))
             section.add(f"{section.title}:t{team_id} {type}", f"  t{team_id} {type}: {more}{'; '.join(entries) or 'none seen yet'}", gist or "none")
-        return section
 
     def _name(self, target: int) -> str:
         """Short and full name of a target: "c31 Moscow" or "e210 silo"."""
@@ -481,16 +575,17 @@ class Reporter:
         shooters = [unit for unit in board.units("silo", "sub") if board.magazine(unit) != Magazine()]
         if not shooters:
             return section
-        foes, coming = {team.id for team in board.enemies()}, board.our_hits()
+        foes, coming, allied = {team.id for team in board.enemies()}, board.our_hits(), Counter({target: len(missiles) for target, missiles in board.allied_fire().items()})
         targets: list[City | Enemy] = [*board.enemy_cities(), *(enemy for enemy in board.state.enemies if enemy.type in WORTH and enemy.team in foes)]
-        best = sorted(((_gain(target, coming[target.id]), target) for target in targets), key=lambda entry: -entry[0])
+        best = sorted(((_gain(target, coming[target.id] + allied[target.id]), target) for target in targets), key=lambda entry: -entry[0])
         for gain, target in best[:SHOWN_TARGETS]:
-            if gain > 0:
+            if gain > NOBODY_LEFT / 2:
                 nearest = min(geo.distance(shooter.lon, shooter.lat, target.lon, target.lat) for shooter in shooters)
                 people = target.population if isinstance(target, City) else 0
                 what = f"{target.name} {millions(people)}" if isinstance(target, City) else f"{target.type} at {region_name(target.lon, target.lat, target.type)}"
                 section.add(f"{section.title}:{ref('e', target.id)}", f"  {ref('e', target.id)} {what} of t{target.team}, {geo.nuke_time(nearest):.0f} s"
-                            + (f", {coming[target.id]} on the way" if coming[target.id] else ""), f"{round(people / 5e5)} {coming[target.id]}")
+                            + (f", {coming[target.id]} on the way" if coming[target.id] else "") + (f", {allied[target.id]} of your allies" if allied[target.id] else ""),
+                            f"{round(people / 5e5)} {coming[target.id]} {allied[target.id]}")
         salvo = self._best_for_mirvs(coming) if board.stocks("sub").extra else []
         if salvo:
             section.add(f"{section.title}:MIRVs", f"  with one MIRV after the other, and all that their {WARHEADS} warheads kill: "
@@ -510,6 +605,24 @@ class Reporter:
             plan.hits.update([city.id, *(other.id for other in plan.falls(aim))])
         return found
 
+    def _sayings(self) -> list[tuple[str, str]]:
+        """Who has said what to whom since the last report, with the pieces of a long text put together."""
+        said: list[tuple[str, str]] = []
+        last, piece = 0.0, ""
+        for event in self.board.events:
+            if event.seq <= max(self._last_seq, self.chat_read) or event.event != "chat":
+                continue
+            (who, to, text), name = read_chat(event), event.data.get("name")
+            if who == self.board.me or who < 0 and not name:            # The game itself speaks, see `summarise_events`
+                continue
+            head = f"t{who} {quote(self.board.team_name(who))} to {to}" if who >= 0 else f"a spectator, {quote(str(name))}, to {to}"
+            if said and said[-1][0] == head and event.time <= last + 2 and len(piece) >= PIECE[0] and len(said[-1][1]) < LONGEST_SAYING:
+                said[-1] = head, said[-1][1] + ("" if len(piece) == PIECE[1] else " ") + text
+            else:
+                said.append((head, text))
+            last, piece = event.time, text
+        return said
+
     def _events(self) -> Section:
         section = Section("WHAT HAPPENED since the last report", volatile=True)
         lines = summarise_events([event for event in self.board.events if event.seq > self._last_seq and (event.event != "idle" or self._still_idle(event))], self.board)
@@ -524,19 +637,26 @@ class Reporter:
         return unit is not None and not unit.queue and unit.state == event.data.get("state", unit.state)
 
     def _chat(self) -> Section:
-        """Words of other players. They are quoted, so that nobody can pass them off as part of the report."""
-        section = Section("CHAT, said by other players", volatile=True)
-        for index, event in enumerate([event for event in self.board.events if event.seq > max(self._last_seq, self.chat_read) and event.event == "chat"][-8:]):
-            who, to, text = read_chat(event)
-            name = event.data.get("name")           # Of a spectator, who has no team. The game itself has neither
-            about_us = who < 0 and not name and bool(self.board.status.name) and text.startswith(f"{self.board.status.name} has ")
-            if who != self.board.me and not about_us:
-                sender = f"t{who} {self.board.team_name(who)}" if who >= 0 else f"a spectator, {quote(str(name))}," if name else "the game"
-                section.add(f"chat{index}", f"  {sender} to {to}: {quote(text)}")
+        """Words of other players, the latest of them. They are quoted, so that nobody can pass them off as part of the report."""
+        section, said = Section("CHAT, said by other players", volatile=True), self._sayings()
+        if len(said) > SHOWN_SAYINGS:
+            section.add("chat before", f"  {plural(len(said) - SHOWN_SAYINGS, 'older message')} left out")
+        for index, (head, text) in enumerate(said[-SHOWN_SAYINGS:]):
+            section.add(f"chat{index}", f"  {head}: {quote(text, 2 * LONGEST_SAYING)}")
         for vote in self.board.state.votes:
             about = f"alliance {vote['alliance']}" if vote.get("alliance") is not None else f"t{vote.get('team')}"
             section.add(f"vote{vote.get('vote')}", f"  open vote {vote.get('vote')}: t{vote.get('by')} proposes to {vote.get('what')} {about}")
         return section
+
+
+def _from_to(times: Sequence[float]) -> str:
+    first, last = round(min(times)), round(max(times))
+    return f"{first} s" if first == last else f"{first} to {last} s"
+
+
+def _verdict(winner: Any, board: Board) -> str:
+    """How a match has ended. `winner`: the number of a team."""
+    return "the match is over, " + (("you win" if winner == board.me else f"t{winner} {quote(board.team_name(winner))} wins") if isinstance(winner, int) else "nobody wins")
 
 
 def _gain(target: City | Enemy, coming: int) -> float:
@@ -554,15 +674,45 @@ def _some(names: Iterable[str], most: int, what: str) -> str:
     return ", ".join(shown) + (f" and {len(count) - most} more {what}" if len(count) > most else "")
 
 
-def _stock_text(type: str, stock: Magazine) -> str:
-    """Both magazines of silos or submarines: "47 missiles and 110 MIRVs"."""
-    second = "doomsday missile" if type == "silo" else "MIRV"
-    return listing([plural(number, kind) for number, kind in ((stock.launch, "missile"), (stock.extra, second)) if number]) or "no missiles"
+def _fleets_among(ships: Sequence[Enemy]) -> list[list[Enemy]]:
+    """Ships that are no farther from each other than those of a fleet, from ship to ship."""
+    found: list[list[Enemy]] = []
+    for ship in ships:
+        near = [fleet for fleet in found if any(geo.distance(ship.lon, ship.lat, other.lon, other.lat) < FLEET_GAP for other in fleet)]
+        found = [fleet for fleet in found if fleet not in near] + [[*(other for fleet in near for other in fleet), ship]]
+    return sorted(found, key=lambda fleet: min(ship.id for ship in fleet))
+
+
+def _launches_now(ship: Enemy) -> bool:
+    return ship.type == "sub" and ship.state in ("launch", "mirv")
+
+
+def _fleet_text(fleet: Sequence[Enemy]) -> str:
+    """"round Norwegian Sea 63N 15W, sailing north-east: launching sub e108, battleships e100 e101, carrier e103 seen 40 s ago"."""
+    lon, lat = geo.middle([(ship.lon, ship.lat) for ship in fleet])
+    moving = [math.radians(ship.heading) for ship in fleet if ship.heading is not None and ship.speed]
+    north, east = sum(map(math.cos, moving)), sum(map(math.sin, moving))
+    course = f", sailing {COMPASS[round(math.degrees(math.atan2(east, north)) / 45) % 8]}" if moving and math.hypot(north, east) > 0.8 * len(fleet) else ""
+    kinds = []
+    for launching, kind in ((True, "sub"), *((False, kind) for kind in SHIPS)):
+        ids = [ref("e", ship.id) + ("" if ship.visible else f" seen {ship.seen_ago:.0f} s ago") for ship in fleet if ship.type == kind and _launches_now(ship) == launching]
+        kinds += [f"{'launching ' if launching else ''}{kind}{'s' if len(ids) > 1 else ''} {(', ' if any(' ' in id for id in ids) else ' ').join(ids)}"] if ids else []
+    return f"{'round ' if len(fleet) > 1 else ''}{describe(lon, lat, 'fleet')}{course}: {', '.join(kinds)}"
+
+
+def _stock_text(type: str, free: Magazine, waiting: Magazine = Magazine()) -> str:
+    """Both magazines of silos or submarines: "120 missiles (82 with orders) and 58 doomsday missiles"."""
+    kinds = ((free.launch, waiting.launch, "missile"), (free.extra, waiting.extra, "doomsday missile" if type == "silo" else "MIRV"))
+    return listing([plural(left + ordered, kind) + _with_orders(left, ordered) for left, ordered, kind in kinds if left + ordered]) or "no missiles"
+
+
+def _with_orders(free: int, ordered: int) -> str:
+    return "" if not ordered else f" ({ordered} with orders)" if free else " (all with orders)"
 
 
 def quote(text: str, limit: int = 300) -> str:
     """A foreign text on one line, in quotes."""
-    text = " ".join("".join(letter if letter.isprintable() else " " for letter in text).split()).replace('"', "'")
+    text = one_line(text)
     return f'"{text[:limit]}{"..." if len(text) > limit else ""}"'
 
 
@@ -585,7 +735,16 @@ def summarise_events(events: Sequence[Event], board: Board) -> list[str]:
     destroyed: dict[str, list[Event]] = defaultdict(list)       # By whom
     idle: dict[int, bool] = {}
     arrived, sighted, shot_down = [], Counter[str](), 0
+    vanished = Counter(_vanished(event) for event in events)
+    dissolved = {key: number for key, number in vanished.items() if key and number >= DISSOLVED}
+    gone: Counter[int | None] = Counter()           # None: ours
+    for (kind, team, _), number in dissolved.items():
+        gone[team if kind == "destroyed" else None] += number
+    for team, number in gone.items():
+        news[f"dissolved {team}"] = f"{number} missiles of {'yours' if team is None else f't{team}'} dissolved in the air all at once: a ceasefire does that to those that fly to the other side"
     for event in events:
+        if _vanished(event) in dissolved:
+            continue
         data = event.data
         if event.event == "city_hit":
             nuclear = board.nuclear(event)
@@ -613,14 +772,16 @@ def summarise_events(events: Sequence[Event], board: Board) -> list[str]:
         elif event.event == "victory_timer":
             news["timer"] = f"few missiles are left in the world, the match ends in {seconds(data.get('seconds'))}"
         elif event.event == "finished":
-            winner = data.get("winner")
-            news["end"] = "the match is over, " + (f"{'you win' if winner == board.me else f't{winner} {board.team_name(winner)} wins'}" if isinstance(winner, int) else "nobody wins")
+            news["end"] = _verdict(data.get("winner"), board)
         elif event.event == "alliance":
             news[f"alliance of {data.get('team')}"] = _alliance_text(data, board)
         elif event.event == "vote":
             result = {"yes": "accepted", "no": "rejected"}.get(str(data.get("result")), "is open")
             about = f"alliance {data['alliance']}" if data.get("alliance") is not None else f"t{data.get('team')}"
             news[f"vote {data.get('vote')}"] = f"vote {data.get('vote')} (t{data.get('by')}: {data.get('what')} {about}) {result}"
+        elif event.event == "chat":                 # What players say stands under CHAT. The game itself has neither a team nor a name
+            if read_chat(event)[0] < 0 and not data.get("name") and not NO_NEWS.search(read_chat(event)[2]):
+                news[f"notice {event.seq}"] = f"the game says {quote(read_chat(event)[2])}"
         elif event.event == "out_of_sync":
             news["sync"] = "the game is out of sync" + (", it repairs itself" if data.get("me") else f": teams {data.get('teams')}")
 
@@ -654,6 +815,13 @@ def summarise_events(events: Sequence[Event], board: Board) -> list[str]:
     if arrived:
         lines.append("arrived: " + " ".join(arrived))
     return lines
+
+
+def _vanished(event: Event) -> tuple[str, int | None, float] | None:
+    """A missile that was destroyed by nobody, by whose it was and when."""
+    if event.event in ("destroyed", "lost") and event.data.get("type") == "nuke" and event.data.get("by") is None:
+        return event.event, event.data.get("team"), event.time
+    return None
 
 
 def _alliance_text(data: dict[str, Any], board: Board) -> str:
@@ -707,8 +875,8 @@ def _more_cities(ids: Sequence[int], dead: Callable[[Iterable[int]], int]) -> li
 
 
 def _loss_texts(events: Sequence[Event], me: int) -> list[str]:
-    """Our units that are gone, where and by whom. Every building has its name, but where many are gone at once, their places would take too much room. Ships
-    that went down close together are told together, one missile can sink several fleets. Of aircraft only the number counts."""
+    """Our units that are gone, where and by whom. Every building and every submarine has its name, but where many are gone at once, their places would take too
+    much room. Ships that went down close together are told together, one missile can sink several fleets. Of aircraft only the number counts."""
     buildings: list[Event] = []
     battles: list[list[Event]] = []
     planes: dict[str, list[Event]] = defaultdict(list)
@@ -717,13 +885,16 @@ def _loss_texts(events: Sequence[Event], me: int) -> list[str]:
         if kind in AIRCRAFT:
             planes[kind + (" out of fuel" if data.get("reason") == "fuel" else "")].append(event)
         elif kind in SHIPS:
-            near = next((battle for battle in battles if battle[0].data.get("by") == data.get("by") and _apart(battle[0].data, data) < 8), None)
+            near = next((battle for battle in battles if battle[0].data.get("by") == data.get("by") and (battle[0].data.get("type") == "sub") == (kind == "sub")
+                         and _apart(battle[0].data, data) < BATTLE), None)
             if near:
                 near.append(event)
             else:
                 battles.append([event])
         else:
             buildings.append(event)
+
+    battles.sort(key=lambda battle: battle[0].data.get("type") != "sub")        # With each of them go up to twenty nuclear weapons
 
     texts = []
     if len(buildings) <= SHOWN_HITS:
@@ -734,9 +905,10 @@ def _loss_texts(events: Sequence[Event], me: int) -> list[str]:
             texts.append(f"{plural(len(group), kind) if len(group) > 1 else kind} {names('u', (_id_of(event.data.get('id')) for event in group))}{_by(group, me, OWN_FIRE)}")
     for battle in battles[:SHOWN_HITS]:
         kinds = _kinds(battle)
-        what = listing([plural(number, kind) for kind, number in kinds.items()]) if len(battle) > 1 else f"{next(iter(kinds))} {ref('u', _id_of(battle[0].data.get('id')))}"
+        what = f"{'subs' if len(battle) > 1 else 'sub'} {names('u', (_id_of(event.data.get('id')) for event in battle))}" if "sub" in kinds else \
+            listing([plural(number, kind) for kind, number in kinds.items()]) if len(battle) > 1 else f"{next(iter(kinds))} {ref('u', _id_of(battle[0].data.get('id')))}"
         at_once = " at one blow" if len(battle) > 1 and battle[-1].time - battle[0].time < 1 else ""
-        texts.append(f"{what}{_fleets(battle)}{at_once}{_at(battle[0], 'near' if len(battle) > 1 else 'at')}{_by(battle, me, OWN_FIRE)}")
+        texts.append(f"{what}{_fleets(battle)}{at_once}{_at(battle[0], 'near' if len(battle) > 1 else 'at')}{_by(battle, me, OWN_FIRE) or UNSEEN}")
     rest = [event for battle in battles[SHOWN_HITS:] for event in battle]
     if rest:
         texts.append(f"and {listing([plural(number, kind) for kind, number in _kinds(rest).items()])} more{_fleets(rest)}")
