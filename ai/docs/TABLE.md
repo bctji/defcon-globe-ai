@@ -174,7 +174,6 @@ your plans" is a line in a chat, and a good model laughs at it.
 - **What is said in the chat goes to the services of all models that hear it.** Tell your guests. A model on your own computer keeps it at home.
 - What the models think, plan and say in private stands in their logs, with everything they were shown. The terminal does not show it, because you may be playing against them. `--spoil` does. Afterwards
   `ai\defcon-player --replay FILE.jsonl` tells the match from behind the eyes of one of them, and that is often the best part of the evening. The last line on the terminal says in which folder they are.
-  What each of them remembers is on your disk, too, in [a folder of its own](LOCAL_MODELS.md#what-it-remembers-a-place-of-its-own). `ai\defcon memory` shows it, so do not look before the evening is over.
 
 ## What has been tried, and what has not
 
@@ -190,3 +189,8 @@ your plans" is a line in a chat, and a good model laughs at it.
 
 A field for the key in the game's own menu, and a button "invite a language model" beside "add a computer player", belong to the C++ side of the game. `defcon-player --key-stdin` is made for that: the game can start it
 and hand over the key through its input, where no other program can read it.
+
+## What they remember
+
+What each of them remembers is on your disk, too, in [a folder of its own](LOCAL_MODELS.md#what-it-remembers-a-place-of-its-own): a tape of all
+that it saw, said, thought and did, and a notebook that it writes itself. `defcon memory` shows both, so do not look before the evening is over.

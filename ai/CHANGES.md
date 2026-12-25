@@ -12,6 +12,15 @@ Lines marked **engine** are in [ENGINE_NOTES.md](ENGINE_NOTES.md): things that o
 Whoever took the first zip over needs only this section. Everything in it is also in its place further down or in
 the files named.
 
+- **Models of other companies behind a key** (`player/chat_completions.py`, `player/responses.py`, `player/services.py`,
+  `player/table.py`; the page is [docs/TABLE.md](docs/TABLE.md)). Written from the services' documentation of December
+  and tried against strict stand-ins only, never with a key: OpenAI's newer models take tools together with
+  thinking only at its Responses address; Gemini wants its thought signature back with each call, DeepSeek and
+  OpenRouter their reasoning; Mistral refuses a user message right after a tool's. Without this the full player
+  stopped at its second request with any key but Claude's. For a table the name of the service is enough now
+  (`defcon-table claude openai google xai`): every model is asked one small question before anything starts, a wrong
+  key is asked for again, a model name that is gone is replaced from the service's own list, the built-in rules
+  take the seat of a player that ends, and `--dead-hand` arms the dead hand of every seat.
 - **Every AI player has a memory of its own** (`player/memory.py`, `brain.py`, `commander.py`, `main.py`, `defcon memory`;
   guide: `docs/LOCAL_MODELS.md`). A language model knows nothing but its weights and what stands in its window. So each
   player has a folder under its name now, inside this package and without any harness: a tape (SQLite) on which the
