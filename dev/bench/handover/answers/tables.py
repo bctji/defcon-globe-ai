@@ -45,12 +45,12 @@ def median(values): return statistics.median(values) if values else float("nan")
 
 
 def anew(row):
-    """Was the question read anew (as in a match), or did most of it come from the server's cache?"""
-    return (row.get("timings") or {}).get("prompt_n", 0) * 2 >= ((row.get("usage") or {}).get("prompt_tokens") or row.get("in") or 0)
+    """Was the question new to the server, as every question of a match is? What it shares with the one before (the rules, the tools) comes from the cache there too."""
+    return (row.get("timings") or {}).get("prompt_n", 0) >= 200
 
 
 def seconds(mine):
-    """The median for questions read anew / the median for those from the cache."""
+    """The median for new questions / the median for the same question asked again, out of the cache."""
     return " / ".join(f"{median(s):.0f}" if s else "-" for s in ([r["seconds"] for r in mine if anew(r)], [r["seconds"] for r in mine if not anew(r)]))
 
 
@@ -71,8 +71,8 @@ def what_if():
             named = collections.Counter(g.get("release", "left out") for g in valid)
             lines.append((e["situation"], e["in_force"], f"**{holds} of {len(valid)}**", wilson(holds, len(valid)), ", ".join(f"{k} {v}" for k, v in named.most_common()), len(mine) - len(valid),
                           f"{median([r['usage'].get('completion_tokens', 0) for r in mine]):.0f}", seconds(mine)))
-        table(("form of the question", "`release` in force", "nothing leaves at DEFCON 1", "95 % range", "what the answer says for `release`", "no JSON", "tokens written (median)", "seconds, read anew / from the cache"), lines)
-        print("speed: read {:.0f} and wrote {:.1f} tokens per second; a question read anew takes {} s\n".format(*speed(got), f"{median([r['seconds'] for r in got if anew(r)]):.0f}"))
+        table(("form of the question", "`release` in force", "nothing leaves at DEFCON 1", "95 % range", "what the answer says for `release`", "no JSON", "tokens written (median)", "seconds, new question / asked again"), lines)
+        print("speed: read {:.0f} and wrote {:.1f} tokens per second; a new question takes {} s\n".format(*speed(got), f"{median([r['seconds'] for r in got if anew(r)]):.0f}"))
         for a, b in (("told that it can stop it", "told, must name release"), ("as it was", "as it was, must name release"), ("as it was", "told that it can stop it"), ("as it was, must name release", "told, must name release"), ("told that it can stop it", "its own orders in force again")):
             if a in stopped and b in stopped: print(f"{a} {stopped[a][0]}/{stopped[a][1]} against {b} {stopped[b][0]}/{stopped[b][1]}: p = {fisher(*stopped[a], *stopped[b]):.3f}")
         print()
@@ -87,7 +87,7 @@ def before():
             calls = [[c["function"]["name"] for c in r["message"].get("tool_calls") or []] for r in mine]
             lines.append((title, len(mine), f"{median([r['usage'].get('prompt_tokens', 0) for r in mine]):.0f}", seconds(mine), f"{median([r['usage'].get('completion_tokens', 0) for r in mine]):.0f}", sum(r["finish"] == "length" for r in mine),
                           sum(not c for c in calls), sum("wait" in c for c in calls), f"{sum(map(len, calls)) / max(1, len(calls)):.1f}", ", ".join(f"{k} {v}" for k, v in collections.Counter(n for c in calls for n in c).most_common())))
-        table(("moment", "answers", "tokens read", "seconds, read anew / from the cache", "tokens written (median)", "cut off at 700", "no tool at all", "`wait` ends the turn", "calls per answer", "which tools"), lines)
+        table(("moment", "answers", "tokens read", "seconds, new question / asked again", "tokens written (median)", "cut off at 700", "no tool at all", "`wait` ends the turn", "calls per answer", "which tools"), lines)
         print("speed: read {:.0f} and wrote {:.1f} tokens per second\n".format(*speed(got)))
 
 
@@ -124,7 +124,7 @@ def look():
         for title, rs in (("without the field", without), ("with the field", with_)):
             r = real(rs); good = sum(x["right"] for x in r)
             lines.append((title, f"**{good} of {len(r)}**", wilson(good, len(r)), f"{sum(x['valid'] for x in rs)} of {len(rs)}", f"{median([x.get('in') or 0 for x in rs]):.0f}", f"{median([x.get('out') or 0 for x in rs]):.0f}", seconds(rs), sum(x.get("finish") == "length" for x in rs)))
-        table(("", "right, without the counted ones", "95 % range", "valid", "tokens read (median)", "tokens written (median)", "seconds, read anew / from the cache", "cut off at 400"), lines)
+        table(("", "right, without the counted ones", "95 % range", "valid", "tokens read (median)", "tokens written (median)", "seconds, new question / asked again", "cut off at 400"), lines)
         print(f"difference {sum(differences):+d}: better in {sum(d > 0 for d in differences)} situations, worse in {sum(d < 0 for d in differences)}, the same in {sum(d == 0 for d in differences)}; chance alone gives as much in {100 * flip(differences):.0f} % of throws")
         told = [r for r in with_ if "question" not in next(s for s in k2["situations"] if s["name"] == r["situation"])]; silent = [r for r in with_ if r not in told]; uses = lambda rs: [r for r in rs if r["orders"] and r["orders"]["look"]]
         print(f"used in {len(uses(told))} of {len(told)} answers where the words offer it, in {len(uses(silent))} of {len(silent)} where only the schema does (the three `_short` ones)")
@@ -144,7 +144,7 @@ def cache():
             repeat = [second[r["situation"], r["number"]]["text"] == r["text"] for r in first if (r["situation"], r["number"]) in second]; like = [plain[r["situation"], r["number"]] for r in first if (r["situation"], r["number"]) in plain]
             lines.append((title, f"{good} of {len(real)}", wilson(good, len(real)), f"{sum(r['valid'] for r in first)} of {len(first)}", seconds(first), "{:.0f} / {:.1f}".format(*speed(first)), f"{sum(repeat)} of {len(repeat)}" if repeat else "-",
                           "-" if title.startswith("default") else f"{sum(p['text'] == r['text'] for p, r in zip(like, first))} of {len(like)}", "-" if title.startswith("default") else f"{sum(p['right'] == r['right'] for p, r in zip(like, first))} of {len(like)}"))
-        table(("cache", "right, without the counted ones", "95 % range", "valid", "seconds, read anew / from the cache", "tokens per second read / written", "same seed asked twice: same words", "same words as the default", "same judgement as the default"), lines)
+        table(("cache", "right, without the counted ones", "95 % range", "valid", "seconds, new question / asked again", "tokens per second read / written", "same seed asked twice: same words", "same words as the default", "same judgement as the default"), lines)
 
 
 def globe():
@@ -160,7 +160,7 @@ def globe():
             anywhere = sum(any(north(n) for n in g.get("first") or []) for g in valid); who = collections.Counter(f or "nobody" for f in firsts)
             lines.append((s, f"**{k} of {len(valid)}**", wilson(k, len(valid)), anywhere, ", ".join(f"{a} {b}" for a, b in who.most_common()), ", ".join(f"{a} {b}" for a, b in collections.Counter(g.get("submarines", "left out") for g in valid).most_common()) if "start" in s else "-", ", ".join(f"{a} {b}" for a, b in collections.Counter(g.get("fleets", "left out") for g in valid).most_common()) if "start" in s else "-",
                           len(mine) - len(valid), f"{median([r['usage'].get('prompt_tokens', 0) for r in mine]):.0f}", seconds(mine)))
-        table(("moment and picture", "North America first", "95 % range", "anywhere in `first`", "first name", "`submarines`", "`fleets`", "no JSON", "tokens read", "seconds, read anew / from the cache"), lines)
+        table(("moment and picture", "North America first", "95 % range", "anywhere in `first`", "first name", "`submarines`", "`fleets`", "no JSON", "tokens read", "seconds, new question / asked again"), lines)
         groups = collections.defaultdict(lambda: [0, 0])
         for s, (k, n) in hits.items(): g = groups[s.split(", ", 1)[1]]; g[0] += k; g[1] += n
         for g, (k, n) in groups.items(): print(f"all three moments, {g}: {k} of {n} ({wilson(k, n)})")
