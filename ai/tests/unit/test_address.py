@@ -8,7 +8,7 @@ from defcon_ai.client import DEFAULT_PORT, parse_address
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("127.0.0.1:5040", ("127.0.0.1", 5040)), ("127.0.0.1", ("127.0.0.1", DEFAULT_PORT)), ("bo-laptop", ("bo-laptop", DEFAULT_PORT)), ("bo-laptop:5011", ("bo-laptop", 5011)),
+    ("127.0.0.1:5040", ("127.0.0.1", 5040)), ("127.0.0.1", ("127.0.0.1", DEFAULT_PORT)), ("guest-laptop", ("guest-laptop", DEFAULT_PORT)), ("guest-laptop:5011", ("guest-laptop", 5011)),
     ("  100.64.0.7  ", ("100.64.0.7", DEFAULT_PORT)), ("[::1]:5040", ("::1", 5040)), ("[::1]", ("::1", DEFAULT_PORT)), ("fd7a:115c:a1e0::1", ("fd7a:115c:a1e0::1", DEFAULT_PORT)), ("::1", ("::1", DEFAULT_PORT)),
     ("localhost:", ("localhost", DEFAULT_PORT)), ("a:1", ("a", 1)), ("a:65535", ("a", 65535))])
 def test_addresses(text: str, expected: tuple[str, int]) -> None:
@@ -16,7 +16,7 @@ def test_addresses(text: str, expected: tuple[str, int]) -> None:
 
 
 def test_another_usual_port() -> None:
-    assert parse_address("bo-laptop", 5010) == ("bo-laptop", 5010) and parse_address("bo-laptop:7", 5010) == ("bo-laptop", 7)
+    assert parse_address("guest-laptop", 5010) == ("guest-laptop", 5010) and parse_address("guest-laptop:7", 5010) == ("guest-laptop", 7)
 
 
 @pytest.mark.parametrize("text", ["", "   ", ":5040", "[]:5040"])

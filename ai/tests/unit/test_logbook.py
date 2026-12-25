@@ -131,6 +131,47 @@ def test_a_line_that_was_being_written_is_left_out(tmp_path: Path) -> None:
     assert logbook.read(path) == [{"kind": "match"}] and logbook.read(tmp_path / "none.jsonl") == []
 
 
+def test_a_line_that_ends_in_the_middle_of_a_letter_costs_only_itself(tmp_path: Path) -> None:
+    """The computer went down, or the disk was full, while a name such as Zoë was being written: half a letter is no UTF-8."""
+    path = tmp_path / "book.jsonl"
+    path.write_bytes('{"kind": "match"}\n{"kind": "act", "text": "Zoë'.encode()[:-1])
+    assert logbook.read(path) == [{"kind": "match"}]
+
+
+def test_what_is_written_after_a_line_that_was_cut_off_is_not_its_end(tmp_path: Path) -> None:
+    """The computer went down in the middle of a line, and the seat plays on in the same file. Its first line is that of the new match:
+    glued to the half line it would be lost, and whoever reads the last match would get the one before."""
+    cockpit, _, path = seat(tmp_path)
+    cockpit.command({"silos": "half"})
+    with path.open("a", encoding="utf-8") as file:
+        file.write('{"kind": "act", "text": "Sil')
+    after, _, _ = seat(tmp_path)                    # Another program, the same file
+    after.command({"silos": "all_out"})
+    assert kinds(path) == ["match", "order", "match", "order"]
+    assert [entry["orders"]["silos"] for entry in logbook.read(path, last_match=True)[1:]] == ["all_out"]
+    assert path.read_text("utf-8").count("\n\n") == 0, "and a file that ends as it should gets no empty line"
+
+
+def test_a_match_whose_line_could_not_be_written_gets_it_with_the_next_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A disk that is full for a moment must not leave the match without its line: its orders would be read as those of the match before."""
+    cockpit, _, path = seat(tmp_path)
+    cockpit.command({"silos": "half"})
+    cockpit._renew()
+    cockpit.board.refresh()
+    opened = Path.open
+
+    def full(*_: Any, **__: Any) -> Any:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(Path, "open", full)
+    cockpit.command({"release": "hold"})
+    assert cockpit.logbook is not None and cockpit.logbook.trouble and "No space left" in cockpit.logbook.trouble
+    monkeypatch.setattr(Path, "open", opened)
+    cockpit.command({"silos": "all_out"})
+    assert kinds(path) == ["match", "order", "match", "order"]
+    assert [entry["changed"] for entry in logbook.read(path, last_match=True)[1:]] == [{"silos": "all_out"}]
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Orders of the last match, and the moments of this one
 
@@ -245,7 +286,74 @@ def test_orders_that_the_dead_hand_gives_are_written_as_its_own(tmp_path: Path) 
     assert [entry["by"] for entry in written] == ["commander", "dead hand"]
     assert written[1]["changed"] == {"release": "at_once", "first": ["t1"], "silos": "all_out"} and written[1]["places"] == {"t1": {"name": "t1 Red Star"}}
     assert cockpit.doctrine is not None and cockpit.doctrine.release == "hold"      # What the commander ordered is what the next match begins with
-    assert "at_once" not in cockpit.command({"aim": "cities"}) and cockpit.autopilot.doctrine.release == "at_once"     # But he goes on from what holds now
+
+
+def struck(tmp_path: Path) -> tuple[Cockpit, FakeGame, Path]:
+    """A seat in whose place the dead hand has struck: the fire was held, the hand armed, our land was hit, and nothing was heard for five minutes."""
+    cockpit, game, path = seat(tmp_path)
+    cockpit.command({"release": "hold", "dead_hand": "armed"})
+    cockpit.autopilot._land_hit = 150.0
+    game.time = 451.0
+    cockpit.tick()
+    assert cockpit.autopilot.dead_hand_fired == 451.0 and cockpit.autopilot.doctrine.release != "hold"
+    cockpit.take_notes()
+    game.time = 470.0
+    cockpit.board.refresh()
+    return cockpit, game, path
+
+
+def test_a_commander_who_is_heard_after_the_strike_has_his_own_orders_again(tmp_path: Path) -> None:
+    """The dead hand acts for somebody who is not there. In a real match a model answered "Do not fire yet" 18 seconds after the hand had struck
+    and four minutes before the first missile could leave, and nothing took the strike back."""
+    cockpit, _, path = struck(tmp_path)
+    cockpit.heard()
+    orders = cockpit.autopilot.doctrine
+    assert (orders.release, orders.dead_hand) == ("hold", "armed") and cockpit.autopilot.dead_hand_fired is None
+    told = cockpit.take_notes()
+    assert len(told) == 2 and "the dead hand struck in your place" in told[0] and "Your own orders are in force again" in told[1]
+    assert [entry["by"] for entry in logbook.read(path) if entry["kind"] == "order"] == ["commander", "dead hand", "commander, back"]
+    assert [entry.get("text") for entry in logbook.read(path)][-2:] == told, "and the logbook has what he was told"
+    cockpit.heard()
+    assert cockpit.take_notes() == [] and len([entry for entry in logbook.read(path) if entry["kind"] == "order"]) == 3, "once"
+
+
+def test_an_order_after_the_strike_is_laid_on_his_own_orders_and_not_on_those_of_the_dead_hand(tmp_path: Path) -> None:
+    cockpit, _, path = struck(tmp_path)
+    answer = cockpit.command({"aim": "cities"})
+    orders = cockpit.autopilot.doctrine
+    assert (orders.release, orders.aim, orders.dead_hand) == ("hold", "cities", "armed")
+    assert "Nuclear weapons: not until this order is changed." in answer
+    assert [entry["by"] for entry in logbook.read(path) if entry["kind"] == "order"] == ["commander", "dead hand", "commander, back", "commander"]
+    assert any("Your own orders are in force again" in text for text in cockpit.take_notes())
+
+
+def test_the_strike_goes_on_when_the_commander_comes_back_and_says_so(tmp_path: Path) -> None:
+    cockpit, _, _ = struck(tmp_path)
+    cockpit.command({"release": "at_once"})
+    orders = cockpit.autopilot.doctrine
+    assert (orders.release, orders.dead_hand) == ("at_once", "armed") and cockpit.autopilot.dead_hand_fired is None
+
+
+def test_whoever_looks_through_a_tool_after_the_strike_is_back_as_well(tmp_path: Path) -> None:
+    """Any tool call says that the commander is there, also one that only looks."""
+    cockpit, _, _ = struck(tmp_path)
+    look = next(tool for tool in cockpit.tools() if tool.name == "situation")
+    try:
+        look.call({})
+    except Exception:           # noqa: BLE001 - the stand-in of this file is too small for a whole report, and the report is not what is tested
+        pass
+    assert cockpit.autopilot.dead_hand_fired is None and cockpit.autopilot.doctrine.release == "hold"
+
+
+def test_a_seat_that_somebody_leads_says_so_to_the_rules_of_every_match(tmp_path: Path) -> None:
+    """So that they wait with building until he has said whom to turn to (the moment `before_placing`)."""
+    cockpit, _, _ = seat(tmp_path)
+    assert cockpit.led is False and cockpit.autopilot.commanded is False
+    cockpit.led = True
+    assert cockpit.autopilot.commanded is True
+    cockpit._renew()
+    cockpit.board.refresh()
+    assert cockpit.autopilot.commanded is True, "the next match has an autopilot of its own"
 
 
 def test_the_strike_of_the_dead_hand_is_a_line_of_its_own_kind(tmp_path: Path) -> None:

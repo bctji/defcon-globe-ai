@@ -13,7 +13,7 @@ Best targets in state launch:
   e13 radar at Ethiopia of t2: 46 degrees, 359 s, 99% to get through alone
   e86 airbase at Somalia of t2: 51 degrees, 401 s, 99% to get through alone
   e71 airbase at Labrador of t1: 42 degrees, 331 s, 96% to get through alone
-  e23 radar at Hudson Bay of t1: 48 degrees, 375 s, 95% to get through alone
+  e23 radar at Arctic Canada of t1: 48 degrees, 375 s, 95% to get through alone
   e79 airbase at Arctic Canada of t1: 41 degrees, 323 s, 95% to get through alone
 The chance is that of one missile alone. Every silo that defends there has one shot a minute, so many at once get through.
 
@@ -21,7 +21,7 @@ The chance is that of one missile alone. Every silo that defends there has one s
 u14 radar at Morocco 36N 5W, state scan, ready, sees 40 degrees around
 
 > options(unit='airbase')
-u26 airbase at Western Mediterranean 38N 1E, state bombers, busy for 44 s, sees 10 degrees around
+u26 airbase at Spain 38N 1E, state bombers, busy for 44 s, sees 10 degrees around
   1 order waiting
   state fighters: 1 left, flies 45 degrees, half of that if it shall come back, first 18 s after switching, then every 20 s
   state bombers: 4 left, flies 140 degrees, fires its missile from 25, first 120 s after switching, then every 120 s
@@ -34,7 +34,7 @@ Best targets in state bombers:
   e13 radar at Ethiopia of t2: 43 degrees, 549 s, 99% to get through alone
   e86 airbase at Somalia of t2: 51 degrees, 709 s, 99% to get through alone
   e71 airbase at Labrador of t1: 44 degrees, 586 s, 96% to get through alone
-  e23 radar at Hudson Bay of t1: 53 degrees, 765 s, 95% to get through alone
+  e23 radar at Arctic Canada of t1: 53 degrees, 765 s, 95% to get through alone
   e79 airbase at Arctic Canada of t1: 47 degrees, 641 s, 95% to get through alone
 The chance is that of one missile alone. Every silo that defends there has one shot a minute, so many at once get through.
 
@@ -87,7 +87,7 @@ Best targets in state bombers:
   e13 radar at Ethiopia of t2: 62 degrees, 938 s, 99% to get through alone
   e86 airbase at Somalia of t2: 65 degrees, 1003 s, 99% to get through alone
   e71 airbase at Labrador of t1: 31 degrees, 387 s, 96% to get through alone
-  e23 radar at Hudson Bay of t1: 32 degrees, 395 s, 95% to get through alone
+  e23 radar at Arctic Canada of t1: 32 degrees, 395 s, 95% to get through alone
   e79 airbase at Arctic Canada of t1: 25 degrees, 342 s, 95% to get through alone
 The chance is that of one missile alone. Every silo that defends there has one shot a minute, so many at once get through.
 
@@ -104,7 +104,7 @@ Best targets in state launch:
   e13 radar at Ethiopia of t2: 64 degrees, 965 s, 99% to get through alone
   e86 airbase at Somalia of t2: 70 degrees, 1100 s, 99% to get through alone
   e71 airbase at Labrador of t1: 23 degrees, 184 s, 96% to get through alone
-  e23 radar at Hudson Bay of t1: 33 degrees, 353 s, 95% to get through alone
+  e23 radar at Arctic Canada of t1: 33 degrees, 353 s, 95% to get through alone
   e79 airbase at Arctic Canada of t1: 27 degrees, 238 s, 95% to get through alone
 The chance is that of one missile alone. Every silo that defends there has one shot a minute, so many at once get through.
 

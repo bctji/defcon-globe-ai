@@ -13,9 +13,11 @@ the rest of the match if nothing will change (the budget is used up, the key is 
 
 from __future__ import annotations
 
+import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Annotated, Any, Literal, Mapping
+from typing import TYPE_CHECKING, Annotated, Any, Iterator, Literal, Mapping
 
 from .. import doctrine
 from ..alarm import URGENT, WORDS, Alarm
@@ -41,6 +43,7 @@ STAFF_ORDERS = {"release": "hold", "dead_hand": "armed"}      # What a staff goe
 LAST_CALL = 120.0                                             # Game seconds before the dead hand would strike at which the model is asked at the latest
 PLAN_LIMIT = 1500
 AWAY = (ConnectionLost, NotReachable, RequestTimeout)         # The game client does not answer, which can pass
+PULSE = 3.0                                                   # Real seconds between two signs of life of a model that is at work on its answer
 KNOCK = 5.0                                                   # Real seconds between two looks whether a server at home is back
 REMINDER = "You have given no orders. Words alone move nothing: call a tool, or call `wait` to end your turn."
 
@@ -305,6 +308,33 @@ class Player:
         if self.settings.staff and self._undecided and self.cockpit.autopilot.doctrine.release == "hold":
             self.journal.write("orders", *self._now(), text=self.cockpit.command({"release": "at_once"}, by="player"), changed={"release": "at_once"}, by="player")
 
+    @contextmanager
+    def _at_work(self) -> Iterator[None]:
+        """While a server works on a question, the model behind it is there: it thinks. The seat hears so every few seconds, which keeps the dead hand still. That one is for a
+        model whose server has died, or whose answer does not come in its time. The first sign comes after a second, so a server that refuses at once gives none.
+
+        It is no word of his, though. At the start of a match the rules wait with building until the commander has said something, and that they shall go on doing."""
+        over = threading.Event()
+
+        def beat() -> None:
+            pause = min(1.0, PULSE)
+            while not over.wait(pause):
+                pause = PULSE
+                try:
+                    rules = self.cockpit.autopilot
+                    if rules.heard is not None or rules.dead_hand_at is not None or rules.dead_hand_fired is not None:
+                        self.cockpit.heard()
+                except DefconError:                     # The game is away. The next sign may reach it
+                    pass
+
+        signs = threading.Thread(target=beat, name="defcon-player-at-work", daemon=True)
+        signs.start()
+        try:
+            yield
+        finally:
+            over.set()
+            signs.join(timeout=10.0)
+
     def _more_time(self, failure: ModelFailure) -> bool:
         """As long as nobody but us has to wait: a slow model is asked again at once, with more time, and a server at home that does not answer may be
         starting, so it is asked every few seconds for a while. The match stands still meanwhile."""
@@ -432,7 +462,8 @@ class Player:
             if self.pace.still:
                 self.pace.think()                           # Again, after the orders in between
             began, level = self._now()
-            reply = self.model.send(message, self._patience)
+            with self._at_work():
+                reply = self.model.send(message, self._patience)
             self._undelivered = Message()
             self._heard(reply)
             if any(call.name in ORDERS for call in reply.calls):

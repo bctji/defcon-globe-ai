@@ -26,7 +26,8 @@ _COMPASS = ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", 
 
 def wrap_lon(lon: float) -> float:
     """Longitude within [-180, 180)."""
-    return (lon + 180.0) % 360.0 - 180.0
+    wrapped = (lon + 180.0) % 360.0 - 180.0
+    return wrapped if wrapped < 180.0 else -180.0           # A hair west of -180 the remainder is rounded up to 360
 
 
 def distance(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
@@ -51,7 +52,7 @@ def destination(lon: float, lat: float, bearing_deg: float, arc: float) -> tuple
     phi, theta, delta = math.radians(lat), math.radians(bearing_deg), math.radians(arc)
     sin_phi2 = math.sin(phi) * math.cos(delta) + math.cos(phi) * math.sin(delta) * math.cos(theta)
     phi2 = math.asin(max(-1.0, min(1.0, sin_phi2)))
-    dlon = math.atan2(math.sin(theta) * math.sin(delta) * math.cos(phi), math.cos(delta) - math.sin(phi) * sin_phi2)
+    dlon = math.atan2(math.sin(theta) * math.sin(delta), math.cos(phi) * math.cos(delta) - math.sin(phi) * math.sin(delta) * math.cos(theta))   # Also right at a pole
     return wrap_lon(lon + math.degrees(dlon)), math.degrees(phi2)
 
 
@@ -104,6 +105,19 @@ def take_speeds(measured: Mapping[str, Any]) -> None:
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Missiles
+
+
+def sailing_time(told: float, straight: float) -> tuple[float, str]:
+    """How long a voyage takes, and what to say of it. `told`: what the game says, which plans over a coarse net and is too much whenever the way is not straight. `straight`: the time for
+    the straight way. Of 22 voyages on the engine 19 took between 1.00 and 1.14 times the straight way, whatever the game had said, and that was up to twice as much; two in the high
+    Arctic took 1.4 and 1.6 times. (runs/tools/lab/m3_eta.jsonl of the development folder)"""
+    if told <= 1.1 * straight + 5:
+        return told, f"{told:.0f} s"
+    if told <= 2.2 * straight:
+        return 1.08 * straight, f"about {1.08 * straight:.0f} s"
+    if told <= 3.5 * straight:
+        return 1.5 * straight, f"about {1.5 * straight:.0f} s, as there is no straight way"
+    return told, f"up to {told:.0f} s, because it has to go a long way round"
 
 
 def nuke_time(arc: float) -> float:

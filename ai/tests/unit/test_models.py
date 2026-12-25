@@ -54,10 +54,10 @@ def test_zero_false_and_empty_are_values() -> None:
 
 def test_status_with_its_parts() -> None:
     status = Status.read({"phase": "playing", "connection": {"host": "10.0.0.7", "port": 5010, "in_sync": False}, "winner": 0, "speed_requests": {"0": 5},
-                          "teams": [{"id": 0, "kind": "me", "territories": ["europe"]}, {"id": 1, "kind": "human", "name": "bo"}, {"id": 2, "kind": "cpu"}]})
+                          "teams": [{"id": 0, "kind": "me", "territories": ["europe"]}, {"id": 1, "kind": "human", "name": "Guest"}, {"id": 2, "kind": "cpu"}]})
     assert status.connection is not None and (status.connection.host, status.connection.in_sync) == ("10.0.0.7", False)
     assert [seat.kind for seat in status.teams] == ["me", "human", "cpu"]
-    assert status.other_humans == [Seat(id=1, kind="human", name="bo")]
+    assert status.other_humans == [Seat(id=1, kind="human", name="Guest")]
     assert status.winner == 0, "team 0 can win"
     assert Status.read({"connection": None, "teams": None}).teams == []
 

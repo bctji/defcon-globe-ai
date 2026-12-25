@@ -20,7 +20,6 @@ from defcon_ai.errors import NotReachable
 from defcon_ai.eyes import Eyes
 from defcon_ai.mcp_server import MatchTools, all_tools
 from defcon_ai.tooling import Tool, ToolFailure
-from defcon_testkit import defect
 from defcon_testkit.golden import check_golden
 from defcon_testkit.record import PICTURE
 from defcon_testkit.server import TapeServer
@@ -79,7 +78,7 @@ def test_a_cockpit_without_a_game(server: Serve, sit: Callable[..., Cockpit]) ->
 @pytest.mark.parametrize("mode, acts", [("off", False), ("reflexes", False), ("full", True)])
 def test_what_the_modes_do(server: Serve, sit: Callable[..., Cockpit], mode: Any, acts: bool) -> None:
     """In a quiet moment only the autopilot has something to do: fleets that lie still set sail."""
-    game = obliging(server("match", "defcon4_sailing"))
+    game = obliging(server("seas", "waiting"))                  # Only this tape knows where fleets can go
     game.answers["set_speed"]({"speed": 20})
     cockpit = sit(game, mode=mode)
     done = cockpit.tick()
@@ -101,8 +100,7 @@ def test_the_watch_goes_on_when_the_game_comes_back(server: Serve, sit: Callable
     game.wait_until_asked("state", 3)
     game.refuse()
     game.cut()
-    until(lambda: cockpit.trouble is not None)
-    assert "No DEFCON client answers" in str(cockpit.trouble)
+    until(lambda: "No DEFCON client answers" in str(cockpit.trouble))         # At first it may be the connection that broke, if an order was on its way
     game.open()
     until(lambda: cockpit.trouble is None)
     cockpit.stop_watch()
@@ -137,13 +135,14 @@ def test_a_tool_and_the_watch_take_turns(server: Serve, sit: Callable[..., Cockp
     assert not any(thread.name == "defcon-watch" for thread in threading.enumerate())
 
 
-@pytest.mark.parametrize("speaks_at, strikes_at", [(None, "defcon1_late"), ("defcon1_late", "victory_timer")], ids=["never heard again", "heard once more"])
-def test_the_dead_hand_takes_the_seat_when_nobody_speaks(server: Serve, sit: Callable[..., Cockpit], tmp_path: Path, speaks_at: str | None, strikes_at: str) -> None:
+@pytest.mark.parametrize("speaks_at", [None, "defcon1_late"], ids=["never heard again", "heard once more"])
+def test_the_dead_hand_takes_the_seat_when_nobody_speaks(server: Serve, sit: Callable[..., Cockpit], tmp_path: Path, speaks_at: str | None) -> None:
     """A model plays by hand in this seat, in mode `reflexes`. It says "hold", arms the hand, and is never heard again. Then the whole recorded match goes by, and
     our cities burn. What has to follow: the rules take the seat, everything goes at those who have hit us, everybody is told once, and the logbook says who did it."""
     stages = [stage for stage in tape("match").moments if stage not in ("idle", "lobby", "second_match")]
     times = {stage: World.at("match", stage).result("state")["time"] for stage in stages}
-    first_hit = next(event["time"] for event in tape("match").events if event["event"] == "city_hit" and event["data"]["team"] == 0)
+    begins = max(tape("match").blows(0)[0][0], times[speaks_at] if speaks_at else 0.0)              # From the first hit, or from the last word
+    strikes_at = next(stage for stage in stages if times[stage] > begins + DEAD_HAND_AFTER)
     game = server("match", stages[0], obliging=True)
     cockpit = sit(game, mode="reflexes")
     book = cockpit.keep_logbook(tmp_path / "logbook.jsonl")
@@ -164,12 +163,13 @@ def test_the_dead_hand_takes_the_seat_when_nobody_speaks(server: Serve, sit: Cal
         assert not game.world.missing, game.world.missing
         if struck is None and cockpit.mode == "full":
             struck = stage
-        assert bool(fired()) is (struck is not None), f"at {stage}, in mode {cockpit.mode}"
+        assert struck or not fired(), f"at {stage}, in mode {cockpit.mode}"
 
-    assert struck == strikes_at and times[struck] > first_hit + DEAD_HAND_AFTER
+    assert struck == strikes_at
+    assert fired() or speaks_at, "at the end of a match there may be nothing left to fire"
     owners = {city["id"]: city["team"] for city in World.at("match", "finished").result("state")["cities"]}
     owners |= {enemy["id"]: enemy["team"] for stage in stages for enemy in World.at("match", stage).result("state")["enemies"]}
-    guilty = {event["data"]["by"] for event in tape("match").events if event["event"] == "city_hit" and event["data"]["team"] == 0 and event["time"] <= times[struck]}
+    guilty = {by for time, by, _ in tape("match").blows(0) if time <= times[struck]}
     assert {owners[target] for target in fired()} <= guilty
 
     notes = cockpit.take_notes()
@@ -189,6 +189,22 @@ def test_leaving_ends_the_watch(server: Serve, sit: Callable[..., Cockpit]) -> N
     game.answers["leave"] = lambda params: (game.answers.__setitem__("status", lambda params: idle), {"result": {}})[1]
     cockpit.leave()
     assert len(game.asked("leave")) == 1 and cockpit._watch is None
+
+
+def test_a_match_that_is_not_ours_to_leave_is_looked_after_as_before(server: Serve, sit: Callable[..., Cockpit]) -> None:
+    """The person at the window of the game opened it (launcher.py). The model is told so, and its reflexes stay."""
+    game = obliging(server("match", "defcon3_scouting"))
+    cockpit = sit(game, interval=0.01)
+    cockpit.watch()
+
+    def refuse() -> None:
+        raise launcher.InUse("This match is theirs to leave.")
+
+    cockpit.client.leave = refuse                                       # type: ignore[method-assign]
+    with pytest.raises(launcher.InUse, match="theirs to leave"):
+        {tool.name: tool for tool in all_tools(cockpit)}["leave_match"].call({})
+    assert cockpit._watch is not None and cockpit._watch.is_alive() and cockpit.mode == "reflexes"
+    cockpit.stop_watch()
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -244,7 +260,7 @@ def test_the_loop_in_which_a_model_plays(match_tools: Any, short_waits: None, mo
     first = wait().text
     assert first.startswith("The match has begun.\n\nBRIEFING") and "SITUATION at 00:13:" in first
     second = wait().text
-    assert second.startswith("Nothing that needs you has happened in 0 game seconds. The match goes on: call wait() again.\n\nOnly what changed.")
+    assert second.startswith("0 game seconds have passed. That is as long as one wait can take, so call wait() again.\n\nOnly what changed.")
     urgent(here.game)                                   # While the model thinks
     monkeypatch.setattr(mcp_server, "LONGEST_WAIT", 30.0)
     began = time.monotonic()
@@ -332,9 +348,9 @@ def test_speeds_against_the_computer(match_tools: Any) -> None:
 
 
 def test_matches_on_the_local_network(match_tools: Any) -> None:
-    games = [{"name": "Bo's match", "host": "192.168.1.5", "port": 5010, "teams": 2, "max_teams": 4, "password": True, "in_progress": False, "version": "1.6"}]
+    games = [{"name": "Guest's match", "host": "192.168.1.5", "port": 5010, "teams": 2, "max_teams": 4, "password": True, "in_progress": False, "version": "1.6"}]
     here = match_tools("lobby", "idle", find_games={"games": games})
-    assert '"Bo\'s match" at 192.168.1.5:5010, 2 of 4 players, in the lobby, with password' in here.by_name["join_match"].call({}).text
+    assert '"Guest\'s match" at 192.168.1.5:5010, 2 of 4 players, in the lobby, with password' in here.by_name["join_match"].call({}).text
     assert "No match answers" in match_tools("lobby", "idle", find_games={"games": []}).by_name["join_match"].call({}).text
 
 
@@ -376,7 +392,7 @@ def test_a_refusal_through_the_protocol(match_tools: Any, ask_mcp: Any) -> None:
 def test_a_picture_through_the_protocol(match_tools: Any, ask_mcp: Any) -> None:
     here = match_tools("pictures", "seeing")
     here.cockpit.toolbox.eyes = Eyes(here.cockpit.board, *PICTURE)
-    result = ask_mcp(here, lambda client: client.call_tool("look", {}))
+    result = ask_mcp(here, lambda client: client.call_tool("look", {"zoom": 1}))
     words, picture = result.content
     assert words.text.startswith("Picture at") and picture.mime_type == "image/png"
     assert base64.b64decode(picture.data).startswith(b"\x89PNG")
@@ -451,7 +467,8 @@ def test_what_can_be_read_and_what_can_be_asked(match_tools: Any, ask_mcp: Any) 
 
     texts = ask_mcp(here, read)
     assert texts["defcon://rules"] == guide.rules() and texts["defcon://strategy"] == guide.strategy()
-    assert "SITUATION at 00:13:" in texts["defcon://situation"]
+    assert "SITUATION at 00:13:" in texts["defcon://situation"] and texts["defcon://situation"].startswith("BRIEFING")
+    assert here.cockpit.toolbox.situation().text.count("ENEMIES YOU KNOW OF") == 1, "a person has read the report, and not the model, so it still gets everything"
     tools = ask_mcp(here, lambda client: client.list_tools()).tools
     assert [tool.name for tool in tools] == [tool.name for tool in all_tools(here.cockpit)]
 
@@ -488,5 +505,6 @@ def test_the_moments_for_a_thought_come_when_they_should() -> None:
             assert now.orders and set(now.orders) <= {field.name for field in dataclasses.fields(Doctrine)}
             assert now.why.endswith((".", "?"))
             asked[now.name] = board.time
-    assert asked["start"] < 60 and 720 <= asked["defcon_3"] < 850 and 1680 <= asked["before_defcon_1"] < 1800 and 2160 <= asked["first_exchange_over"] < 2400
+    assert asked["before_placing"] < 60 and "start" not in asked, "one question about the opening, and before anything stands"
+    assert 720 <= asked["defcon_3"] < 850 and 1680 <= asked["before_defcon_1"] < 1800 and 2160 <= asked["first_exchange_over"] < 2400
     assert asked["victory_timer"] > 3000 and any(name.startswith("silos_fire_t") for name in asked)

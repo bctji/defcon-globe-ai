@@ -24,6 +24,7 @@ from defcon_ai.autopilot import Autopilot, Reflexes
 from defcon_ai.board import Board, city_ref, ref
 from defcon_ai.client import GameClient
 from defcon_ai.cockpit import GAME_TOOLS
+from defcon_ai.doctrine import DEAD_HAND_AFTER, DEFCON_1, Doctrine
 from defcon_ai.errors import DefconError
 from defcon_ai.models import Status
 from defcon_ai.places import CLOSED_SEAS, SEAS
@@ -130,6 +131,10 @@ def change_speed(game: GameClient, speed: int, patience: float = 5.0) -> None:
             return
         time.sleep(0.05)
     raise DefconError(f"The match does not run at speed {speed}.")
+
+
+class AnotherCourse(Exception):
+    """This match has not become what the tests need, and it takes another one."""
 
 
 def pass_time(board: Board, until: Callable[[Board], bool], act: Callable[[], object] = lambda: None, longest: float = 600.0) -> bool:
@@ -304,10 +309,11 @@ def record_match(studio: Studio, territory: str = "europe", stages: Sequence[Sta
         for text in done:
             studio.say(f"{board.time:.0f} {text[:140]}")
 
-    pass_time(board, lambda board: board.status.phase == "finished", look_and_act, longest=900)
+    if not pass_time(board, lambda board: board.status.phase == "finished", look_and_act, longest=900):
+        raise AnotherCourse(f"The match does not end. After {board.time:.0f} s the victory timer {'has not begun' if board.status.victory_timer is None else 'is still running'}.")
+    if waiting:
+        raise AnotherCourse(f"The match is over, and it never came to {', '.join(stage.name for stage in waiting)}.")
     studio.moment("finished", "The match is over", pause=False)
-    for stage in waiting:
-        studio.say(f"MISSED {stage.name}")
 
     # The same game client plays another match: its events go on counting, its clock begins again
     game.leave()
@@ -318,6 +324,54 @@ def record_match(studio: Studio, territory: str = "europe", stages: Sequence[Sta
     builder = Autopilot(Toolbox(second), seed=6)
     pass_time(second, lambda board: board.state.me is not None and not any(board.state.me.units_left.values()), lambda: builder.step(), longest=60)
     studio.moment("second_match", "Another match in the same game client, at DEFCON 5")
+
+
+def record_wreck(studio: Studio) -> None:
+    """A false alarm: long before anybody may fire a nuclear weapon, an aircraft that was shot down falls on a city of ours. The game counts the dead and does not say whose fault it was. In the match of
+    the tape "perimeter" a dead hand took such a wreck for an attack, and began the war that everybody had held back. Left to chance it is rare, so a guest sends his fighters over Kyiv until our silos
+    have brought one down there."""
+    game, guest = studio.game, studio.others[0]
+    port = game.host_game("Recorded match", None, 3, {"SlowestSpeed": 0})
+    game.wait_for_phase("lobby")
+    session.join(guest, f"127.0.0.1:{port}")
+    game.add_ai()
+    session.enter_lobby(game, "Tester", ["europe"], None)
+    session.enter_lobby(guest, "Guest", ["russia"], None)
+    for client in (guest, game):
+        client.ready()
+    for client in (guest, game):
+        client.wait_for_phase("playing")
+        client.set_speed(20)
+    board, his = Board(game), Board(guest)
+    tools, orders = Toolbox(board), Doctrine(release="hold", fighters="guard")
+    ours = (Reflexes(tools), Autopilot(tools, seed=5, doctrine=orders))
+    visitor = Toolbox(his)
+    his.refresh()
+    visitor.place("airbase", 4, "towards Kyiv")
+    his_pilot = Autopilot(visitor, seed=6, doctrine=Doctrine(release="hold", fighters="stay", bombers="stay"))
+
+    def wreck() -> float | None:
+        return next((event.time for event in board.events if event.event == "city_hit" and event.data["team"] == board.me and event.data.get("by") is None), None)
+
+    def play() -> None:
+        his.refresh()
+        his_pilot.step()
+        if his.state.defcon == 3 and wreck() is None:
+            try:
+                visitor.order(["all airbases"], "attack", state="fighters", to="Kyiv")
+            except DefconError:                         # They have none left for the moment
+                pass
+        for text in [*ours[0].run(), *ours[1].step()]:
+            studio.say(f"{board.time:.0f} {text[:140]}")
+
+    latest = DEFCON_1 - DEAD_HAND_AFTER - 10.0          # So that five minutes are over when DEFCON 1 begins, as they were in that match
+    pass_time(board, lambda board: wreck() is not None or board.time > latest, play, longest=300)
+    fell = wreck()
+    if fell is None or fell > latest:
+        raise AnotherCourse(f"Until {board.time:.0f} s no wreck has fallen on a city of ours.")
+    studio.moment("wreck", "An aircraft that was shot down has fallen on a city of ours. Nobody may fire nuclear weapons yet")
+    pass_time(board, lambda board: board.state.defcon == 1, play, longest=120)
+    studio.moment("defcon1_begins", "More than five minutes later. Nuclear weapons are allowed since this moment, and nobody has fired one")
 
 
 def send_out(tools: Toolbox) -> list[str]:
@@ -372,6 +426,7 @@ def record_tools(studio: Studio) -> None:
     use("place", what="silo")
     use("place", what="radar", count=3, near="c1; c2; c3")
     use("place", what="radar", near="Atlantis")
+    use("place", what="radar", near="towards Moscow")
     use("place", what="radar", near="Moscow", count=2)
     use("place", what="radar", count=40)
     use("place", what="airbase", count=4, near="Britain; Poland")
@@ -391,6 +446,7 @@ def record_tools(studio: Studio) -> None:
     # Orders in peace
     fleets = [ref("f", fleet.id) for fleet in board.state.fleets]
     carriers = [fleet.id for fleet in board.state.fleets if any(unit.type == "carrier" for unit in box.resolver.fleet_units(fleet))]
+    use("options", unit=fleets[1])
     use("order", units=[fleets[0]], action="move", to="Norwegian Sea")
     use("order", units=[fleets[1], fleets[2]], action="move", to="Moscow")
     use("order", units=[fleets[1]], action="move", to="-30,45")
@@ -448,6 +504,8 @@ def record_tools(studio: Studio) -> None:
     near = enemies[0]
     use("order", units=["idle airbases"], action="attack", state="fighters", to=near.name, count=2)
     use("order", units=[ref("f", carriers[0])], action="attack", state="fighters", to=f"{near.lon:.1f},{near.lat:.1f}")
+    use("order", units=["2 airbases"], action="attack", state="fighters", to="towards t1")
+    use("order", units=["2 airbases"], action="attack", state="fighters", to=f"{enemies[1].name}; {enemies[2].name}", count=2)
     pass_time(board, lambda board: len(board.units("fighter")) >= 4, longest=60)
     use("order", units=["all fighters"], action="move", to=near.name)
     use("order", units=["2 fighters"], action="land")
@@ -465,6 +523,8 @@ def record_tools(studio: Studio) -> None:
     if seen:
         ship = next(enemy for enemy in board.state.enemies if enemy.visible and enemy.type in ("battleship", "carrier"))
         use("order", units=["all airbases"], action="attack", state="bombers", target=ref("e", ship.id))
+        ships = [ref("e", enemy.id) for enemy in board.state.enemies if enemy.visible and enemy.type in ("battleship", "carrier", "sub")]
+        use("order", units=["all battleships"], action="attack", target=", ".join(ships[:3]))
         use("strike", targets=[ref("e", ship.id)])
     use("situation")
     change_speed(game, 20)
@@ -477,6 +537,9 @@ def record_tools(studio: Studio) -> None:
     known = [enemy for enemy in board.state.enemies if enemy.type in ("silo", "radar", "airbase")]
     use("strike", targets=[city_ref(cities[0].id), cities[1].name], missiles_each=3, weapons="subs")
     use("strike", targets=[city_ref(cities[2].id)], weapons="silos")
+    use("options", unit="sub", state="mirv")
+    use("strike", targets=[city_ref(cities[2].id)], missiles_each=1, weapons="mirv")
+    use("strike", targets=[f"{city_ref(cities[6].id)}*3"], weapons="doomsday")
     use("strike", targets=[city_ref(cities[3].id), city_ref(cities[4].id)], missiles_each=2, weapons="bombers")
     use("strike", targets=[city_ref(board.my_cities()[0].id)])
     use("strike", targets=["Atlantis"])
@@ -489,6 +552,8 @@ def record_tools(studio: Studio) -> None:
     use("options", unit="sub", state="launch", limit=3)
     use("options", unit="silo", state="nonsense")
     use("order", units=["all silos in launch"], action="cancel")
+    use("strike", targets=["silos of t1"])
+    use("strike", targets=["t2"])
     use("strike", targets=[city_ref(city.id) for city in cities[:8]], missiles_each=10, all_out=True)
     use("strike", targets=[city_ref(cities[0].id)], missiles_each=1)
     use("order", units=["all silos"], action="set_state", state="defend")
@@ -566,6 +631,8 @@ def record_commands(studio: Studio) -> None:
     run("--json", "targets", "sub", "--limit", "2")
     run("move", "f1", "-20,50")
     run("move", "f0", "Moscow")
+    run("order", "all fleets", "move", "--to", "North Sea")
+    run("order", "all battleships", "attack", "--target", "c0", "--count", "3")
     run("order", "all silos", "set_state", "--state", "launch")
     run("order", "2 airbases", "set_state", "--state", "bombers")
     run("chat", "Good", "luck", "to", "all")
@@ -581,6 +648,7 @@ def record_commands(studio: Studio) -> None:
     run("orders", "first=t1", "Silos=all-out")
     run("orders", "--clear")
     run("launch", "Moscow")
+    run("strike", "t1", "--weapons", "mirv", "--all-out")
     run("look")
     run("look", "--size", "large")
     run("map", "nowhere")
@@ -841,6 +909,8 @@ class Session:
     names: tuple[str, ...] = ("Tester",)
     every: float = 60.0             # Of the answers between the moments, one per so many game seconds stays on the tape
     eyes: bool = False
+    attempts: int = 4               # A match that takes another course is played again
+
 
 
 SESSIONS: dict[str, Session] = {
@@ -854,18 +924,27 @@ SESSIONS: dict[str, Session] = {
     "pictures": Session(record_pictures, eyes=True),
     "match": Session(record_match, every=60.0),
     "russia": Session(record_russia, every=120.0),
+    "wreck": Session(record_wreck, ("Tester", "Guest"), every=300.0),
 }
 
 
 def record(name: str, ports: Sequence[int] = (), folder: Path = DATA) -> Path:
+    """Makes one tape. The old one stays until the new one is complete. A match that took another course is played again: of 168 matches in the arena, 26 never came to
+    an end, because too many missiles were left that nobody fired."""
     wanted = SESSIONS[name]
-    with Studio(name, wanted.names, ports, wanted.eyes) as studio:
-        wanted.record(studio)
-        tape = studio.tape(wanted.every)
-    path = folder / f"{name}{ENDING}"
-    size = tape.save(path)
-    studio.say(f"{path}: {size:,} bytes")
-    return path
+    for left in reversed(range(wanted.attempts)):
+        with Studio(name, wanted.names, ports, wanted.eyes) as studio:
+            try:
+                wanted.record(studio)
+            except AnotherCourse as reason:
+                studio.say(f"{reason} {'It is played again, from the beginning.' if left else 'That was the last attempt.'}")
+                continue
+            tape = studio.tape(wanted.every)
+        path = folder / f"{name}{ENDING}"
+        size = tape.save(path)
+        studio.say(f"{path}: {size:,} bytes")
+        return path
+    raise SystemExit(f"{name}: {wanted.attempts} matches, and none of them took the course that the tests need. There is no new tape, the old one has not been touched.")
 
 
 def _ports(text: str) -> Iterator[int]:

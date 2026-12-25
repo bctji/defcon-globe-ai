@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from defcon_ai.alarm import CAN_WAIT, URGENT, WORDS, Alarm
+from defcon_ai.alarm import Alarm, CAN_WAIT, URGENT, WORDS, in_words
 from defcon_ai.board import Board
 from defcon_ai.models import EVENT_NAMES, Event, Me, State, Status, Team
 
@@ -35,7 +35,8 @@ def event(kind: str, /, time: float = 2000.0, **data: Any) -> Event:
 
 
 def told(alarm: Alarm, *events: Event, wanted: Any = URGENT) -> dict[str, str]:
-    return dict(alarm.reasons(events, wanted))
+    reasons = alarm.reasons(events, wanted)
+    return {word: in_words([reason for reason in reasons if reason[0] == word]) for word, _ in reasons}
 
 
 def test_every_word_is_an_event_of_the_game() -> None:
@@ -103,6 +104,19 @@ def test_a_commander_is_asked_at_the_turns_of_the_war(alarm: Alarm) -> None:
     assert told(alarm, event("lost", id=33, type="carrier", by=2)) == {}
     small = [event("city_hit", id=100013, city="Madrid", team=0, deaths=3_000_000, by=1)]
     assert told(alarm, *small) == {} and told(alarm, *small) == {}
-    assert told(alarm, *small) == {"city_hit": "9.0M of your people are dead since you last heard of it"}
+    assert told(alarm, *small) == {"city_hit": "9.0M of your people have died since the last report"}
     assert told(alarm, *small * 5) == {}
-    assert told(alarm, *small) == {"city_hit": "18.0M of your people are dead since you last heard of it"}, "the next heavy loss is twice as heavy"
+    alarm.reported()
+    assert told(alarm, *small * 5) == {}, "what a report has told does not count any more"
+    assert told(alarm, *small) == {"city_hit": "18.0M of your people have died since the last report"}, "the next heavy loss is twice as heavy"
+
+
+def test_launches_of_one_team_are_one_piece_of_news(alarm: Alarm) -> None:
+    seen = [event("launch", 2000, team=1, lon=lon, lat=lat) for lon, lat in ((37.0, 56.0), (90.0, 55.0), (37.0, 56.0))]
+    assert in_words([*alarm.reasons(seen), ("lost", "you lost carrier u33 to t1")]) == "t1 Red launches missiles from Moscow region and Central Siberia; you lost carrier u33 to t1"
+    many = [("launch", f"t1 Red launches missiles from place {number}") for number in range(6)]
+    assert in_words(many) == "t1 Red launches missiles from place 0 and place 1 and place 2 and 3 more places"
+
+
+def test_whoever_hits_himself_hears_that(alarm: Alarm) -> None:
+    assert told(alarm, event("lost", id=33, type="carrier", by=0)) == {"lost": "you lost carrier u33 to your own fire"}

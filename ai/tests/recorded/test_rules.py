@@ -47,8 +47,8 @@ def modes() -> dict[str, dict[str, dict[str, Any]]]:
 
 
 def test_the_clock_of_defcon() -> None:
-    """ "| 4 | 00:06 | Placing goes on. ..." """
-    told = {int(level): 60 * int(minutes) for level, minutes in re.findall(r"^\| (\d) \| 00:(\d\d) \|", RULES, re.MULTILINE)}
+    """ "| 4 | 6 min | Placing goes on. ..." """
+    told = {int(level): 60 * int(minutes) for level, minutes in re.findall(r"^\| (\d) \| (\d+) min \|", RULES, re.MULTILINE)}
     assert set(told) == {5, 4, 3, 2, 1}
     for name in ("match", "russia"):
         levels = [event for event in tape(name).events if event["event"] == "defcon"]

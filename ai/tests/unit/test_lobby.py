@@ -31,10 +31,10 @@ def test_territories_that_do_not_exist(text: str) -> None:
 
 
 def test_who_is_in_the_lobby() -> None:
-    status = Status(phase="lobby", teams=[Seat(id=0, name="bo", kind="human", alliance=1, ready=True, territories=["europe", "africa"]), Seat(id=1, name="Claude", kind="me", alliance=2), Seat(id=2, name="Player 2", kind="cpu", alliance=3),
+    status = Status(phase="lobby", teams=[Seat(id=0, name="Guest", kind="human", alliance=1, ready=True, territories=["europe", "africa"]), Seat(id=1, name="Claude", kind="me", alliance=2), Seat(id=2, name="Player 2", kind="cpu", alliance=3),
                                           Seat(id=3, name="?", kind="robot")])
     assert describe_lobby(status).splitlines() == [
-        '  t0 "bo" (human): europe, africa, alliance 1, ready',
+        '  t0 "Guest" (human): europe, africa, alliance 1, ready',
         '  t1 "Claude" (you): no territory yet, alliance 2, not ready',
         '  t2 "Player 2" (computer): no territory yet, alliance 3, not ready',
         '  t3 "?" (robot): no territory yet, alliance -1, not ready',

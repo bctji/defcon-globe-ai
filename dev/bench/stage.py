@@ -35,7 +35,7 @@ from defcon_ai.player.journal import Journal                                    
 from defcon_ai.player.model import Message, Reply                                   # noqa: E402
 from defcon_ai.player.orders import Question                                        # noqa: E402
 from defcon_testkit.tape import Exchange, Tape, tape                                # noqa: E402
-from defcon_testkit.world import RecordedClient, World                              # noqa: E402
+from defcon_testkit.world import NotRecorded, RecordedClient, World                 # noqa: E402
 
 Raw = dict[str, Any]
 SITUATIONS = HERE / "situations.json"
@@ -86,6 +86,21 @@ class Scene(World):
         return super()._look_up(method, params, reversed(list(among)))
 
     def answer(self, method: str, params: Mapping[str, Any] | None = None) -> Raw:
+        if method == "unit":
+            try:
+                return self._answer(method, params)
+            except NotRecorded:                         # Newer versions of the player look into every magazine. The recorder did not
+                return self._like_another((params or {})["id"])
+        return self._answer(method, params)
+
+    def _like_another(self, id: int) -> Raw:
+        """What the game would say about a unit that nobody asked for: what the state says, and for the rest what it said about another one of its kind."""
+        unit = next(unit for unit in self._answer("state", None)["result"]["units"] if unit["id"] == id)
+        known = [exchange.result for source in (self.tape, tape("match")) for exchange in source.exchanges if exchange.method == "unit" and not exchange.refused]
+        other = next((found for found in known if found.get("type") == unit["type"]), {})
+        return {"result": copy.deepcopy({**other, **unit})}
+
+    def _answer(self, method: str, params: Mapping[str, Any] | None = None) -> Raw:
         if not self.what_if or method not in ("status", "state", "events", "unit"):
             return super().answer(method, params)
         if self._changed is None:
@@ -324,7 +339,7 @@ def set_up(situation: Raw, name: str = "local", made: Desk | None = None) -> Des
     made.go_to(Scene.of(situation["tape"], situation["at"], situation.get("what_if")))
     commander._took = float(situation.get("slow", 0.0))
     found = commander._moment()
-    if found is None or found.name not in situation["moment"].split("|"):
+    if found is None or {"before_placing": "start"}.get(found.name, found.name) not in situation["moment"].split("|"):       # The same question, asked before anything is built
         raise ValueError(f"{situation['id']}: the player would ask about {found.name if found else 'nothing'} here, not about {situation['moment']}.")
     message = commander._compose()
     if situation.get("everything"):                     # The full report, which the player with all tools gets, in front of the same brief

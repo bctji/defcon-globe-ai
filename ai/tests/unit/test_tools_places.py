@@ -25,13 +25,14 @@ class Game:
         self.left = {"silo": 6, "radar": 7, "airbase": 4, "battleship": 12, "carrier": 12, "sub": 12}
         self.sailed: list[tuple[int, float, float]] = []
         self.questions = 0                      # About fleets
+        self.defcon = 5
         self.drops = 0                          # So many orders for buildings are accepted and forgotten
 
     def status(self) -> Status:
-        return Status(phase="playing", team=0, defcon=5, speed=1)
+        return Status(phase="playing", team=0, defcon=self.defcon, speed=1)
 
     def state(self, *_: str) -> State:
-        return State(time=1.0, defcon=5, me=Me(team=0, units_left=dict(self.left)), units=list(self.units), fleets=list(self.fleets))
+        return State(time=1.0, defcon=self.defcon, me=Me(team=0, units_left=dict(self.left)), units=list(self.units), fleets=list(self.fleets))
 
     def events(self, since: int = 0, limit: int = 100) -> tuple[list[Any], int]:
         return [], 0
@@ -136,7 +137,7 @@ def test_more_than_the_game_suggests_at_once() -> None:
 def test_a_fleet_starts_where_it_is_wanted_or_nowhere() -> None:
     tools, game = seat()
     assert "f0" in tools.place("fleet", 1, "-20,40", ["battleship"] * 6).text and (game.fleets[0].lon, game.fleets[0].lat) == (-20.0, 40.0)
-    with pytest.raises(ToolFailure, match=r"There is no room for a fleet of 6 within 9 degrees of 40N 60E\. A formation of 6 ships does not fit there\. There is room at "):
+    with pytest.raises(ToolFailure, match=r"There is no room for a fleet of 6 within 5 degrees of 40N 60E\. A formation of 6 ships does not fit there\. There is room at "):
         tools.place("fleet", 1, "60,40", ["sub"] * 6)
     assert len(game.fleets) == 1
 
@@ -203,13 +204,19 @@ def test_an_order_that_the_game_drops_is_given_again_elsewhere() -> None:
     assert text.startswith("Placed 2 silo") and len(game.units) == 2
 
 
+@pytest.mark.parametrize("told, straight, words", [
+    (1030, 995, "1030 s"), (1399, 743, "about 802 s"), (3427, 2135, "about 2306 s"), (1465, 460, "about 690 s, as there is no straight way"), (15502, 2475, "up to 15502 s, because it has to go a long way round")])
+def test_how_long_a_voyage_really_takes(told: float, straight: float, words: str) -> None:
+    """The game plans over a coarse net. The first four were measured: they took 1001, 847, 2292 and 662 s. "1468 to 2391 s" left a player in doubt whether his submarines would be there in time."""
+    assert geo.sailing_time(told, straight)[1] == words
+
+
 def test_the_time_of_the_game_is_an_upper_limit() -> None:
-    """It plans over a coarse net. Fleets that had been told 1465, 1259 and 2058 s were there after 662, 856 and 1218."""
     tools, game = seat()
     game.place_fleet(["battleship"] * 6, -20.0, 10.0)
     game.fleets[0].units = [1]
     game.units.append(Unit(id=1, type="battleship", lon=-20.0, lat=10.0, fleet=0))
-    assert "1000 to 2000 s" in tools.order(["f0"], "move", to="-20,40").text
+    assert "about 1080 s" in tools.order(["f0"], "move", to="-20,40").text
 
 
 def test_a_fleet_goes_as_near_as_its_formation_fits() -> None:
@@ -221,3 +228,126 @@ def test_a_fleet_goes_as_near_as_its_formation_fits() -> None:
     assert game.sailed[0][1] <= -8 and "degrees from 40N 6W, because too close to the coast" in text
     with pytest.raises(ToolFailure, match="No fleet of this size can go there, nor within 9 degrees of it."):
         tools.order(["f0"], "move", to="40,40")
+
+
+def test_a_fleet_starts_beside_another_if_the_place_is_given_in_numbers() -> None:
+    """Somebody asked for a place seven degrees from another fleet and got one nine degrees from there. That is 450 of the 1800 seconds that a submarine has, and nothing can be taken back."""
+    tools, game = seat()
+    tools.place("fleet", 1, "-20,40", ["sub"] * 4)
+    text = tools.place("fleet", 1, "-15,40", ["sub"] * 4).text
+    assert [(fleet.lon, fleet.lat) for fleet in game.fleets] == [(-20.0, 40.0), (-15.0, 40.0)] and "degrees from" not in text
+    tools.place("fleet", 1, "Northeast Atlantic", ["battleship"] * 3)
+    tools.place("fleet", 1, "Northeast Atlantic", ["battleship"] * 3)
+    first, second = [(fleet.lon, fleet.lat) for fleet in game.fleets[2:]]
+    assert geo.distance(*first, *second) >= BETWEEN_FLEETS, "whoever names a sea leaves it to the tool"
+
+
+def test_seas_that_no_ship_can_enter_are_called_so() -> None:
+    tools, game = navy(1)
+    with pytest.raises(ToolFailure, match="No ship can enter the Eastern Mediterranean. Seas near there: ") as refused:
+        tools.order(["f0"], "move", to="Eastern Mediterranean")
+    assert "of this size" not in refused.value.message
+
+
+def test_where_fleets_can_start_is_told_before_anything_is_placed() -> None:
+    """Two models learned it from the answer to their first order, which had put six submarines into the wrong ocean."""
+    tools, _ = seat()
+    tools.board.refresh()
+    text = tools.waters()
+    assert text.startswith("Your fleets start in your own waters: ") and "No ship can enter: " in text and "Mediterranean" in text
+    assert "own waters" not in tools.place("silo", 1).text, "that belongs into the first report, and not under every building"
+
+
+@pytest.mark.parametrize("name, lon, lat", [("Europe", 8, 54), ("south asia", 90, 21), ("North America", -108, 46), ("Africa", 15, 0)])
+def test_territories_are_places(name: str, lon: float, lat: float) -> None:
+    """The briefing says "you hold Europe", and "Europe" was no place to look at."""
+    found = seat()[0].resolver.place(name)
+    assert found[0] == f"the middle of {name.title()}" and geo.distance(found[1], found[2], lon, lat) < 3
+
+
+def test_towards_a_place_is_the_nearest_water_and_not_another_ocean() -> None:
+    """Two fleets "towards New York" stood in two oceans. The game's first suggestion is where a fleet can manoeuvre best."""
+    tools, game = seat()
+    real = game.suggest_placement
+
+    def worst_first(type: str, count: int, near: Any = None) -> Any:
+        return sorted(real(type, count, near), key=lambda spot: -geo.distance(spot.lon, spot.lat, *(near or (0.0, 0.0))))
+
+    game.suggest_placement = worst_first                                # type: ignore[method-assign]
+    tools.place("fleet", 2, "towards -60,40", ["sub"] * 4)
+    ways = [geo.distance(fleet.lon, fleet.lat, -60.0, 40.0) for fleet in game.fleets]
+    nearest = min(geo.distance(spot.lon, spot.lat, -60.0, 40.0) for spot in real("sub", 12, (-60.0, 40.0)))
+    assert ways[0] == pytest.approx(nearest, abs=0.1) and geo.distance(game.fleets[0].lon, game.fleets[0].lat, game.fleets[1].lon, game.fleets[1].lat) >= BETWEEN_FLEETS
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# On the way
+
+
+def test_a_fleet_sails_from_place_to_place_by_itself() -> None:
+    """Two players sailed every fleet by hand in two or three legs, and had to remember the next one whenever a fleet arrived."""
+    tools, game = navy(1)
+    text = tools.order(["f0"], "move", to="-20,20; -20,40; -25,30").text
+    assert "and from there on by itself to 40N 20W, then to 30N 25W" in text
+    fleet = game.fleets[0]
+    assert (fleet.target["lon"], fleet.target["lat"]) == (-20.0, 20.0) and tools.sail_on() == [], "it is on its way"
+    for goal in ((-20.0, 40.0), (-25.0, 30.0)):
+        fleet.lon, fleet.lat, fleet.moving = fleet.target["lon"], fleet.target["lat"], False
+        tools.board.refresh()
+        assert len(tools.sail_on()) == 1 and (fleet.target["lon"], fleet.target["lat"]) == goal
+    fleet.lon, fleet.lat, fleet.moving = -25.0, 30.0, False
+    tools.board.refresh()
+    assert tools.sail_on() == [] and not tools._ways
+
+
+def test_a_new_order_or_a_stop_ends_the_way() -> None:
+    tools, game = navy(2)
+    tools.order(["f0", "f1"], "move", to="-20,20; -20,40")
+    tools.order(["f0"], "move", to="-30,20")
+    game.fleets[1].moving = False                                       # Its submarines came up in the middle of the way
+    tools.board.refresh()
+    assert tools.sail_on() == [] and not tools._ways
+
+
+def test_an_order_that_the_game_forgets_is_given_again_and_then_told() -> None:
+    """Twice a fleet "sailed" to a place seven degrees on, and stood still until the war came."""
+    tools, game = navy(1)
+    move, forgotten = game.move_fleet, [1]
+
+    def forgetful(fleet: int, lon: float, lat: float) -> None:
+        if forgotten[0]:
+            forgotten[0] -= 1
+        else:
+            move(fleet, lon, lat)
+
+    game.move_fleet = forgetful                                         # type: ignore[method-assign]
+    assert "does not sail there" not in tools.order(["f0"], "move", to="-20,40").text and game.fleets[0].moving
+    game.fleets[0].moving, forgotten[0] = False, 9
+    assert "The game took the order for f0, but it does not sail there." in tools.order(["f0"], "move", to="-20,20").text
+
+
+def test_every_place_that_is_refused_is_named() -> None:
+    """ "Refused 2 times: ... c2" left out c3, because numbers were not looked at, and the 3 of c3 is one."""
+    from defcon_ai.toolbox import Remarks
+    remarks = Remarks()
+    for reason, unit in (("There is no legal spot for a radar within 5 degrees of c2.", ""), ("There is no legal spot for a radar within 5 degrees of c3.", ""), ("No room within 10 degrees of 44N 39E.", ""),
+                         ("No room within 10 degrees of 64N 31E.", ""), ("Carrier 57: that is 46.9 degrees away.", "u57"), ("Carrier 58: that is 51.2 degrees away.", "u58")):
+        remarks.refuse(reason, unit)
+    text = remarks.refusals
+    assert all(name in text for name in ("c2", "c3", "44N 39E", "64N 31E")) and "Refused for u57, u58: " in text and text.count("degrees away") == 1
+
+
+def test_what_was_never_placed_is_lost_and_not_placed() -> None:
+    tools, game = seat()
+    tools.place("silo", 4)
+    game.defcon = 3
+    game.left = dict.fromkeys(game.left, 0)
+    with pytest.raises(ToolFailure, match=r"Nothing can be placed any more since DEFCON 3 began\. What was left then is lost: 2 silo, 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub\."):
+        tools.place("radar", 7)
+
+
+def test_several_places_are_several_things() -> None:
+    """ "Berlin; Moscow; Lagos" without a count was one silo in Berlin."""
+    tools, game = seat()
+    assert tools.place("silo", near="10,40; -5,40; 10,50").text.startswith("Placed 3 silo") and len(game.units) == 3
+    assert tools.place("silo", near="10,60").text.startswith("Placed 1 silo")

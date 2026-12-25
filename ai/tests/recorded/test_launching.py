@@ -16,7 +16,7 @@ from defcon_ai.client import GameClient
 from defcon_ai.cockpit import Cockpit
 from defcon_ai.errors import NotReachable
 from defcon_ai.launcher import LaunchFailure
-from defcon_testkit import TESTS, defect
+from defcon_testkit import TESTS
 from defcon_testkit.server import TapeServer
 
 PLAYBACK = """
@@ -52,13 +52,17 @@ def playback(tmp_path: Path) -> Path:
 
 
 def test_a_client_is_started_found_and_stopped(playback: Path, home: Path) -> None:
-    info = launcher.start(name="bo", port=launcher.free_port(0), program=str(playback), eyes=False, timeout=20)
+    info = launcher.start(name="Guest", port=launcher.free_port(0), program=str(playback), eyes=False, timeout=20)
     try:
         assert [client.port for client in launcher.running()] == [info.port]
-        assert json.loads((home / "clients" / f"{info.port}.json").read_text("utf-8"))["name"] == "bo"
+        assert json.loads((home / "clients" / f"{info.port}.json").read_text("utf-8"))["name"] == "Guest"
         with GameClient(port=info.port, timeout=5.0) as client:
             assert client.status().phase == "idle"
-        assert "--name', 'bo'" in Path(info.log).read_text("utf-8")
+        said, give_up = "", time.monotonic() + 20.0
+        while "--name" not in said and time.monotonic() < give_up:         # It answers before the first line is in its log, on a busy computer
+            time.sleep(0.02)
+            said = Path(info.log).read_text("utf-8")
+        assert "--name', 'Guest'" in said
         with GameClient(port=info.port, timeout=5.0) as client:
             connected, started = launcher.connect_or_start(f"127.0.0.1:{info.port}")
             assert started is None and connected.status().phase == "idle"
@@ -86,7 +90,6 @@ def test_a_port_that_somebody_else_has(server: Callable[..., TapeServer], tmp_pa
     assert launcher.running() == [] and not any(method == "quit" for _, method, _ in other.seen)
 
 
-@defect("cockpit.py:63-72", "the seat keeps the address of the client that it started, and looks for it there for ever. Every tool fails until the MCP server is started anew", raises=NotReachable)
 def test_a_client_of_ours_that_has_died_is_replaced(playback: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Somebody has closed it, or it crashed. The match is lost, and the next one can be played. Only for a client that nobody has named: whoever says --api wants
     that one and no other."""

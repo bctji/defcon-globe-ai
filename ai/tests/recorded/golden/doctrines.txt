@@ -1,72 +1,75 @@
 ### no orders: {}
 defcon5_empty: no shot
-  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 North Sea 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub. Your fleets start in your own waters: Northeast Atlantic, Waters off Portugal, Mid-Atlantic, Norwegian Sea, Greenland Sea.
+  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 Norway 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
 defcon5_placed: no shot
 defcon4_sailing: no shot
 defcon3_scouting: no shot
-  Fighters to 40N 80W: 1 from u69 (43 degrees, 434 s, no fuel to come back).
+  Fighters to 46N 88W: 1 from u85 (43 degrees, 427 s, no fuel to come back).
 defcon3_fighting: no shot
-  Fighters to 6N 3E: 1 from u26 (32 degrees, 321 s, no fuel to come back).
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
 defcon2_waiting: no shot
-  Fighters to 13N 8W: 1 from u26 (27 degrees, 270 s, no fuel to come back).
-defcon1_begins: 1 x airbase bombers at t2, 2 x carrier bombers at t1, 1 x carrier bombers at t2, 25 x sub mirv at t1, 26 x sub mirv at t2
-  Fighters to 16N 33E: 1 from u29 (32 degrees, 322 s, no fuel to come back).
-  51 missiles (mirv) ordered from 11 subs at 20 targets, 59 left. 4 missiles ordered from u83, u68, u26, u84: c1 New York 1 (first in 432 s), c50 Accra 1 (first in 446 s), c51 Bamako 1 (first in 478 s), c4 Houston 1 (first in 900 s). 6 of 6 silos defend. Left to fire: 110 missiles and 110 MIRVs on submarines, 120 missiles and 60 doomsday missiles in silos.
-defcon1_strike: 8 x sub launch at t1, 5 x sub launch at t2
-  Fighters to 9N 39E: 1 from u29 (38 degrees, 385 s, no fuel to come back).
-  13 missiles (launch) ordered from 6 subs at 9 targets, 87 left.
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
+defcon1_begins: 2 x airbase bombers at t2, 1 x carrier bombers at t1, 1 x carrier bombers at t2, 58 x sub mirv at t1, 40 x sub mirv at t2
+  98 missiles (mirv) ordered from 11 subs at 43 targets, 48 of them at places where silos probably stand, 12 left. 4 missiles ordered from u83, u68, u26, u29: c1 New York 1 (first in 432 s), c50 Accra 1 (first in 446 s), c51 Bamako 1 (first in 478 s), c52 Lusaka 1 (first in 1087 s). u27, u28, u59, u60, u61, u84 have nothing to do: the others bring all that you asked for sooner. Ask for more hits, or for a number of `missiles` to let all fire. 6 of 6 silos defend. Left to fire: 110 missiles and 110 MIRVs on submarines, 120 missiles and 60 doomsday missiles in silos.
+defcon1_strike: 20 x sub launch at t1, 16 x sub launch at t2
+  36 missiles (launch) ordered from 9 subs at 33 targets, 26 of them at places where silos probably stand, 64 left.
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
 defcon1_incoming: no shot
-defcon1_cities_hit: 2 x sub launch at t2, 2 x sub mirv at t1, 3 x sub mirv at t2
-  5 missiles (mirv) ordered from 3 subs at 2 targets, 65 left. 2 missiles (launch) ordered from 2 subs at 1 target, 23 left.
-defcon1_late: 22 x sub mirv at t1, 17 x sub mirv at t2
-  39 missiles (mirv) ordered from 8 subs at 11 targets, 41 left.
-victory_timer: 25 x sub mirv at t1, 24 x sub mirv at t2
-  49 missiles (mirv) ordered from 8 subs at 19 targets, 31 left.
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
+defcon1_cities_hit: 1 x sub mirv at t1, 3 x sub mirv at t2
+  4 missiles (mirv) ordered from 3 subs at 2 targets, 66 left.
+defcon1_late: 22 x sub mirv at t1, 18 x sub mirv at t2
+  40 missiles (mirv) ordered from 8 subs at 12 targets, 1 of them at places where silos probably stand, 40 left.
+victory_timer: 28 x sub mirv at t1, 24 x sub mirv at t2
+  52 missiles (mirv) ordered from 8 subs at 22 targets, 5 of them at places where silos probably stand, 28 left.
 finished: no shot
 ### wait, and then hit t2 only: {'release': 'when_attacked', 'spare': ['t1']}
 defcon5_empty: no shot
-  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 North Sea 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub. Your fleets start in your own waters: Northeast Atlantic, Waters off Portugal, Mid-Atlantic, Norwegian Sea, Greenland Sea.
+  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 Norway 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
 defcon5_placed: no shot
 defcon4_sailing: no shot
 defcon3_scouting: no shot
-  Fighters to 5N 7E: 1 from u67 (43 degrees, 435 s, no fuel to come back).
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
 defcon3_fighting: no shot
-  Fighters to 5N 4W: 1 from u26 (33 degrees, 335 s, no fuel to come back).
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
 defcon2_waiting: no shot
-  Fighters to 16N 33E: 1 from u29 (32 degrees, 322 s, no fuel to come back).
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
 defcon1_begins: no shot
-  Fighters to 9N 39E: 1 from u29 (38 degrees, 385 s, no fuel to come back).
-defcon1_strike: 5 x sub launch at t2, 26 x sub mirv at t2
-  26 missiles (mirv) ordered from 7 subs at 12 targets, 54 left. 5 missiles (launch) ordered from 1 sub at 3 targets, 29 left.
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
+defcon1_strike: 15 x sub launch at t2, 41 x sub mirv at t2
+  41 missiles (mirv) ordered from 7 subs at 20 targets, 15 of them at places where silos probably stand, 39 left. 15 missiles (launch) ordered from 4 subs at 15 targets, 11 of them at places where silos probably stand, 19 left.
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
 defcon1_incoming: no shot
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
 defcon1_cities_hit: no shot
-defcon1_late: 17 x sub mirv at t2
-  17 missiles (mirv) ordered from 6 subs at 5 targets, 63 left.
+defcon1_late: 18 x sub mirv at t2
+  18 missiles (mirv) ordered from 6 subs at 6 targets, 62 left.
 victory_timer: 24 x sub mirv at t2
-  24 missiles (mirv) ordered from 8 subs at 10 targets, 56 left.
+  24 missiles (mirv) ordered from 7 subs at 10 targets, 56 left.
 finished: no shot
 ### everything at once, cities first: {'silos': 'all_out', 'doomsday': 'at_once', 'mirv': 'never', 'aim': 'cities'}
 defcon5_empty: no shot
-  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 North Sea 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub. Your fleets start in your own waters: Northeast Atlantic, Waters off Portugal, Mid-Atlantic, Norwegian Sea, Greenland Sea.
+  Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 Norway 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
 defcon5_placed: no shot
 defcon4_sailing: no shot
 defcon3_scouting: no shot
-  Fighters to 40N 80W: 1 from u69 (43 degrees, 434 s, no fuel to come back).
+  Fighters to 46N 88W: 1 from u85 (43 degrees, 427 s, no fuel to come back).
 defcon3_fighting: no shot
-  Fighters to 6N 3E: 1 from u26 (32 degrees, 321 s, no fuel to come back).
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
 defcon2_waiting: no shot
-  Fighters to 13N 8W: 1 from u26 (27 degrees, 270 s, no fuel to come back).
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
 defcon1_begins: 1 x airbase bombers at t2, 3 x carrier bombers at t1, 29 x silo doomsday at t1, 31 x silo doomsday at t2, 55 x sub launch at t1, 55 x sub launch at t2
-  Fighters to 16N 33E: 1 from u29 (32 degrees, 322 s, no fuel to come back).
-  110 missiles (launch) ordered from 11 subs at 50 targets, 0 left. 60 missiles (doomsday) ordered from 6 silos at 50 targets, 0 left. 4 missiles ordered from u83, u84, u26: c9 Phoenix 1 (first in 997 s), c10 Boston 1 (first in 440 s), c74 Mbuji-Mayi 1 (first in 806 s), c11 Montreal 1 (first in 533 s). 0 of 6 silos defend. Left to fire: 0 missiles and 110 MIRVs on submarines, 120 missiles and 60 doomsday missiles in silos.
-defcon1_strike: 33 x silo launch at t1, 31 x silo launch at t2, 21 x sub launch at t1, 26 x sub launch at t2
-  Fighters to 9N 39E: 1 from u29 (38 degrees, 385 s, no fuel to come back).
-  47 missiles (launch) ordered from 11 subs at 31 targets, 53 left. 64 missiles (launch) ordered from 6 silos at 56 targets, 0 left.
-defcon1_incoming: 20 x silo launch at t1, 28 x silo launch at t2
-  48 missiles (launch) ordered from 6 silos at 48 targets, 0 left.
-defcon1_cities_hit: 4 x silo launch at t1, 4 x silo launch at t2
+  110 missiles (launch) ordered from 11 subs at 50 targets, 0 left. 60 missiles (doomsday) ordered from 6 silos at 50 targets, 0 left. 4 missiles ordered from u83, u84, u26: c9 Phoenix 1 (first in 997 s), c10 Boston 1 (first in 440 s), c74 Mbuji-Mayi 1 (first in 806 s), c11 Montreal 1 (first in 533 s). u27, u28, u29, u59, u60, u61, u68 have nothing to do: the others bring all that you asked for sooner. Ask for more hits, or for a number of `missiles` to let all fire. 0 of 6 silos defend. Left to fire: 0 missiles and 110 MIRVs on submarines, 120 missiles and 60 doomsday missiles in silos.
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
+defcon1_strike: 33 x silo launch at t1, 31 x silo launch at t2, 56 x sub launch at t1, 44 x sub launch at t2
+  100 missiles (launch) ordered from 11 subs at 63 targets, 48 of them at places where silos probably stand, 0 left. 64 missiles (launch) ordered from 6 silos at 55 targets, 0 left.
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
+defcon1_incoming: 22 x silo launch at t1, 26 x silo launch at t2, 16 x sub launch at t1, 10 x sub launch at t2
+  26 missiles (launch) ordered from 11 subs at 23 targets, 26 of them at places where silos probably stand, 54 left. 48 missiles (launch) ordered from 6 silos at 48 targets, 0 left.
+  Fighters to 4N 35E: 1 from u29 (44 degrees, 440 s, no fuel to come back).
+defcon1_cities_hit: 3 x silo launch at t1, 5 x silo launch at t2
   8 missiles (launch) ordered from 4 silos at 7 targets, 0 left.
-defcon1_late: 28 x silo doomsday at t1, 29 x silo doomsday at t2
-  57 missiles (doomsday) ordered from 6 silos at 22 targets, 3 left.
+defcon1_late: 29 x silo doomsday at t1, 29 x silo doomsday at t2
+  58 missiles (doomsday) ordered from 6 silos at 26 targets, 2 left.
 victory_timer: no shot
 finished: no shot

@@ -1,6 +1,6 @@
 vote 0 (t2: join alliance 0) accepted
-t2 joined alliance 1
+t2 is allied with nobody now
 vote 1 (t0: kick t2) rejected
 vote 3 (t0: leave t0) accepted
-you joined alliance 2
-t1 joined alliance 0
+you are allied with nobody now
+t1 is allied with nobody now

@@ -20,12 +20,13 @@ from pathlib import Path
 from typing import Annotated, Any, Callable, Collection, Literal, Mapping, Sequence
 
 from . import geo
-from .board import Board, nuclear_hit
+from .board import Board
 from .tooling import Doc, Outcome, Tool, ToolFailure, check, description, parameters
 
 DEFCON_1 = 1800.0               # Game time at which nuclear weapons are allowed
 LAST_WORD = 120.0               # Seconds before that at which the opening has to be decided
 FIRST_EXCHANGE = 360.0          # Seconds after the first missile until it is worth asking who is left
+PATIENCE = 120.0                # Seconds for which the rules wait with building until a commander has said towards whom
 DEAD_HAND_AFTER = 300.0         # Seconds without a word from the commander after which the dead hand strikes back for him, once our land is hit
 LISTS = ("first", "spare")
 
@@ -33,19 +34,20 @@ LISTS = ("first", "spare")
 WORDS: dict[str, tuple[str, str, dict[str, str]]] = {
     "release": ("Nuclear weapons", "When to fire nuclear weapons", {
         "at_once": "as soon as DEFCON 1 allows it", "when_attacked": "when an enemy has fired one",
-        "after_their_silos": "when most enemy silos that we know are firing, because then they do not defend", "hold": "not until this order is changed"}),
+        "after_their_silos": "when half of the enemy silos that we know are firing and so do not defend, or when the match is about to end",
+        "hold": "not until this order is changed"}),
     "aim": ("Targets", "What to hit first", {
-        "both": "whatever is worth most, cities or silos", "cities": "people, and silos only when no city is left", "silos": "every silo that we know, then cities"}),
+        "both": "whatever is worth most, cities or silos", "cities": "people, and silos only when no city is left", "silos": "every silo that we know or can guess, then cities"}),
     "mirv": ("MIRVs", "The submarines' 10 extra missiles each, every one with 10 warheads", {
         "at_once": "fire them first", "reserve": "keep them for silos that begin to fire, and for the end", "never": "never fire them"}),
     "doomsday": ("Doomsday missiles", "The silos' 10 extra missiles each, all fired within seconds", {
-        "at_once": "fire them first", "reserve": "keep them for silos that begin to fire, and for the end", "never": "never fire them"}),
+        "at_once": "fire them first", "reserve": "keep them for silos that begin to fire near us, and for the end", "never": "never fire them"}),
     "silos": ("Silos", "What our silos do from DEFCON 1 on", {
-        "defend": "all shoot down missiles, and fire their own at the end", "half": "half fire, the others defend", "all_out": "all fire, and defend when they are empty"}),
+        "defend": "all shoot down missiles, and fire their own 40 minutes after DEFCON 1 or when the match is about to end", "half": "half fire, the others defend", "all_out": "all fire, and defend when they are empty"}),
     "submarines": ("Submarines", "Where our submarines wait for DEFCON 1", {
         "coasts": "close to the enemy's people", "home": "hidden near home"}),
     "fleets": ("Warships", "Where our battleships and carriers go", {
-        "coasts": "to the enemy's coast, to fight there", "between": "between us and the nearest enemy", "home": "along our own coast"}),
+        "coasts": "to the enemy's coast, to fight there and to see his silos", "between": "between us and the nearest enemy", "home": "along our own coast"}),
     "fighters": ("Fighters", "What our fighters do", {
         "scout": "look for enemy silos", "guard": "shoot down bombers that come near", "stay": "stay on the ground"}),
     "bombers": ("Bombers", "What our bombers do", {
@@ -53,8 +55,8 @@ WORDS: dict[str, tuple[str, str, dict[str, str]]] = {
     "ending": ("At the end", "What to do when the match is about to end", {
         "fire_everything": "fire all that is left", "keep_defending": "the silos go on defending"}),
     "dead_hand": ("Dead hand", "What happens if our land is hit and nothing is heard from you", {
-        "off": "nothing by itself", "armed": "armed. If nuclear weapons have hit our land and nothing is heard from the commander for "
-                                              f"{DEAD_HAND_AFTER / 60:.0f} minutes, everything that is left is fired at those who hit us, whatever the other orders say"}),
+        "off": "nothing by itself", "armed": f"armed. If nuclear weapons have hit our land and the commander is silent for {DEAD_HAND_AFTER / 60:.0f} minutes of the match, all that is left goes at "
+                                             "those who hit us, whatever else is ordered. Silos defend first while many missiles come in"}),
 }
 
 
@@ -182,8 +184,9 @@ class _Orders(Tool):
 
 
 def orders_tool(function: Callable[..., Outcome]) -> Tool:
-    """A method that takes standing orders by their names, as a tool for a language model."""
-    return _Orders(function.__name__, description(function), schema(), function)
+    """A method that takes standing orders by their names, as a tool for a language model. It is told what the rules go by if nobody says anything."""
+    usual = ", ".join(f"{name}={value}" for name, value in Doctrine().to_dict().items() if value)
+    return _Orders(function.__name__, f"{description(function)}\n\nAt the start: {usual}.", schema(), function)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -229,17 +232,28 @@ def moment(board: Board, asked: Collection[str] = (), fires_at: float | None = N
                           "counts most.", ("release", "first", "spare", "aim", "mirv", "doomsday", "silos")))
     if state.defcon == 3:
         now.append(Moment("defcon_3", "Ships and aircraft may fight from now on, and fighters may look for silos.", ("fighters", "bombers", "fleets", "first")))
-    if state.defcon >= 4:
+    if state.defcon == 5 and state.me and not state.units and board.time < PATIENCE:
+        now.append(Moment("before_placing", _before_placing(board), ("first", "spare", "submarines", "fleets")))
+    if state.defcon >= 4 and "before_placing" not in asked:
         left = max(0.0, DEFCON_1 - board.time)
         now.append(Moment("start", f"Until DEFCON 1 a submarine can sail {left * geo.SUB_SPEED:.0f} degrees and a ship {left * geo.SHIP_SPEED:.0f}, so the fleets need their orders first.",
                           ("first", "spare", "submarines", "fleets")))
     return next((entry for entry in now if entry.name not in asked), None)
 
 
+def _before_placing(board: Board) -> str:
+    """What a commander has to know before the rules build: they cannot move anything later."""
+    middle = {team.id: geo.middle([(city.lon, city.lat) for city in board.state.cities if city.team == team.id] or [(0.0, 0.0)]) for team in board.state.teams}
+    home = geo.middle([(city.lon, city.lat) for city in board.my_cities()] or [(0.0, 0.0)])
+    ways = ", ".join(f"t{team.id} {team.name} {geo.distance(*home, *middle[team.id]):.0f}" for team in board.enemies())
+    return (f"Nothing is built yet, and only ships can be moved later. Name a team first, and airbases and fleets will stand towards it. Degrees from the middle of our land to theirs: {ways}. "
+            f"Until DEFCON 1 a submarine sails {DEFCON_1 * geo.SUB_SPEED:.0f} and a ship {DEFCON_1 * geo.SHIP_SPEED:.0f}.")
+
+
 def _first_missile(board: Board) -> float | None:
     """When we saw the first sign of a nuclear weapon in this match: the launch or the hit of anybody, or one of our own. None: nobody has fired yet, as far as we know."""
     seen = [launch.time for launch in board.launches]
-    seen += [event.time for event in board.events if nuclear_hit(event) or event.event in ("arrived", "lost") and event.data.get("type") == "nuke"]
+    seen += [event.time for event in board.events if event.event == "city_hit" and board.nuclear(event) or event.event in ("arrived", "lost") and event.data.get("type") == "nuke"]
     if any(missile.mine for missile in board.state.nukes):
         seen.append(board.time)
     return min(seen, default=None)
@@ -247,7 +261,7 @@ def _first_missile(board: Board) -> float | None:
 
 def _who_is_left(board: Board, begun: float) -> str:
     """What the first exchange has done, in numbers that everybody can see."""
-    hit = {(event.data.get("id"), event.data.get("team")) for event in board.events if nuclear_hit(event)}
+    hit = {(event.data.get("id"), event.data.get("team")) for event in board.events if event.event == "city_hit" and board.nuclear(event)}
     ours = sum(team == board.me for _, team in hit)
     people = [f"we {board.state.me.population / 1e6:.0f}M"] if board.state.me else []
     people += [f"t{team.id} {team.name} {team.population / 1e6:.0f}M" for team in board.state.teams]

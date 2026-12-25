@@ -18,11 +18,11 @@ from .board import Board, parse_ref, ref
 from .client import MAX_BATCH, GameClient
 from .errors import ApiError
 from .eyes import Eyes, text_map
-from .models import AIRCRAFT, BUILDINGS, SHIPS, City, Fleet, Team, Unit, UnitDetails, UnitState
-from .places import SEAS, describe, parse_position, region_name
+from .models import AIRCRAFT, BUILDINGS, SHIPS, City, Enemy, Fleet, Team, Unit, UnitDetails, UnitState
+from .places import CLOSED_SEAS, SEAS, describe, parse_position, region_name
 from .report import Reporter, millions, plural, reach_text, seconds
 from .resolver import Aim, Resolver, Wish, around, by_distance
-from .gunnery import MISSILE_REACH, Launcher, Plan, Shot
+from .gunnery import MISSILE_REACH, Blast, Launcher, Plan, Shot
 from .tooling import Doc, Outcome, ToolFailure
 
 NUCLEAR_STATES = {"silo": ("launch", "doomsday"), "sub": ("launch", "mirv")}
@@ -39,11 +39,13 @@ BETWEEN_BUILDINGS = 5.05        # Degrees that the game wants between two of the
 ROOM_FOR_BUILDINGS = 5.0        # How far from where it was wanted a building may go without asking, in degrees
 ROOM_FOR_FLEETS = 9.0           # The same for fleets, when they are placed and when they sail
 NOT_THERE = 1.5                 # From how far on the tools say that something is not where it was wanted
+STEPS = {4: 360.0, 3: 480.0, 2: 600.0}                 # Seconds that a DEFCON level lasts
 ROOM = {"airbase": (10, 10), "carrier": (5, 2)}         # For fighters and bombers
 CROWDED = "Buildings keep 5 degrees between them."
 CROWDED_SEA = "Fleets keep away from each other."
 BETWEEN_FLEETS = 8.0            # Degrees between two fleets of ours: a formation is six wide, and one missile sinks every ship within two degrees
 CROWDING = (BETWEEN_FLEETS, 6.0, 4.0)       # What we make do with when there is no more room
+FAR = 40.0                      # An aircraft in the air that is farther from its goal than this is left alone, unless it was named itself
 TOO_NEAR = 5.0                  # Between fleets: nearer than this, ships of both can be hit by one missile
 MOST_QUESTIONS = 250            # That one order asks the game about places. Each takes five thousandths of a second, and the reflexes wait meanwhile
 WEAPONS = {                     # The units that have each of them, and the state in which they fire it
@@ -94,7 +96,8 @@ class Remarks:
 
     def refuse(self, reason: str, whom: str = "") -> None:
         words = plain(reason)
-        self._refused.setdefault(re.sub(r"\d+(?:\.\d+)?", "#", words), (words, []))[1].append(whom)
+        # Different numbers do not make another reason, but c2 is another city than c3, and 44N 39E another place than 64N 31E. Whose unit it was stands in `whom`
+        self._refused.setdefault(re.sub(r"\bu\d+\b|(?<![A-Za-z\d.])\d+(?:\.\d+)?(?![\dNSEW])", "#", words), (words, []))[1].append(whom)
 
     @property
     def refusals(self) -> str:
@@ -186,7 +189,7 @@ def a(word: str) -> str:
 
 def where(things: Iterable[Unit | Fleet], kind: str) -> str:
     """Short names with positions."""
-    return ", ".join(f"{ref(kind, thing.id)} {describe(thing.lon, thing.lat)}" for thing in things)
+    return ", ".join(f"{ref(kind, thing.id)} {describe(thing.lon, thing.lat, getattr(thing, 'type', 'fleet'))}" for thing in things)
 
 
 class Toolbox:
@@ -205,7 +208,8 @@ class Toolbox:
         self.confirm_for = confirm_for
         self.touched: dict[int, float] = {}         # Units that got orders, and when (game time). Reflexes leave them alone for a while
         self._homeward: dict[int, int] = {}         # Aircraft that we have sent to a base, until the game says so itself
-        self._told_waters = False                   # Whether somebody has heard where our fleets can start
+        self._ways: dict[int, list[Wish]] = {}      # Fleets that sail to several places, one after the other: where they are going, and the places after that
+        self._unplaced: dict[str, int] = {}         # What was still to be placed when we looked last. The game forgets it when DEFCON 3 begins
         self._given: dict[int, deque[Aim]] = {}     # What each unit was told to fire at, the latest last. The game says only how many of its orders wait
         self.on_chat: Callable[[str, str], None] | None = None      # Is told what was said and to whom. The game tells nobody what he has said himself
 
@@ -238,10 +242,19 @@ class Toolbox:
             owner = "you" if aim.team == self.board.me else "your ally"
             raise ToolFailure(f"{aim.label} belongs to {owner}.")
 
+    def _spare_ourselves(self, aim: Aim) -> None:
+        """A missile at a bare position hits whatever is there, also what is ours."""
+        ours: list[City | Unit] = [*self.board.units(*BUILDINGS), *(city for city in self.board.state.cities if city.team == self.board.me or self.board.is_ally(city.team))]
+        for thing in ours:
+            if geo.distance(aim.lon, aim.lat, thing.lon, thing.lat) <= 2.0:
+                raise ToolFailure(f"{aim.label} is beside {f'{thing.name}, a city of yours or of your ally' if isinstance(thing, City) else f'your own {thing.type} u{thing.id}'}, and a missile hits everything within "
+                                  "two degrees.")
+
     def _refuse_early_nukes(self, unit_type: str, state: str) -> None:
         defcon = self.board.state.defcon
         if defcon > 1 and state in NUCLEAR_STATES.get(unit_type, ()) and not self.allow_early_nukes:
-            raise ToolFailure(f"House rule: no nuclear launches before DEFCON 1. It is DEFCON {defcon}.")
+            raise ToolFailure(f"No nuclear weapons before DEFCON 1, and it is DEFCON {defcon}."
+                              + (" The game itself would let these fly from the first minute on. The tools do not, because that is no match any more." if state in EXTRA.values() else ""))
 
     def _send(self, orders: Sequence[Order]) -> list[dict[str, Any] | ApiError]:
         """Gives orders. For each what the game says to it, or why it refused."""
@@ -294,7 +307,7 @@ class Toolbox:
         if risen:
             fleets = " and ".join(ref("f", id) for id in sorted({unit.fleet for unit in risen if unit.fleet is not None}))
             several = " and " in fleets
-            remarks.note(f"{who(risen)} came up: everybody can see them now, and {fleets or 'their fleet'} {'have' if several else 'has'} stopped. If {'they are' if several else 'it is'} told to sail on, "
+            remarks.note(f"{who(risen)} came up: radar can see {'it' if len(risen) == 1 else 'them'} now, and {fleets or 'their fleet'} {'have' if several else 'has'} stopped. If {'they are' if several else 'it is'} told to sail on, "
                          "the submarines dive and fire no more.")
         self._touch(units)
         return done
@@ -363,7 +376,7 @@ class Toolbox:
         if status.phase not in ("playing", "finished"):
             raise ToolFailure(f"There is no match running, the phase is {status.phase}.")
         if full:
-            return Outcome(self.reporter.briefing() + "\n\n" + self.reporter.full())
+            return Outcome("\n\n".join(filter(None, [self.reporter.briefing(), self.waters(), self.reporter.full()])))
         return Outcome(self.reporter.changes())
 
     def result(self) -> str:
@@ -408,7 +421,7 @@ class Toolbox:
         details = self.client.unit(unit.id)
         busy = f", busy for {seconds(details.busy_for)}" if details.busy_for > 0 else ", ready"
         fuel = f", fuel for {details.fuel:.0f} degrees" if details.fuel is not None else ""
-        lines = [f"{ref('u', details.id)} {details.type} at {describe(details.lon, details.lat)}, state {details.state}{busy}{fuel}" + (f", sees {details.radar:g} degrees around" if details.radar else "")]
+        lines = [f"{ref('u', details.id)} {details.type} at {describe(details.lon, details.lat, details.type)}, state {details.state}{busy}{fuel}" + (f", sees {details.radar:g} degrees around" if details.radar else "")]
         if details.queue:
             waits = Counter(aim.label for aim in self.waiting(details))
             lines.append(f"  {plural(details.queue, 'order')} waiting" + (f": {', '.join(f'{label} {number}' for label, number in waits.items())}" if waits else ""))
@@ -426,18 +439,24 @@ class Toolbox:
         reach = min((option.range for option in details.states if option.name == wanted and option.range is not None), default=180.0)
         lines.append(f"Best targets in state {wanted}:" if targets else f"No targets in state {wanted}.")
         for target in targets:
-            what = f"{target.name} {millions(target.population or 0)}" if target.type == "city" else f"{target.type} at {region_name(target.lon, target.lat)}"
+            what = f"{target.name} {millions(target.population or 0)}" if target.type == "city" else f"{target.type} at {region_name(target.lon, target.lat, target.type)}"
             coming = f", {plan.hits[target.id]} on the way" if plan.hits[target.id] else ""
             time = target.flight_time
             if wanted == "bombers" and target.type in ("city", *BUILDINGS):         # The game forgets that a bomber has to arm its missile
                 time = Launcher(details, "bombers", wanted, 1, 0.0, 0.0).time_to(target.lon, target.lat)
             if wanted == "mirv":
-                odds = f"its warheads kill {millions(plan.kills(Aim(target.id, target.team, target.type, target.lon, target.lat, '')))} in all"
+                aim = Aim(target.id, target.team, target.type, target.lon, target.lat, "")
+                odds = f"its warheads kill {millions(plan.kills(aim))} in all, there and at {' '.join(dict.fromkeys(ref('c', city.id) for city in plan.falls(aim) if city.id != target.id and city.population >= NOBODY_LEFT))}"
             elif target.type in ("city", *BUILDINGS) and wanted != "defend":
                 odds = f"{target.odds:.0f}% to get through alone"
             else:
                 odds = f"{target.odds:.0f}% to hit" + (", out of reach" if details.type in SHIPS and wanted not in AIRCRAFT_OF and target.distance > reach else "")
             lines.append(f"  {ref('e', target.id)} {what} of t{target.team}: {target.distance:.0f} degrees, {time:.0f} s, {odds}{coming}")
+        if wanted == "mirv" and targets:
+            lines.append('Those that hit the same cities halve the same people again. strike(["t1"], weapons="mirv", missiles=10) shares them out by itself.')
+        truce = [f"t{team.id}" for team in self.board.state.teams if team.we_ceasefire and not team.ally]
+        if truce and targets:
+            lines.append(f"{' and '.join(truce)} {'is' if len(truce) == 1 else 'are'} left out, because you have a ceasefire there.")
         if any("out of reach" in line for line in lines):
             lines.append("An order to attack what is out of reach makes the whole fleet sail there.")
         if any(target.odds < 95 and target.type in ("city", *BUILDINGS) for target in targets) and wanted in ("launch", "doomsday", "bombers"):
@@ -455,15 +474,20 @@ class Toolbox:
         text = ", ".join(parts) + ABOUT_STATES.get((unit.type, option.name), "")
         level = 1 if option.name in NUCLEAR_STATES.get(unit.type, ()) and not self.allow_early_nukes else option.defcon
         if self.board.state.defcon > level:         # The game calls the state that a unit is in allowed, whatever DEFCON says
-            when = re.search(rf"from DEFCON {level} on, and that is in (\d+) seconds", " ".join(other.reason or "" for other in unit.states))
-            return f"{text} - NOT NOW: from DEFCON {level} on{f', in {when[1]} s' if when else ''}"
+            when = self._until(level)
+            return f"{text} - NOT NOW: from DEFCON {level} on{f', in {when:.0f} s' if when is not None else ''}"
         return text if option.allowed else f"{text} - NOT NOW: {plain(option.reason or 'not allowed')}"
+
+    def _until(self, level: int) -> float | None:
+        """Seconds until a DEFCON level begins. The game tells only the next one, and the steps after that are the usual ones."""
+        now, soon = self.board.state.defcon, self.board.status.next_defcon_in
+        return None if soon is None or level >= now else soon + sum(STEPS[step] for step in range(level + 1, now))
 
     def look(
         self,
         at: Annotated[str | None, Doc('What to look at: a city, region or sea by name, something by its short name such as "u57" or "e210", or '
-                                      '"longitude,latitude". Without it: your own territory')] = None,
-        zoom: Annotated[float, Doc("1 shows the whole earth, 3 a continent, 8 a country", 1, 20)] = 1,
+                                      '"longitude,latitude". Without it: your own territory, or the whole earth with zoom=1')] = None,
+        zoom: Annotated[float | None, Doc("1 shows the whole earth, 3 a continent, 8 a country. Without it 3, or as much as it takes to show your territory", 1, 20)] = None,
         view: Annotated[Literal["map", "globe"], Doc("map: the flat map, with all of the world in one picture. globe: the earth as a sphere, as the "
                                                      "players see it, which is truer near the poles")] = "map",
         layers: Annotated[list[Literal["radar", "orders", "nukes", "people", "territory"]] | None,
@@ -478,14 +502,20 @@ class Toolbox:
         status = self.board.refresh()
         if status.phase not in ("playing", "finished"):
             raise ToolFailure(f"There is no match running, the phase is {status.phase}.")
-        lon, lat = self.resolver.place(at)[1:] if at else (None, None)
+        cities = [(city.lon, city.lat) for city in self.board.my_cities()]
+        lon, lat = self.resolver.place(at)[1:] if at else geo.middle(cities) if cities and zoom != 1 else (None, None)
+        if zoom is None:
+            zoom = 3.0 if at or lon is None else max(1.0, min(4.0, 125.0 / (max(geo.distance(lon, lat or 0.0, *city) for city in cities) + 10.0)))
+            zoom = round(2 * zoom) / 2 if lon is not None else 1.0
         if self.pictures:
             picture = self.eyes.look(lon, lat, zoom, view, layers)
             if picture:
                 return Outcome(self.eyes.caption(picture), pictures=[picture])
         if lon is None:
-            lon, lat = geo.middle([(city.lon, city.lat) for city in self.board.my_cities()] or [(0.0, 0.0)])
+            lon, lat = geo.middle(cities or [(0.0, 0.0)])
         why = f"{self.eyes.blind} Here is the map as text.\n" if self.pictures and self.eyes.blind else ""
+        if layers:
+            why += "Layers are for pictures only.\n"
         return Outcome(why + text_map(self.board, lon, lat, zoom))
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -494,7 +524,7 @@ class Toolbox:
     def place(
         self,
         what: Annotated[Literal["silo", "radar", "airbase", "fleet"], Doc("What to place")],
-        count: Annotated[int, Doc("How many. For fleets: how many of the same kind", 1, 40)] = 1,
+        count: Annotated[int | None, Doc("How many. For fleets: how many of the same kind. Without it one, or one for each place", 1, 40)] = None,
         near: Annotated[str | None, Doc('Where: a city, a region or sea by name ("Norwegian Sea"), or "longitude,latitude". Several places take turns: "c16; c15; c14". '
                                         '"towards Moscow" means as near to it as you may. Without it the game picks good spots that protect your cities')] = None,
         ships: Annotated[list[Literal["battleship", "carrier", "sub"]] | None, Doc("Only for fleets, and needed there: the 1 to 6 ships of one fleet")] = None,
@@ -505,7 +535,11 @@ class Toolbox:
         where there is room. Place everything in one go, with one call per kind.
         """
         self._look()
+        if self.board.state.defcon < 4:
+            lost = ", ".join(f"{count} {type}" for type, count in self._unplaced.items())
+            raise ToolFailure(f"Nothing can be placed any more since DEFCON 3 began.{f' What was left then is lost: {lost}.' if lost else ''}")
         wishes: Sequence[Wish | None] = self.resolver.wishes(near) if near else [None]
+        count = count or len(wishes)
         if what == "fleet":
             return self._place_fleets(count, wishes, ships or [])
         if ships:
@@ -518,15 +552,33 @@ class Toolbox:
 
     def _remaining(self) -> str:
         left = {type: count for type, count in self._left_to_place().items() if count}
+        if self.board.state.defcon >= 4:
+            self._unplaced = left
         if not left:
             return "Everything is placed."
         text = f"Still to place: {', '.join(f'{count} {type}' for type, count in left.items())}."
-        ship = next((type for type in SHIPS if type in left), None)
-        if ship and not self._told_waters:
-            self._told_waters = True
-            waters = dict.fromkeys(region_name(spot.lon, spot.lat) for spot in self.client.suggest_placement(ship, min(MOST_SUGGESTIONS, left[ship])))
-            text += f" Your fleets start in your own waters: {', '.join(waters)}." if waters else ""
         return text
+
+    def waters(self) -> str:
+        """Where our fleets can start, and where no ship ever gets. Nothing when all of them are placed."""
+        left = self._left_to_place()
+        ship = next((type for type in SHIPS if left.get(type)), None)
+        if ship is None or self.board.state.defcon < 4:
+            return ""
+        spots: dict[str, tuple[float, float]] = {}
+        for spot in self.client.suggest_placement(ship, min(MOST_SUGGESTIONS, left[ship])):
+            spots.setdefault(region_name(spot.lon, spot.lat, ship), (spot.lon, spot.lat))
+        if not spots:
+            return ""
+        middle = geo.middle([(city.lon, city.lat) for city in self.board.my_cities()] or [*spots.values()])
+        closed = [sea.name for sea in by_distance(*middle, CLOSED_SEAS) if geo.distance(*middle, sea.lon, sea.lat) < 45]
+        return (f"Your fleets start in your own waters: {', '.join(f'{name} {geo.format_position(*spot)}' for name, spot in spots.items())}."
+                + (f" No ship can enter: {', '.join(closed)}." if closed else ""))
+
+    @staticmethod
+    def _closed(name: str) -> str:
+        """What to say of a sea that no ship can enter. Nothing if it is another one."""
+        return f"No ship can enter the {name}." if name in {sea.name for sea in CLOSED_SEAS} else ""
 
     def _place_buildings(self, what: str, count: int, wishes: Sequence[Wish | None]) -> Outcome:
         stock = self._left_to_place().get(what, 0)
@@ -571,7 +623,7 @@ class Toolbox:
                     continue
                 new.append(unit)
                 missing[wish] -= 1
-                told.append(f"{ref('u', unit.id)} {describe(unit.lon, unit.lat)}{astray}")
+                told.append(f"{ref('u', unit.id)} {describe(unit.lon, unit.lat, what)}{astray}")
         if len(new) < goal and not remarks.refusals:
             remarks.refuse(f"The game accepted {plural(goal - len(new), 'order')} more and did not carry them out. Look again in a moment.")
         self._touch(new)
@@ -614,7 +666,7 @@ class Toolbox:
         spots.sort(key=lambda spot: geo.distance(spot.lon, spot.lat, wish.lon, wish.lat))
         names: dict[str, str] = {}
         for spot in spots:
-            names.setdefault(region_name(spot.lon, spot.lat), f"{describe(spot.lon, spot.lat)} ({geo.distance(spot.lon, spot.lat, wish.lon, wish.lat):.0f} degrees away)")
+            names.setdefault(region_name(spot.lon, spot.lat, type), f"{describe(spot.lon, spot.lat, type)} ({geo.distance(spot.lon, spot.lat, wish.lon, wish.lat):.0f} degrees away)")
         return f"There is room at {', '.join(list(names.values())[:4])}." if names else "There is no room anywhere."
 
     def _place_fleets(self, count: int, wishes: Sequence[Wish | None], ships: Sequence[str]) -> Outcome:
@@ -624,12 +676,16 @@ class Toolbox:
             raise ToolFailure('Say which 1 to 6 ships a fleet has, for example ships=["battleship","battleship","carrier"].')
         need, remarks = Counter(ships), Remarks()
         told: list[str] = []
+        used: set[Wish | None] = set()
         for index in range(count):
             wish = wishes[index % len(wishes)]
+            if wish in used and wish and wish.exact:                        # Several at one point want to be near it, and not in one another's way
+                wish = Wish(wish.label, wish.lon, wish.lat)
+            used.add(wish)
             left = self._left_to_place()
             short = [f"{left.get(type, 0)} {type}" for type, number in need.items() if left.get(type, 0) < number]
             if short:
-                remarks.refuse(f"not enough ships, you have only {', '.join(short)} left")
+                remarks.refuse(f"Not enough ships: you have only {', '.join(short)} left.")
                 break
             id, far, why = self._place_fleet(ships, wish)
             if id is None:
@@ -637,7 +693,7 @@ class Toolbox:
                 break
             self._confirm(lambda: self.board.fleet(id) is not None)         # noqa: B023 - used at once
             fleet = self.board.fleet(id)
-            told.append(f"{ref('f', id)} {describe(fleet.lon, fleet.lat) if fleet else ''}{_astray(far, wish, why, remarks)}")
+            told.append(f"{ref('f', id)} {describe(fleet.lon, fleet.lat, 'fleet') if fleet else ''}{_astray(far, wish, why, remarks)}")
         what = ", ".join(f"{number} {type}" for type, number in need.items())
         return self._answer(f"Placed {plural(len(told), 'fleet')} of {what}: {', '.join(told)}. {self._remaining()}" if told else "", remarks)
 
@@ -645,7 +701,11 @@ class Toolbox:
         """Places one fleet as near to the wish as its formation fits, and beside other fleets of ours rather than among them. Its id, how far that is from the wish, and why it is not there."""
         why = ""
         if wish is None or wish.towards:
-            for spot in self.client.suggest_placement(ships[0], 12, (wish.lon, wish.lat) if wish else None):
+            spots = self.client.suggest_placement(ships[0], 12, (wish.lon, wish.lat) if wish else None)
+            if wish:                                # The nearest that has room, and no other fleet beside it. The game puts those first where one can manoeuvre, be it in another ocean
+                fleets = [(fleet.lon, fleet.lat) for fleet in self.board.state.fleets]
+                spots.sort(key=lambda spot: (_apart(spot.lon, spot.lat, fleets) < BETWEEN_FLEETS, geo.distance(spot.lon, spot.lat, wish.lon, wish.lat)))
+            for spot in spots:
                 if spot.max_ships is not None and spot.max_ships < len(ships):
                     why = f"There is only room for {plural(spot.max_ships, 'ship')} together."
                     continue
@@ -655,20 +715,21 @@ class Toolbox:
                 why = reason
             return None, 0.0, why or "There is no free spot in your own waters."
         fleets = [(fleet.lon, fleet.lat) for fleet in self.board.state.fleets]
-        id, reason = self._try_fleet(ships, wish.lon, wish.lat) if _apart(wish.lon, wish.lat, fleets) >= BETWEEN_FLEETS else (None, CROWDED_SEA)
+        id, reason = self._try_fleet(ships, wish.lon, wish.lat) if wish.exact or _apart(wish.lon, wish.lat, fleets) >= BETWEEN_FLEETS else (None, CROWDED_SEA)
         if id is not None:
             return id, 0.0, ""
+        reach = ROOM_FOR_BUILDINGS if wish.exact else ROOM_FOR_FLEETS           # Whoever says it in numbers has a reason, and nothing can be taken back
         rooms = [spot for spot in self.client.suggest_placement(ships[0], MOST_SUGGESTIONS, (wish.lon, wish.lat)) if spot.max_ships is None or spot.max_ships >= len(ships)]
-        spots = [*around(wish.lon, wish.lat, ROOM_FOR_FLEETS), *((far, spot.lon, spot.lat) for spot in rooms if (far := geo.distance(spot.lon, spot.lat, wish.lon, wish.lat)) <= ROOM_FOR_FLEETS)]
+        spots = [*around(wish.lon, wish.lat, reach), *((far, spot.lon, spot.lat) for spot in rooms if (far := geo.distance(spot.lon, spot.lat, wish.lon, wish.lat)) <= reach)]
         tried: set[tuple[float, float]] = set()
-        for gap in CROWDING:                        # Rather farther away than among the ships of another fleet
+        for gap in (0.0,) if wish.exact else CROWDING:              # Rather farther away than among the ships of another fleet
             for far, lon, lat in sorted(spots):
                 if (lon, lat) not in tried and _apart(lon, lat, fleets) >= gap:
                     tried.add((lon, lat))
                     id, _ = self._try_fleet(ships, lon, lat)
                     if id is not None:
                         return id, far, reason
-        return None, 0.0, f"There is no room for a fleet of {len(ships)} within {ROOM_FOR_FLEETS:.0f} degrees of {wish.label}. {reason} {self._elsewhere(ships[0], len(ships), wish)}"
+        return None, 0.0, f"There is no room for a fleet of {len(ships)} within {reach:.0f} degrees of {wish.label}. {self._closed(wish.label) or reason} {self._elsewhere(ships[0], len(ships), wish)}"
 
     def _try_fleet(self, ships: Sequence[str], lon: float, lat: float) -> tuple[int | None, str]:
         """The id of the new fleet, or why it cannot be there."""
@@ -685,9 +746,10 @@ class Toolbox:
     def strike(
         self,
         targets: Annotated[list[str], Doc('What to hit: cities and enemy buildings such as ["c31", "Moscow", "e210"], "t1" for all cities of a team, "silos of t1" for those that you '
-                                          'know. "c31*5" asks for five hits there')],
-        missiles_each: Annotated[int | None, Doc("Hits per target. Every hit kills half of the people who are left. Without it: 2 for a city, 5 for a silo, 2 for an airbase, 1 for a radar, "
-                                                 "which destroys them. For a whole team it is the average, and large cities get more", 1, 10)] = None,
+                                          'know, or a position "37.6,55.7". "c31*5" asks for five hits there')],
+        missiles_each: Annotated[int | None, Doc("Hits per target: missiles, or warheads of MIRVs. Every hit kills half of the people who are left. Without it: 2 for a city, 5 for a silo, "
+                                                 "2 for an airbase, 1 for a radar, which destroys them. For a whole team it is the average, and large cities get more", 1, 10)] = None,
+        missiles: Annotated[int | None, Doc("Instead of hits per target: fire so many missiles in all, each where it kills most. Good for an opening salvo", 1, 300)] = None,
         weapons: Annotated[Literal["auto", "mirv", "subs", "doomsday", "silos", "bombers"], Doc(
             "mirv: 10 extra missiles in every submarine, each of which splits over the ten cities around its target. doomsday: 10 extra ones in every silo, fired one per second. subs, silos: "
             "their ordinary missiles. auto: MIRVs where one covers several of your targets, then submarines, then silos")] = "auto",
@@ -706,21 +768,32 @@ class Toolbox:
             raise ToolFailure(f"Nuclear weapons need DEFCON 1, it is DEFCON {defcon}. Next change in {seconds(self.board.status.next_defcon_in)}.")
         remarks = Remarks()
         coming = self._coming()
-        need, aims = self._wanted(targets, missiles_each, coming, remarks)
+        need, aims = self._wanted(targets, 10 if missiles else missiles_each, coming, remarks)
         launchers = self._launchers(weapons, units, all_out)
         if not launchers:
             raise ToolFailure(self._nobody_fires(weapons, units, all_out))
         if not aims:
             raise ToolFailure(" ".join(remarks.notes) or "Everything there that is worth a missile has enough on the way. To fire all the same, name cities and how many hits: \"c31*3\".")
-        plan = Plan(launchers, self._foreign_cities(), coming)
-        wanted = sum(need.values())
-        self._allocate(plan, need, aims, weapons)
+        plan = Plan(launchers, self._foreign_cities(), coming, self._foreign_buildings())
+        wanted = missiles or sum(need.values())
+        if missiles:
+            kinds = ("mirv", "subs", "doomsday", "silos") if weapons == "auto" else (weapons,)
+            plan.spend(self._quiet(plan, aims.values()) if weapons in ("auto", "mirv") else list(aims.values()), missiles, NOBODY_LEFT, *kinds)
+            need = Counter()
+        else:
+            self._allocate(plan, need, aims, weapons)
         if not plan.shots:
             raise ToolFailure("None of these units reaches a target. Bombers fly 140 degrees at most, silos and submarines reach everything.")
         shots = self._launch(plan, remarks)
         if not shots:
             raise ToolFailure(" ".join([*remarks.notes, remarks.refusals]).strip() or "Nothing was launched.")
         missing = sum(need.values())
+        if missiles and len(shots) < missiles:
+            remarks.note(f"You wanted {missiles} missiles. {'No more were free, or' if not plan.free(weapons) else 'More'} would hit hardly anybody.")
+        if units:
+            idle = [unit for unit in {launcher.unit.id: launcher.unit for launcher in launchers}.values() if unit.id not in {shot.unit.id for shot in shots}]
+            if idle:
+                remarks.note(f"{who(idle)} {'has' if len(idle) == 1 else 'have'} nothing to do: the others bring all that you asked for sooner. {'Ask for more missiles' if missiles else 'Ask for more hits, or for a number of `missiles`'} to let all fire.")
         if missing:
             held_back = weapons in ("auto", "silos", "doomsday") and not all_out and units is None and any(silo.state == "defend" and silo.nukes for silo in self.board.units("silo"))
             remarks.note(f"You wanted {plural(wanted, 'hit')}. For {missing} of them no more missiles were free" + (" without taking more silos out of defence (all_out=true would)." if held_back else "."))
@@ -739,8 +812,13 @@ class Toolbox:
                 hits = self._share(group.aims, each or 2, coming) if group.team and group.kind == "city" else [group.hits or each or HITS_NEEDED.get(aim.type, 2) for aim in group.aims]
                 for aim, number in zip(group.aims, hits):
                     self._spare_friends(aim)
-                    if aim.id is None or aim.type != "city" and aim.type not in BUILDINGS:
+                    if aim.type == "place":
+                        self._spare_ourselves(aim)
+                        number = group.hits or each or 1
+                    elif aim.type != "city" and aim.type not in BUILDINGS or aim.id is None:
                         raise ToolFailure(f"{aim.label} moves, a missile would miss it. Attack it with ships, submarines or aircraft (tool order).")
+                    if aim.id is None:
+                        continue
                     city, waits = self.board.city(aim.id), coming[aim.id]
                     if city and city.population < NOBODY_LEFT:
                         if not group.team:
@@ -748,7 +826,7 @@ class Toolbox:
                         continue
                     if not city and group.team:
                         number -= waits
-                    enough = city.population * 0.5 ** waits < NOBODY_LEFT if city else waits >= HITS_NEEDED[aim.type]
+                    enough = city.population * 0.5 ** waits < NOBODY_LEFT if city else waits >= HITS_NEEDED.get(aim.type, 11)
                     if enough and not group.team and not group.hits:
                         left = f"{millions(city.population)} left and " if city else ""
                         remarks.note(f'{aim.label} has {left}{waits} of your warheads on the way, so it was skipped. "{ref("e", aim.id)}*{number}" fires all the same.')
@@ -765,12 +843,21 @@ class Toolbox:
         middle = sorted(people)[len(people) // 2] or 1
         return [min(10, round(each + math.log2(number / middle))) - coming[aim.id or 0] if number >= NOBODY_LEFT else 0 for aim, number in zip(aims, people)]
 
+    def _quiet(self, plan: Plan, aims: Iterable[Aim]) -> list[Aim]:
+        """Targets for MIRVs whose warheads hit nobody with whom we have a ceasefire. A MIRV does not know of it."""
+        truce = {team.id for team in self.board.state.teams if team.we_ceasefire}
+        return [aim for aim in aims if not any(city.team in truce for city in plan.falls(aim))]
+
     def _foreign_cities(self) -> list[City]:
         """Where the warheads of our MIRVs can go: cities of everybody but ourselves and our allies."""
         return [city for city in self.board.state.cities if city.team != self.board.me and not self.board.is_ally(city.team)]
 
+    def _foreign_buildings(self) -> list[Enemy]:
+        """Buildings of enemies that we know of, and that a missile can hit."""
+        return [enemy for enemy in self.board.state.enemies if enemy.type in BUILDINGS]
+
     def _coming(self) -> Counter[int]:
-        """Warheads of ours that are on the way to each city and building, or wait for their turn."""
+        """Warheads of ours that are on the way to each city and building, or wait for their turn, with what they hit besides."""
         count = Counter(self.board.on_the_way())
         foreign = self._foreign_cities()
         for missile in self.board.state.nukes:
@@ -780,7 +867,7 @@ class Toolbox:
             for aim in self.waiting(unit):
                 count.update([aim.id] if aim.id is not None else [])
                 count.update(city.id for city in spread(aim.lon, aim.lat, foreign)) if unit.state == "mirv" else None
-        return count
+        return Blast(self._foreign_buildings(), foreign).all(count)
 
     # -- Who fires
 
@@ -841,14 +928,6 @@ class Toolbox:
                 and not any(min(base.bombers or 0, base.nukes or 0) > 0 for base in self.board.units("airbase", "carrier"))
                 and not any(self.board.stocks(type) != Magazine() for type in EXTRA))
 
-    def extra_stock(self) -> str:
-        """What is in the second magazines, which no other count of the game knows of."""
-        parts = []
-        for type, name in (("silo", "doomsday missiles in silos"), ("sub", "MIRVs on submarines")):
-            number = self.board.stocks(type).extra
-            parts += [f"{number} {name}"] if number else []
-        return " and ".join(parts)
-
     def _stock(self) -> str:
         """What silos and submarines have left, without what waits."""
         parts = []
@@ -864,9 +943,8 @@ class Toolbox:
         """Lets the plan fire until every target has its hits. What is left in `need` afterwards could not be had."""
         auto, cities, quiet = weapons == "auto", dict(aims), list(aims.values())
         if any(launcher.weapon == "mirv" for launcher in plan.launchers):       # They can be aimed at any city, to hit those that are wanted
-            truce = {team.id for team in self.board.state.teams if team.we_ceasefire}
             cities |= {city.id: Aim(city.id, city.team, "city", city.lon, city.lat, f"{ref('c', city.id)} {city.name}") for city in self.board.enemy_cities() if city.population >= NOBODY_LEFT}
-            quiet = [aim for aim in cities.values() if not any(city.team in truce for city in plan.falls(aim))]     # A MIRV does not know of our ceasefires
+            quiet = self._quiet(plan, cities.values())
             plan.cover(need, quiet, MIRV_PAYS if auto else 1)
         for weapon in ("subs", ("doomsday", "silos"), "bombers") if auto else (weapons,):
             plan.fill(need, list(aims.values()), *([weapon] if isinstance(weapon, str) else weapon))
@@ -897,6 +975,13 @@ class Toolbox:
                 parts.append(f"{plural(len(group), kind)} ordered from {shooters}, aimed at {', '.join(f'{label} {number}' for label, number in aimed.items())}. {self._tell_warheads(group, plan)}")
             else:
                 parts.append(f"{plural(len(group), kind)} ordered from {shooters}: {', '.join(f'{label} {number} (first in {first[label]:.0f} s)' for label, number in aimed.items())}.")
+        besides: Counter[int] = Counter()
+        for shot in shots:
+            for id, _ in shot.lands:
+                besides.update(plan.blast.beside(id))
+        if besides:
+            hurt = ", ".join(f"{ref('e', id)} {plan.kinds[id]} {number}" for id, number in besides.items())
+            parts.append(f"Buildings within two degrees of a hit are hit as well: {hurt}.")
         return " ".join(parts)
 
     def _tell_warheads(self, shots: Sequence[Shot], plan: Plan) -> str:
@@ -928,8 +1013,8 @@ class Toolbox:
                                          "launch. In doomsday and mirv a silo or submarine fires its 10 extra missiles. With attack: switch to this state first")] = None,
         target: Annotated[str | None, Doc('What to attack or where to land: "e230", "c31". Several to attack: "e230, e231"')] = None,
         to: Annotated[str | None, Doc('Where to go or to send aircraft: a city, region or sea by name, or "longitude,latitude". Aircraft also "towards t1", which is as far as their fuel '
-                                      'lasts, and to several places: "Moscow; Omsk"')] = None,
-        count: Annotated[int, Doc("attack: how many aircraft or missiles from each unit. Ships go on firing by themselves", 1, 10)] = 1,
+                                      'lasts, and to several places: "Moscow; Omsk". Fleets sail to several one after the other')] = None,
+        count: Annotated[int | None, Doc("attack: how many aircraft or missiles from each unit. Without it one, or as many as there are places. Ships go on firing by themselves", 1, 10)] = None,
     ) -> Outcome:
         """Gives an order to units or whole fleets: change state, sail, send fighters to scout, attack ships and aircraft, land.
 
@@ -951,7 +1036,7 @@ class Toolbox:
             accepted = self._give([("clear_orders", {"id": unit.id}) for unit in chosen], remarks)
             self._touch(chosen)
             return self._answer(f"{plural(accepted, 'unit')} forgot {'its' if accepted == 1 else 'their'} waiting orders." if accepted else "", remarks)
-        return self._attack(chosen, state, target, to, count)
+        return self._attack(units, chosen, state, target, to, count)
 
     def _change_state(self, units: Sequence[Unit], state: str) -> Outcome:
         able = [unit for unit in units if any(mode.name == state for mode in self.board.modes(unit.type)) or not self.board.modes(unit.type)]
@@ -969,37 +1054,77 @@ class Toolbox:
     def _move(self, names: Sequence[str], goal: str | None) -> Outcome:
         if not goal:
             raise ToolFailure("Say where to go with `to`.")
-        name, lon, lat = self.resolver.place(goal)
+        places = self.resolver.wishes(goal)
+        name, lon, lat = places[0].label, places[0].lon, places[0].lat
         joined = self.board.fleet(reference[1]) if (reference := parse_ref(goal)) and reference[0] == "f" else None
         if joined and joined.moving and joined.target:          # Whoever wants to join a fleet goes where it is going
             lon, lat = joined.target["lon"], joined.target["lat"]
-        units = self.resolver.units(names)
+        remarks = Remarks()
+        units = self._at_hand(self.resolver.units(names), names, places, remarks)
         fleets = [fleet for fleet in map(self.board.fleet, dict.fromkeys(unit.fleet for unit in units if unit.fleet is not None)) if fleet]
         planes = [unit for unit in units if unit.type in AIRCRAFT]
         if not fleets and not planes:
             raise ToolFailure("Only fleets and aircraft in the air can move.")
-        remarks = Remarks()
         sea = next((sea for sea in SEAS if sea.name == name), None)
-        water = _Water(self.client, name, lon, lat, max(ROOM_FOR_FLEETS, sea.size) if sea else ROOM_FOR_FLEETS, literal=parse_position(goal) is not None)
+        water = _Water(self.client, name, lon, lat, max(ROOM_FOR_FLEETS, sea.size) if sea else ROOM_FOR_FLEETS, literal=places[0].exact)
         ordered = {fleet.id for fleet in fleets}
         for other in self.board.state.fleets:       # Those that got the same order make room for each other as they go
             if other.id not in ordered:
                 water.taken.append((ref("f", other.id), *((other.target["lon"], other.target["lat"]) if other.moving and other.target else (other.lon, other.lat))))
-        done = [text for text in (self._sail(fleet, water, remarks) for fleet in fleets) if text]
+        done = []
+        for fleet in fleets:
+            self._ways.pop(fleet.id, None)
+            text = self._sail(fleet, water, remarks)
+            if text and len(places) > 1:
+                self._ways[fleet.id] = list(places)
+                text += f", and from there on by itself to {', then to '.join(place.label for place in places[1:])}"
+            done += [text] if text else []
         if water.close:
             remarks.note(f"Close together will be {', '.join(water.close)}. One missile sinks every ship within two degrees.")
-        flying = []
-        for plane in planes:
-            try:
-                self.client.move(plane.id, lon, lat)
-                flying.append(plane)
-            except ApiError as error:
-                remarks.refuse(error.message, ref("u", plane.id))
-        if flying:
-            done.append(f"{who(flying)} {'flies' if len(flying) == 1 else 'fly'} to {name}")
-            self._warn_of_fuel(flying, lon, lat, remarks)
+        for place, group in (self._share_places(planes, places) if planes else {}).items():
+            flying = []
+            for plane in group:
+                try:
+                    self.client.move(plane.id, place.lon, place.lat)
+                    flying.append(plane)
+                except ApiError as error:
+                    remarks.refuse(error.message, ref("u", plane.id))
+            if flying:
+                done.append(f"{who(flying)} {'flies' if len(flying) == 1 else 'fly'} to {place.label}")
+                self._warn_of_fuel(flying, place.lon, place.lat, remarks)
         self._touch(units)
         return self._answer("; ".join(done) + "." if done else "", remarks)
+
+    def sail_on(self) -> list[str]:
+        """Sends fleets that have reached one place of their way on to the next. For whoever looks at the match all the time (autopilot.Reflexes). Returns what it did."""
+        done = []
+        for id, places in list(self._ways.items()):
+            fleet = self.board.fleet(id)
+            if fleet is None or not fleet.moving and geo.distance(fleet.lon, fleet.lat, places[0].lon, places[0].lat) > ROOM_FOR_FLEETS:
+                del self._ways[id]                  # Sunk, or stopped on its way: its submarines have come up, or somebody has ordered something else
+            elif not fleet.moving:
+                self._ways[id] = places = places[1:]
+                if len(places) == 1:
+                    del self._ways[id]
+                remarks = Remarks()
+                text = self._sail(fleet, _Water(self.client, places[0].label, places[0].lon, places[0].lat, ROOM_FOR_FLEETS, places[0].exact), remarks)
+                done.append(" ".join(filter(None, [f"{text}." if text else "", *remarks.notes, remarks.refusals])))
+        return done
+
+    @staticmethod
+    def _share_places(planes: Sequence[Unit], places: Sequence[Wish]) -> dict[Wish, list[Unit]]:
+        """Which aircraft goes where: every place gets the nearest one that is left, in turns."""
+        if len(places) == 1:
+            return {places[0]: list(planes)}
+        shared: dict[Wish, list[Unit]] = {place: [] for place in places}
+        left = list(planes)
+        while left:
+            for place in places:
+                if left:
+                    plane = min(left, key=lambda plane: geo.distance(plane.lon, plane.lat, place.lon, place.lat))         # noqa: B023 - used at once
+                    left.remove(plane)
+                    shared[place].append(plane)
+        return shared
 
     def _warn_of_fuel(self, planes: Sequence[Unit], lon: float, lat: float, remarks: Remarks) -> None:
         """Says which aircraft do not get there, and which do not come back."""
@@ -1024,7 +1149,7 @@ class Toolbox:
             return ""
         if spot is None:
             water.seas = water.seas or self._seas_within_reach(fleet, water.lon, water.lat)
-            remarks.refuse(f"No fleet of this size can go there, nor within {water.reach:.0f} degrees of it. {water.why}. {water.seas}", name)
+            remarks.refuse(f"{self._closed(water.name) or f'No fleet of this size can go there, nor within {water.reach:.0f} degrees of it. {water.why}.'} {water.seas}", name)
             return ""
         far, lon, lat = spot
         try:
@@ -1039,23 +1164,30 @@ class Toolbox:
         firing = [ship for ship in self.resolver.fleet_units(fleet) if ship.state in NUCLEAR_STATES.get(ship.type, ())]
         if firing:
             remarks.note(f"{who(firing)} {'dives' if len(firing) == 1 else 'dive'} and {'fires' if len(firing) == 1 else 'fire'} no more.")
-        self._confirm(lambda: (now := self.board.fleet(fleet.id)) is None or now.moving or geo.distance(now.lon, now.lat, lon, lat) < 0.5)
-        there = describe(lon, lat) if water.name in describe(lon, lat) or far >= NOT_THERE else f"{water.name} ({describe(lon, lat)})"
+        def sails() -> bool:
+            now = self.board.fleet(fleet.id)
+            return now is None or geo.distance(now.lon, now.lat, lon, lat) < 0.5 or now.moving and geo.distance(*(self._course(now) or (lon, lat)), lon, lat) < 1.0
+
+        if not self._confirm(sails):                # It took the order and forgot it, as it does now and then with one that comes just before a fleet arrives somewhere
+            self.client.move_fleet(fleet.id, lon, lat)
+            if not self._confirm(sails):
+                remarks.note(f"The game took the order for {name}, but it does not sail there. Look at it again after the next wait.")
+        goal = describe(lon, lat, "fleet")
+        there = goal if water.name in goal or far >= NOT_THERE else f"{water.name} ({goal})"
         aside = ""
+        voyage = self._voyage(fleet, lon, lat, way)
         if far >= NOT_THERE and water.fits_there(fleet):
             remarks.note("Fleets keep apart from each other, unless you give the position in numbers.")
         elif far >= NOT_THERE:
-            aside = f", {far:.0f} degrees from {water.name}, because {water.why[0].lower() + water.why[1:]}"
-        return f"{name} sails to {there}{aside}, {self._voyage(fleet, lon, lat, way)}"
+            why = "no ship can enter it" if self._closed(water.name) else water.why[0].lower() + water.why[1:]
+            aside = f" ({far:.0f} degrees from {water.name}, because {why})"
+        return f"{name} sails to {there}{aside}, {voyage}"
 
     @staticmethod
     def _voyage(fleet: Fleet, lon: float, lat: float, way: dict[str, Any]) -> str:
-        """How long it takes. The game plans over a coarse net, so a fleet that has to go round something is there sooner than it says, but not sooner than on the straight way."""
+        """How long it takes, in words."""
         told, straight = float(way.get("eta") or 0.0), geo.distance(fleet.lon, fleet.lat, lon, lat)
-        shortest = told * straight / float(way.get("distance") or straight or 1.0)
-        if told > 2.5 * shortest and told > 300:
-            return f"up to {told:.0f} s, because there is no straight way"
-        return f"{shortest:.0f} to {told:.0f} s" if told > 1.15 * shortest + 5 else f"{told:.0f} s"
+        return geo.sailing_time(told, told * straight / float(way.get("distance") or straight or 1.0))[1]
 
     def _seas_within_reach(self, fleet: Fleet, lon: float, lat: float) -> str:
         """The nearest seas to a place that a fleet can really get to, and how long that takes."""
@@ -1072,11 +1204,13 @@ class Toolbox:
         planes = [unit for unit in units if unit.type in AIRCRAFT]
         if not planes:
             raise ToolFailure("Only aircraft in the air can land.")
-        base = self.resolver.units([home])[0] if home else None
+        bases = [unit for unit in self.resolver.units([home]) if unit.type in ROOM] if home else None
+        if bases == []:
+            raise ToolFailure(f"{home} is neither an airbase nor a carrier.")
         remarks = Remarks()
         done = []
         for plane in planes:
-            landed = self.land_somewhere(plane, base)
+            landed = self.land_somewhere(plane, bases)
             if isinstance(landed, Unit):
                 done.append(f"{ref('u', plane.id)} lands at {ref('u', landed.id)}")
             else:
@@ -1084,11 +1218,14 @@ class Toolbox:
         self._touch(planes)
         return self._answer("; ".join(done) + "." if done else "", remarks)
 
-    def land_somewhere(self, plane: Unit, base: Unit | None = None) -> Unit | str:
-        """Sends an aircraft home. Returns the base, or why it did not work."""
-        bases = [base] if base else self.landing_pads(plane)
+    def land_somewhere(self, plane: Unit, bases: Sequence[Unit] | None = None) -> Unit | str:
+        """Sends an aircraft home, to one of these bases if somebody named them. Returns the base, or why it did not work."""
+        pads = self.landing_pads(plane)
+        if bases is not None:                       # The nearest that has room, and if none has, the nearest: the game sends it on from there
+            named = {base.id for base in bases}
+            pads = [pad for pad in pads if pad.id in named] or sorted(bases, key=lambda base: geo.distance(plane.lon, plane.lat, base.lon, base.lat))[:1]
         reason = "there is no airbase or carrier with room"
-        for pad in bases:
+        for pad in pads:
             try:
                 self.client.land(plane.id, pad.id)
                 self._homeward[plane.id] = pad.id
@@ -1120,7 +1257,17 @@ class Toolbox:
         before = sum(1 for other in self.board.units(plane.type) if other.landing == base.id and way(other) < way(plane))
         return self._aboard(base, plane.type) + before < ROOM[base.type][AIRCRAFT.index(plane.type)]
 
-    def _attack(self, units: Sequence[Unit], state: str | None, target: str | None, to: str | None, count: int) -> Outcome:
+    def _at_hand(self, units: Sequence[Unit], names: Sequence[str], goals: Sequence[Aim | Wish], remarks: Remarks) -> list[Unit]:
+        """Leaves out aircraft in the air that were only meant by a word such as "all bombers" and are far away, as long as others are near: they have something else to do."""
+        named = {reference[1] for name in names for part in re.split(r"[,;]| and ", name) if (reference := parse_ref(part)) and reference[0] in ("", "u")}
+        ways = {unit.id: min(geo.distance(unit.lon, unit.lat, goal.lon, goal.lat) for goal in goals) for unit in units if unit.type in AIRCRAFT and unit.id not in named}
+        far = [f"{ref('u', id)} ({way:.0f} degrees)" for id, way in ways.items() if way > FAR]
+        if not far or len(far) == len(ways):
+            return list(units)
+        remarks.note(f"Left alone, because they are far from there: {', '.join(far)}. Name them if you mean them.")
+        return [unit for unit in units if ways.get(unit.id, 0.0) <= FAR]
+
+    def _attack(self, names: Sequence[str], units: Sequence[Unit], state: str | None, target: str | None, to: str | None, count: int | None) -> Outcome:
         if not target and not to:
             raise ToolFailure("Say what to attack with `target`, or where to send aircraft with `to`.")
         goals: list[Aim | Wish] = [aim for group in self.resolver.targets(target) for aim in group.aims] if target else list(self.resolver.wishes(str(to)))
@@ -1128,16 +1275,17 @@ class Toolbox:
             if isinstance(goal, Aim):
                 self._spare_friends(goal)
         remarks = Remarks()
-        ready = list(units)
+        ready = units = self._at_hand(units, names, goals, remarks)
         if state:
             ready = self._set_state([unit for unit in units if not self.board.modes(unit.type) or any(mode.name == state for mode in self.board.modes(unit.type))], state, remarks)
         for unit in ready:
             self._refuse_early_nukes(unit.type, unit.state)
-        shots = self._share_out(ready, goals, count, remarks)
+        shots = self._share_out(ready, goals, count or min(10, max(1, math.ceil(len(goals) / max(1, len(ready))))), remarks)
+        courses = {fleet.id: self._course(fleet) for fleet in map(self.board.fleet, dict.fromkeys(unit.fleet for unit, _, _ in shots if unit.fleet is not None)) if fleet}
         answers = self._fire([(unit, aim) for unit, aim, _ in shots], remarks) if shots else []
         accepted = [(unit, aim, goal, answer) for (unit, aim, goal), answer in zip(shots, answers) if answer is not None]
         armed = {unit.id: self._launcher(unit, weapon) for unit in ready for weapon, states in WEAPONS.items() if states.get(unit.type) == unit.state and unit.state in NUCLEAR_STATES.get(unit.type, ())}
-        plan = Plan([], self._foreign_cities())
+        plan = Plan([], self._foreign_cities(), buildings=self._foreign_buildings())
         for unit, aim, _, _ in accepted:
             if unit.id in armed:
                 plan.fire(armed[unit.id], aim)
@@ -1146,11 +1294,30 @@ class Toolbox:
             group = [(unit, aim, answer) for unit, aim, chosen, answer in accepted if chosen is goal and unit.id not in armed]
             told += self._tell_flights(goal, [entry for entry in group if entry[0].state in AIRCRAFT_OF])
             told += self._tell_guns(goal, [entry for entry in group if entry[0].state not in AIRCRAFT_OF])
+        pursuing = {unit.fleet for unit, _, _, answer in accepted if answer.get("pursuing")}
+        for fleet in map(self.board.fleet, courses):
+            now = self._course(fleet) if fleet else None
+            before = courses[fleet.id] if fleet else None
+            if fleet and now and fleet.id not in pursuing and (before is None or geo.distance(*now, *before) > 1.0):        # The game sends a fleet after what one of its ships attacks, and does not say so
+                instead = f" and not to {describe(*before, 'fleet')} any more" if before else ""
+                remarks.note(f"{ref('f', fleet.id)} sails to {describe(*now, 'fleet')} now{instead}, after what it attacks. Order it back if you do not want that.")
         return self._answer(" ".join(told), remarks)
+
+    @staticmethod
+    def _course(fleet: Fleet) -> tuple[float, float] | None:
+        """Where a fleet is sailing to. None if it lies still."""
+        return (fleet.target["lon"], fleet.target["lat"]) if fleet.moving and fleet.target else None
 
     def _share_out(self, units: Sequence[Unit], goals: Sequence[Aim | Wish], count: int, remarks: Remarks) -> list[tuple[Unit, Aim, Aim | Wish]]:
         """Who goes where: every unit has `count` shots or aircraft, and every goal gets the nearest one that is left, in turns."""
-        left = {unit.id: 1 if unit.type in SHIPS and unit.state not in AIRCRAFT_OF and unit.state not in NUCLEAR_STATES.get(unit.type, ()) else count for unit in units}     # Guns go on by themselves
+        crews: dict[int, list[Unit]] = {}           # Ships that shoot follow their target with their whole fleet, so all of a fleet get the same
+        for unit in units:
+            if unit.type in SHIPS and unit.state not in AIRCRAFT_OF and unit.state not in NUCLEAR_STATES.get(unit.type, ()):
+                crews.setdefault(unit.fleet if unit.fleet is not None else -unit.id, []).append(unit)
+        first = {crew[0].id: crew for crew in crews.values()}
+        followers = {unit.id for crew in crews.values() for unit in crew[1:]}
+        units = [unit for unit in units if unit.id not in followers]
+        left = {unit.id: 1 if unit.id in first else count for unit in units}                # Guns go on by themselves
         shots: list[tuple[Unit, Aim, Aim | Wish]] = []
         ways = {(unit.id, index): self._flight(unit, self._aim(unit, goal)) for unit in units for index, goal in enumerate(goals) if unit.state in AIRCRAFT_OF}
         reachable = {(unit.id, index) for unit in units for index in range(len(goals)) if (unit.id, index) not in ways or ways[unit.id, index].way <= ways[unit.id, index].fuel}
@@ -1172,7 +1339,7 @@ class Toolbox:
                     continue
                 unit = able[0] if len(goals) == 1 else min(able, key=lambda unit: geo.distance(unit.lon, unit.lat, goal.lon, goal.lat))
                 left[unit.id] -= 1
-                shots.append((unit, self._aim(unit, goal), goal))
+                shots += [(member, self._aim(member, goal), goal) for member in first.get(unit.id, [unit])]
         if without:
             remarks.refuse(f"Nobody is left for {', '.join(without)}. Name more units, or a higher count.")
         return shots
@@ -1217,6 +1384,8 @@ class Toolbox:
         after = list(dict.fromkeys(ref("f", unit.fleet) for unit, _, answer in group if answer.get("pursuing") and unit.fleet is not None))
         if after:
             text += f" It is out of reach, so {', '.join(after)} {'sails' if len(after) == 1 else 'sail'} there with all ships."
+            if len(after) > 1:
+                text += " They will be close together, and one missile sinks every ship within two degrees."
         return [text]
 
     def _flight(self, base: Unit, aim: Aim) -> Flight:

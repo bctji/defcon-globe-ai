@@ -85,6 +85,9 @@ rem      nobody has made that part for it yet, then what can be had. The tools t
 echo   Installing. The first time this takes a minute or two and loads about 20 MB from the internet ...
 set "NOCLAUDE="
 set "NOMCP="
+rem      The pip that came with Python 3.10.0 to 3.10.2 cannot install a folder like this one.
+"%INSIDE%" -c "import pip, sys; sys.exit(int(pip.__version__.split('.')[0]) < 22)" >nul 2>nul
+if errorlevel 1 "%INSIDE%" -m pip install --disable-pip-version-check --upgrade pip >>"%LOG%" 2>&1
 call :pip "[all]"
 if not errorlevel 1 goto look
 echo   That did not work with all parts at once, so now one by one ...
@@ -98,8 +101,11 @@ if errorlevel 1 set "NOMCP=1"
 echo   A look at whether everything works. If Windows asks whether defcon-headless or Defcon may use the network, allow it
 echo   for private networks.
 echo.
+rem From the folder of the game, so that the doctor names its commands the way they are typed there: ai\defcon
+pushd "%HERE%\.."
 call "%HERE%\defcon.bat" doctor
 if not errorlevel 1 set "RESULT=0"
+popd
 echo.
 if not defined NOCLAUDE if not defined NOMCP goto done
 echo   NOT INSTALLED:

@@ -15,6 +15,7 @@ the orders are its chapters, and what was done under each stands below it. A log
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -68,37 +69,48 @@ def sentences(board: Board, orders: Doctrine, fields: Iterable[str]) -> dict[str
 
 
 class Logbook:
-    """`replays`: the folder in which the game client keeps the recordings of its matches, if anybody knows. It goes into the line of every match."""
+    """`replays`: the folder in which the game client keeps the recordings of its matches, if anybody knows. It goes into the line of every match.
+    `match`: what tells this match from others, if the caller knows (the number of the event with which it began). When the file ends with
+    a match of that number, the logbook goes on in it: a program that is started a second time in the same match does not begin it anew."""
 
-    def __init__(self, path: str | Path, replays: str | Path | None = None) -> None:
+    def __init__(self, path: str | Path, replays: str | Path | None = None, match: int | None = None) -> None:
         self.path = Path(path)
         self.replays = str(replays) if replays else None
+        self.match = match
         self.trouble: str | None = None             # Why the last line could not be written
         self.number = 0                             # Orders so far in this match
-        self._begun = False
+        self._begun = False                         # Whether the line of this match is in the file
+        if match is not None:
+            written = read(self.path, last_match=True)
+            if written and written[0].get("kind") == "match" and written[0].get("match") == match:
+                self._begun, self.number = True, sum(entry.get("kind") == "order" for entry in written)
+        self._torn = True                           # Whether the file may end in the middle of a line: unknown before our first line, and after one that failed
 
-    def new_match(self) -> None:
+    def new_match(self, match: int | None = None) -> None:
         """What is written next belongs to another match."""
-        self._begun, self.number = False, 0
+        self._begun, self.number, self.match = False, 0, match
 
     def _write(self, board: Board, orders: Doctrine | None, entry: dict[str, Any]) -> None:
         lines = []
         if not self._begun:
-            self._begun = True
             status = board.status
             seats = [seat for seat in status.teams if seat.id is not None and seat.id >= 0]
             lines.append({"kind": "match", "time": round(board.time, 1), "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "phase": status.phase,
                           "me": f"t{board.me}" if board.me is not None and board.me >= 0 else None, "teams": {f"t{seat.id}": seat.name for seat in seats},
-                          "lands": {f"t{seat.id}": list(seat.territories) for seat in seats}, "replays": self.replays,
+                          "lands": {f"t{seat.id}": list(seat.territories) for seat in seats}, "replays": self.replays, "match": self.match,
                           "orders": (orders or Doctrine()).to_dict()})
         lines.append(entry)
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a", encoding="utf-8") as file:
+                # A line that was cut off (the computer went down, the disk was full) must not swallow the next one, which would be read as its end
+                file.write("\n" if self._torn and _ends_in_a_line(self.path) else "")
                 file.writelines(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
-            self.trouble = None
+            # Only now the match has its line. Had it counted before, one full disk would have left the match without one for ever, and whoever
+            # reads the last match would have got the orders of the one before
+            self.trouble, self._begun, self._torn = None, True, False
         except OSError as error:
-            self.trouble = f"{self.path}: {error.strerror or error}"
+            self.trouble, self._torn = f"{self.path}: {error.strerror or error}", True
 
     def order(self, board: Board, changed: Mapping[str, Any], orders: Doctrine, by: str = "commander", at: float | None = None) -> None:
         """Standing orders were changed: what was named, and everything that holds from now on. `at`: the game time, if it is not that of the board
@@ -118,11 +130,25 @@ class Logbook:
             self._write(board, orders, {"kind": "dead_hand" if text.startswith("DEAD HAND") else "act", "time": round(board.time if at is None else at, 1), "text": text})
 
 
+def _ends_in_a_line(path: Path) -> bool:
+    """Whether the last line of the file was cut off before its end."""
+    try:
+        with open(path, "rb") as file:
+            file.seek(0, os.SEEK_END)
+            if not file.tell():
+                return False
+            file.seek(-1, os.SEEK_END)
+            return file.read(1) != b"\n"
+    except OSError:
+        return False
+
+
 def read(path: str | Path, last_match: bool = False) -> list[dict[str, Any]]:
     """The lines of a logbook, without those that are no JSON objects (a line that was being written). `last_match`: only from where the last match begins."""
     entries: list[dict[str, Any]] = []
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        # A line can end in the middle of a letter that takes several bytes. That line is lost, the others are not
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return entries
     for line in text.splitlines():

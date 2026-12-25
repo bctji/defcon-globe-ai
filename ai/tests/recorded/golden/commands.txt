@@ -14,7 +14,7 @@ $ defcon ready
 [exit 1]
 
 $ defcon host --ai 9
-! The parameter 'count' has to be between 1 and 6.
+! A match has room for 6 teams, so there can be 5 computer players besides you.
 [exit 1]
 
 $ defcon leave
@@ -25,19 +25,19 @@ $ defcon host --ai 1 --territory europe --option SlowestSpeed=0 --option Speed -
 [exit 1]
 
 $ defcon host --ai 1 --territory europe --option SlowestSpeed=0 --name Tester
-Lobby on 127.0.0.1:5012
+Lobby on 127.0.0.1:5010
   t0 "Tester" (you): europe, alliance 0, not ready
   t1 "Player 1" (computer): no territory yet, alliance 1, not ready
   free: north_america, south_america, russia, south_asia, africa
 Start with: defcon ready
-Friends can join at 192.168.1.20:5012 (local network). The port is 5012, UDP.
+Friends can join at 192.168.1.20 (local network), UDP port 5010.
 
 $ defcon lobby --territory atlantis
 ! There is no territory "atlantis". Territories: north_america, south_america, europe, russia, south_asia, africa.
 [exit 1]
 
 $ defcon lobby --alliance 3
-Lobby on 127.0.0.1:5012
+Lobby on 127.0.0.1:5010
   t0 "Tester" (you): europe, alliance 3, not ready
   t1 "Player 1" (computer): no territory yet, alliance 1, not ready
   free: north_america, south_america, russia, south_asia, africa
@@ -52,19 +52,19 @@ $ defcon units
 [exit 1]
 
 $ defcon ready
-Lobby on 127.0.0.1:5012
+Lobby on 127.0.0.1:5010
   t0 "Tester" (you): europe, alliance 3, not ready
   t1 "Player 1" (computer): no territory yet, alliance 1, not ready
   free: north_america, south_america, russia, south_asia, africa
 Start with: defcon ready
 
 $ defcon status
-00:00:00  DEFCON 5, DEFCON 4 in 360 s  speed 20x on 127.0.0.1:5012
+00:00:00  DEFCON 5, DEFCON 4 in 360 s  speed 20x on 127.0.0.1:5010
   t0 Tester                   0  europe <- you
   t1 Player 1                 0  russia computer
 
 $ defcon lobby --territory africa
-00:00:00  DEFCON 5, DEFCON 4 in 360 s  speed 20x on 127.0.0.1:5012
+00:00:00  DEFCON 5, DEFCON 4 in 360 s  speed 20x on 127.0.0.1:5010
   t0 Tester                   0  europe <- you
   t1 Player 1                 0  russia computer
 The match is running already, so nothing can be changed any more.
@@ -80,28 +80,29 @@ $ defcon enemies
 Nothing found yet. Send fighters to look: defcon order u70 attack --state fighters --to Moscow
 
 $ defcon place silo 6
-Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 North Sea 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
+Placed 6 silo: u1 Germany 48N 8E, u2 Italy 46N 15E, u3 France 44N 1E, u4 Poland 50N 21E, u5 Balkans 42N 23E, u6 Norway 58N 8E. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
 
 $ defcon place silo
 ! You have no silo left to place. Still to place: 7 radar, 4 airbase, 12 battleship, 12 carrier, 12 sub.
 [exit 1]
 
 $ defcon place fleet 2 --ships battleships,carrier,sub --near 'Norwegian Sea'
-Placed 2 fleets of 1 battleship, 1 carrier, 1 sub: f0 Norwegian Sea 66N 1E, f1 Northeast Atlantic 57N 18W. Still to place: 7 radar, 4 airbase, 10 battleship, 10 carrier, 10 sub.
+Placed 2 fleets of 1 battleship, 1 carrier, 1 sub: f0 Norwegian Sea 66N 1E, f1 Greenland Sea 75N 8E (9 degrees from Norwegian Sea). Still to place: 7 radar, 4 airbase, 10 battleship, 10 carrier, 10 sub. Fleets keep away from each other.
 
 $ defcon place airbase 4 --near -3.7,40.4
-Placed 4 airbase: u13 Spain 42N 6W, u14 Spain 38N 1W, u15 Waters off Portugal 36N 7W, u16 Northeast Atlantic 50N 4W. Still to place: 7 radar, 10 battleship, 10 carrier, 10 sub.
+Placed 2 airbase: u13 Spain 40N 4W, u14 France 50N 4W (9 degrees from 40N 4W). Still to place: 7 radar, 2 airbase, 10 battleship, 10 carrier, 10 sub. Buildings keep 5 degrees between them. Refused: There is no legal spot for an airbase within 10 degrees of 40N 4W. Buildings keep 5 degrees between them. There is room at Italy 40N 15E (14 degrees away), Britain 58N 3W (18 degrees away), Poland 54N 17E (20 degrees away), Ukraine 48N 28E (24 degrees away).
+[exit 1]
 
 $ defcon --json place radar 7
-{"text":"Placed 7 radar: u17 Kola 70N 27E, u18 Western Mediterranean 38N 15E, u19 Southern Russia 48N 39E, u20 Denmark Strait 64N 24W, u21 Poland 54N 17E, u22 Britain 58N 3W, u23 Finland 62N 28E. Still to place: 10 battleship, 10 carrier, 10 sub.","trouble":false}
+{"text":"Placed 7 radar: u15 Morocco 36N 5W, u16 Kola 70N 27E, u17 Ukraine 46N 30E, u18 Iceland 64N 24W, u19 Italy 38N 15E, u20 Baltic states 58N 23E, u21 Britain 58N 3W. Still to place: 2 airbase, 10 battleship, 10 carrier, 10 sub.","trouble":false}
 
 $ defcon status
-00:00:02  DEFCON 5, DEFCON 4 in 358 s  speed 1x on 127.0.0.1:5012
+00:00:02  DEFCON 5, DEFCON 4 in 357 s  speed 1x on 127.0.0.1:5010
   t0 Tester                   0  europe <- you
   t1 Player 1                 0  russia computer
 
 $ defcon --json status
-{"phase":"playing","connection":{"host":"127.0.0.1","port":5012,"hosting":true,"latency_real":0.1,"in_sync":true},"team":0,"name":"Tester","spectator":false,"time":2.3,"clock":"00:00:02","defcon":5,"next_defcon_in":357.7,"speed":1,"speed_requests":{"0":1},"speeds_allowed":[0,1,5,10,20],"teams":[{"id":0,"name":"Tester","kind":"me","alliance":3,"ready":true,"territories":["europe"],"score":0},{"id":1,"name":"Player 1","kind":"cpu","alliance":1,"ready":true,"territories":["russia"],"score":0}],"spectators":[],"victory_timer":null,"winner":null,"draw":false,"error":null,"can_see":false}
+{"phase":"playing","connection":{"host":"127.0.0.1","port":5010,"hosting":true,"latency_real":0.1,"in_sync":true},"team":0,"name":"Tester","spectator":false,"time":2.7,"clock":"00:00:02","defcon":5,"next_defcon_in":357.3,"speed":1,"speed_requests":{"0":1},"speeds_allowed":[0,1,5,10,20],"teams":[{"id":0,"name":"Tester","kind":"me","alliance":3,"ready":true,"territories":["europe"],"score":0},{"id":1,"name":"Player 1","kind":"cpu","alliance":1,"ready":true,"territories":["russia"],"score":0}],"spectators":[],"victory_timer":null,"winner":null,"draw":false,"error":null,"can_see":false}
 
 $ defcon units
 id   type        state     ready  load            queue  fleet  where
@@ -110,26 +111,24 @@ u2   silo        defend    now    20 nukes                      Italy 46N 15E
 u3   silo        defend    now    20 nukes                      France 44N 1E
 u4   silo        defend    now    20 nukes                      Poland 50N 21E
 u5   silo        defend    now    20 nukes                      Balkans 42N 23E
-u6   silo        defend    now    20 nukes                      North Sea 58N 8E
-u7   battleship  attack    now                           f0     Norwegian Sea 66N 1W
+u6   silo        defend    now    20 nukes                      Norway 58N 8E
+u7   battleship  attack    now                           f0     Norwegian Sea 66N 0E
 u8   carrier     fighters  now    5f 2b 6 nukes          f0     Norwegian Sea 68N 1E
 u9   sub         passive   now    10 nukes               f0     Norwegian Sea 66N 2E
-u10  battleship  attack    now                           f1     Northeast Atlantic 56N 20W
-u11  carrier     fighters  now    5f 2b 6 nukes          f1     Northeast Atlantic 58N 18W
-u12  sub         passive   now    10 nukes               f1     Northeast Atlantic 56N 17W
-u13  airbase     fighters  now    5f 5b 10 nukes                Spain 42N 6W
-u14  airbase     fighters  now    5f 5b 10 nukes                Spain 38N 1W
-u15  airbase     fighters  now    5f 5b 10 nukes                Waters off Portugal 36N 7W
-u16  airbase     fighters  now    5f 5b 10 nukes                Northeast Atlantic 50N 4W
-u17  radar       scan      now                                  Kola 70N 27E
-u18  radar       scan      now                                  Western Mediterranean 38N 15E
-u19  radar       scan      now                                  Southern Russia 48N 39E
-u20  radar       scan      now                                  Denmark Strait 64N 24W
-u21  radar       scan      now                                  Poland 54N 17E
-u22  radar       scan      now                                  Britain 58N 3W
-u23  radar       scan      now                                  Finland 62N 28E
+u10  battleship  attack    now                           f1     Greenland Sea 74N 7E
+u11  carrier     fighters  now    5f 2b 6 nukes          f1     Greenland Sea 76N 8E
+u12  sub         passive   now    10 nukes               f1     Greenland Sea 74N 10E
+u13  airbase     fighters  now    5f 5b 10 nukes                Spain 40N 4W
+u14  airbase     fighters  now    5f 5b 10 nukes                France 50N 4W
+u15  radar       scan      now                                  Morocco 36N 5W
+u16  radar       scan      now                                  Kola 70N 27E
+u17  radar       scan      now                                  Ukraine 46N 30E
+u18  radar       scan      now                                  Iceland 64N 24W
+u19  radar       scan      now                                  Italy 38N 15E
+u20  radar       scan      now                                  Baltic states 58N 23E
+u21  radar       scan      now                                  Britain 58N 3W
 f0: 3 ships, Norwegian Sea 66N 1E
-f1: 3 ships, Northeast Atlantic 57N 18W
+f1: 3 ships, Greenland Sea 75N 8E
 
 $ defcon units silo --idle
 id  type  state   ready  load      queue  fleet  where
@@ -138,10 +137,10 @@ u2  silo  defend  now    20 nukes                Italy 46N 15E
 u3  silo  defend  now    20 nukes                France 44N 1E
 u4  silo  defend  now    20 nukes                Poland 50N 21E
 u5  silo  defend  now    20 nukes                Balkans 42N 23E
-u6  silo  defend  now    20 nukes                North Sea 58N 8E
+u6  silo  defend  now    20 nukes                Norway 58N 8E
 
 $ defcon --json units airbase
-{"units":[{"id":13,"type":"airbase","lon":-5.888,"lat":42.5,"state":"fighters","ready_in":0,"switching_in":0,"life":18,"nukes":10,"fighters":5,"bombers":5,"radar":15,"range":65,"target":null,"queue":0,"fleet":null},{"id":14,"type":"airbase","lon":-0.611,"lat":38.5,"state":"fighters","ready_in":0,"switching_in":0,"life":18,"nukes":10,"fighters":5,"bombers":5,"radar":15,"range":65,"target":null,"queue":0,"fleet":null},{"id":15,"type":"airbase","lon":-6.584,"lat":36.5,"state":"fighters","ready_in":0,"switching_in":0,"life":18,"nukes":10,"fighters":5,"bombers":5,"radar":15,"range":65,"target":null,"queue":0,"fleet":null},{"id":16,"type":"airbase","lon":-3.966,"lat":49.5,"state":"fighters","ready_in":0,"switching_in":0,"life":18,"nukes":10,"fighters":5,"bombers":5,"radar":15,"range":65,"target":null,"queue":0,"fleet":null}],"fleets":[]}
+{"units":[{"id":13,"type":"airbase","lon":-3.7,"lat":40.4,"state":"fighters","ready_in":0,"switching_in":0,"life":18,"nukes":10,"fighters":5,"bombers":5,"radar":15,"range":65,"target":null,"queue":0,"fleet":null},{"id":14,"type":"airbase","lon":-3.966,"lat":49.5,"state":"fighters","ready_in":0,"switching_in":0,"life":18,"nukes":10,"fighters":5,"bombers":5,"radar":15,"range":65,"target":null,"queue":0,"fleet":null}],"fleets":[]}
 
 $ defcon cities me
 id   city        team  alive        where
@@ -205,90 +204,97 @@ $ defcon cities t7
 
 $ defcon map europe --width 90
 00:00:02  DEFCON 5  europe
-............
-...........                                                       R
-.........                                               .................
-                                     C              ..............................   ...
-          ..........               W  U          ............   ...........      .........
-         R ........                             ............   ............   ............
-                                           .............    ..............................
-                                          ..............     ......R..o...................
-               C              ..R          ...  ....... ,      ...........................
-             W   U           .....           S . ......      . .................,....o....
-                             ..,..           .. ..,.  R     ..................o...........
-                          ...    o..        ...o...................o......................
-                               ....o.   o..........o.......,....................o......o..
-                               A  .........................S..........o...................
-                              ........o.....S....,....o.........................R.....o...
-                                  .......,..........S.................. ...    ..o.......,
-                                   ..S........o..    ......,.....o...          o...,.....
-                          ...A.........   ,     ....    .....S.....                .......
-                          .....o......o          .o...   .......... o   ......    ........
-                         o.........A         ..     R .   ....   .........................
-                          .........                ..       ..o   ........................
-                            A.    ..............                            ..............
-                           .....................                           ...............
-S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o , city  . land
+       |30W      |20W       |10W       |0        |10E       |20E      |30E       |40E
+ 73N ............                             W  U
+ 71N ...........                                                   R
+ 69N ........                                             ................
+ 67N                                    C             .............................   ..
+ 66N           .........              W  U          ..........    ..........     .........
+ 64N         R                                   ...........  ............................
+ 62N                                        .............    .............................
+ 60N                                        ..............,   .........o..................
+ 58N                              .R         ...S  ......      R.................,........
+ 56N                             .,.           .... ,...     .................o......o....
+ 54N                         ....  ...           o      ... ........o.....................
+ 53N                         ...   .o....  ..........o.......,..................o.........
+ 51N                              ..  o ...o...........................o...............o..
+ 49N                              A......o.....S...,....o...S.........................o...
+ 47N                                 ................................... ...   ..o.......,
+ 45N                                  ..S...,...o.... S.....,.....o....R  ..  ..o..,......
+ 43N                          ....   .......,.    ....  .......S.....            .........
+ 41N                         ............o          o...   ..........o   .....     .......
+ 40N                         o.....A...        ...      .   ...    .......................
+ 38N                         .........               .R      .. o   ......................
+ 36N                             R   ..............                          .............
+ 34N                          .....................                         ..............
+S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land The numbers at the left are latitudes; above, every bar stands on the longitude that is written behind it.
 
 $ defcon map
-00:00:02  DEFCON 5  world
-                         ....... ..............
-                  .      ..       ..........                              .......
-.    ......................  ....  .....   R     WC   ...R. . ......................................
-     ..    .............    ...             CU   R .S.., Ro..,o,.oo.o......o............... . .
-              ............. ......             .Aoooo,RS.oo.o.oo.o....o..o,...,...........   .
-                .................               A S,SoS,So .Roo, ......................,
-                .............                  oAAo   R o.o..... ................... .  .
-                   ........                    ........ ............................
-                    ...                       .............. .....   ............. .
-                      ....                   ................ ...     ...   ....   .
-                           ......             ..................       .     .
-                            ........                ..........               .  ...
-                           .............             ........                           ...
-                             ..........               .......                         .. .
-                               ........               ......  ..                   ........
-                              ......                  .....                       ..........
-                              .....                    .                          .    .....
-                             ...                                                          .
-                             ..
-
-S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o , city  . land
+00:00:03  DEFCON 5  world
+     |180       |135W       |90W        |45W        |0          |45E        |90E        |135E
+ 81N                        ....... .......... ..
+ 74N                ..  . .. ...      .........       CU   R       .      ........ . .   .
+ 66N .. ......................   ...   ...    R..   CU  .. ... .....................................
+ 58N       .    ............    ....               R  S,.,R.o.o,oo.ooo.o..o..o............    .
+ 51N               ...................             AooSooS,oo.oooo.,.......,....,.......,.
+ 43N                ..............                .ASoooS,SoR o,.,......................  .
+ 35N                 ...........                  oR... R o   ......................  . ..
+ 28N                  .....                      ............ ... ..................
+ 20N                     ..  .  .               .............. .....    ...  ....
+ 12N                          .                 ................        ..    ...
+  5N                            .......           .   ...........              .   .
+  3S                           ..........              ........                .  . .   .
+ 10S                            ...........             .......
+ 18S                              ........              ......  .                    ......
+ 26S                              ......                .....   .                  ..........
+ 33S                             ......                  ...                       ..   ....
+ 41S                             ...
+ 49S                            ...
+ 56S
+S silo  A airbase  R radar  W battleship  C carrier  U sub  F fighter  B bomber  (small letters: not yours)  * missile  o city with 2M people or more  , smaller city  . land The numbers at the left are latitudes; above, every bar stands on the longitude that is written behind it.
 
 $ defcon --json map atlantic --width 40
-{"time":2.8,"defcon":5,"view":"atlantic","markers":[{"lon":12.703,"lat":55.891,"symbol":","},{"lon":20.466,"lat":44.821,"symbol":","},{"lon":18.066,"lat":59.324,"symbol":","},{"lon":21.005,"lat":52.231,"symbol":","},{"lon":26.098,"lat":44.435,"symbol":"o"},{"lon":16.365,"lat":48.202,"symbol":"o"},{"lon":27.565,"lat":53.902,"symbol":"o"},{"lon":4.331,"lat":50.835,"symbol":"o"},{"lon":-9.134,"lat":38.725,"symbol":"o"},{"lon":30.515,"lat":50.435,"symbol":"o"},{"lon":23.731,"lat":37.985,"symbol":"o"},{"lon":13.4,"lat":52.524,"symbol":"o"},{"lon":12.481,"lat":41.898,"symbol":"o"},{"lon":-3.685,"lat":40.402,"symbol":"o"},{"lon":-0.119,"lat":51.502,"symbol":"o"},{"lon":2.353,"lat":48.858,"symbol":"o"},{"lon":28.974,"lat":41.058,"symbol":"o"},{"lon":2.181,"lat":41.385,"symbol":"o"},{"lon":9.203,"lat":45.472,"symbol":"o"},{"lon":-2.249,"lat":53.475,"symbol":"o"},{"lon":9.998,"lat":53.552,"symbol":"o"},{"lon":4.828,"lat":45.772,"symbol":","},{"lon":-4.239,"lat":55.862,"symbol":","},{"lon":5.373,"lat":43.292,"symbol":","},{"lon":11.573,"lat":48.132,"symbol":","},{"lon":37.614,"lat":55.754,"symbol":"o"},{"lon":30.314,"lat":59.941,"symbol":"o"},{"lon":82.958,"lat":55.032,"symbol":"o"},{"lon":60.598,"lat":56.852,"symbol":"o"},{"lon":43.998,"lat":56.335,"symbol":"o"},{"lon":49.124,"lat":55.752,"symbol":"o"},{"lon":73.398,"lat":54.992,"symbol":"o"},{"lon":50.149,"lat":53.197,"symbol":"o"},{"lon":40.094,"lat":47.237,"symbol":"o"},{"lon":56.038,"lat":54.792,"symbol":"o"},{"lon":92.864,"lat":56.016,"symbol":"o"},{"lon":56.248,"lat":58.002,"symbol":"o"},{"lon":39.187,"lat":51.665,"symbol":"o"},{"lon":44.498,"lat":48.712,"symbol":"o"},{"lon":39,"lat":45.02,"symbol":"o"},{"lon":46.028,"lat":51.582,"symbol":"o"},{"lon":65.53,"lat":57.14,"symbol":"o"},{"lon":104.284,"lat":52.285,"symbol":","},{"lon":135.12,"lat":48.455,"symbol":","},{"lon":39.87,"lat":57.62,"symbol":","},{"lon":55.11,"lat":51.78,"symbol":","},{"lon":87.115,"lat":53.75,"symbol":","},{"lon":47.809,"lat":46.349,"symbol":","},{"lon":49.67,"lat":58.59,"symbol":","},{"lon":41.98,"lat":45.05,"symbol":","},{"lon":7.636,"lat":48.5,"symbol":"S"},{"lon":14.534,"lat":45.5,"symbol":"S"},{"lon":1.362,"lat":44.5,"symbol":"S"},{"lon":20.67,"lat":49.5,"symbol":"S"},{"lon":22.595,"lat":42.5,"symbol":"S"},{"lon":8.477,"lat":57.5,"symbol":"S"},{"lon":-0.569,"lat":65.5,"symbol":"W"},{"lon":0.931,"lat":67.5,"symbol":"C"},{"lon":2.431,"lat":65.5,"symbol":"U"},{"lon":-19.655,"lat":56.5,"symbol":"W"},{"lon":-18.155,"lat":58.5,"symbol":"C"},{"lon":-16.655,"lat":56.5,"symbol":"U"},{"lon":-5.888,"lat":42.5,"symbol":"A"},{"lon":-0.611,"lat":38.5,"symbol":"A"},{"lon":-6.584,"lat":36.5,"symbol":"A"},{"lon":-3.966,"lat":49.5,"symbol":"A"},{"lon":27.206,"lat":70.5,"symbol":"R"},{"lon":14.722,"lat":38.5,"symbol":"R"},{"lon":39.328,"lat":48.5,"symbol":"R"},{"lon":-23.871,"lat":64.5,"symbol":"R"},{"lon":16.814,"lat":54.5,"symbol":"R"},{"lon":-3.423,"lat":58.5,"symbol":"R"},{"lon":27.978,"lat":61.5,"symbol":"R"}],"lines":["..         .............",".. . ...    ........            CU    ..","   ..         ..       R          .....","   ......               WCU   ,R   S.,R,","...........                   Aoo o.oo..","........ .                      So,S,So.",".....                       o.A.Ao,  R","...                          A  .....","..                           ...........","                           .............","   .                      ..............",".                         ..............",".  ......                  .............","   ..........                .     .....","  ............                      ....","  .................                  ...","   ...............                    ..","     .............                   ...","      ...........                     ..","     .........                        ..","     ........                          .","    .......","    ...."]}
+{"time":3.0,"defcon":5,"view":"atlantic","markers":[{"lon":12.703,"lat":55.891,"symbol":","},{"lon":20.466,"lat":44.821,"symbol":","},{"lon":18.066,"lat":59.324,"symbol":","},{"lon":21.005,"lat":52.231,"symbol":","},{"lon":26.098,"lat":44.435,"symbol":"o"},{"lon":16.365,"lat":48.202,"symbol":"o"},{"lon":27.565,"lat":53.902,"symbol":"o"},{"lon":4.331,"lat":50.835,"symbol":"o"},{"lon":-9.134,"lat":38.725,"symbol":"o"},{"lon":30.515,"lat":50.435,"symbol":"o"},{"lon":23.731,"lat":37.985,"symbol":"o"},{"lon":13.4,"lat":52.524,"symbol":"o"},{"lon":12.481,"lat":41.898,"symbol":"o"},{"lon":-3.685,"lat":40.402,"symbol":"o"},{"lon":-0.119,"lat":51.502,"symbol":"o"},{"lon":2.353,"lat":48.858,"symbol":"o"},{"lon":28.974,"lat":41.058,"symbol":"o"},{"lon":2.181,"lat":41.385,"symbol":"o"},{"lon":9.203,"lat":45.472,"symbol":"o"},{"lon":-2.249,"lat":53.475,"symbol":"o"},{"lon":9.998,"lat":53.552,"symbol":"o"},{"lon":4.828,"lat":45.772,"symbol":","},{"lon":-4.239,"lat":55.862,"symbol":","},{"lon":5.373,"lat":43.292,"symbol":","},{"lon":11.573,"lat":48.132,"symbol":","},{"lon":37.614,"lat":55.754,"symbol":"o"},{"lon":30.314,"lat":59.941,"symbol":"o"},{"lon":82.958,"lat":55.032,"symbol":"o"},{"lon":60.598,"lat":56.852,"symbol":"o"},{"lon":43.998,"lat":56.335,"symbol":"o"},{"lon":49.124,"lat":55.752,"symbol":"o"},{"lon":73.398,"lat":54.992,"symbol":"o"},{"lon":50.149,"lat":53.197,"symbol":"o"},{"lon":40.094,"lat":47.237,"symbol":"o"},{"lon":56.038,"lat":54.792,"symbol":"o"},{"lon":92.864,"lat":56.016,"symbol":"o"},{"lon":56.248,"lat":58.002,"symbol":"o"},{"lon":39.187,"lat":51.665,"symbol":"o"},{"lon":44.498,"lat":48.712,"symbol":"o"},{"lon":39,"lat":45.02,"symbol":"o"},{"lon":46.028,"lat":51.582,"symbol":"o"},{"lon":65.53,"lat":57.14,"symbol":"o"},{"lon":104.284,"lat":52.285,"symbol":","},{"lon":135.12,"lat":48.455,"symbol":","},{"lon":39.87,"lat":57.62,"symbol":","},{"lon":55.11,"lat":51.78,"symbol":","},{"lon":87.115,"lat":53.75,"symbol":","},{"lon":47.809,"lat":46.349,"symbol":","},{"lon":49.67,"lat":58.59,"symbol":","},{"lon":41.98,"lat":45.05,"symbol":","},{"lon":7.636,"lat":48.5,"symbol":"S"},{"lon":14.534,"lat":45.5,"symbol":"S"},{"lon":1.362,"lat":44.5,"symbol":"S"},{"lon":20.67,"lat":49.5,"symbol":"S"},{"lon":22.595,"lat":42.5,"symbol":"S"},{"lon":8.477,"lat":57.5,"symbol":"S"},{"lon":-0.5,"lat":65.5,"symbol":"W"},{"lon":1,"lat":67.5,"symbol":"C"},{"lon":2.5,"lat":65.5,"symbol":"U"},{"lon":6.715,"lat":74,"symbol":"W"},{"lon":8.215,"lat":76,"symbol":"C"},{"lon":9.715,"lat":74,"symbol":"U"},{"lon":-3.7,"lat":40.4,"symbol":"A"},{"lon":-3.966,"lat":49.5,"symbol":"A"},{"lon":-5.078,"lat":35.5,"symbol":"R"},{"lon":27.206,"lat":70.5,"symbol":"R"},{"lon":30.228,"lat":45.5,"symbol":"R"},{"lon":-23.871,"lat":64.5,"symbol":"R"},{"lon":14.722,"lat":38.5,"symbol":"R"},{"lon":23.366,"lat":57.5,"symbol":"R"},{"lon":-3.423,"lat":58.5,"symbol":"R"}],"lines":["..         .............          W U",".. . ...    ........            CU    ..","   ..         ..       R          .....","   ......                     ,R   S., ,","...........                   Aoo o.oo..","........ .                      So,S,So.",".....                       o.A..o,  R","...                           R .....","..                           ...........","                           .............","   .                      ..............",".                         ..............",".  ......                  .............","   ..........                .     .....","  ............                      ....","  .................                  ...","   ...............                    ..","     .............                   ...","      ...........                     ..","     .........                        ..","     ........                          .","    .......","    ...."]}
 
 $ defcon targets silo
-u1 silo at Germany 48N 8E, state defend, ready
-  state launch: 20 left, reaches everywhere, ready 35 s after switching, then every 30 s - NOT NOW: 'launch' is possible from DEFCON 1 on, and that is in 1797 seconds. It is DEFCON 5 now.
-  state defend: no limit, reaches 30 degrees, ready 340 s after switching, then every 60 s
-  state doomsday: 10 left, reaches everywhere, ready 1 s after switching, then every 1 s
+u1 silo at Germany 48N 8E, state defend, ready, sees 10 degrees around
+  state launch: 20 left, reaches everywhere, first 35 s after switching, then every 30 s - NOT NOW: from DEFCON 1 on, in 1797 s
+  state defend: reaches 30 degrees, first 340 s after switching, then every 60 s. Shoots at missiles and aircraft, one shot in four hits
+  state doomsday: 10 left, reaches everywhere, first 1 s after switching, then every 1 s. Extra missiles, the same as the others, but out within seconds - NOT NOW: from DEFCON 1 on, in 1797 s
 No targets in state defend.
 
 $ defcon targets airbase --state bombers --limit 3
-u13 airbase at Spain 42N 6W, state fighters, ready
-  state fighters: 5 left, reaches 65 degrees, ready 18 s after switching, then every 20 s
-  state bombers: 5 left, reaches 140 degrees, ready 120 s after switching, then every 120 s - NOT NOW: 'bombers' is possible from DEFCON 3 on, and that is in 717 seconds. It is DEFCON 5 now.
+u13 airbase at Spain 40N 4W, state fighters, ready, sees 15 degrees around
+  state fighters: 5 left, flies 45 degrees, half of that if it shall come back, first 18 s after switching, then every 20 s - NOT NOW: from DEFCON 3 on, in 717 s
+  state bombers: 5 left, flies 140 degrees, fires its missile from 25, first 120 s after switching, then every 120 s - NOT NOW: from DEFCON 3 on, in 717 s
 Best targets in state bombers:
-  c25 Moscow 31.6M of t1: 31 degrees, 311 s, 99% to hit
-  c26 Saint Petersburg 13.7M of t1: 28 degrees, 257 s, 99% to hit
-  c27 Novosibirsk 4.2M of t1: 56 degrees, 812 s, 99% to hit
+  c25 Moscow 31.6M of t1: 31 degrees, 389 s, 99% to get through alone
+  c26 Saint Petersburg 13.7M of t1: 29 degrees, 371 s, 99% to get through alone
+  c27 Novosibirsk 4.2M of t1: 56 degrees, 820 s, 99% to get through alone
 
 $ defcon --json targets sub --limit 2
-{"unit":{"id":9,"type":"sub","lon":2.431,"lat":65.5,"state":"passive","ready_in":0,"switching_in":0,"life":8,"nukes":10,"fighters":null,"bombers":null,"radar":0,"range":5,"target":null,"queue":0,"fleet":0,"states":[{"name":"passive","current":true,"left":-1,"range":5,"prepare":240,"reload":20,"defcon":3,"allowed":true,"reason":null},{"name":"active","current":false,"left":-1,"range":8,"prepare":20,"reload":15,"defcon":3,"allowed":false,"reason":"'active' is possible from DEFCON 3 on, and that is in 717 seconds. It is DEFCON 5 now."},{"name":"launch","current":false,"left":10,"range":180,"prepare":20,"reload":10,"defcon":1,"allowed":false,"reason":"'launch' is possible from DEFCON 1 on, and that is in 1797 seconds. It is DEFCON 5 now."},{"name":"mirv","current":false,"left":10,"range":180,"prepare":10,"reload":10,"defcon":5,"allowed":true,"reason":null}]},"targets":[]}
+{"unit":{"id":9,"type":"sub","lon":2.5,"lat":65.5,"state":"passive","ready_in":0,"switching_in":0,"life":8,"nukes":10,"fighters":null,"bombers":null,"radar":0,"range":5,"target":null,"queue":0,"fleet":0,"states":[{"name":"passive","current":true,"left":-1,"range":5,"prepare":240,"reload":20,"defcon":3,"allowed":true,"reason":null},{"name":"active","current":false,"left":-1,"range":8,"prepare":20,"reload":15,"defcon":3,"allowed":false,"reason":"'active' is possible from DEFCON 3 on, and that is in 717 seconds. It is DEFCON 5 now."},{"name":"launch","current":false,"left":10,"range":180,"prepare":20,"reload":10,"defcon":1,"allowed":false,"reason":"'launch' is possible from DEFCON 1 on, and that is in 1797 seconds. It is DEFCON 5 now."},{"name":"mirv","current":false,"left":10,"range":180,"prepare":10,"reload":10,"defcon":5,"allowed":true,"reason":null}]},"targets":[]}
 
 $ defcon move f1 -20,50
-f1 sails to Northeast Atlantic 50N 20W, 363 s.
+f1 sails to Northeast Atlantic 50N 20W, 1366 s.
 
 $ defcon move f0 Moscow
-! Refused: f0 cannot go there. That is land, or water too narrow for ships. Seas near there: Barents Sea, Norwegian Sea, Greenland Sea.
+! Refused: No fleet of this size can go there, nor within 9 degrees of it. That is land, or water too narrow for ships. Seas near there: Barents Sea (about 1167 s, as there is no straight way), Norwegian Sea (41 s), Greenland Sea (456 s).
+[exit 1]
+
+$ defcon order 'all fleets' move --to 'North Sea'
+f0 sails to Northeast Atlantic 59N 13W (9 degrees from North Sea, because no ship can enter it), 480 s; f1 sails to Norwegian Sea 65N 2W (9 degrees from North Sea, because no ship can enter it), 523 s.
+
+$ defcon order 'all battleships' attack --target c0 --count 3
+! c0 Copenhagen belongs to you.
 [exit 1]
 
 $ defcon order 'all silos' set_state --state launch
-! Refused 6 times: House rule: no nuclear launches before DEFCON 1. It is DEFCON 5.
+! Refused for u1, u2, u3, u4, u5, u6: No nuclear weapons before DEFCON 1, and it is DEFCON 5.
 [exit 1]
 
 $ defcon order '2 airbases' set_state --state bombers
-! Refused: Airbase 13: 'bombers' is possible from DEFCON 3 on, and that is in 717 seconds. It is DEFCON 5 now. Refused: Airbase 14: 'bombers' is possible from DEFCON 3 on, and that is in 717 seconds. It is DEFCON 5 now.
+! Refused for u13, u14: Airbase u13: 'bombers' is possible from DEFCON 3 on, and that is in 714 seconds. It is DEFCON 5 now.
 [exit 1]
 
 $ defcon chat Good luck to all
@@ -298,7 +304,7 @@ $ defcon chat --to t1 'You will need it'
 Said to t1: You will need it
 
 $ defcon diplomacy ceasefire t1
-Done: ceasefire with t1 Player 1.
+Your units hold their fire at t1 Player 1 from now on. He is a computer player and goes on as before.
 
 $ defcon diplomacy vote_yes
 ! Say which vote. Open votes: none.
@@ -308,29 +314,29 @@ $ defcon orders --words
 release  When to fire nuclear weapons
     at_once            as soon as DEFCON 1 allows it  (as usual)
     when_attacked      when an enemy has fired one
-    after_their_silos  when most enemy silos that we know are firing, because then they do not defend
+    after_their_silos  when half of the enemy silos that we know are firing and so do not defend, or when the match is about to end
     hold               not until this order is changed
 aim  What to hit first
     both               whatever is worth most, cities or silos  (as usual)
     cities             people, and silos only when no city is left
-    silos              every silo that we know, then cities
+    silos              every silo that we know or can guess, then cities
 mirv  The submarines' 10 extra missiles each, every one with 10 warheads
     at_once            fire them first  (as usual)
     reserve            keep them for silos that begin to fire, and for the end
     never              never fire them
 doomsday  The silos' 10 extra missiles each, all fired within seconds
     at_once            fire them first
-    reserve            keep them for silos that begin to fire, and for the end  (as usual)
+    reserve            keep them for silos that begin to fire near us, and for the end  (as usual)
     never              never fire them
 silos  What our silos do from DEFCON 1 on
-    defend             all shoot down missiles, and fire their own at the end  (as usual)
+    defend             all shoot down missiles, and fire their own 40 minutes after DEFCON 1 or when the match is about to end  (as usual)
     half               half fire, the others defend
     all_out            all fire, and defend when they are empty
 submarines  Where our submarines wait for DEFCON 1
     coasts             close to the enemy's people  (as usual)
     home               hidden near home
 fleets  Where our battleships and carriers go
-    coasts             to the enemy's coast, to fight there
+    coasts             to the enemy's coast, to fight there and to see his silos
     between            between us and the nearest enemy  (as usual)
     home               along our own coast
 fighters  What our fighters do
@@ -346,7 +352,7 @@ ending  What to do when the match is about to end
     keep_defending     the silos go on defending
 dead_hand  What happens if our land is hit and nothing is heard from you
     off                nothing by itself  (as usual)
-    armed              armed. If nuclear weapons have hit our land and nothing is heard from the commander for 5 minutes, everything that is left is fired at those who hit us, whatever the other orders say
+    armed              armed. If nuclear weapons have hit our land and the commander is silent for 5 minutes of the match, all that is left goes at those who hit us, whatever else is ordered. Silos defend first while many missiles come in
 first  whom and what to hit before everything else, in this order: first=t2,c31
 spare  whom and what nothing is fired at: spare=t1    An empty value takes the order back: spare=
 
@@ -358,14 +364,14 @@ No autopilot plays in this seat now. One that is started in this match takes the
 $ defcon orders release=hold dead_hand=armed
 ORDERS IN FORCE
 Nuclear weapons: not until this order is changed.
-Dead hand: armed. If nuclear weapons have hit our land and nothing is heard from the commander for 5 minutes, everything that is left is fired at those who hit us, whatever the other orders say.
+Dead hand: armed. If nuclear weapons have hit our land and the commander is silent for 5 minutes of the match, all that is left goes at those who hit us, whatever else is ordered. Silos defend first while many missiles come in.
 Everything else: as the rules think best.
 No autopilot plays in this seat now. One that is started in this match takes these orders over: defcon autopilot
 
 $ defcon orders
 ORDERS IN FORCE
 Nuclear weapons: not until this order is changed.
-Dead hand: armed. If nuclear weapons have hit our land and nothing is heard from the commander for 5 minutes, everything that is left is fired at those who hit us, whatever the other orders say.
+Dead hand: armed. If nuclear weapons have hit our land and the commander is silent for 5 minutes of the match, all that is left goes at those who hit us, whatever else is ordered. Silos defend first while many missiles come in.
 Everything else: as the rules think best.
 No autopilot plays in this seat now. One that is started in this match takes these orders over: defcon autopilot
 
@@ -382,7 +388,7 @@ ORDERS IN FORCE
 Nuclear weapons: not until this order is changed.
 First: t1 Player 1.
 Silos: all fire, and defend when they are empty.
-Dead hand: armed. If nuclear weapons have hit our land and nothing is heard from the commander for 5 minutes, everything that is left is fired at those who hit us, whatever the other orders say.
+Dead hand: armed. If nuclear weapons have hit our land and the commander is silent for 5 minutes of the match, all that is left goes at those who hit us, whatever else is ordered. Silos defend first while many missiles come in.
 Everything else: as the rules think best.
 No autopilot plays in this seat now. One that is started in this match takes these orders over: defcon autopilot
 
@@ -392,7 +398,11 @@ Everything: as the rules think best.
 No autopilot plays in this seat now. One that is started in this match takes these orders over: defcon autopilot
 
 $ defcon launch Moscow
-! Nuclear weapons need DEFCON 1, it is DEFCON 5. Next change in 356 s.
+! Nuclear weapons need DEFCON 1, it is DEFCON 5. Next change in 354 s.
+[exit 1]
+
+$ defcon strike t1 --weapons mirv --all-out
+! Nuclear weapons need DEFCON 1, it is DEFCON 5. Next change in 354 s.
 [exit 1]
 
 $ defcon look
@@ -424,73 +434,56 @@ $ defcon speed 20
 You asked for 20x. The match runs at 20x.
 
 $ defcon wait 20
-time at 00:00:30
+time at 00:00:34
 
 $ defcon --json wait 20
-{"reason":"time","time":50.3,"events":[],"last":33}
+{"reason":"time","time":54.5,"events":[],"last":27}
 
 $ defcon wait --until defcon --timeout-real 60
 event at 00:06:00
-  arrived {"fleet": 1, "lon": -19.64, "lat": 50.97}
   defcon {"level": 4}
-  sighted {"id": 24, "type": "radar", "team": 1, "lon": 33.61, "lat": 53.79}
-  sighted {"id": 25, "type": "radar", "team": 1, "lon": 86.2, "lat": 57.33}
-  sighted {"id": 28, "type": "radar", "team": 1, "lon": 105.02, "lat": 60.99}
-  sighted {"id": 29, "type": "radar", "team": 1, "lon": 55.81, "lat": 67.54}
-  sighted {"id": 30, "type": "radar", "team": 1, "lon": 106.19, "lat": 69.19}
-  sighted {"id": 31, "type": "silo", "team": 1, "lon": 37.71, "lat": 60.47}
-  sighted {"id": 32, "type": "silo", "team": 1, "lon": 78.5, "lat": 54.54}
-  sighted {"id": 33, "type": "silo", "team": 1, "lon": 63.22, "lat": 53.88}
-  sighted {"id": 34, "type": "silo", "team": 1, "lon": 52.67, "lat": 60.6}
-  sighted {"id": 35, "type": "silo", "team": 1, "lon": 50.54, "lat": 50.65}
-  sighted {"id": 36, "type": "silo", "team": 1, "lon": 44.25, "lat": 42.8}
-  sighted {"id": 37, "type": "airbase", "team": 1, "lon": 118.4, "lat": 72.66}
-  sighted {"id": 38, "type": "airbase", "team": 1, "lon": 96.81, "lat": 49.79}
-  sighted {"id": 39, "type": "airbase", "team": 1, "lon": 73.41, "lat": 70.04}
-  sighted {"id": 40, "type": "airbase", "team": 1, "lon": 127.19, "lat": 67.17}
-  sighted {"id": 59, "type": "battleship", "team": 1, "lon": 45.35, "lat": 83.38}
-  sighted {"id": 60, "type": "battleship", "team": 1, "lon": 45.35, "lat": 77.38}
-  sighted {"id": 61, "type": "battleship", "team": 1, "lon": 48.35, "lat": 78.88}
-  sighted {"id": 62, "type": "carrier", "team": 1, "lon": 42.35, "lat": 78.88}
-  sighted {"id": 63, "type": "carrier", "team": 1, "lon": 48.35, "lat": 81.88}
-  sighted {"id": 64, "type": "carrier", "team": 1, "lon": 42.35, "lat": 81.88}
+  sighted {"id": 22, "type": "radar", "team": 1, "lon": 39.97, "lat": 60.55}
+  sighted {"id": 23, "type": "radar", "team": 1, "lon": 78.78, "lat": 56}
+  sighted {"id": 26, "type": "radar", "team": 1, "lon": 135.9, "lat": 68.51}
+  sighted {"id": 27, "type": "radar", "team": 1, "lon": 104.22, "lat": 57.89}
+  sighted {"id": 28, "type": "radar", "team": 1, "lon": 113.14, "lat": 65.75}
+  sighted {"id": 29, "type": "silo", "team": 1, "lon": 32.62, "lat": 54.45}
+  sighted {"id": 30, "type": "silo", "team": 1, "lon": 84.19, "lat": 50.71}
+  sighted {"id": 31, "type": "silo", "team": 1, "lon": 63.74, "lat": 60.82}
+  sighted {"id": 32, "type": "silo", "team": 1, "lon": 52.63, "lat": 60.64}
+  sighted {"id": 33, "type": "silo", "team": 1, "lon": 68.65, "lat": 55}
+  sighted {"id": 34, "type": "silo", "team": 1, "lon": 48.34, "lat": 49.07}
+  sighted {"id": 35, "type": "airbase", "team": 1, "lon": 72.86, "lat": 68.84}
+  sighted {"id": 37, "type": "airbase", "team": 1, "lon": 160.99, "lat": 68.25}
 
 $ defcon wait --until finished --timeout-real 0.3
 timeout at 00:06:06
 [exit 1]
 
 $ defcon enemies
-id   type        team      state   seen      where
-e24  radar       Player 1  scan    on radar  Moscow region 54N 34E
-e25  radar       Player 1  scan    on radar  Central Siberia 57N 86E
-e28  radar       Player 1  scan    on radar  Central Siberia 61N 105E
-e29  radar       Player 1  scan    on radar  Yamal 68N 56E
-e30  radar       Player 1  scan    on radar  Central Siberia 69N 106E
-e31  silo        Player 1  defend  on radar  Northwest Russia 60N 38E
-e32  silo        Player 1  defend  on radar  West Siberia 55N 79E
-e33  silo        Player 1  defend  on radar  Kazakhstan 54N 63E
-e34  silo        Player 1  defend  on radar  Urals 61N 53E
-e35  silo        Player 1  defend  on radar  Volga 51N 51E
-e36  silo        Player 1  defend  on radar  Southern Russia 43N 44E
-e37  airbase     Player 1          on radar  Yakutia 73N 118E
-e38  airbase     Player 1          on radar  Mongolia 50N 97E
-e39  airbase     Player 1          on radar  Kara Sea 70N 73E
-e40  airbase     Player 1          on radar  Yakutia 67N 127E
-e59  battleship  Player 1  attack  on radar  Arctic Ocean 83N 45E
-e60  battleship  Player 1  attack  on radar  Barents Sea 77N 45E
-e61  battleship  Player 1  attack  on radar  Barents Sea 79N 48E
-e62  carrier     Player 1          on radar  Barents Sea 79N 42E
-e63  carrier     Player 1          on radar  Arctic Ocean 82N 48E
-e64  carrier     Player 1          on radar  Arctic Ocean 82N 42E
+id   type     team      state   seen      where
+e22  radar    Player 1  scan    on radar  Northwest Russia 61N 40E
+e23  radar    Player 1  scan    on radar  West Siberia 56N 79E
+e26  radar    Player 1  scan    on radar  Yakutia 69N 136E
+e27  radar    Player 1  scan    on radar  Central Siberia 58N 104E
+e28  radar    Player 1  scan    on radar  Yakutia 66N 113E
+e29  silo     Player 1  defend  on radar  Moscow region 54N 33E
+e30  silo     Player 1  defend  on radar  Xinjiang 51N 84E
+e31  silo     Player 1  defend  on radar  West Siberia 61N 64E
+e32  silo     Player 1  defend  on radar  Urals 61N 53E
+e33  silo     Player 1  defend  on radar  West Siberia 55N 69E
+e34  silo     Player 1  defend  on radar  Volga 49N 48E
+e35  airbase  Player 1          on radar  Yamal 69N 73E
+e37  airbase  Player 1          on radar  Chukotka 68N 161E
 
 $ defcon enemies silo
 id   type  team      state   seen      where
-e31  silo  Player 1  defend  on radar  Northwest Russia 60N 38E
-e32  silo  Player 1  defend  on radar  West Siberia 55N 79E
-e33  silo  Player 1  defend  on radar  Kazakhstan 54N 63E
-e34  silo  Player 1  defend  on radar  Urals 61N 53E
-e35  silo  Player 1  defend  on radar  Volga 51N 51E
-e36  silo  Player 1  defend  on radar  Southern Russia 43N 44E
+e29  silo  Player 1  defend  on radar  Moscow region 54N 33E
+e30  silo  Player 1  defend  on radar  Xinjiang 51N 84E
+e31  silo  Player 1  defend  on radar  West Siberia 61N 64E
+e32  silo  Player 1  defend  on radar  Urals 61N 53E
+e33  silo  Player 1  defend  on radar  West Siberia 55N 69E
+e34  silo  Player 1  defend  on radar  Volga 49N 48E
 
 $ defcon report
 BRIEFING
@@ -498,36 +491,30 @@ You are t0 "Tester", you hold Europe (Atlantic to Ukraine).
 t1 is "Player 1", the computer, holds Russia: enemy.
 YOUR CITIES, millions of people at the start, position:
 c16 Istanbul 16.1 41N 29E; c15 Paris 11.9 49N 2E; c14 London 9.9 52N 0E; c13 Madrid 7.1 40N 4W; c17 Barcelona 6.0 41N 2E; c12 Rome 4.6 42N 12E; c11 Berlin 3.9 53N 13E; c10 Athens 3.5 38N 24E; c18 Milan 3.4 45N 9E; c8 Lisbon 3.2 39N 9W; c9 Kyiv 3.2 50N 31E; c19 Manchester 2.9 53N 2W; c6 Minsk 2.2 54N 28E; c7 Brussels 2.2 51N 4E; c5 Vienna 2.1 48N 16E; c4 Bucharest 2.0 44N 26E; c20 Hamburg 2.0 54N 10E; c3 Warsaw 1.9 52N 21E; c21 Lyon 1.8 46N 5E; c22 Glasgow 1.8 56N 4W; c2 Stockholm 1.7 59N 18E; c23 Marseille 1.7 43N 5E; c24 Munich 1.6 48N 12E; c1 Belgrade 1.5 45N 20E; c0 Copenhagen 1.4 56N 13E
-CITIES OF t1 (centre 29 degrees from yours: missiles take 226 s, bombers 576 s, ships 960 s), millions of people at the start, position:
+CITIES OF t1 (centre 29 degrees from yours: missiles take 226 s, bombers 576 s, ships 960 s, submarines 1439 s), millions of people at the start, position:
 c25 Moscow 31.6 56N 38E; c26 Saint Petersburg 13.7 60N 30E; c27 Novosibirsk 4.2 55N 83E; c28 Yekaterinburg 3.8 57N 61E; c29 Nizhny Novgorod 3.2 56N 44E; c30 Kazan 3.2 56N 49E; c31 Omsk 3.0 55N 73E; c32 Samara 3.0 53N 50E; c33 Rostov-On-Don 2.9 47N 40E; c34 Ufa 2.9 55N 56E; c35 Krasnoyarsk 2.8 56N 93E; c36 Perm 2.7 58N 56E; c37 Voronezh 2.7 52N 39E; c38 Volgograd 2.6 49N 44E; c39 Krasnodar 2.3 45N 39E; c40 Saratov 2.2 52N 46E; c41 Tyumen 2.0 57N 66E; c42 Irkutsk 1.6 52N 104E; c43 Khabarovsk 1.6 48N 135E; c44 Yaroslavl 1.6 58N 40E; c45 Orenburg 1.4 52N 55E; c46 Novokuznetsk 1.4 54N 87E; c47 Astrakhan 1.4 46N 48E; c48 Kirov 1.3 59N 50E; c49 Stavropol 1.1 45N 42E
 
-SITUATION at 00:06:08 (368 s) DEFCON 4, DEFCON 3 in 352 s | speed 20x
+SITUATION at 00:06:10 (370 s) DEFCON 4, DEFCON 3 in 350 s | speed 20x
 SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M)
-NOT PLACED YET 10 battleship, 10 carrier, 10 sub (lost at DEFCON 3)
+NOT PLACED YET 2 airbase, 10 battleship, 10 carrier, 10 sub (lost at DEFCON 3)
+FLEETS on their way: f0 116 s, f1 159 s
 YOUR FORCES
   silos defending: u1 20, u2 20, u3 20, u4 20, u5 20, u6 20 missiles, and 10 doomsday missiles each
-  radars: u17 u18 u19 u20 u21 u22 u23
+  radars: u15 u16 u17 u18 u19 u20 u21
   u13 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Spain
-  u14 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Spain
-  u15 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Waters off Portugal
-  u16 airbase 5 fighters 5 bombers 10 nukes, set to fighters at Northeast Atlantic
-  f0 1 battleship, 1 carrier, 1 sub at Norwegian Sea 66N 1E; subs u9: 10 missiles and 10 MIRVs, passive; carriers u8 5 fighters 2 bombers 6 nukes, set to fighters
-  f1 1 battleship, 1 carrier, 1 sub at Northeast Atlantic 50N 20W; subs u12: 10 missiles and 10 MIRVs, passive; carriers u11 5 fighters 2 bombers 6 nukes, set to fighters
+  u14 airbase 5 fighters 5 bombers 10 nukes, set to fighters at France
+  f0 1 battleship, 1 carrier, 1 sub at Norwegian Sea 61N 10W, sailing to Northeast Atlantic 59N 13W, 116 s; subs u9: 10 missiles and 10 MIRVs, passive; carriers u8 5 fighters 2 bombers 6 nukes, set to fighters
+  f1 1 battleship, 1 carrier, 1 sub at Norwegian Sea 68N 1E, sailing to Norwegian Sea 65N 2W, 159 s; subs u12: 10 missiles and 10 MIRVs, passive; carriers u11 5 fighters 2 bombers 6 nukes, set to fighters
 ENEMIES YOU KNOW OF
-  t1 airbase: e37 Yakutia, e38 Mongolia, e39 Kara Sea, e40 Yakutia
-  t1 battleship: e59 Arctic Ocean 83N 45E, e60 Barents Sea 77N 45E, e61 Barents Sea 79N 48E
-  t1 carrier: e62 Barents Sea 79N 42E, e63 Arctic Ocean 82N 48E, e64 Arctic Ocean 82N 42E
-  t1 radar: e24 Moscow region, e25 Central Siberia, e28 Central Siberia, e29 Yamal, e30 Central Siberia
-  t1 silo: e31 Northwest Russia defend, e32 West Siberia defend, e33 Kazakhstan defend, e34 Urals defend, e35 Volga defend, e36 Southern Russia defend
+  t1 airbase: e35 Yamal 69N 73E; e37 Chukotka 68N 161E
+  t1 radar: e22 Northwest Russia 61N 40E; e23 West Siberia 56N 79E; e26 Yakutia 69N 136E; e27 Central Siberia 58N 104E; e28 Yakutia 66N 113E
+  t1 silo: e29 Moscow region 54N 33E defend; e30 Xinjiang 51N 84E defend; e31 West Siberia 61N 64E defend; e32 Urals 61N 53E defend; e33 West Siberia 55N 69E defend; e34 Volga 49N 48E defend
 WHAT HAPPENED since the last report
   DEFCON 4 since 00:06:00
-  new on radar: 5 radar of t1, 6 silo of t1, 4 airbase of t1, 3 battleship of t1, 3 carrier of t1
-  arrived: f1
-CHAT, said by other players
-  the game or a spectator to all: "Tester has joined the game"
+  new on radar: 5 radar of t1, 6 silo of t1, 2 airbase of t1
 
 $ defcon api state 'sections=["me"]'
-{"time": 372.3, "defcon": 4, "me": {"team": 0, "name": "Tester", "alliance": 3, "territories": ["europe"], "units_left": {"silo": 0, "radar": 0, "airbase": 0, "battleship": 10, "carrier": 10, "sub": 10}, "credits": null, "nukes": {"silo": 120, "sub": 20, "airbase": 40, "carrier": 12, "bomber": 0}, "score": 0, "population": 100000000, "kills": 0, "deaths": 0, "collateral": 0, "population_start": 100000000, "codes": true}}
+{"time": 376.5, "defcon": 4, "me": {"team": 0, "name": "Tester", "alliance": 3, "territories": ["europe"], "units_left": {"silo": 0, "radar": 0, "airbase": 2, "battleship": 10, "carrier": 10, "sub": 10}, "credits": null, "nukes": {"silo": 120, "sub": 20, "airbase": 20, "carrier": 12, "bomber": 0}, "score": 0, "population": 100000000, "kills": 0, "deaths": 0, "collateral": 0, "population_start": 100000000, "codes": true}}
 
 $ defcon api measure 'from={"lon":0,"lat":50}' 'to={"lon":10,"lat":50}'
 {"distance": 6.42, "km": 714, "bearing": 86.2, "nuke_time": 50, "bomber_time": 128, "fighter_time": 64, "ship_distance": null, "ship_time": null}

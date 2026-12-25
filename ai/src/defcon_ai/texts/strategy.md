@@ -8,15 +8,16 @@
 - **What is hit in a silo is lost.** In two matches 64 and 105 of 120 missiles burned in silos that had not fired in time.
 - **Defence stops a trickle:** single missiles and bombers, but not a hundred at once. Six silos stop one or two missiles a minute.
 - **Computer players** empty their submarines in the first two minutes of DEFCON 1. Their silos defend for 4 to 11 minutes and then fire
-  everything (two matches). Their bombers come from about 00:24 on (one match).
+  everything (two matches). Their bombers come from about minute 24 on (one match).
 
 ## A plan that wins
 
 So the built-in rules play. They have won two thirds of their matches against two computer players.
 
-1. **At once:** place everything. Silos near your largest cities with their ranges overlapping, radar stations at the edges towards the
-   enemies, airbases towards the front. Fleets need a long time, so send them off first: submarines to within a few minutes of flight
-   from the enemies' large cities, battleships and carriers between you and the nearest enemy. No two fleets in one place.
+1. **At once:** place everything. Radar stations at the edges towards the enemies first: at DEFCON 4 they show every silo within 40
+   degrees, without a scout. Then airbases towards the front, and silos near your largest cities with their ranges overlapping. Fleets
+   need a long time, so send them off at once: submarines to within a few minutes of flight from the enemies' large cities, battleships
+   and carriers between you and the nearest enemy. No two fleets in one place.
 2. **DEFCON 3:** find the enemies' silos with fighters. One that is sent 45 degrees away does not come back, and is worth it.
 3. **DEFCON 1, the first two minutes:** all submarines fire, MIRVs first, each at another city. `options` for a submarine in state `mirv`
    shows where one kills most. Bombers start with their missiles. Every hit on a silo that you know burns half of what is inside.
@@ -29,6 +30,8 @@ and submarine begin at once, but a silo fires only every 30 seconds, so its miss
 
 ## Choices
 
+- What you shoot down falls on what is below it. Let fighters meet bombers before they are over your cities and fleets.
+- At sea numbers win: bring two fleets together before DEFCON 3, and let all battleships fire at one ship (two battles by hand, both won).
 - An enemy whom nobody attacks has the most people left, and is worth your missiles. One who has lost most of his is not.
 - A ceasefire with a computer player only binds you. With people, talk: an ally shares radar and keeps one front quiet, for a while.
 - Whoever thinks slowly plays better as a commander, if there is a tool `command`: it gives standing orders to the built-in rules, which fight

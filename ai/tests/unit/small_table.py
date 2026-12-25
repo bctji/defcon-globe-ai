@@ -33,6 +33,7 @@ class Seat(SmallGame):
         super().__init__(defcon=2, time=match.begins, humans=True)
         self.match, self.me, self.name, self.kind, self.is_ready, self.lands = match, me, name, kind, kind == "cpu", [LANDS[me]]
         self.bonds: set[int] = set()
+        self.course: Answer | None = None               # Where the fleet sails
         self.enemies = [enemy for enemy in self.enemies if enemy["team"] != me]
 
     def status(self) -> Status:
@@ -45,6 +46,7 @@ class Seat(SmallGame):
     def state(self, *sections: str) -> State:
         raw = dict(super().state(*sections).raw)
         alive = {seat.me: sum(city["population"] for city in raw["cities"] if city["team"] == seat.me) for seat in self.match.seats}
+        raw["fleets"] = [{**fleet, "moving": self.course is not None, "target": self.course} for fleet in raw["fleets"]]
         raw["me"] = {**raw["me"], "team": self.me, "territories": self.lands, "population": alive[self.me], "population_start": alive[self.me]}
         raw["teams"] = [{"id": seat.me, "name": seat.name, "kind": seat.kind, "alliance": seat.me, "territories": seat.lands, "population": alive[seat.me], "we_ceasefire": seat.me in self.bonds}
                         for seat in self.match.seats if seat is not self]
@@ -171,13 +173,17 @@ class Match:
     def _can_move_fleet(self, *_: Any) -> Any:
         return {"ok": True, "distance": 5.0, "eta": 500.0}
 
+    def _move_fleet(self, seat: Seat, params: Answer) -> Any:
+        seat.course = {"lon": params["lon"], "lat": params["lat"]}      # Whoever orders something waits until it is so
+        return {"distance": 5.0, "eta": 500.0}
+
     def _targets(self, *_: Any) -> Any:
         return {"targets": []}
 
     def _other(self, seat: Seat, method: str, params: Answer) -> Any:
         if method in ("set_state", "attack"):
             getattr(seat, method)(**params)
-        elif method not in ("move", "land", "move_fleet", "clear_orders", "set_speed", "share_radar", "propose", "vote", "place", "place_fleet"):
+        elif method not in ("move", "land", "clear_orders", "set_speed", "share_radar", "propose", "vote", "place", "place_fleet"):
             raise ApiError(f"This game does not know {method}.", "unknown_method")
         return {}
 

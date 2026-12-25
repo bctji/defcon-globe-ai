@@ -17,7 +17,7 @@ import pytest
 from defcon_ai import client as client_module
 from defcon_ai.client import MAX_BATCH, PROTOCOL, GameClient
 from defcon_ai.errors import ApiError, ConnectionLost, DefconError, NotReachable, RequestTimeout
-from defcon_testkit import defect, not_through_wine
+from defcon_testkit import not_through_wine
 from defcon_testkit.server import TapeServer, Trouble
 
 Serve = Callable[..., TapeServer]
@@ -186,9 +186,6 @@ def test_errors_without_a_code_are_errors(game: TapeServer, connect: Connect, tr
     assert client.status().phase == "playing", "a refusal does not break the connection"
 
 
-@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
-@defect("client.py:128-153", "only OSError and ValueError are caught where answers are read. Anything else ends the thread without a word: the client believes it is still "
-        "connected, and every request from then on times out")
 def test_nonsense_never_leaves_a_connection_that_is_deaf(server: Serve, connect: Connect) -> None:
     """Three kinds of nonsense, each to a client that waits for an answer. Whatever it makes of them, it has to hear the answer that comes behind."""
 
@@ -414,7 +411,6 @@ def test_orders_without_an_answer_count_as_refused(game: TapeServer, connect: Co
     assert len(answers) == 2
 
 
-@defect("client.py:578", "an error that is only a text counts as an order that was accepted, while `_handle` reads such errors")
 def test_a_refusal_in_a_batch_may_be_only_a_text(game: TapeServer, connect: Connect) -> None:
     game.answers["batch"] = lambda params: {"result": {"results": [{"error": "it did not work"}]}}
     assert connect(game).batch([("ready", {})]) != [None]

@@ -28,8 +28,8 @@ from .models import EVENT_NAMES, SPEEDS, Event, Record, Status, Unit
 from .places import region_name
 from .report import Reporter, clock, millions, quote, read_chat, seconds, summarise_events
 from .toolbox import Toolbox
-from .tooling import Outcome, ToolFailure
-from .worldmap import VIEWS, draw
+from .tooling import Outcome, ToolFailure, parameters
+from .worldmap import VIEWS, draw, with_degrees
 
 TEAM_COLOURS = eyes.TEAM_COLOURS
 
@@ -150,7 +150,9 @@ class Commands:
             return "Not in a match." + (f" The last one ended: {status.error}" if status.error else "") + "\n" + out.dim(hint)
         where = f" on {status.connection.host}:{status.connection.port}" if status.connection else ""
         if status.phase in ("connecting", "lobby"):
-            return f"{out.bold(status.phase.capitalize())}{where}\n{session.describe_lobby(status)}" + (f"\n{out.dim('Start with: defcon ready')}" if status.phase == "lobby" else "")
+            # Whoever has said that he is ready is not told to say it
+            waits = status.phase == "lobby" and not any(seat.ready for seat in status.teams if seat.id == status.team)
+            return f"{out.bold(status.phase.capitalize())}{where}\n{session.describe_lobby(status)}" + (f"\n{out.dim('Start with: defcon ready')}" if waits else "")
         level = out.paint(f"DEFCON {status.defcon}", {5: "1;32", 4: "1;36", 3: "1;33", 2: "1;35", 1: "1;31"}.get(status.defcon, "1"))
         following = f", DEFCON {status.defcon - 1} in {seconds(status.next_defcon_in)}" if status.next_defcon_in else ""
         lines = [f"{out.bold(status.clock or clock(status.time))}  {level}{following}  speed {status.speed:g}x{where}" + ("" if status.phase == "playing" else out.bold("  FINISHED"))]
@@ -220,7 +222,7 @@ class Commands:
         return 0
 
     def speed(self) -> int:
-        return self._outcome(self._toolbox().set_speed(self.arguments.speed))
+        return self._outcome(self._toolbox().set_speed(speed=self.arguments.speed))
 
     # -- Looking
 
@@ -236,8 +238,9 @@ class Commands:
             return 0
         width = a.width or min(150, _terminal_width())
         print(f"{clock(board.time)}  DEFCON {board.state.defcon}  {a.view.replace('_', ' ')}")
-        print("\n".join(draw(markers, a.view, width, out.colour)))
-        print(out.dim(eyes.LEGEND))
+        # With the latitude before every row and the longitudes above: without them nobody can read a position off the map
+        print("\n".join(with_degrees(draw(markers, a.view, width - 5, out.colour), VIEWS[a.view], width - 5)))
+        print(out.dim(eyes.LEGEND + " The numbers at the left are latitudes; above, every bar stands on the longitude that is written behind it."))
         if out.colour:
             print("  ".join(out.team(seat.id, f"{seat.name}{' (you)' if seat.id == me else ''}") for seat in board.status.teams))
         return 0
@@ -280,8 +283,8 @@ class Commands:
         else:
             print("No such units.")
         for fleet in board.state.fleets if self.arguments.type is None else []:
-            goal = f" -> {region_name(fleet.target['lon'], fleet.target['lat'])} in {seconds(fleet.eta)}" if fleet.moving and fleet.target else ""
-            print(f"{ref('f', fleet.id)}: {len(fleet.units)} ships, {region_name(fleet.lon, fleet.lat)} {geo.format_position(fleet.lon, fleet.lat)}{goal}")
+            goal = f" -> {region_name(fleet.target['lon'], fleet.target['lat'], 'fleet')} in {seconds(fleet.eta)}" if fleet.moving and fleet.target else ""
+            print(f"{ref('f', fleet.id)}: {len(fleet.units)} ships, {region_name(fleet.lon, fleet.lat, 'fleet')} {geo.format_position(fleet.lon, fleet.lat)}{goal}")
         return 0
 
     @staticmethod
@@ -294,7 +297,7 @@ class Commands:
         if unit.fuel is not None:
             load.append(f"fuel {unit.fuel:.0f}")
         return [ref("u", unit.id), unit.type, unit.state, seconds(unit.busy_for) if unit.busy_for > 0 else "now", " ".join(load), str(unit.queue or ""),
-                ref("f", unit.fleet) if unit.fleet is not None else "", f"{region_name(unit.lon, unit.lat)} {geo.format_position(unit.lon, unit.lat)}"]
+                ref("f", unit.fleet) if unit.fleet is not None else "", f"{region_name(unit.lon, unit.lat, unit.type)} {geo.format_position(unit.lon, unit.lat)}"]
 
     def enemies(self) -> int:
         board = self._board()
@@ -304,7 +307,7 @@ class Commands:
             self.out.data({"enemies": enemies})
         elif enemies:
             self.out.table([[ref("e", enemy.id), enemy.type, self.out.team(enemy.team, board.team_name(enemy.team)), enemy.state or "",
-                             "on radar" if enemy.visible else f"{enemy.seen_ago:.0f} s ago", f"{region_name(enemy.lon, enemy.lat)} {geo.format_position(enemy.lon, enemy.lat)}"]
+                             "on radar" if enemy.visible else f"{enemy.seen_ago:.0f} s ago", f"{region_name(enemy.lon, enemy.lat, enemy.type)} {geo.format_position(enemy.lon, enemy.lat)}"]
                             for enemy in enemies], ["id", "type", "team", "state", "seen", "where"])
         else:
             print("Nothing found yet. Send fighters to look: defcon order u70 attack --state fighters --to Moscow")
@@ -348,18 +351,20 @@ class Commands:
         if a.what != "fleet" and a.ships:
             raise ToolFailure("--ships is only for fleets.")
         ships = [ship.strip().rstrip("s") for ship in a.ships.split(",")] if a.ships else None
-        return self._outcome(self._toolbox().place(a.what, a.count, a.near, ships))
+        return self._outcome(self._toolbox().place(what=a.what, count=a.count, near=a.near, ships=ships))
 
     def launch(self) -> int:
         a = self.arguments
-        return self._outcome(self._toolbox().strike(a.targets, a.count, a.weapons, [a.unit] if a.unit else None, a.all_out))
+        # By name: `missiles` came into the middle of the tool's list, and by position --weapons filled it. No strike from a shell worked
+        return self._outcome(self._toolbox().strike(targets=a.targets, missiles_each=a.count, missiles=a.missiles, weapons=a.weapons,
+                                                    units=[a.unit] if a.unit else None, all_out=a.all_out))
 
     def order(self) -> int:
         a = self.arguments
-        return self._outcome(self._toolbox().order(a.units, a.action, a.state, a.target, a.to, a.count))
+        return self._outcome(self._toolbox().order(units=a.units, action=a.action, state=a.state, target=a.target, to=a.to, count=a.count))
 
     def move(self) -> int:
-        return self._outcome(self._toolbox().order([self.arguments.unit], "move", to=" ".join(self.arguments.to)))
+        return self._outcome(self._toolbox().order(units=[self.arguments.unit], action="move", to=" ".join(self.arguments.to)))
 
     def chat(self) -> int:
         board = self._board()
@@ -367,13 +372,13 @@ class Commands:
 
     def diplomacy(self) -> int:
         a = self.arguments
-        return self._outcome(self._toolbox().diplomacy(a.action, a.team, a.vote))
+        return self._outcome(self._toolbox().diplomacy(action=a.action, team=a.team, vote=a.vote))
 
     # -- Following
 
     def watch(self) -> int:
         """Prints events as they happen."""
-        client, out, wanted = self.client, self.out, set(self.arguments.only or ())
+        client, out, wanted = self.client, self.out, set[str](self.arguments.only or ())
         board = Board(client)
         board.refresh()
         client.subscribe()
@@ -411,7 +416,7 @@ class Commands:
             text = f"{event.event} {data.get(event.event)}" + (f": {data['error']}" if data.get("error") else "")
         elif event.event in ("placed", "sighted") and "lon" in data:
             owner = "" if event.event == "placed" else f" of {board.team_name(int(data.get('team', -1)))}"
-            text = f"{event.event} {data.get('type')}{owner} at {region_name(float(data['lon']), float(data['lat']))}"
+            text = f"{event.event} {data.get('type')}{owner} at {region_name(float(data['lon']), float(data['lat']), data.get('type'))}"
         else:
             text = "; ".join(summarise_events([event], board)) or f"{event.event} " + " ".join(f"{key}={value}" for key, value in data.items() if value is not None)
         print(f"{out.dim(clock(event.time))} {out.team(team if isinstance(team, int) else None, text)}", flush=True)
@@ -438,8 +443,11 @@ class Commands:
 
     def _play(self, tools: Toolbox, board: Board, pilot: Autopilot, reflexes: Reflexes) -> int:
         given = self._orders()
+        if given is not None:
+            _known_names(board, given, Doctrine())          # spare=t9 for t2 must not be found out when t2 burns
         replays = next((info.replays for info in launcher.running() if info.port == self.client.port), None)
-        file, book = self._orders_file(), None if self.arguments.no_logbook else Logbook(self._seat_file("logbook", "jsonl"), replays)
+        # The logbook goes on in the match that runs: an autopilot that is started a second time in it must not begin the match anew in the file
+        file, book = self._orders_file(), None if self.arguments.no_logbook else Logbook(self._seat_file("logbook", "jsonl"), replays, _match_mark(board)["match"])
         earlier = given is None and _typed_in_this_match(file, board)
         if earlier:                                         # Whoever typed "hold" before he started us must not see his missiles fly
             try:
@@ -449,7 +457,8 @@ class Commands:
         if given is not None:
             pilot.doctrine = given
         orders = pilot.doctrine
-        stamp = _save_orders(orders, file, board)
+        stamp = self._write_orders(orders, file, board, 0)
+        shown = orders                                      # What the file says, as far as we know: what we wrote into it or read from it last
         alive = self._seat_file("autopilot", "alive")
         if not self.out.as_json:
             print(self.out.dim("The autopilot plays. Ctrl+C takes the controls back. Its orders change with: defcon orders NAME=VALUE"))
@@ -458,36 +467,72 @@ class Commands:
             print(self.out.dim(orders.describe(lambda short: name_of(board, short))))
         if book is not None and given is not None:
             book.order(board, {key: value for key, value in given.to_dict().items() if value != getattr(Doctrine(), key)}, given, "person")
-        while board.refresh().phase == "playing":
-            _touch(alive)                                   # So that `defcon orders` can say whether anybody follows
-            began, before = board.time, stamp               # A step with many orders takes its time, and the board goes on meanwhile
-            stamp, new = _orders_if_changed(file, stamp)
-            if stamp != before:
-                pilot.heard = began                         # Somebody has typed `defcon orders`, with or without a change: the commander is there
-            if isinstance(new, str):
-                self.out.result({"time": began, "trouble": new}, f"{self.out.dim(clock(began))} {new} The earlier orders hold.")
-            elif new is not None and new != orders:
-                changed = {key: value for key, value in new.to_dict().items() if value != getattr(orders, key)}
-                pilot.doctrine = orders = new
+
+        def tell(began: float, text: str, loud: bool = False, **more: Any) -> None:
+            self.out.result({"time": began, "text": text, **more}, f"{self.out.dim(clock(began))} {self.out.bold(text) if loud else text}")
+
+        try:
+            while board.refresh().phase == "playing":
+                _touch(alive)                               # So that `defcon orders` can say whether anybody follows
+                began, before = board.time, stamp           # A step with many orders takes its time, and the board goes on meanwhile
+                stamp, new = _orders_if_changed(file, stamp)
+                if stamp != before:
+                    # Somebody has typed `defcon orders`, with or without a change: the commander is there. If the dead hand has struck in his
+                    # place, his own orders are in force again, and what he typed is laid on top of them, not on top of the dead hand's
+                    told = pilot.back()
+                    pilot.heard = began
+                    if isinstance(new, str):
+                        self.out.result({"time": began, "trouble": new}, f"{self.out.dim(clock(began))} {new} The earlier orders hold.")
+                    typed = {key: value for key, value in new.to_dict().items() if value != getattr(shown, key)} if isinstance(new, Doctrine) else {}
+                    if told:
+                        mine = pilot.doctrine
+                        if book is not None:
+                            book.order(board, {key: value for key, value in mine.to_dict().items() if value != getattr(orders, key)}, mine, "person, back", began)
+                            book.acts(board, told, mine, began)
+                        orders = mine
+                        for text in told:
+                            tell(began, text, True)
+                    wanted = orders.changed(typed) if typed else orders
+                    if wanted != orders:
+                        changed = {key: value for key, value in wanted.to_dict().items() if value != getattr(orders, key)}
+                        pilot.doctrine = orders = wanted
+                        if book is not None:
+                            book.order(board, changed, orders, "person", began)
+                        tell(began, "New orders. " + " ".join(sentences(board, orders, changed).values()), True, orders=orders.to_dict())
+                    if isinstance(new, Doctrine):
+                        shown = new
+                    if shown != orders:                     # The file says what holds: his own orders again, with what he typed
+                        stamp, shown = self._write_orders(orders, file, board, stamp), orders
+                # In a match that stands still the game refuses every order, and the reflexes count refusals and give up
+                done = [*reflexes.run(), *pilot.step()] if board.status.speed != 0 else []
+                if pilot.doctrine != orders:                # It gave itself orders: the dead hand has struck. Whoever asks reads what holds now
+                    changed = {key: value for key, value in pilot.doctrine.to_dict().items() if value != getattr(orders, key)}
+                    orders = pilot.doctrine
+                    if _orders_if_changed(file, stamp)[0] == stamp:
+                        stamp, shown = self._write_orders(orders, file, board, stamp), orders
+                    # Otherwise somebody typed while the strike was being ordered, which takes seconds. His file is not written over: the next
+                    # look reads it, he is heard, and the strike is stopped as far as it has not left
+                    if book is not None:
+                        book.order(board, changed, orders, "dead hand", began)
+                for text in done:
+                    tell(began, text, text.startswith("DEAD HAND"))
                 if book is not None:
-                    book.order(board, changed, orders, "person", began)
-                text = "New orders. " + " ".join(sentences(board, orders, changed).values())
-                self.out.result({"time": began, "orders": orders.to_dict(), "text": text}, f"{self.out.dim(clock(began))} {self.out.bold(text)}")
-            done = [*reflexes.run(), *pilot.step()]
-            if pilot.doctrine != orders:                    # It gave itself orders: the dead hand has struck. Whoever asks reads what holds now
-                changed = {key: value for key, value in pilot.doctrine.to_dict().items() if value != getattr(orders, key)}
-                orders = pilot.doctrine
-                stamp = _save_orders(orders, file, board)
-                if book is not None:
-                    book.order(board, changed, orders, "dead hand", began)
-            for text in done:
-                shown = self.out.bold(text) if text.startswith("DEAD HAND") else text
-                self.out.result({"time": began, "text": text}, f"{self.out.dim(clock(began))} {shown}")
-            if book is not None:
-                book.acts(board, done, orders, began)
-            time.sleep(0.5)
-        alive.unlink(missing_ok=True)
+                    book.acts(board, done, orders, began)
+                time.sleep(0.5)
+        finally:
+            alive.unlink(missing_ok=True)                   # Also when somebody stops us with Ctrl+C, which is the usual way: nobody follows the orders any more
         return self.status()
+
+    def _write_orders(self, orders: Doctrine, file: Path, board: Board, stamp: int) -> int:
+        """Writes the orders into the file of the seat and returns its new stamp. Where nothing can be written (a full disk, a folder that may only
+        be read) the autopilot plays on with the orders that it has, says so once, and the old stamp stays."""
+        try:
+            return _save_orders(orders, file, board)
+        except OSError as error:
+            if not getattr(self, "_told_of_file", False):
+                self._told_of_file = True
+                print(self.out.dim(f"The orders cannot be written to {file} ({error.strerror or error}). The autopilot plays by them all the same; `defcon orders` will not show them."), file=sys.stderr)
+            return stamp
 
     def _orders(self) -> Doctrine | None:
         """The standing orders that were asked for with --doctrine and --order. None if there were none: the autopilot then plays by its own."""
@@ -516,16 +561,15 @@ class Commands:
         ours = file.exists() and (own or _typed_in_this_match(file, board))
         before = Doctrine.load(file) if ours else Doctrine()
         after = (Doctrine() if a.clear else before).changed(update)
-        if board.status.phase in ("playing", "finished"):
-            for name in [*after.first, *after.spare]:
-                if name_of(board, name) == name:
-                    raise ToolFailure(f"I know nothing called {name}. Use the short names of the report: teams such as t1, cities such as c31, buildings such as e210.")
+        gone = _known_names(board, after, before)
         if after != before or not ours and a.changes:
             _save_orders(after, file, board)
         elif ours:
             os.utime(file)                                  # Nothing new, but somebody is there: that stops the clock of the dead hand
         follows = _age(self._seat_file("autopilot", "alive")) < 30
         text = after.describe(lambda short: name_of(board, short))
+        if gone:
+            text += f"\n{', '.join(gone)}: not on the board any more (destroyed, or not seen again), so nothing is fired there and nothing is spared for it."
         if not follows and not getattr(a, "file", None):
             text += "\n" + self.out.dim("No autopilot plays in this seat now. One that is started in this match takes these orders over: defcon autopilot")
         self.out.result({"orders": after.to_dict(), "file": str(file), "changed": after != before, "autopilot": follows}, text)
@@ -582,7 +626,7 @@ class Commands:
             with GameClient(port=info.port, timeout=5, token=os.environ.get("DEFCON_API_TOKEN")) as client:
                 sees = bool(client.status().can_see)
             out.result({**plain(info), "can_see": sees}, f"The client runs, its API is on 127.0.0.1:{info.port} (process {info.pid}, log {info.log}). "
-                       + ("It can take pictures: defcon look" if sees else "It plays without pictures.")
+                       + ("It can take pictures (defcon look)." if sees else "It plays without pictures.")
                        + (f" Its matches are recorded in {info.replays}, complete once a match is left." if info.replays else ""))
             return 0
         clients = launcher.running()
@@ -669,6 +713,21 @@ def _pairs(pairs: Sequence[str], option: str = "") -> dict[str, Any]:
         name = name.strip().lower()
         update[name] = [word for word in re.split(r"[\s,;]+", value) if word] if name in ("first", "spare") else value
     return update
+
+
+def _known_names(board: Board, orders: Doctrine, before: Doctrine) -> list[str]:
+    """Holds the names in `first` and `spare` against the match that runs. A name that these orders bring and that the board does not know is a
+    mistake, and it is refused. A name that was in force before and whose target is gone since (a silo that our missiles have destroyed, which
+    is what it was named for) must not stand in the way of every later order: these are returned."""
+    gone = []
+    if board.status.phase in ("playing", "finished"):
+        for name in dict.fromkeys([*orders.first, *orders.spare]):
+            if name_of(board, name) != name:
+                continue
+            if name not in before.first and name not in before.spare:
+                raise ToolFailure(f"I know nothing called {name}. Use the short names of the report: teams such as t1, cities such as c31, buildings such as e210.")
+            gone.append(name)
+    return gone
 
 
 def _save_orders(orders: Doctrine, file: Path, board: Board | None = None) -> int:
@@ -770,9 +829,17 @@ class _Parser(argparse.ArgumentParser):
         self.print_usage(sys.stderr)
         self.exit(2, f"{self.prog}: {message}\n")
 
+    def _match_arguments_partial(self, actions: Sequence[argparse.Action], arg_strings_pattern: str) -> list[int]:
+        """Before Python 3.12.7 and 3.13.1, argparse gives up a word that may be left out when an option comes before it, and then refuses it: the 3 in
+        `place silo --near Paris 3`. Later versions keep it open, and so does this."""
+        counts = super()._match_arguments_partial(actions, arg_strings_pattern)
+        while counts and not counts[-1] and arg_strings_pattern[sum(counts):][:1] == "O":
+            counts.pop()
+        return counts
+
 
 def build_parser() -> argparse.ArgumentParser:
-    common = argparse.ArgumentParser(add_help=False)
+    common = _Parser(add_help=False)
     group = common.add_argument_group("for all commands")
     group.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print JSON for programs")
     group.add_argument("--api", metavar="HOST:PORT", default=argparse.SUPPRESS, help="game client to talk to (default: DEFCON_API, or 127.0.0.1:5030)")
@@ -868,11 +935,15 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("count", nargs="?", type=int, default=1)
     c.add_argument("--near", metavar="PLACE", help="without it the game picks good spots")
     c.add_argument("--ships", metavar="LIST", help="for fleets: battleship,carrier,sub (1 to 6)")
-    c = add("launch", "launch nuclear missiles (DEFCON 1)", Commands.launch, "strike")
-    c.add_argument("targets", nargs="+", metavar="TARGET", help="cities or enemy buildings: Moscow, c31, e210")
-    c.add_argument("--count", type=int, default=2, metavar="N", help="missiles per target (default 2)")
+    c = add("strike", "launch nuclear missiles (DEFCON 1)", Commands.launch, "launch")
+    c.add_argument("targets", nargs="+", metavar="TARGET", help='cities, enemy buildings, whole teams: Moscow, c31, e210, t1, "silos of t1". c31*5 asks for five hits there')
+    c.add_argument("--count", type=int, metavar="N", help="hits per target (default: what destroys it, 2 for a city or an airbase, 5 for a silo, 1 for a radar)")
+    c.add_argument("--missiles", type=int, metavar="N", help="instead of --count: so many missiles in all, each where it kills most")
     c.add_argument("--from", dest="unit", metavar="UNITS", help='fire from these: u57, f3, "2 silos"')
-    c.add_argument("--weapons", choices=("auto", "silos", "subs", "bombers"), default="auto")
+    # The words of the tool itself, so that the two cannot drift apart again: mirv and doomsday were missing here
+    c.add_argument("--weapons", choices=tuple(parameters(Toolbox.strike)["properties"]["weapons"]["enum"]), default="auto",
+                   help="mirv: the 10 extra missiles of every submarine, each of which splits over ten cities. doomsday: the 10 extra ones of every silo. "
+                        "subs, silos, bombers: their ordinary missiles. auto (default): MIRVs where one covers several targets, then submarines, then silos")
     c.add_argument("--all-out", action="store_true", help="do not keep half of the silos in defence")
     c = add("order", "give other orders to units", Commands.order)
     c.add_argument("units", nargs="+", metavar="UNITS", help='u57, f3, "all silos"')
@@ -925,6 +996,7 @@ def _protect_positions(words: Iterable[str]) -> list[str]:
 
 
 def main(words: Sequence[str] | None = None) -> int:
+    launcher.take_every_letter()
     parser = build_parser()
     arguments = parser.parse_args(_protect_positions(sys.argv[1:] if words is None else words))
     for name, default in (("json", False), ("api", None), ("timeout", 10.0), ("colour", "auto")):

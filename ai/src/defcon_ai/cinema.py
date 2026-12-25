@@ -3,7 +3,7 @@
 The game keeps a recording of every match in its war archive: files that end in .dcrec, some kilobytes each, because it plays the match again from
 the orders in it. When the variable DEFCON_FILM names a film script, the game plays a recording, saves what its camera sees as PNG files, and ends:
 
-    replay "C:/Users/bo/AppData/Roaming/Defcon Globe/replays/2026-12-25_022712.dcrec"
+    replay "C:/Users/you/AppData/Roaming/Defcon Globe/replays/2026-12-25_022712.dcrec"
     output "C:/albums/prints"
     size 2560 1440
     fps 1
@@ -34,9 +34,8 @@ from typing import Iterable, Mapping, NamedTuple, Sequence
 
 from . import geo, launcher
 from .errors import DefconError
-from .places import region_name
+from .places import LANDS, region_name
 from .tape import DEFCON_AT, RECORDING, CinemaError, Clock, Recording, Tape
-from .worldmap import is_land
 
 CAMERAS: dict[str, str] = {
     "planet": "the whole earth, from far away",
@@ -304,10 +303,14 @@ class Deed(NamedTuple):
     lon: float
     lat: float
     value: float = 0.0                  # hit: how many people died. defcon: the new level
+    by: str = ""                        # launch: silo, sub or bomber
 
 
 _DEEDS = {("marker", "launch"): "launch", ("marker", "hit"): "hit", ("marker", "shotdown"): "shotdown", ("marker", "defcon"): "defcon",
           ("Object_nuke", "Detonate"): "impact", ("Blast", "KillSea"): "sunk", ("Blast", "KillAir"): "downed", ("Blast", "KillGround"): "razed"}
+_LAUNCHERS = {"Object_silo": ("silo", 1.0), "Object_sub": ("sub", 6.0)}    # Who fires is noted beside the launch, so many degrees away: a silo on the spot, a submarine in the
+                                                                           # middle of its fleet
+SHOOTERS = {"silo": "a silo in {}", "sub": "a submarine in {}", "bomber": "a bomber over {}"}
 
 
 @dataclass
@@ -364,13 +367,28 @@ def survey(recording: Recording, folder: Path, data: Path | None = None, step: i
 
 def _deeds(rows: Iterable[Mapping[str, str]], first: int, step: int) -> list[Deed]:
     """The rows of sounds.csv that matter. What is in a picture happened since the one before it, so half a step is taken off."""
+    rows = list(rows)
     found: list[Deed] = []
+    fires: dict[str, list[tuple[str, float, float]]] = {}
+    for row in rows:
+        if row.get("event") == "LaunchNuke" and row.get("type") in _LAUNCHERS:
+            fires.setdefault(row["frame"], []).append((row["type"], *_spot(row)))
     for row in rows:
         what = _DEEDS.get((row.get("type") or "", row.get("event") or ""))
         if what:
-            tick = first + (int(row["frame"]) - 1) * step - step // 2
-            found.append(Deed(max(first, tick), what, float(row.get("longitude") or 0.0), float(row.get("latitude") or 0.0), float(row.get("value") or 0.0)))
+            tick, (lon, lat) = first + (int(row["frame"]) - 1) * step - step // 2, _spot(row)
+            found.append(Deed(max(first, tick), what, lon, lat, float(row.get("value") or 0.0), _launcher(fires.get(row["frame"], []), lon, lat) if what == "launch" else ""))
     return sorted(set(found) if step > 1 else found, key=lambda deed: deed.tick)
+
+
+def _spot(row: Mapping[str, str]) -> tuple[float, float]:
+    return float(row.get("longitude") or 0.0), float(row.get("latitude") or 0.0)
+
+
+def _launcher(fires: Iterable[tuple[str, float, float]], lon: float, lat: float) -> str:
+    """What has launched a missile here. The game notes silos and submarines that fire, so whatever neither of them has launched came from a bomber."""
+    near = {_LAUNCHERS[type][0] for type, x, y in fires if geo.distance(x, y, lon, lat) <= _LAUNCHERS[type][1]}
+    return next((kind for kind in ("silo", "sub") if kind in near), "bomber")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -437,12 +455,12 @@ def nearest(places: Sequence[Place], lon: float, lat: float, within: float = FOR
     return max(near, key=lambda place: place.people, default=None)
 
 
-def whereabouts(lon: float, lat: float) -> str:
-    """The region as it stands in a sentence: the North Sea, the Alps, the waters off Japan, Germany."""
-    name = region_name(lon, lat)
+def whereabouts(lon: float, lat: float, of: str | None = None) -> str:
+    """The region as it stands in a sentence: the North Sea, the Alps, the waters off Japan, Germany. `of`: what is there, as for `places.region_name`."""
+    name = region_name(lon, lat, of)
     if name.startswith("Waters"):
         return f"the w{name[1:]}"
-    return f"the {name}" if name in WITH_ARTICLE or name.startswith("US ") or not is_land(lon, lat) and name not in ("Baffin Bay", "Hudson Bay") else name
+    return f"the {name}" if name in WITH_ARTICLE or name.startswith("US ") or all(name != land.name for land in LANDS) and name not in ("Baffin Bay", "Hudson Bay") else name
 
 
 def slug(text: str) -> str:

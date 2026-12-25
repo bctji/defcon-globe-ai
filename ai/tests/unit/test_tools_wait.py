@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import time
-from typing import Any
+from typing import Any, Iterator
 
 import pytest
 
@@ -65,8 +66,20 @@ class Game:
         pass
 
 
+SEATS: list[Cockpit] = []
+
+
+@pytest.fixture(autouse=True)
+def nobody_keeps_watch_after_a_test() -> Iterator[None]:
+    yield
+    for cockpit in SEATS:
+        cockpit.stop_watch()
+    SEATS.clear()
+
+
 def sit(game: Game, mode: Any = "reflexes") -> MatchTools:
     cockpit = Cockpit(may_start=False, mode=mode)
+    SEATS.append(cockpit)
     cockpit._client = game                                              # type: ignore[assignment]
     cockpit._renew()
     tools = MatchTools(cockpit)
@@ -91,7 +104,7 @@ def test_a_loss_waits_until_the_last_report_is_a_while_ago() -> None:
     game = Game((1003.0, "lost", {"id": 33, "type": "carrier", "by": 1}), (1009.0, "lost", {"id": 34, "type": "carrier", "by": 1}))
     text = sit(game).wait().text
     assert game.time == pytest.approx(1020.0, abs=1.0)
-    assert text.startswith("Woken by: you lost carrier u33 to t1; you lost carrier u34 to t1.")
+    assert text.startswith("Woken by: you lost carrier u33 to t1, you lost carrier u34 to t1.")
 
 
 def test_what_cannot_wait_does_not() -> None:
@@ -107,7 +120,7 @@ def test_whoever_names_an_event_gets_it_at_once_and_nothing_else() -> None:
 def test_a_quiet_time_ends_after_its_seconds_or_after_a_while(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sit(Game()).wait(seconds=60).text.startswith("60 game seconds have passed.")
     monkeypatch.setattr(mcp_server, "LONGEST_WAIT", 0.0)
-    assert "Nothing that needs you has happened in" in sit(Game()).wait(seconds=3600).text
+    assert sit(Game()).wait(seconds=3600).text.startswith("0 game seconds have passed. That is as long as one wait can take, so call wait() again.")
 
 
 def test_whoever_has_nothing_left_to_fire_is_not_called_for_every_hit() -> None:
@@ -115,7 +128,10 @@ def test_whoever_has_nothing_left_to_fire_is_not_called_for_every_hit() -> None:
     hits = [(1000.0 + 100 * index, "city_hit", {"team": 0, "by": 1, "city": "Paris", "deaths": 500_000}) for index in range(1, 30)]
     game = Game(*hits)
     game.missiles = 0
-    text = sit(game).wait().text
+    tools = sit(game)
+    for name in ("first_exchange_over", "nobody_fires"):
+        tools.cockpit.told(name)
+    text = tools.wait().text
     assert game.time == pytest.approx(1900.0, abs=1.0) and text.startswith("900 game seconds have passed.")
     game = Game(*hits, (1450.0, "chat", {"from": 1, "name": "Red", "to": "public", "text": "Good game"}))
     game.script.sort(key=lambda event: event.time)
@@ -141,7 +157,7 @@ def test_a_commander_is_woken_at_the_turns_of_the_war() -> None:
     losses = [(1000.0 + 10 * index, "lost", {"id": 30 + index, "type": "carrier", "by": 1}) for index in range(1, 20)]
     game = Game(*losses, (1400.0, "launch", LAUNCH))
     tools = sit(game, mode="full")
-    for name in ("first_exchange_over", "victory_timer"):
+    for name in ("first_exchange_over", "victory_timer", "nobody_fires"):
         tools.cockpit.told(name)
     text = tools.wait(seconds=900).text
     assert game.time >= 1400 and "t1 Red launches missiles" in text.splitlines()[0]
@@ -153,10 +169,12 @@ def test_the_first_brief_says_what_can_be_decided() -> None:
     game = Game()
     game.level = 5
     cockpit = Cockpit(may_start=False, mode="full")
+    SEATS.append(cockpit)
     cockpit._client = game                                              # type: ignore[assignment]
     cockpit._renew()
     tools = MatchTools(cockpit)
-    assert tools.wait().text.startswith("The match has begun. Worth deciding now with command: first, spare, submarines, fleets.\n\nBRIEF at 00:16, DEFCON 5.")
+    first = tools.wait().text
+    assert first.startswith("The match has begun. Until DEFCON 1 a submarine can sail 16 degrees") and " Worth deciding now with command: first, spare, submarines, fleets.\n\nBRIEF at 00:16, DEFCON 5." in first
     assert tools.wait().text.startswith("900 game seconds have passed."), "which was told, so it does not end the next wait. And nothing can be decided before DEFCON 3"
 
 
@@ -169,38 +187,74 @@ def test_how_long_a_wait_is_if_nobody_says(mode: Any, level: int, left: int, mis
     assert sit(game, mode)._usual_wait() == usual
 
 
-def test_while_a_commander_thinks_the_match_stands_still_but_not_for_ever(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(mcp_server, "PATIENCE", 0.05)
-    game = Game()
-    tools = sit(game, mode="full")
-    tools.wait(seconds=30)
-    assert 0 in game.speeds
-    give_up = time.monotonic() + 3.0
+def runs_on(game: Game, within: float = 3.0) -> bool:
+    give_up = time.monotonic() + within
     while game.speed == 0 and time.monotonic() < give_up:
         time.sleep(0.01)
-    assert game.speed == 20, "nobody has answered, so the rules fight on"
+    return game.speed == 20
+
+
+@pytest.mark.parametrize("last", ["wait", "command", "situation"])
+def test_while_a_commander_thinks_the_match_stands_still_but_not_for_ever(monkeypatch: pytest.MonkeyPatch, last: str) -> None:
+    """Whatever he called last. Somebody armed the dead hand and fell silent for four minutes to see it strike, and the match stood still for ever, because it waited only after a `wait`."""
+    game = Game()
+    tools = sit(game, mode="full")
+    by_name = {tool.name: tool for tool in all_tools(tools.cockpit, match_tools=tools)}
+    by_name["wait"].call({"seconds": 30})
+    monkeypatch.setattr(mcp_server, "PATIENCE", 0.1)
+    by_name[last].call({"seconds": 30} if last == "wait" else {})
+    assert game.speed == 0
+    assert runs_on(game), "nobody has answered, so the rules fight on"
 
 
 def test_a_commander_who_answers_keeps_the_match_still(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(mcp_server, "PATIENCE", 0.2)
+    monkeypatch.setattr(mcp_server, "PATIENCE", 0.4)
     game = Game()
     tools = sit(game, mode="full")
-    tools.wait(seconds=30)
-    tools.heard()
-    time.sleep(0.4)
-    assert game.speed == 0
+    by_name = {tool.name: tool for tool in all_tools(tools.cockpit, match_tools=tools)}
+    by_name["wait"].call({"seconds": 30})
+    for _ in range(4):
+        time.sleep(0.2)
+        by_name["command"].call({})
+        assert game.speed == 0
+    tools._forget_patience()
+
+
+def test_who_plays_by_hand_has_all_the_time_in_the_world_unless_a_dead_hand_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mcp_server, "PATIENCE", 0.05)
+    game = Game()
+    tools = sit(game)
+    by_name = {tool.name: tool for tool in all_tools(tools.cockpit, match_tools=tools)}
+    by_name["wait"].call({"seconds": 30})
+    assert not runs_on(game, within=0.4)
+    by_name["command"].call({"dead_hand": "armed"})
+    assert runs_on(game), "it could never strike in a match that waits for somebody who is not there any more"
 
 
 def test_orders_are_told_with_what_is_new() -> None:
     tools = sit(Game())
     command = next(tool for tool in all_tools(tools.cockpit, match_tools=tools) if tool.name == "command")
     text = command.call({"release": "When Attacked", "first": "t2"}).text
-    assert text.startswith("ORDERS IN FORCE") and "Blue" in text and 'autopilot(mode="full")' in text
+    assert text.startswith("ORDERS IN FORCE\n  release=when_attacked (new): when an enemy has fired one\n  first: t2 Blue (new)\n") and 'autopilot(mode="full")' in text
     assert tools.cockpit.doctrine is not None and tools.cockpit.doctrine.release == "when_attacked"
     again = command.call({"silos": "half"}).text
-    assert "New:" in again and "Blue" not in again.split("New:")[1], "only what is new is told as new"
+    assert "  silos=half (new): half fire, the others defend\n" in again and "first: t2 Blue\n" in again and again.count("(new)") == 1, "only what is new is told as new"
+    assert "As the rules do it anyway: spare: nobody, aim=both, mirv=at_once, " in again, "somebody who had ordered the same sees that it counts"
+    everything = command.call({}).text
+    assert "release=when_attacked (yours): when an enemy has fired one" in everything and "submarines=coasts: close to the enemy's people" in everything
     with pytest.raises(ToolFailure, match="release"):
         command.call({"release": "tomorrow"})
+
+
+def test_a_target_that_is_destroyed_is_no_trouble_and_no_secret() -> None:
+    game = Game()
+    tools = sit(game)
+    command = next(tool for tool in all_tools(tools.cockpit, match_tools=tools) if tool.name == "command")
+    command.call({"first": ["t2"]})
+    state = game.state
+    game.state = lambda *sections: dataclasses.replace(state(), teams=[Team(id=1, name="Red")])      # type: ignore[method-assign]
+    tools.cockpit.board.refresh()
+    assert "t2 is not on the board any more" in command.call({"silos": "half"}).text
 
 
 def test_the_schema_of_the_orders_is_the_doctrine() -> None:
@@ -216,3 +270,76 @@ def test_full_says_that_the_match_runs_on_and_does_not_outlive_it() -> None:
     assert "runs on by itself now, at 20x" in text and game.speed == 20
     tools._new_match()
     assert tools.cockpit.mode == "reflexes"
+
+
+def test_reflexes_that_are_off_are_not_forgotten() -> None:
+    tools = sit(Game())
+    assert "reflexes are off" not in tools.wait(seconds=20).text
+    tools.autopilot("off")
+    tools.cockpit.stop_watch()
+    assert "Your reflexes are off: no silo goes back to defence" in tools.wait(seconds=20).text
+
+
+def test_moments_come_together_and_with_the_numbers_of_the_brief() -> None:
+    """Three answers within 45 seconds were nine tenths the same, and one named other numbers of the living than the brief below it."""
+    game = Game((1010.0, "launch", LAUNCH), (1380.0, "city_hit", {"team": 0, "by": 1, "city": "Paris", "deaths": 9_000_000}))
+    game.time = 1350.0
+    tools = sit(game, mode="full")
+    text = tools.wait().text
+    assert game.time == pytest.approx(1410.0, abs=1.0), "a minute after the last report at the earliest"
+    assert text.startswith("Woken by: 9.0M of your people have died since the last report; 7 minutes after the first missile, 1 cities are hit, 1 of them ours. People left: we 90M, ")
+    assert text.split("\n")[0].endswith("Worth deciding now with command: first, spare, aim, silos.") and tools.cockpit.moment() is None
+
+
+def test_questions_cost_no_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Twenty refused calls once took a minute of the twelve in which one can build."""
+    game = Game()
+    tools = sit(game)
+    asked: list[tuple[str, float]] = []
+    monkeypatch.setattr(type(game), "request", lambda self, method, params=None, timeout=None: asked.append((method, self.speed)) or {}, raising=False)
+
+    def look_and_order(orders: int) -> Any:
+        for _ in range(3):
+            game.request("can_place")
+        for _ in range(orders):
+            game.request("place")
+        return "done"
+
+    from defcon_ai.tooling import Tool
+    tool = tools.ordering(Tool("place", "", {}, look_and_order))
+    assert tool.function(orders=0) == "done" and {speed for _, speed in asked} == {0} and game.speed == 0
+    asked.clear()
+    tool.function(orders=2)
+    assert asked == [("can_place", 0)] * 3 + [("place", 1)] * 2 and game.speed == 0
+    assert "request" not in vars(game), "and nothing is left behind"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The dead hand and whoever waits
+
+
+def test_whoever_waits_is_there() -> None:
+    """A commander with an armed dead hand asked whether wait(500) counts as silence. It did, and the hand would have struck while he waited for news."""
+    game = Game((1010.0, "city_hit", {"team": 0, "by": 1, "city": "Paris", "deaths": 100_000}))
+    tools = sit(game, mode="full")
+    by_name = {tool.name: tool for tool in all_tools(tools.cockpit, match_tools=tools)}
+    by_name["command"].call({"dead_hand": "armed", "release": "hold"})
+    for name in ("first_exchange_over", "nobody_fires"):
+        tools.cockpit.told(name)
+    heard: list[float] = []
+    tools.cockpit.heard = lambda: heard.append(game.time)               # type: ignore[method-assign]
+    text = by_name["wait"].call({"seconds": 1200}).text
+    assert text.startswith("1200 game seconds have passed.") and "dead hand" not in text.split("\n")[0]
+    gaps = [later - earlier for earlier, later in zip(heard, heard[1:])]
+    assert heard[-1] == game.time and max(gaps) < 300, "the clock of the hand never runs for five minutes while he waits, and begins anew with the answer"
+
+
+def test_the_orders_at_the_start_are_in_the_description() -> None:
+    tool = next(tool for tool in all_tools(Cockpit(may_start=False)) if tool.name == "command")
+    assert "At the start: release=at_once, aim=both, mirv=at_once, doomsday=reserve, silos=defend, " in tool.description
+
+
+def test_nothing_is_said_twice_in_an_order() -> None:
+    tools = sit(Game())
+    command = next(tool for tool in all_tools(tools.cockpit, match_tools=tools) if tool.name == "command")
+    assert "dead_hand=armed (new): If nuclear weapons have hit our land" in command.call({"dead_hand": "armed"}).text

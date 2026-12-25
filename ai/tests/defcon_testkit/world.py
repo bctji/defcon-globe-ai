@@ -3,7 +3,10 @@
     World.at("match", "defcon3_scouting")       stands still: every question gets the answer that the game gave then
     World.at(..., obliging=True)                the same, but every order is accepted: what is placed is there, units take on the state that they
                                                 are told, orders wait in their queues, fleets sail. Nothing else comes of it, and no time passes.
-                                                The match runs, because a game that stands still takes no orders. For seeing what is ordered
+                                                The match runs, because a game that stands still takes no orders. For seeing what is ordered.
+                                                Like the game it says yes to a building five degrees from another one, and then it is not there.
+                                                A fleet can go to every place beside one that it can reach
+    World.suppose("sub", nukes=0)               the same moment, but as if all our units of a kind were otherwise. For what no match can promise to have
     World.during("tools", call)                 goes on: orders have to come as they were recorded, and time passes as it did then
 
 What a program asks in its own words is worked out from what the tape has: some sections of `state` from the whole of it, `events` from
@@ -20,15 +23,18 @@ import threading
 import time
 from typing import Any, Iterable, Mapping
 
+from defcon_ai import geo
 from defcon_ai.client import LOOKING, GameClient
 from defcon_ai.errors import ApiError
-from defcon_ai.models import Hello
+from defcon_ai.models import BUILDINGS, Hello
 
 from .tape import NOBODY, POLLS, Call, Exchange, Tape, tape
 
 TIMELESS = ("hello", "help", "options", "measure")      # The same all the time, so any answer on the tape will do
 ATLAS = "seas"                                          # Distances and speeds are the same in all recorded matches: this tape has those that others lack
 MOST_EVENTS = 2000                                      # What the game gives at once
+TOO_CLOSE = 5.0 + 1e-3                                  # Degrees. The game has accepted silos exactly 5 apart in one batch and forgotten the second. At 5.08 both have stood
+BESIDE = 10.0                                           # Degrees
 Answer = dict[str, Any]
 
 
@@ -90,6 +96,13 @@ class World:
             self._told["fleets", fleet["id"]] = {"moving": True}
         return self
 
+    def suppose(self, type: str, **facts: Any) -> "World":
+        """As if all our units of this type were otherwise than on the tape. No two matches are the same, so a test that needs empty magazines, or silos that are just firing, says so."""
+        for unit in self._last("state").result["units"]:
+            if unit["type"] == type:
+                self._told.setdefault(("units", unit["id"]), {}).update(facts)
+        return self
+
     # -- Standing still
 
     def _stand_still(self, method: str, params: dict[str, Any]) -> Answer:
@@ -117,16 +130,22 @@ class World:
             told = self._told.setdefault(("units", params["id"]), {})
             told["queue"] = told.get("queue", next((unit["queue"] for unit in self._last("state").result["units"] if unit["id"] == params["id"]), 0)) + 1
         elif method == "move_fleet":
-            self._told["fleets", params["fleet"]] = {"moving": True}
+            self._told["fleets", params["fleet"]] = {"moving": True, "target": {"lon": params["lon"], "lat": params["lat"]}}
         elif method in ("place", "place_fleet"):
             state, where = self._last("state").result, {"lon": params["lon"], "lat": params["lat"]}
             number = 1 + max((unit["id"] for unit in [*state["units"], *state["enemies"], *self._built["units"]]), default=0)
             ships = params.get("ships")
+            if not ships and self._occupied(where):
+                return
             fleet = {"fleet": len(state["fleets"]) + len(self._built["fleets"])} if ships else {}
             units = [{"id": number + index, "type": type, **where, **fleet} for index, type in enumerate(ships or [params["type"]])]
             self._built["units"] += units
             if ships:
                 self._built["fleets"].append({"id": fleet["fleet"], "units": [unit["id"] for unit in units], **where, "moving": False})
+
+    def _occupied(self, where: Mapping[str, float]) -> bool:
+        """Whether one of our buildings stands too near for another one."""
+        return any(geo.distance(unit["lon"], unit["lat"], where["lon"], where["lat"]) <= TOO_CLOSE for unit in [*self._last("state").result["units"], *self._built["units"]] if unit["type"] in BUILDINGS)
 
     def _as_told(self, answer: Answer) -> Answer:
         """The answer to `state` or `unit`, with what has changed by our orders."""
@@ -151,6 +170,12 @@ class World:
 
     def _look_up(self, method: str, params: dict[str, Any], among: Iterable[Exchange]) -> Answer:
         same = [exchange for exchange in among if exchange.method == method]
+        if method == "suggest_placement" and self._built["units"] and params.get("type") in BUILDINGS:          # Only what is still free, from the longest list that there is
+            lists = [exchange for exchange in same if not exchange.refused and exchange.params.get("type") == params["type"] and _same(exchange.params.get("near"), params.get("near"))]
+            if lists:
+                answer = max(lists, key=lambda exchange: int(exchange.params.get("count", 1))).answer
+                answer["result"]["places"] = [place for place in answer["result"]["places"] if not self._occupied(place)][:params.get("count", 1)]
+                return answer
         for exchange in same:
             if _alike(exchange.params, params):
                 return exchange.answer
@@ -166,6 +191,11 @@ class World:
                     if params.get("state", answer["result"]["state"]) == answer["result"]["state"] and ("state" in params or "state" not in exchange.params):
                         del answer["result"]["targets"][limit:]
                         return answer
+        if method == "can_move_fleet" and self.obliging:
+            beside = [exchange for exchange in same if not exchange.refused and exchange.params["fleet"] == params["fleet"]
+                      and geo.distance(exchange.params["lon"], exchange.params["lat"], params["lon"], params["lat"]) < BESIDE and exchange.result["ok"]]
+            if beside:
+                return min(beside, key=lambda exchange: geo.distance(exchange.params["lon"], exchange.params["lat"], params["lon"], params["lat"])).answer
         name = "fleet" if method == "can_move_fleet" else "id"
         if name in params and params[name] not in self._known_ids():                # What the game says about a thing that is not there
             for exchange in same:

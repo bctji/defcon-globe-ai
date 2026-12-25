@@ -10,13 +10,13 @@ The match runs at speed 1, 5, 10 or 20, at the slowest speed that any player ask
 nothing but computer players against you it can stand still while you think, and you are told so if it does. All times in the reports are
 seconds of the game. The DEFCON level decides what is allowed:
 
-| DEFCON | usually from | allowed |
+| DEFCON | usually after | allowed |
 |---|---|---|
-| 5 | 00:00 | Place buildings and fleets. No fighting. |
-| 4 | 00:06 | Placing goes on. Radar starts to show foreign units. |
-| 3 | 00:12 | Placing is over, and whatever was not placed is lost. Ships and aircraft fight. No nuclear weapons. |
-| 2 | 00:20 | The same. The last quiet minutes. |
-| 1 | 00:30 | Nuclear weapons. |
+| 5 | 0 min | Place buildings and fleets. No fighting. |
+| 4 | 6 min | Placing goes on. Radar starts to show foreign units. |
+| 3 | 12 min | Placing is over, and whatever was not placed is lost. Ships and aircraft fight. No nuclear weapons. |
+| 2 | 20 min | The same. The last quiet minutes. |
+| 1 | 30 min | Nuclear weapons. |
 
 ## What you have
 
@@ -39,15 +39,22 @@ in one state at a time. Distances are degrees of the globe (one is 111 km), time
 | sub | launch | all | 20 | 10 | fires its 10 missiles |
 | sub | mirv | all | 10 | 10 | fires 10 more, a magazine of their own. Each splits half-way into 10 warheads |
 | bomber | naval | 20 | 60 | 30 | against ships |
-| bomber | launch | 25 | 240 | 120 | fires its one missile, never sooner than 240 seconds after it has taken off |
+| bomber | launch | 25 | 240 | 120 | fires its one missile, never sooner than 240 seconds after it was sent at a city or building |
 
 - A fighter has fuel for 45 degrees: 22 out and back, or 45 one way. A bomber has fuel for 150. Aircraft without fuel are lost. They land
   on any airbase or carrier of yours that has room.
 - For one degree a missile needs 8 seconds, a fighter 10, a bomber 20, a warship 33, a submarine 50.
 - They see: radar station 40 degrees, airbase and carrier 15, silo, battleship and bomber 10, fighter 6.
-- Each hit on a silo burns half of its 20 missiles, and the fifth destroys it. An airbase dies from the second hit, a radar station from
-  the first. One missile hits all ships and buildings within 2 degrees.
-- Ships sail in fleets of up to six. A fleet moves as one, and only through water. When its submarines come up to fire, it stops.
+- Each hit on a silo burns half of what is left of its 20 missiles, and the fifth destroys it. An airbase dies from the second hit, a
+  radar station from the first. One missile hits all ships and buildings within 2 degrees.
+- What gunfire shoots down explodes, missiles too. Within 0.6 degrees that kills up to 15% of a city, hurts a silo as much as a hit, and
+  destroys ships and aircraft. So ships are lost "to your own fire", and people die before DEFCON 1.
+- Ships sail in fleets of up to six. A fleet moves as one, and only through water. When its submarines come up to fire, it stops. No ship can
+  enter the Mediterranean, Black Sea, Baltic, North Sea, Gulf of Mexico, Hudson Bay, Red Sea, Persian Gulf, Yellow Sea or Sea of Japan.
+- A bomber cannot prepare its missile before DEFCON 1 by waiting somewhere. Sent at a city from its base, it may start earlier, as long as it
+  arrives after DEFCON 1 has begun.
+- From DEFCON 3 on ships fight what comes near without being told. Carriers send up all their fighters then, and switch to bombers when
+  none are left.
 
 ## Seeing
 

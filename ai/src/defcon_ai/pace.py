@@ -10,6 +10,7 @@ import time
 from typing import TYPE_CHECKING
 
 from .errors import DefconError
+from .models import Status
 
 if TYPE_CHECKING:
     from .cockpit import Cockpit
@@ -19,46 +20,61 @@ PATIENCE = 3.0                          # Real seconds until the game runs at a 
 
 
 class Pace:
+    """What counts is always what the match really does. The wish for a speed belongs to the seat and not to the program: whoever ends without taking a pause back
+    leaves the match standing still, and the next one finds it so."""
+
     def __init__(self, cockpit: "Cockpit", usual: int | None = FAST) -> None:
         self.cockpit = cockpit
+        cockpit.pace = self             # The seat lets the match go on when it is given up
         self.usual = usual or FAST      # The speed while the model waits
         self.still = False              # The match stands still for the model, or runs slowly for the orders in between
-        self._asked: int | None = None  # What we asked for last
 
-    def possible(self) -> bool:
+    def possible(self, status: Status | None = None) -> bool:
         """Whether the match may stand still: it runs, its options allow a pause, and no other person plays."""
-        status = self.cockpit.client.status()
+        status = status or self.cockpit.client.status()
         return status.phase == "playing" and PAUSED in status.speeds_allowed and not status.other_humans
 
     def think(self) -> bool:
         """The model begins to think. True if the match stands still from now on."""
-        if self.still and self._asked == PAUSED:
-            return True
-        self.still = self.possible() and self._ask(PAUSED)
+        status = self.cockpit.client.status()
+        self.still = self.possible(status) and (status.speed == 0 or self._ask(PAUSED))
         return self.still
 
     def act(self) -> None:
         """Orders follow. Comes back when the game takes them."""
-        if self.still:
+        if self.still or self._stands():
+            self.still = True
             self._ask(SLOW)
 
     def go(self) -> None:
-        """The model waits, so the match goes on."""
-        if self.still:
+        """The model waits, or somebody plays who does not have to think, so the match goes on at the usual speed. In a match that may not stand still the speed is left as it
+        is, because it would be that of the model's thoughts as well."""
+        status = self.cockpit.client.status()
+        if self.still or self.possible(status) and status.speed != self.usual:
             self.still = False
             self._ask(self.usual)
 
+    def leave(self) -> None:
+        """We get up from this seat, and the match does not wait for us any more. It goes on slowly, because nobody is at the controls until the next one comes."""
+        if self.still and self._stands():
+            self._ask(SLOW)
+        self.still = False
+
+    def _stands(self) -> bool:
+        """Whether the match stands still for nobody but this seat, no matter which program in it has asked for that."""
+        status = self.cockpit.client.status()
+        return self.possible(status) and status.speed == 0
+
     def _ask(self, speed: int) -> bool:
+        """Asks for a speed and waits until the match runs so. False if it does not: it is over, somebody else has fixed its speed, or the game takes too long."""
         client = self.cockpit.client
         try:
             client.set_speed(speed)
-            self._asked = speed
             began = time.monotonic()
-            while time.monotonic() - began < PATIENCE:
-                status = client.status()
-                if status.phase != "playing" or (status.speed > 0) == (speed > 0):
-                    break
+            while (status := client.status()).phase == "playing" and (status.speed > 0) != (speed > 0):
+                if time.monotonic() - began >= PATIENCE:
+                    return False
                 time.sleep(0.05)
-            return True
-        except DefconError:             # The match is over, or somebody else has fixed its speed
+            return status.phase == "playing"
+        except DefconError:
             return False

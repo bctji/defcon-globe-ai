@@ -100,6 +100,11 @@ def keep_recording(album: Album, names: Sequence[str], since: float, patience: f
         time.sleep(0.5)
 
 
+def _speaker(side: Side) -> str:
+    """Whose words these are: the name that somebody has chosen for himself, or else the land."""
+    return side.title if not side.name or re.fullmatch(r"NewPlayer|Player \d+", side.name) else side.name
+
+
 def develop(album: Album, arguments: argparse.Namespace, say: Callable[[str], None]) -> None:
     """Prints from the recording of an album, instead of those of an earlier time. What the recording and the logbook of a seat tell besides becomes part of the story."""
     album.take_out(lambda shot: shot.camera == "film")
@@ -112,8 +117,11 @@ def develop(album: Album, arguments: argparse.Namespace, say: Callable[[str], No
     for word in chronicle.war.tape.chat:                # In the album once, however often it is printed
         side, when = album.side(word.team), chronicle.clock.time(word.tick)
         if side and not any(voice.text == word.text and abs(voice.time - when) < 5 for voice in said):
-            said.append(Voice(when, word.text, f"{side.name or side.title}, to everybody"))
+            said.append(Voice(when, word.text, f"{_speaker(side)}, to everybody"))
     orders = dispatches.voices(lines, dispatches.strike_of(lines, chronicle))
+    for voice in orders:
+        voice.text, *rest = (dispatches.named(text, lines, titles) for text in (voice.text, *voice.force, *voice.acts))
+        voice.force, voice.acts = rest[:len(voice.force)], rest[len(voice.force):]
     album.voices = sorted([*said, *dispatches.conversation(orders, dispatches.consultations(journal, orders))], key=lambda voice: voice.time)
     album.parts = dispatches.parts(chronicle, lines) or album.parts
     album.curve = album.curve or chronicle.curve()
@@ -121,12 +129,14 @@ def develop(album: Album, arguments: argparse.Namespace, say: Callable[[str], No
     scenes = darkroom.plan(chronicle, arguments.scenes, dispatches.scenes(chronicle, lines))
     for entry in darkroom.develop(recording, scenes, album.folder, work, (width, height), arguments.sky or album.sky or None, arguments.style, say):
         scene, take = entry.scene, entry.take
-        level = next((level for level, begins in sorted(DEFCON_AT.items()) if scene.time >= begins), 5)
+        level = _level(scene.time)
         trigger = f"the darkroom chose this scene ({scene.kind})"
         shot = Shot(entry.file.name, round(scene.time, 1), clock(scene.time), level, "film", take.kind, round(scene.lon, 2), round(scene.lat, 2), 0.0, width, height,
                     ["radiation"] if scene.fallout else [], trigger=trigger, caption=scene.caption, take=take.line())
         subject = scene.subject or scene.title
         album.hang(Moment(f"film-{scene.kind}", scene.title, scene.caption, shot.time, level, shot.lon, shot.lat, subject, 0.0, trigger, dict(scene.facts), [shot]))
+    if not album.rhythm and not arguments.no_series:
+        album.rhythm = _steady(album, chronicle, arguments, say)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -171,6 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--size", type=_size, default=darkroom.SIZE, metavar="WxH",
                        help=f"of the pictures of the film camera, up to 7680x4320 (default {darkroom.SIZE[0]}x{darkroom.SIZE[1]})")
     group.add_argument("--scenes", type=int, default=darkroom.SCENES, metavar="N", help=f"how many (default {darkroom.SCENES})")
+    group.add_argument("--no-series", action="store_true", help="no steady series from the film camera where the album has none")
 
     c = commands.add_parser("war", parents=[camera, light, paper], help="open a match, let the built-in rules play it, and photograph it")
     c.add_argument("--territory", default="europe", metavar="NAME", help="north_america, south_america, europe (default), russia, south_asia or africa")
@@ -340,6 +351,22 @@ def _follow(arguments: argparse.Namespace, say: Callable[[str], None]) -> Album:
     return album
 
 
+def _steady(album: Album, chronicle: darkroom.Chronicle, arguments: argparse.Namespace, say: Callable[[str], None]) -> list[Shot]:
+    """The steady series from the film camera."""
+    width, height = darkroom.STRIP
+    shots = []
+    work = launcher.home() / "darkroom" / cinema.slug(album.folder.name)
+    for when, file, take in darkroom.series(chronicle, album.folder / "timelapse", work, arguments.sky or album.sky or None, arguments.style, say=say):
+        shots.append(Shot(file.relative_to(album.folder).as_posix(), when, clock(when), _level(when), "film", take.kind, round(take.lon or 0.0, 2), round(take.lat or 0.0, 2), 0.0,
+                          width, height, trigger="every 2 minutes", caption=f"The world at {clock(when)}, DEFCON {_level(when)}.", take=take.line()))
+    return shots
+
+
+def _level(time: float) -> int:
+    """The DEFCON level of a usual match at this time."""
+    return next((level for level, begins in sorted(DEFCON_AT.items()) if time >= begins), 5)
+
+
 def keep_journal(album: Album, file: Path) -> None:
     """Copies what a model was asked, what it was shown and what it answered from the journal of `defcon-player` into the album."""
     lines = [line for line in logbook.read(file) if line.get("kind") in ("start", "saw", "reply")]
@@ -429,6 +456,7 @@ def _list() -> int:
 
 
 def main(words: Sequence[str] | None = None) -> int:
+    launcher.take_every_letter()
     arguments = build_parser().parse_args(words)
 
     def say(text: str) -> None:

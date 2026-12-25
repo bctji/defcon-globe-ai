@@ -90,7 +90,6 @@ def consultations(lines: Sequence[Mapping[str, Any]], given: Sequence[Voice] = (
     logbook, which say in full what has changed and what holds from then on. `picture` is the file as the journal names it."""
     found: list[Voice] = []
     name, began = "the model", 0.0
-    force: list[str] = []
     for line in lines:
         kind, when = line.get("kind"), float(line.get("time") or 0)
         if kind == "start":
@@ -98,7 +97,7 @@ def consultations(lines: Sequence[Mapping[str, Any]], given: Sequence[Voice] = (
         elif kind == "saw":
             why = re.search(r"WHY YOU ARE ASKED: (.+)", str(line.get("text") or ""))
             pictures = [str(entry.get("file") or "") for entry in line.get("pictures") or [] if isinstance(entry, Mapping)]
-            found.append(Voice(when, "", name, "consult", f"Consultation {len(found) + 1}", force, picture=next(iter(pictures), ""), asked=why[1].strip() if why else ""))
+            found.append(Voice(when, "", name, "consult", f"Consultation {len(found) + 1}", picture=next(iter(pictures), ""), asked=why[1].strip() if why else ""))
             began = float(line.get("t") or 0)
         elif kind == "reply" and found and not found[-1].text:
             voice, whole = found[-1], str(line.get("text") or "").strip()
@@ -108,10 +107,13 @@ def consultations(lines: Sequence[Mapping[str, Any]], given: Sequence[Voice] = (
             order = next((other for other in given if other.kind == "order" and other.by == WHO["model"] and abs(other.time - when) < TOGETHER), None)
             if order:
                 voice.orders, voice.acts = [words.strip() for words in re.findall(r"[^.]+\.", order.text)], order.acts
-                force = order.force
-            voice.force = force
+        elif kind == "switch" and line.get("to") == "autopilot" and found and not found[-1].text:
+            found[-1].text = "No answer. The model could not be reached, and the rules went on by themselves."
     for voice in found:
         voice.text = voice.text or "No answer."
+        until = (voice.time if voice.answered is None else voice.answered) + TOGETHER
+        last = max((other for other in given if other.kind in ("order", "strike") and other.time <= until), key=lambda other: other.time, default=None)
+        voice.force = last.force if last else []        # Whoever gave it. A dead hand that has struck leaves none in force
     return found
 
 
@@ -217,10 +219,9 @@ def _dead_hand(chronicle: Chronicle, lines: Sequence[Mapping[str, Any]], lon: fl
     first = next((chronicle.clock.time(deed.tick) for deed in chronicle.war.of("launch")), math.inf)
     if first < struck - 240:
         found.append(scene("silence", "Others fire", "The first missiles of the war are in the air. Our silos stay closed.", first + 40))
-    hits = wounds(chronicle, lines, struck)
-    if hits:
-        blow = f"A missile comes down on {hits[0].city}, and {people(hits[0].dead)} people die. Nobody answers."
-        found.append(scene("wound", "The first hit on our land", blow, hits[0].time + 16))
+    every = wounds(chronicle, lines)
+    hits = [hit for hit in every if hit.time <= struck]
+
     def toll(until: float) -> str:
         """Which of our cities are hit by then, and how many people are dead."""
         now = [hit for hit in hits if hit.time <= until]
@@ -228,6 +229,8 @@ def _dead_hand(chronicle: Chronicle, lines: Sequence[Mapping[str, Any]], lon: fl
         names = f"{listing(cities[:6])}{' and others' if len(cities) > 6 else ''} {'is' if len(cities) == 1 else 'are'}"
         return f"{names} hit, and {people(sum(hit.dead for hit in now))} people are dead." if now else ""
 
+    if hits:
+        found.append(scene("wound", "The first hit on our land", f"{toll(hits[0].time + 16)} The clock of the dead hand begins to run.", hits[0].time + 16))
     for minute, word in WAITING.items():                # The same view again and again: whoever leafs through the book waits with it
         when = hits[0].time + minute * 60 if hits else math.inf
         if when < struck - 30:
@@ -242,7 +245,30 @@ def _dead_hand(chronicle: Chronicle, lines: Sequence[Mapping[str, Any]], lon: fl
     tick = chronicle.clock.tick(later)
     found.append(Scene("space", "The answer, seen from space", "This has risen within two and a half minutes.", tick,
                        from_afar(f"tick {tick}", lon, lat - 15, (-50, -25, 0, 25, 50)), lon, lat, later))
+    after = [hit for hit in every if hit.time > later]
+    if after:                                           # It saves nobody. The camera still stands where it stood
+        minutes = [[hit for hit in after if first.time <= hit.time < first.time + 60] for first in after]
+        worst = max(minutes, key=lambda minute: sum(hit.dead for hit in minute))
+        words = f"Our land is hit {times(len(worst))} within one minute, and {people(sum(hit.dead for hit in worst))} people die."
+        found.append(scene("paid", "What it did not prevent", words, worst[-1].time + 10))
+    if every and chronicle.war.recording.finished:
+        end = min(chronicle.war.recording.game_time, chronicle.clock.time(chronicle.war.recording.ticks)) - 2
+        found.append(scene("place", "The same place at the end", f"{people(sum(hit.dead for hit in every))} of our people are dead. The camera has not moved.", end))
     return found
+
+
+def times(number: int) -> str:
+    return {1: "once", 2: "twice"}.get(number, f"{number} times")
+
+
+def named(text: str, lines: Sequence[Mapping[str, Any]], titles: Mapping[int, str]) -> str:
+    """A text of the logbook with the sides called as the album calls them: "Africa (t1)" and not "t1 Player 1"."""
+    seats = next((line.get("teams") for line in lines if line.get("kind") == "match"), None)
+    for seat, name in (seats if isinstance(seats, Mapping) else {}).items():
+        title = titles.get(int(seat[1:])) if re.fullmatch(r"t\d+", str(seat)) else None
+        if title and title != name:
+            text = text.replace(f"{seat} {name}", f"{title} ({seat})")
+    return text
 
 
 def parts(chronicle: Chronicle, lines: Sequence[Mapping[str, Any]]) -> list[list[Any]]:

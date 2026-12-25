@@ -11,13 +11,12 @@ import pytest
 
 from defcon_ai.cockpit import GAME_TOOLS, LOOKING, Cockpit
 from defcon_ai.mcp_server import all_tools
-from defcon_ai.places import PlaceNotFound, find_place
+from defcon_ai.places import find_place
 from defcon_ai.player.brain import MODEL_TOOLS, Player
 from defcon_ai.player.budget import Budget
 from defcon_ai.player.journal import Journal
 from defcon_ai.player.model import tool_definitions
 from defcon_ai.tooling import Doc, Outcome, Tool, ToolFailure, check, description, parameters, tools_of
-from defcon_testkit import defect
 
 
 class Workshop:
@@ -150,12 +149,12 @@ def examples(schema: dict[str, Any], dice: random.Random) -> Any:
 
 @pytest.mark.parametrize("tool", every_tool())
 def test_what_the_schema_describes_is_accepted_as_it_is(tool: Tool) -> None:
-    """A model that sticks to the schema never hears a complaint, and nothing that it sent is changed."""
+    """A model that sticks to the schema never hears a complaint, and nothing that it sent is changed. An empty text says nothing, so where nothing has to be said it is left out."""
     dice = random.Random(tool.name)
     properties = tool.schema["properties"]
     for _ in range(100):
         arguments = {name: examples(schema, dice) for name, schema in properties.items() if name in tool.schema["required"] or dice.random() < 0.6}
-        assert check(arguments, tool.schema) == arguments
+        assert check(arguments, tool.schema) == {name: value for name, value in arguments.items() if value != "" or name in tool.schema["required"]}
 
 
 def wrong(schema: dict[str, Any]) -> Iterator[Any]:
@@ -164,7 +163,7 @@ def wrong(schema: dict[str, Any]) -> Iterator[Any]:
         yield from ([value] for value in wrong(schema["items"]))
         yield {"a": 1}
     elif schema["type"] == "string":
-        yield from ({"a": 1}, True, [1, 2])
+        yield from ({"a": 1}, True, [1, 2, 3])
         if "enum" in schema:
             yield from ("nonsense", 5)
     elif schema["type"] == "boolean":
@@ -177,13 +176,15 @@ def wrong(schema: dict[str, Any]) -> Iterator[Any]:
 
 @pytest.mark.parametrize("tool", every_tool())
 def test_what_the_schema_forbids_is_refused_in_words(tool: Tool) -> None:
-    """The text names the parameter, so that the model can mend it."""
+    """The text names the parameter, and says what it has to be, so that the model can mend it."""
+    has_to_be = {"integer": "a whole number", "number": "a number", "boolean": "true or false"}
     fine = {name: examples(tool.schema["properties"][name], random.Random(1)) for name in tool.schema["required"]}
     for name, schema in tool.schema["properties"].items():
         for value in wrong(schema):
             with pytest.raises(ToolFailure) as refused:
                 check({**fine, name: value}, tool.schema)
             assert name in refused.value.message, f"{tool.name}({name}={value!r}): {refused.value.message}"
+            assert has_to_be.get(schema["type"], "") in refused.value.message, f"{tool.name}({name}={value!r}): {refused.value.message}"
             assert refused.value.code == "tool_failure"
 
 
@@ -206,8 +207,8 @@ def test_small_mistakes_are_forgiven(given: dict[str, Any], understood: dict[str
 
 
 @pytest.mark.parametrize("arguments, complaint", [
-    ({}, "what is missing."),
-    ({"what": None}, "what is missing."),
+    ({}, "what is missing. It is one of: silo, radar."),
+    ({"what": None}, "what is missing. It is one of: silo, radar."),
     ({"what": "tank"}, 'what cannot be "tank". It is one of: silo, radar.'),
     ({"what": "silo", "color": "red", "size": 5}, "There is no parameter color, size. Parameters: what, count, near, ships, share, now."),
     ([], "The arguments must be a JSON object."),
@@ -251,7 +252,6 @@ def understood(tool: str, arguments: Any) -> dict[str, Any]:
 FLEET = {"what": "fleet", "ships": ["battleship", "carrier"]}
 
 
-@defect("tooling.py:111-161", "shapes that small models write all the time, and that leave no doubt, are refused or misunderstood. Every refusal costs them a turn", raises=(AssertionError, ToolFailure))
 @pytest.mark.parametrize("tool, arguments, meaning", [
     ("place", '{"what": "silo", "count": 2}', {"what": "silo", "count": 2}),
     ("order", {"units": '["all silos"]', "action": "cancel"}, {"units": ["all silos"], "action": "cancel"}),
@@ -267,7 +267,6 @@ def test_what_leaves_no_doubt_is_understood(tool: str, arguments: Any, meaning: 
     assert understood(tool, arguments) == meaning
 
 
-@defect("tooling.py:131-136", "a position that is not a text is refused, or becomes a text that means two places", raises=(AssertionError, ToolFailure, PlaceNotFound))
 @pytest.mark.parametrize("near", [[10, 50], {"lon": 10, "lat": 50}], ids=["a pair of numbers", "an object"])
 def test_a_position_may_be_numbers(near: Any) -> None:
     assert find_place(understood("place", {"what": "radar", "near": near})["near"])[1:] == (10.0, 50.0)
@@ -296,7 +295,6 @@ def test_a_tool_without_parameters_says_so() -> None:
         check({"speed": 1}, parameters(Workshop.rest))
 
 
-@defect("tooling.py:156", "`int(number)` of an infinite number raises an OverflowError, which reaches the model as a mistake in our program", raises=OverflowError)
 @pytest.mark.parametrize("value", [json.loads("1e999"), "inf", "-Infinity"], ids=["1e999", "inf", "-Infinity"])
 def test_infinitely_many_is_refused_in_words(value: Any) -> None:
     """JSON can say 1e999, and Python reads it as infinity."""

@@ -13,10 +13,13 @@ Then it says what it found, and how the model will play. This is the start of a 
 
 ```
 local at 127.0.0.1 is ready (llama.cpp, 4.2 billion parameters, a window of 16,384 tokens, sees pictures).
-local reads 21 and writes 0.8 tokens per second here.
-local plays as the commander: it gives standing orders, the built-in rules carry them out, because with the full set of tools it would take about
-671 seconds to begin a conversation on this computer. (--profile full gives it all tools.)
+local reads 60 and writes 5.0 tokens per second here.
+local plays as the commander: it gives standing orders, and the built-in rules carry them out second by second. (--profile full gives it all tools
+instead.)
 ```
+
+A Qwen 3.5 with 4 billion parameters has played a whole match this way, on four processor cores and without a graphics card, and won it: 112 points
+against 94 and 83 for two computer players. What that proves and what it does not is at the end of this page.
 
 ## Two things decide everything
 
@@ -95,14 +98,39 @@ not test LM Studio**: what is written here comes from its documentation as we re
 | what the model does | what it likes with eleven tools: it places, sails, scouts, aims and fires by hand, and gives its staff standing orders for the rest | it gives standing orders: whom to hit first, when to release the missiles, what the silos do, and whom to spare |
 | who does the rest | the built-in rules, by the standing orders. With `--no-staff` only reflexes | the built-in rules, second by second, under the orders in force |
 | who talks in the chat | a small question of its own for every answer, as soon as the model is free | the same |
-| when it is asked | every one to two minutes of the war, and at every event | at the moments that matter: the start, DEFCON 3, two minutes before DEFCON 1, when enemy silos open fire, after the first exchange, after heavy losses, when somebody speaks to it, before the end, and otherwise every 5 to 15 minutes |
-| tokens per question | 7,000 at the start of a match, 10,000 in the war, then what is new | about 1,000, always, and 1,058 more for a picture (Qwen 3.5) |
+| when it is asked | every one to two minutes of the war, and at every event | at the moments that matter: the start, DEFCON 3, two minutes before DEFCON 1, the first launch of each enemy, when enemy silos open fire, after the first exchange, after heavy losses, when an alliance changes, when a talk in the chat changes something, while its dead hand counts, before the end, and otherwise every 5 to 15 minutes |
+| tokens per question | 7,000 at the start of a match, 10,000 in the war, then what is new | about 1,200 with two opponents and 1,600 with five, at any time of the match, and 1,058 more for a picture (Qwen 3.5) |
 | window it needs | 16,384 or more | 4,096 |
 | what it remembers | the conversation, until it gets too long | a note to itself, which it gets back the next time |
 
-`--profile auto`, the default, takes the commander when the window is smaller than 14,000 tokens, when the first request would take more than a
-minute, or when the model has fewer than 6 billion parameters. Otherwise the model gets all tools. The commander is not only for weak computers:
-a model that leaves the aiming to the rules has its head free for the war. Try both.
+`--profile auto`, the default, makes every model at home a commander. The rules do in milliseconds what a language model needs seconds or minutes for,
+and the model does what no rule can: look at the whole map, weigh what it sees, change its mind, keep a promise, and talk. `--profile full` gives it all
+ten tools instead. For that it should have a window of 16,384 tokens or more, 6 billion parameters or more, and a graphics card. The player says so if
+one of these is missing, and does it all the same.
+
+The first question comes before anything is built. Whom the model wants to hit first decides on which side its airbases stand and its fleets start, and
+nothing but ships can be moved later. The rules wait for that answer for two minutes of the game at the longest, and then build without it. Against
+computer players the match stands still while the model thinks, so there is time enough. In a match that runs on, a slow model is too late for that.
+
+### Orders that hold before the model takes command
+
+`--order NAME=VALUE`, as often as you like, puts standing orders in force before the model is asked for the first time. It is told so, and may change them.
+`defcon orders --words` lists all names and values.
+
+```
+defcon-player --host --ai 5 --territory russia --base-url http://127.0.0.1:8811/v1 --provider openai --model local \
+              --order release=hold --order dead_hand=armed --think-speed 5 --speed 5
+```
+
+This one is the Perimeter: the missiles are held back, and the dead hand is armed. If nuclear weapons have hit your land and nothing is heard from the
+model for five minutes of the game, everything that is left is fired at those who did it. A model that thinks about its answer is there, however long it
+takes: the hand strikes for one whose server has died, or whose answer does not come within `--turn-timeout`. When it is heard again after a strike, its
+own orders are in force again, and whatever has not left yet stays on the ground unless it says otherwise.
+
+It was not always so. In the first match with these orders a fighter was shot down over a city, before nuclear weapons were even allowed. The hand took
+its explosion for an attack, the model's "Do not fire yet" came 18 seconds too late for the clock and four minutes before the first missile could leave,
+and nobody passed it on. Five countries that had done nothing were destroyed. We asked the same model the same question again, six times each way. Told
+only what had happened, it stopped the strike once. Told that it could still stop it, once. With its own orders in force again, all six times.
 
 ## Settings that matter
 
@@ -111,6 +139,7 @@ a model that leaves the aiming to the rules has its head free for the war. Try b
 | `--effort` | `none`: the model answers at once | `high` lets it think first. That takes hundreds to thousands of tokens for every answer |
 | `--context-limit` | what the server holds, less room for the next report, 60,000 at most. 24,000 if it does not say | lower, if a model gets confused in long conversations. Only for `--profile full` |
 | `--eyes` | a picture with every question for the commander, with every fourth report for the full player | `off` saves about 1,100 tokens each time |
+| `--picture WxH` | 1456x728, only for the commander | `1092x546` on a computer without a graphics card, see below |
 | `--turn-timeout` | 600 seconds. While the match stands still for the model, a late answer is asked for again at once, with three times as long | |
 | `--think-speed` | 0 with `--host`: against computer players the match stands still while the model thinks | `1`: the war goes on in real time meanwhile |
 | `--max-tokens` | no limit | |
@@ -118,6 +147,29 @@ a model that leaves the aiming to the rules has its head free for the war. Try b
 | `--no-voice` | | the commander writes a line for the chat with his orders, when he is asked, instead of answering at once |
 | `--personality` | `sporting` | `general`, `diplomat`, `machine`, `gambler`, `silent`, or your own words. This is what you notice most in the chat |
 | `--wait-for N` | 1 without `--ai`, otherwise 0 | how many friends must have joined before the match begins |
+
+### How large a picture has to be
+
+The names on the map keep their size in pixels, so in a smaller picture there are fewer of them, but each is as clear as before. Qwen 3.5 counts 1,058
+tokens for a picture of 1456x728 and about 580 for 1092x546. On the processor, where a picture is read more slowly than words, the large one took about
+half of the time of a whole answer. The table was measured on one frozen moment at DEFCON 3 with 190 things on the map (by the photographer of this package, which
+counts patches of 28 x 28 pixels, so its tokens are not those of Qwen):
+
+| picture | tokens | things with a name that can be read |
+|---|---|---|
+| whole world, 1456x728 | 1,352 | 94 |
+| whole world, 1092x546 | 780 | 81 |
+| zoom 2 over the theatre, 1092x546 | 780 | 87 |
+| whole world, 728x364 | 338 | 61 |
+| a continent, zoom 3, 1092x546 | 780 | 75 of the 135 there |
+| a sea, zoom 5, 728x364 | 338 | 50 of the 56 there |
+
+### When the server stops in the middle of a match
+
+The rules play on under the last orders that the model gave, and the log says so. While the match stands still for the model anyway (against computer
+players), the player waits up to two minutes for a server at home that is just starting again. After that, or when other people are in the match, it
+asks again after 20 seconds, then after 40, and so on, up to every five minutes. As soon as the server answers, the model is back in command, with a brief
+about what has happened. Nothing has to be restarted but the server.
 
 ## When something goes wrong
 
@@ -127,12 +179,33 @@ what it answered. `defcon-player --replay FILE.jsonl` tells it again.
 | what you see | what it is | what to do |
 |---|---|---|
 | `... cannot be reached: ... Is the server running` | nothing answers at the address | start the server, compare the port |
-| `... plays as the commander ... because the server holds only 4,096 tokens` | the window is too small for all tools | the line says how to enlarge it, for the server that you have. Or leave it: the commander works |
+| `... plays with all tools. That may be too much here: ...` | you asked for `--profile full`, and the window, the computer or the model is small for it | do what the line says, or leave `--profile full` out |
 | `Conversations are kept below N tokens from now on` | the server held less than it had said | nothing, the player has adapted |
 | `has dropped the beginning of the conversation` | the server cuts instead of refusing | enlarge the window |
 | `does not take pictures` or `sees no pictures` | there is no projector | load the `mmproj` file |
 | `has not answered within 600 seconds` | the computer is too slow for what is asked | `--profile commander`, `--eyes off`, a smaller model |
 | `The model only talks and calls no tool` | it cannot use tools, or not reliably | `--profile commander` |
+| `we wait for the server for up to 120 seconds` | it is starting, or it has just died | start it again if it does not do so by itself |
 | `The model gave no usable answer twice` | the server cannot hold the model to a form, and the model does not keep to it by itself | a larger model |
 | answers without sense | several slots at work at once, see above | `-np 1` |
 | `AUTOPILOT ...` in the log | the model was away, and the rules played for it | the line says why |
+
+## What a model of 4 billion parameters can do, and what it cannot
+
+From one whole match of Qwen 3.5 4B as the commander (thinking off, against two computer players, December 2026), and not from a benchmark:
+
+- **It keeps to the form.** All of its 23 decisions could be read and carried out.
+- **It has a plan, and keeps it through its own note.** Two minutes before nuclear weapons were allowed it ordered: hold the fire until the enemies'
+  silos fire, because then they cannot defend; cities first; keep the MIRVs. When their silos opened an hour later, everything went at once, and in 17
+  minutes the match turned from -56 points to 128.
+- **It talks in character**: "T1 cities, go. Hold the line." And at the end: "Clean sweep. You're the only ones left for breakfast."
+- **It reads numbers badly.** It called an enemy dead who had 82 of his 100 million people left.
+- **It does not notice by itself that the world has changed.** It had once decided to spare one enemy, and went on for 44 minutes, while he killed 56
+  million of its people. Since then the brief points out orders that no longer fit.
+- **It can lose track of who is who.** "My cities are worth points. Hit them all now." That did no harm, because only enemies can be named as targets.
+- **It often says one thing and orders another.** "Let them fire first" stood in answers that left the order to fire in force. So whatever is meant to
+  happen should be the order that is already in force when it is asked.
+- **It is not better than the rules under it.** They alone, without any model, won 19 of 28 matches against two computer players, and as the same side
+  3 of 5, with a median of 167 points. A win of 112 points shows that a small model can hold a seat for a whole match. It does not show more.
+
+On four processor cores that it had to share, an answer took one and a half minutes with a picture, and half a minute to a minute without.

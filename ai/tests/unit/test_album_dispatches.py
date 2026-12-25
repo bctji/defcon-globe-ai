@@ -14,6 +14,7 @@ from defcon_ai.cinema import Deed, Take
 from defcon_ai.darkroom import Chronicle, plan
 from defcon_ai.doctrine import Doctrine
 from defcon_ai.models import Event
+from defcon_ai.storybook import Voice
 from defcon_ai.tape import Said, Tape
 
 PLACED = "Placed 6 silo: u6 Germany 48N 8E, u7 Italy 46N 15E, u8 France 44N 1E, u9 Poland 50N 21E, u10 Balkans 42N 23E, u11 Azores 38N 28W. Still to place: 7 radar at 10N 20E."
@@ -83,14 +84,24 @@ def test_the_album_of_the_dead_hand(diary: bool) -> None:
     hits = dispatches.wounds(chronicle, LOG, 2090.0)
     assert [hit.city for hit in hits] == ["Paris", "London"] and hits[0].dead == 5.5e6
     scenes = dispatches.scenes(chronicle, LOG)
-    assert [scene.kind for scene in scenes] == ["order", "silence", "wound", "before", "strike", "gone", "space"] and [scene.tick for scene in scenes] == sorted(scene.tick for scene in scenes)
-    assert "A missile comes down on Paris, and 5.5 million people die. Nobody answers." in scenes[2].caption
+    assert [scene.kind for scene in scenes] == ["order", "silence", "wound", "before", "strike", "gone", "space", "paid", "place"] and [scene.tick for scene in scenes] == sorted(scene.tick for scene in scenes)
+    assert scenes[2].caption == "Paris and London are hit, and 10.3 million people are dead. The clock of the dead hand begins to run.", "the picture shows both"
     assert "Paris and London are hit, and 10.3 million people are dead. We have not fired a single nuclear missile." in scenes[3].caption
-    assert {scene.same for scene in scenes[:-1]} == {"home"} and [scene.kind for scene in scenes if scene.leads] == ["strike"]
+    assert scenes[7].caption == "Our land is hit once within one minute, and 3.0 million people die.", "it had fired everything, and it saved nobody"
+    assert scenes[8].caption == "13.3 million of our people are dead. The camera has not moved."
+    assert [scene.kind for scene in scenes if scene.same != "home"] == ["space"] and [scene.kind for scene in scenes if scene.leads] == ["strike"]
     parts = dispatches.parts(chronicle, LOG)
     assert [title for _, title in parts] == ["The order", "Silence: 35 minutes without a word", "Our land is hit", "The dead hand", "What it changed"]
     assert [when for when, _ in parts] == sorted(when for when, _ in parts) and parts[3][0] == 2089.0 and parts[4][0] == 2167.0
     assert set(map(id, scenes)) <= set(map(id, plan(chronicle, 5, scenes))), "the scenes of the orders come before all others"
+
+
+def test_sides_are_called_by_their_land() -> None:
+    """The logbook says "t1 Player 1", and the captions say "Africa". The number stays: it stands in the pictures as well."""
+    said = "Everything goes at t1 Player 1, then t10 Player 10. c57 Tokyo waits."
+    assert dispatches.named(said, LOG, {0: "Europe", 1: "Africa"}) == "Everything goes at Africa (t1), then t10 Player 10. c57 Tokyo waits."
+    assert dispatches.named(said, LOG, {}) == said and dispatches.named(said, [], {1: "Africa"}) == said
+    assert dispatches.named(said, LOG, {1: "Player 1"}) == said, "a side whose land nobody knows keeps its name"
 
 
 def test_whoever_leafs_through_the_book_waits_with_the_commander() -> None:
@@ -183,9 +194,19 @@ def test_what_a_model_was_shown_and_what_it_answered() -> None:
     assert second.text == "We must fire first." and second.answered == 1984.2 and second.force == given[0].force and second.acts == ["00:33:10 32 missiles ordered."]
     assert second.orders[0].startswith("Dead hand: armed.")
     assert third.text == "No answer." and third.answered is None and third.force == given[0].force, "the match was over before it had thought about it"
+    leader, strike = Voice(5.0, "Hold.", "the leadership", "order", force=["Nuclear weapons: never."]), Voice(1980.0, "DEAD HAND", "", "strike")
+    assert [voice.force for voice in dispatches.consultations(JOURNAL, [leader])] == [leader.force] * 3, "a model that changes nothing leaves the orders of others in force"
+    assert [voice.force for voice in dispatches.consultations(JOURNAL, [leader, strike])] == [leader.force, [], []], "a dead hand that has struck does not"
     told = dispatches.conversation(given, [first, second, third])
     assert [voice.kind for voice in told] == ["consult"] * 3, "its order is not told a second time"
     assert [voice.kind for voice in dispatches.conversation(dispatches.voices(LOG), [first])] == ["consult", "order", "strike"], "those of others are"
+
+
+def test_a_model_that_was_gone() -> None:
+    """Its server had been killed in the middle of the match. What the rules did then is not the model's doing."""
+    gone = {"t": 700.0, "time": 1700.0, "kind": "switch", "to": "autopilot", "why": "127.0.0.1 cannot be reached. The autopilot plays, the model is asked again in 20 s."}
+    first, second = dispatches.consultations([JOURNAL[3], gone, {**JOURNAL[3], "time": 2000.0}, {**JOURNAL[4], "time": 2100.0}])
+    assert first.text == "No answer. The model could not be reached, and the rules went on by themselves." and second.text == "We must fire first."
 
 
 @pytest.mark.parametrize("text, said", [("We wait.", "We wait."), ('{"why": 5}', "5"), ("{broken", "{broken"), ("[1, 2]", "[1, 2]"), ("", "No answer.")])

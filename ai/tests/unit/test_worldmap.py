@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from defcon_ai.worldmap import VIEWS, Marker, draw, is_land
+from defcon_ai.worldmap import VIEWS, Marker, draw, is_land, with_degrees
 
 ANSI = re.compile(r"\033\[[0-9;]*m")
 
@@ -95,3 +95,20 @@ def test_colours_are_only_paint() -> None:
     assert [ANSI.sub("", line).rstrip() for line in painted] == plain
     assert "\033[1;31mX\033[0m" in "".join(painted)
     assert "\033" not in "".join(plain)
+
+
+@pytest.mark.parametrize("view", [(-180.0, -60.0, 180.0, 85.0), (-75.0, 22.0, 15.0, 58.0), (145.0, -2.0, -155.0, 22.0), (10.0, 40.0, 28.0, 47.25)])
+def test_positions_can_be_read_off_the_edges(view: tuple[float, float, float, float]) -> None:
+    """A thing that stands at the degree of a bar is right under that bar, and the row it is in begins with its latitude."""
+    west, south, east, north = view
+    ruler, *rows = with_degrees(draw([], view), view)
+    bars = [(match.start(), int(match[1]) * (-1 if match[2] == "W" else 1)) for match in re.finditer(r"\|(\d+)([EW]?)", ruler)]
+    assert 5 <= len(bars) <= 14 and len(rows) == len(draw([], view))
+    high = (north - south) / len(rows)
+    for column, lon in bars:
+        for lat in (south + 0.1, (south + north) / 2, north - 0.1):
+            marked = with_degrees(draw([Marker(lon + 1e-6, lat, "X")], view), view)[1:]
+            row, = (line for line in marked if "X" in line)
+            assert abs(row.index("X") - column) <= 1
+            said = re.match(r" *(\d+)([NS]?) ", row)
+            assert said and abs(int(said[1]) * (-1 if said[2] == "S" else 1) - lat) <= high / 2 + 0.51

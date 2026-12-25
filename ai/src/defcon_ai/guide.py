@@ -7,7 +7,7 @@ from importlib import resources
 
 
 def _text(name: str) -> str:
-    return resources.files("defcon_ai").joinpath("texts", name).read_text(encoding="utf-8")
+    return (resources.files("defcon_ai") / "texts" / name).read_text(encoding="utf-8")
 
 
 def rules() -> str:

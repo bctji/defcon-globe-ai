@@ -31,7 +31,7 @@ def recorded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A recording that needs no game: its head, its tape, and a darkroom that prints one-coloured pictures."""
     file = tmp_path / "2026-12-25_041352.dcrec"
     file.write_bytes(b"a recording")
-    teams = [RecordedTeam(0, "bo", False, 99, 10300000), RecordedTeam(1, "Player 1", True, 137), RecordedTeam(2, "Player 2", True, 3)]
+    teams = [RecordedTeam(0, "Tester", False, 99, 10300000), RecordedTeam(1, "Player 1", True, 137), RecordedTeam(2, "Player 2", True, 3)]
     head = Recording(file, "2026-12-25 04:13", "", 16, 3016, 6000.0, True, 1, 48800000, teams)
     tape = Tape([(16, 20.0)], [Said(900, 0, "Good morning."), Said(1200, 1, "Is it?")], {0: ["europe"]})
     monkeypatch.setattr(Recording, "read", classmethod(lambda cls, path: head))
@@ -49,8 +49,16 @@ def recorded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             prints.append(Print(scene, scene.takes[0], folder / f"film-{number}.png"))
         return prints
 
+    def film(recording: Path, takes: Sequence[Any], folder: Path, size: Any, data: Path) -> list[Path]:
+        folder.mkdir(parents=True, exist_ok=True)
+        for number in range(len(takes)):
+            (folder / f"{number}.png").write_bytes(png(16, 9))
+        return [folder / f"{number}.png" for number in range(len(takes))]
+
     monkeypatch.setattr(darkroom, "examine", examine)
     monkeypatch.setattr(darkroom, "develop", develop)
+    monkeypatch.setattr(cinema, "film", film)
+    monkeypatch.setattr(cinema, "studio", lambda *_, **__: tmp_path / "studio")
     return file
 
 
@@ -60,9 +68,11 @@ def test_an_album_from_a_recording(recorded: Path, tmp_path: Path, capsys: pytes
     album = Album.load(out)
     assert album.title == "What a day" and [side.title for side in album.sides] == ["Europe", "North America", "Player 2"] and [side.colour for side in album.sides] == ["red", "green", "blue"]
     assert album.result["winner"] == 1 and album.result["scores"] == {"0": 99, "1": 137, "2": 3}
-    assert [(voice.by, voice.text) for voice in album.voices] == [("bo, to everybody", "Good morning."), ("Player 1, to everybody", "Is it?")]
+    assert [(voice.by, voice.text) for voice in album.voices] == [("Tester, to everybody", "Good morning."), ("North America, to everybody", "Is it?")], "a name that the game has given says less than the land"
     assert len(album.diary) == len(HITS) and all(event.event == "city_hit" for event in album.diary), "nobody watched it, so the film tells what happened"
     assert "Good morning." in (out / "album.html").read_text(encoding="utf-8") and (out / "match.dcrec").read_bytes() == b"a recording"
+    assert len(album.rhythm) == 51 and album.rhythm[-1].clock == "01:40:00" and (out / "timelapse" / "0051.png").is_file(), "and it takes the steady series, too"
+    assert len({(shot.lon, shot.lat) for shot in album.rhythm}) == 1 and [shot.defcon for shot in album.rhythm[:8]] == [5, 5, 5, 4, 4, 4, 3, 3]
     assert str(out / "album.html") in capsys.readouterr().out
 
 
@@ -81,11 +91,11 @@ def test_the_orders_of_a_logbook_are_the_story(recorded: Path, tmp_path: Path) -
 def test_a_logbook_finds_its_recording(recorded: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     asked: list[Any] = []
     monkeypatch.setattr(cinema, "recording_of", lambda names, since, folders=None: asked.append((names, since, folders)) or (Recording.read(recorded) if folders else None))
-    line = {**LOG[0], "at": "2026-12-25T04:13:52Z", "teams": {"t0": "bo", "t1": "Player 1"}, "replays": str(tmp_path)}
+    line = {**LOG[0], "at": "2026-12-25T04:13:52Z", "teams": {"t0": "Tester", "t1": "Player 1"}, "replays": str(tmp_path)}
     log = tmp_path / "logbook-5152.jsonl"
     log.write_text("".join(json.dumps(entry) + "\n" for entry in [line, *LOG[1:]]), encoding="utf-8")
     assert main(["print", str(log), "--out", str(tmp_path / "album"), "-q"]) == 0
-    assert asked == [(["bo", "Player 1"], 1798172032.0, [tmp_path])] and [voice.title for voice in Album.load(tmp_path / "album").voices if voice.kind == "order"] == ["Order 1"]
+    assert asked == [(["Tester", "Player 1"], 1798172032.0, [tmp_path])] and [voice.title for voice in Album.load(tmp_path / "album").voices if voice.kind == "order"] == ["Order 1"]
     log.write_text(json.dumps({**line, "replays": None}) + "\n", encoding="utf-8")
     assert main(["print", str(log), "--out", str(tmp_path / "other"), "-q"]) == 1 and "defcon-album print FILE.dcrec --log" in capsys.readouterr().err
 

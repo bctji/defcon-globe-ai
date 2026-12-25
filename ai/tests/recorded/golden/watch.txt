@@ -6,8 +6,8 @@
 00:00:07 placed silo at Germany
 00:00:07 placed silo at Italy
 00:00:21 placed radar at Morocco
-00:00:21 placed radar at Denmark Strait
-00:00:37 placed airbase at Western Mediterranean
+00:00:21 placed radar at Iceland
+00:00:37 placed airbase at Spain
 00:00:37 placed airbase at Baltic states
 00:00:53 placed sub at Waters off Portugal
 00:00:53 placed sub at Waters off Portugal
@@ -29,56 +29,56 @@
 00:12:01 DEFCON 3 since 00:12:01
 00:12:05 sighted fighter of Player 1 at Northwest Atlantic
 00:12:05 sighted fighter of Player 1 at Northwest Atlantic
-00:12:19 YOU LOST carrier of f5 at Mid-Atlantic 39N 43W by t1
-00:12:33 destroyed: 1 carrier of t1
-00:12:33 YOU LOST 1 fighter
-00:12:33 destroyed: 1 fighter of t1
+00:12:19 YOU LOST carrier u75 of f5 at Mid-Atlantic 39N 43W by t1
+00:12:33 destroyed by you: carrier e110 of t1
+00:12:33 YOU LOST 1 fighter by the explosion of something that you shot down there
+00:12:33 destroyed by you: 1 fighter of t1
 00:12:43 nothing left to do for: u69
 00:12:43 nothing left to do for: u76
-00:13:07 YOU LOST carrier of f5 at Mid-Atlantic 42N 38W by t1
+00:13:07 YOU LOST carrier u76 of f5 at Mid-Atlantic 42N 38W by t1
 00:13:07 YOU LOST 1 fighter by t1
 00:13:15 YOU LOST 1 fighter by t1
-00:13:49 destroyed: 1 battleship of t2
+00:13:49 destroyed by explosions of what t2 shot down itself: battleship e148 of t2
 00:13:49 YOU LOST 1 fighter by t2
-00:13:51 destroyed: 1 fighter of t1
+00:13:51 destroyed by explosions of what t1 shot down itself: 1 fighter of t1
 00:14:07 nothing left to do for: u29
 00:14:17 YOU LOST 1 fighter by t2
 00:14:31 arrived: f4
-00:14:53 destroyed: 1 fighter of t2
-00:14:55 YOU LOST battleship of f5 at Northwest Atlantic 44N 41W
-00:14:55 destroyed: 1 carrier of t1
-00:15:17 YOU LOST sub of f1 at Mid-Atlantic 38N 41W by t1
-00:15:17 YOU LOST battleship of f5 at Mid-Atlantic 39N 41W by t1
+00:14:53 destroyed by you: 1 fighter of t2
+00:14:55 YOU LOST battleship u72 of f5 at Northwest Atlantic 44N 41W by the explosion of something that you shot down there
+00:14:55 destroyed by you: carrier e134 of t1
+00:15:17 YOU LOST sub u44 of f1 at Mid-Atlantic 38N 41W by t1
+00:15:17 YOU LOST battleship u73 of f5 at Mid-Atlantic 39N 41W by t1
 00:15:25 sighted bomber of Player 1 at Northwest Atlantic
 00:15:25 sighted bomber of Player 1 at Northwest Atlantic
 00:15:37 nothing left to do for: u26
-00:15:39 destroyed: 1 fighter of t2
-00:15:53 YOU LOST battleship of f5 at Mid-Atlantic 40N 38W by t1
-00:16:21 destroyed: 1 fighter of t2
+00:15:39 destroyed by explosions of what t2 shot down itself: 1 fighter of t2
+00:15:53 YOU LOST battleship u74 of f5 at Mid-Atlantic 40N 38W by t1
+00:16:21 destroyed by t1: 1 fighter of t2
 00:16:33 arrived: f6
-00:16:51 destroyed: 1 fighter of t1
-00:17:33 destroyed: 1 battleship of t2
-00:17:39 destroyed: 1 bomber of t2
-00:18:05 destroyed: 1 carrier of t2
+00:16:51 destroyed by t2: 1 fighter of t1
+00:17:33 destroyed by t1: battleship e124 of t2
+00:17:39 destroyed by t1: 1 bomber of t2
+00:18:05 destroyed by t1: carrier e129 of t2
 00:19:13 arrived id=175 type=fighter lon=-1.87 lat=38.07 landed_on=26
 00:19:23 arrived id=189 type=fighter lon=-1.94 lat=38 landed_on=26
-00:20:09 destroyed: 1 bomber of t1
-00:20:39 destroyed: 1 carrier of t2
-00:20:51 destroyed: 1 bomber of t1
+00:20:09 destroyed by you: 1 bomber of t1
+00:20:39 destroyed by t1: carrier e128 of t2
+00:20:51 destroyed by t2: 1 bomber of t1
 00:21:17 YOU LOST 1 fighter out of fuel
-00:21:23 destroyed: 1 battleship of t2
+00:21:23 destroyed by you: battleship e150 of t2
 00:21:37 YOU LOST 1 fighter out of fuel
-00:21:53 destroyed: 1 bomber of t1
-00:21:59 destroyed: 1 battleship of t1
-00:22:21 destroyed: 1 bomber of t1
-00:22:45 destroyed: 1 bomber of t2
-00:24:35 YOU LOST radar u15 at Denmark Strait 64N 18W
-00:25:01 destroyed: 1 battleship of t2
-00:26:21 destroyed: 1 carrier of t1
+00:21:53 destroyed by t2: 1 bomber of t1
+00:21:59 destroyed by t2: battleship e131 of t1
+00:22:21 destroyed by you: 1 bomber of t1
+00:22:45 destroyed by t1: 1 bomber of t2
+00:24:35 YOU LOST radar u15 at Iceland 64N 18W by the explosion of something that you shot down there
+00:25:01 destroyed by t1: battleship e125 of t2
+00:26:21 destroyed by t2: carrier e135 of t1
 00:26:45 YOU LOST 1 fighter
-00:27:03 YOU LOST battleship of f4 at Waters off Portugal 37N 15W by t2
+00:27:03 YOU LOST battleship u65 of f4 at Waters off Portugal 37N 15W by t2
 00:27:17 YOU LOST 1 fighter
-00:29:23 YOU LOST carrier of f4 at Waters off Portugal 39N 18W by t2
+00:29:23 YOU LOST carrier u67 of f4 at Waters off Portugal 39N 18W by t2
 00:30:01 sighted sub of Player 2 at Mid-Atlantic
 00:30:01 sighted sub of Player 2 at Mid-Atlantic
 00:30:21 Player 2 launches missiles from Mid-Atlantic
@@ -87,9 +87,9 @@
 00:30:49 nothing left to do for: u37
 00:30:49 nothing left to do for: u39
 00:30:59 Player 1 launches missiles from Northwest Atlantic
-00:31:21 YOU LOST battleship of f4 at Waters off Portugal 39N 12W by t2
+00:31:21 YOU LOST battleship u66 of f4 at Waters off Portugal 39N 12W by t2
 00:31:29 1 missile of yours shot down
-00:32:19 YOU LOST sub of f1 at Northwest Atlantic 40N 53W by t1
+00:32:19 YOU LOST sub u41 of f1 at Northwest Atlantic 40N 53W by t1
 00:32:33 arrived id=372 type=nuke lon=31.19 lat=30.16
 00:32:33 c66 Cairo hit by you: 7.3M dead, 8.1M left
 00:32:51 arrived id=383 type=nuke lon=-73.75 lat=40.74
@@ -104,37 +104,37 @@
 00:34:31 1 missile of yours shot down
 00:34:43 YOUR CITY c39 London hit by t1: 4.6M dead, 5.3M left
 00:34:59 c71 Casablanca hit by t1: 1.4M dead, 1.4M left
-00:35:07 destroyed: 1 missile of t2
+00:35:07 destroyed by t1: 1 missile of t2
 00:35:19 c1 New York hit: 2.1M dead, 2.5M left
-00:35:29 destroyed: 1 missile of t1
+00:35:29 destroyed by t2: 1 missile of t1
 00:35:49 c71 Casablanca hit by t1: 0.2M dead, 0.2M left
 00:35:55 c10 Boston hit: 0.5M dead, 0.5M left
-00:35:57 destroyed: 1 silo of t1
+00:35:57 destroyed by t2: silo e53 of t1
 00:36:09 YOU LOST 1 bomber by t1
-00:36:19 destroyed: 1 missile of t1
+00:36:19 destroyed by you: 1 missile of t1
 00:36:25 1 missile of yours shot down
-00:37:21 YOU LOST carrier of f6 at Northeast Atlantic 52N 17W by t2
+00:37:21 YOU LOST carrier u84 of f6 at Northeast Atlantic 52N 17W by t2
 00:39:25 YOU LOST 1 bomber by t2
-00:39:41 destroyed: 1 airbase of t2
-00:39:49 destroyed: 1 silo of t2
-00:39:49 YOU LOST 1 bomber
+00:39:41 destroyed by you: airbase e78 of t2
+00:39:49 destroyed by you: silo e46 of t2
+00:39:49 YOU LOST 1 bomber by the explosion of something that you shot down there
 00:40:09 idle id=3 type=silo lon=7.64 lat=48.5 state=launch left=0
 00:40:09 idle id=4 type=silo lon=14.53 lat=45.5 state=launch left=0
-00:41:13 destroyed: 1 battleship of t2
+00:41:13 destroyed by you: battleship e149 of t2
 00:41:51 YOU LOST 1 bomber by t2
-00:42:49 destroyed: 1 silo of t2
-00:43:21 destroyed: 1 carrier of t1
+00:42:49 destroyed by you: silo e32 of t2
+00:43:21 destroyed by t2: carrier e147 of t1
 00:46:13 arrived id=651 type=bomber lon=3.24 lat=38.68 landed_on=26
 00:47:11 arrived id=685 type=bomber lon=-7.42 lat=68.07 landed_on=61
-00:47:41 destroyed: 1 missile of t2
-00:52:39 YOU LOST radar u19 at Western Mediterranean 38N 15E by t2
+00:47:41 destroyed by you: 1 missile of t2
+00:52:39 YOU LOST radar u19 at Italy 38N 15E by t2
 00:52:47 YOU LOST airbase u29 at Southern Russia 48N 38E by t2
 00:52:57 YOU LOST radar u18 at Ireland 52N 7W by t2
 00:54:31 YOU LOST 1 bomber
 00:55:21 YOU LOST airbase u28 at Britain 58N 3W by t1
 00:57:03 YOU LOST silo u5 at France 44N 1E by t2
 00:57:25 YOU LOST airbase u27 at Baltic states 56N 25E by t2
-00:57:39 destroyed: 1 silo of t1
+00:57:39 destroyed by somebody: silo e33 of t1
 00:58:19 YOU LOST silo u3 at Germany 48N 8E by t2
 00:58:43 YOU LOST silo u7 at Balkans 42N 23E by t1
 00:59:49 YOU LOST silo u4 at Italy 46N 15E by t1
@@ -142,10 +142,10 @@
 01:05:33 c24 Pittsburgh hit by t2: 0.2M dead, 0.2M left
 01:12:49 YOU LOST 1 bomber
 01:17:35 few missiles are left in the world, the match ends in 2700 s
-01:23:01 destroyed: 1 airbase of t1
-01:23:13 destroyed: 1 silo of t1
+01:23:01 destroyed by somebody: airbase e71 of t1
+01:23:13 destroyed by somebody: silo e45 of t1
 01:25:23 YOU LOST 1 bomber out of fuel
 01:29:35 YOU LOST 1 bomber out of fuel
-01:40:59 YOU LOST sub of f0 at Tropical Atlantic 10N 31W
-01:42:59 YOU LOST sub of f0 at Tropical Atlantic 12N 29W
+01:40:59 YOU LOST sub u36 of f0 at Tropical Atlantic 10N 31W
+01:42:59 YOU LOST sub u37 of f0 at Tropical Atlantic 12N 29W
 02:03:25 the match is over, you win

@@ -15,7 +15,8 @@ defcon-table claude                                     # Claude opens a match a
 defcon-table claude gpt-5@openai qwen3.5:9b@ollama      # three of them and you
 ```
 
-`defcon-table` alone asks who shall play and for the keys, without showing what you type: on Windows a double click on `defcon-table.bat` will do.
+`defcon-table` alone asks who shall play and for the keys, without showing what you type: on Windows a double click on `ai\defcon-table.bat` will do. (On Windows, write all of these commands
+with `ai\` in front, from the folder of the game: `ai\defcon-table claude`.)
 
 Then start the game, join the match (the terminal says at which address), choose your territory, and say ready. In the lobby they greet you already. If you would rather open the
 match yourself, do that in the game and have them come: `defcon-table claude gpt-5@openai --join 192.168.0.5`.

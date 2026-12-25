@@ -1,8 +1,8 @@
 > options(unit='silo')
 u3 silo at Germany 48N 8E, state defend, busy for 4 s, sees 10 degrees around
-  state launch: 20 left, reaches everywhere, first 35 s after switching, then every 30 s - NOT NOW: from DEFCON 1 on, in 789 s
+  state launch: 20 left, reaches everywhere, first 35 s after switching, then every 30 s - NOT NOW: from DEFCON 1 on, in 788 s
   state defend: reaches 30 degrees, first 340 s after switching, then every 60 s. Shoots at missiles and aircraft, one shot in four hits
-  state doomsday: 10 left, reaches everywhere, first 1 s after switching, then every 1 s. Extra missiles, the same as the others, but out within seconds - NOT NOW: from DEFCON 1 on, in 789 s
+  state doomsday: 10 left, reaches everywhere, first 1 s after switching, then every 1 s. Extra missiles, the same as the others, but out within seconds - NOT NOW: from DEFCON 1 on, in 788 s
 Best targets in state defend:
   e201 fighter at Spain of t2: 16 degrees, 31 s, 10% to hit
   e222 fighter at Waters off Portugal of t2: 22 degrees, 43 s, 10% to hit
@@ -13,7 +13,7 @@ Best targets in state defend:
 u14 radar at Morocco 36N 5W, state scan, ready, sees 40 degrees around
 
 > options(unit='airbase')
-u26 airbase at Western Mediterranean 38N 1E, state fighters, ready, sees 15 degrees around
+u26 airbase at Spain 38N 1E, state fighters, ready, sees 15 degrees around
   state fighters: 3 left, flies 45 degrees, half of that if it shall come back, first 18 s after switching, then every 20 s
   state bombers: 5 left, flies 140 degrees, fires its missile from 25, first 120 s after switching, then every 120 s
 Best targets in state fighters:
@@ -32,8 +32,8 @@ Best targets in state fighters:
 u36 sub at Mid-Atlantic 26N 25W, state passive, ready
   state passive: reaches 5 degrees, first 240 s after switching, then every 20 s. Hidden
   state active: reaches 8 degrees, first 20 s after switching, then every 15 s. Sonar: finds ships and submarines, and is found
-  state launch: 10 left, reaches everywhere, first 20 s after switching, then every 10 s - NOT NOW: from DEFCON 1 on, in 789 s
-  state mirv: 10 left, reaches everywhere, first 10 s after switching, then every 10 s. Extra missiles, each splits half-way into 10 warheads for the cities around its target - NOT NOW: from DEFCON 1 on, in 789 s
+  state launch: 10 left, reaches everywhere, first 20 s after switching, then every 10 s - NOT NOW: from DEFCON 1 on, in 788 s
+  state mirv: 10 left, reaches everywhere, first 10 s after switching, then every 10 s. Extra missiles, each splits half-way into 10 warheads for the cities around its target - NOT NOW: from DEFCON 1 on, in 788 s
 Best targets in state passive:
   e150 battleship at Mid-Atlantic of t2: 1 degrees, 41 s, 20% to hit
   e149 battleship at Mid-Atlantic of t2: 2 degrees, 63 s, 20% to hit

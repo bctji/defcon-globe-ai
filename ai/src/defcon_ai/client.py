@@ -21,7 +21,7 @@ from collections import deque
 from typing import Any, Callable, Iterator, Sequence
 
 from .errors import ApiError, ConnectionLost, DefconError, NotReachable, RequestTimeout
-from .models import Event, Hello, Impact, Listing, Picture, Spot, State, Status, Target, UnitDetails, Waited
+from .models import Answer, Event, Hello, Impact, Listing, Log, Picture, Spot, State, Status, Target, UnitDetails, Waited
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 5030
@@ -140,6 +140,8 @@ class _Link:
                         self._handle(json.loads(line))
         except (OSError, ValueError) as error:          # JSON and UTF-8 errors are ValueErrors
             why = f"The connection to the game broke: {error}"
+        except Exception as error:                      # Whatever it is, nobody must wait for a thread that is gone
+            why = f"The game sent something that makes no sense: {error!r}"
         self.close(why)
 
     def _handle(self, message: Any) -> None:
@@ -148,17 +150,21 @@ class _Link:
         if "event" in message:
             self._on_event(Event.read(message))
             return
+        number = message.get("id")
         with self._lock:
-            reply = self._pending.pop(message.get("id") or 0, None)     # None: the answer to a request that timed out. There is no request 0
-        if reply is None:
+            reply = self._pending.pop(number, None) if isinstance(number, int) else None
+        if reply is None:                               # The answer to a request that timed out
             return
-        error = message.get("error")
-        if error is not None:
-            details = error if isinstance(error, dict) else {}
-            reply.error = ApiError(str(details.get("message") or error), str(details.get("code") or "internal"))
+        if message.get("error") is not None:
+            reply.error = _refusal(message["error"])
         else:
             reply.result = message.get("result")
         reply.done.set()
+
+
+def _refusal(error: Any) -> ApiError:
+    details = error if isinstance(error, dict) else {}
+    return ApiError(str(details.get("message") or error), str(details.get("code") or "internal"))
 
 
 class GameClient:
@@ -300,11 +306,18 @@ class GameClient:
         with self._lock:
             link = self._ready_link()
             if on and not self._subscribed:
-                past = self._fetch_events(link, 0)
+                try:
+                    past = self._fetch_events(link, 0)
+                except ConnectionLost:                  # It only looks, so once more like any other question
+                    link = self._ready_link()
+                    past = self._fetch_events(link, 0)
                 self._last_event = past[-1] if past else None
                 self._last_seq = past[-1].seq if past else 0
                 self._subscribed = True
-                self._catch_up(link)
+                try:
+                    self._catch_up(link)
+                except ConnectionLost:
+                    self._ready_link()                  # Whoever is subscribed catches up on every new connection
             elif not on and self._subscribed:
                 self._subscribed = False
                 link.call("subscribe", {"on": False}, self.timeout)
@@ -321,54 +334,64 @@ class GameClient:
             since = batch[-1].seq
 
     def _catch_up(self, link: _Link) -> None:
-        """Subscribes and fetches what happened since the last event. Events that are pushed meanwhile are held back."""
+        """Subscribes and fetches what happened since the last event. Events that are pushed meanwhile are held back until those that came before them are
+        handed over."""
         with self._news:
             self._catching_up = True
-        missed: list[Event] = []
         try:
             link.call("subscribe", {"on": True}, self.timeout)
             if self._last_event and not self._still_there(link, self._last_event):
                 self._last_event, self._last_seq = None, 0
             missed = self._fetch_events(link, self._last_seq)
+            with self._news:
+                while missed or self._held:
+                    waiting, self._held = [*missed, *self._held], []
+                    missed = []
+                    for event in sorted(waiting, key=lambda event: event.seq):
+                        self._hand_over(event)
         finally:
             with self._news:
-                held, self._held = self._held, []
-                self._catching_up = False
-        for event in sorted(missed + held, key=lambda event: event.seq):
-            self._take_event(event)
+                self._held, self._catching_up = [], False
 
     def _still_there(self, link: _Link, event: Event) -> bool:
         """False if the game client was started anew, so that it numbers its events from the beginning again."""
         answer = link.call("events", {"since": event.seq - 1, "limit": 1}, self.timeout) or {}
         found = [Event.read(entry) for entry in answer.get("events") or []]
-        if not found:
-            return False
-        return found[0].seq > event.seq or (found[0].event == event.event and found[0].time == event.time)
+        return bool(found) and (found[0].seq > event.seq or found[0] == event)
 
     def _take_event(self, event: Event) -> None:
         with self._news:
             if self._catching_up:
                 self._held.append(event)
-            elif event.seq > self._last_seq or not event.seq:
-                if event.seq:
-                    self._last_event, self._last_seq = event, event.seq
-                self._events.append(event)
-                self._news.notify_all()
+            else:
+                self._hand_over(event)
+
+    def _hand_over(self, event: Event) -> None:
+        """Only for whoever holds `_news`."""
+        if event.seq > self._last_seq or not event.seq:
+            if event.seq:
+                self._last_event, self._last_seq = event, event.seq
+            self._events.append(event)
+            self._news.notify_all()
 
     def next_event(self, timeout: float | None = None) -> Event | None:
-        """The next pushed event, None after `timeout` seconds without one."""
+        """The next pushed event, None after `timeout` seconds without one. Without a timeout it raises when the game is gone for good."""
         if not self._subscribed:
             self.subscribe()
         until = None if timeout is None else time.monotonic() + timeout
-        with self._news:
-            while not self._events:
+        while True:
+            with self._news:
+                if not self._events and not self._closed:
+                    left = 1.0 if until is None else until - time.monotonic()
+                    if left <= 0:
+                        return None
+                    self._news.wait(min(left, 1.0))
+                if self._events:
+                    return self._events.popleft()
                 if self._closed:
                     return None
-                left = None if until is None else until - time.monotonic()
-                if left is not None and left <= 0:
-                    return None
-                self._news.wait(1.0 if left is None else min(left, 1.0))
-            return self._events.popleft()
+            if until is None and not self.connected:
+                self._ready_link()
 
     def iter_events(self) -> Iterator[Event]:
         """Events for ever. Ends when this client is closed, raises when the game is gone for good."""
@@ -381,10 +404,14 @@ class GameClient:
             elif not self.connected:
                 self._ready_link()
 
+    def log(self, since: int = 0, limit: int = 100) -> Log:
+        """What happened after event number `since`. The game remembers 2,000 events, also of earlier matches."""
+        return Log.read(self.request("events", {"since": since, "limit": limit}) or {})
+
     def events(self, since: int = 0, limit: int = 100) -> tuple[list[Event], int]:
-        """Past events and the number of the latest one."""
-        answer = self.request("events", {"since": since, "limit": limit}) or {}
-        return [Event.read(event) for event in answer.get("events") or []], int(answer.get("last") or 0)
+        """The same without the number of the newest one: the events, and the number of the last one of them."""
+        log = self.log(since, limit)
+        return log.events, log.last
 
     def wait(self, seconds: float | None = None, until: Sequence[str] | None = None, timeout_real: float = 30.0, since: int | None = None) -> Waited:
         """Waits for game time to pass or for one of the events. Uses a connection of its own.
@@ -419,7 +446,7 @@ class GameClient:
         return int((self._order("host", name=name, password=password, max_teams=max_teams, options=options, lan=lan) or {}).get("port") or 0)
 
     def join(self, host: str, port: int | None = None, password: str | None = None) -> None:
-        """Starts to join. Watch `status().phase`, or use `wait_for_phase`."""
+        """Starts to join. Watch `status().phase`, or use `wait_for_phase`. Who joins a match that is running only watches, unless he was in it before."""
         self._order("join", host=host, port=port, password=password)
 
     def leave(self) -> None:
@@ -528,29 +555,32 @@ class GameClient:
         return Picture.read(answer or {})
 
     # -----------------------------------------------------------------------------------------------------------------
-    # Acting
+    # Acting. An order that the game carries out can still come with a warning
 
-    def place(self, type: str, lon: float, lat: float) -> None:
-        self._order("place", type=type, lon=lon, lat=lat)
+    def _give(self, method: str, **params: Any) -> Answer:
+        return Answer.read(self._order(method, **params) or {})
+
+    def place(self, type: str, lon: float, lat: float) -> Answer:
+        return self._give("place", type=type, lon=lon, lat=lat)
 
     def place_fleet(self, ships: Sequence[str], lon: float, lat: float) -> int:
         """Returns the id of the new fleet."""
         return int((self._order("place_fleet", ships=list(ships), lon=lon, lat=lat) or {}).get("fleet", -1))
 
-    def set_state(self, id: int, state: str) -> None:
-        self._order("set_state", id=id, state=state)
+    def set_state(self, id: int, state: str) -> Answer:
+        return self._give("set_state", id=id, state=state)
 
-    def attack(self, id: int, target: int | None = None, lon: float | None = None, lat: float | None = None) -> None:
-        self._order("attack", id=id, target=target, lon=lon, lat=lat)
+    def attack(self, id: int, target: int | None = None, lon: float | None = None, lat: float | None = None) -> Answer:
+        return self._give("attack", id=id, target=target, lon=lon, lat=lat)
 
-    def move(self, id: int, lon: float, lat: float) -> None:
-        self._order("move", id=id, lon=lon, lat=lat)
+    def move(self, id: int, lon: float, lat: float) -> Answer:
+        return self._give("move", id=id, lon=lon, lat=lat)
 
-    def land(self, id: int, target: int) -> None:
-        self._order("land", id=id, target=target)
+    def land(self, id: int, target: int) -> Answer:
+        return self._give("land", id=id, target=target)
 
-    def move_fleet(self, fleet: int, lon: float, lat: float) -> None:
-        self._order("move_fleet", fleet=fleet, lon=lon, lat=lat)
+    def move_fleet(self, fleet: int, lon: float, lat: float) -> Answer:
+        return self._give("move_fleet", fleet=fleet, lon=lon, lat=lat)
 
     def clear_orders(self, id: int, last: bool | None = None) -> None:
         self._order("clear_orders", id=id, last=last)
@@ -558,8 +588,8 @@ class GameClient:
     def set_speed(self, speed: int) -> None:
         self._order("set_speed", speed=speed)
 
-    def chat(self, text: str, to: str | int = "public") -> None:
-        self._order("chat", text=text, to=to)
+    def chat(self, text: str, to: str | int = "public") -> Answer:
+        return self._give("chat", text=text, to=to)
 
     def ceasefire(self, team: int, on: bool = True) -> None:
         self._order("ceasefire", team=team, on=on)
@@ -573,14 +603,21 @@ class GameClient:
     def vote(self, vote: int, answer: str) -> None:
         self._order("vote", vote=vote, answer=answer)
 
-    def batch(self, orders: Sequence[tuple[str, dict[str, Any]]]) -> list[DefconError | None]:
-        """Gives many orders at once. One entry per order: None if it is on its way, or why it was refused."""
-        results: list[DefconError | None] = []
+    def give(self, orders: Sequence[tuple[str, dict[str, Any]]]) -> list[Answer]:
+        """Gives many orders at once: method and parameters of each. Returns what the game says to each, with `error` where it refuses. The others are carried
+        out all the same."""
+        answers: list[Answer] = []
         for start in range(0, len(orders), MAX_BATCH):
             part = [{"method": method, "params": params} for method, params in orders[start:start + MAX_BATCH]]
             for result in (self.request("batch", {"orders": part}) or {}).get("results") or []:
-                error = result.get("error") if isinstance(result, dict) else None
-                results.append(ApiError(str(error.get("message") or ""), str(error.get("code") or "internal")) if isinstance(error, dict) else None)
-            missing = min(start + MAX_BATCH, len(orders)) - len(results)
-            results += [ApiError("The game gave no answer to this order.", "internal")] * max(0, missing)
-        return results
+                entry = result if isinstance(result, dict) else {}
+                answer = Answer.read(entry.get("result") or {})
+                answer.error = _refusal(entry["error"]) if entry.get("error") is not None else None
+                answers.append(answer)
+            missing = min(start + MAX_BATCH, len(orders)) - len(answers)
+            answers += [Answer(error=ApiError("The game gave no answer to this order.", "internal")) for _ in range(missing)]
+        return answers
+
+    def batch(self, orders: Sequence[tuple[str, dict[str, Any]]]) -> list[DefconError | None]:
+        """The same for whoever only asks whether they are on their way: None, or why an order was refused."""
+        return [answer.error for answer in self.give(orders)]
