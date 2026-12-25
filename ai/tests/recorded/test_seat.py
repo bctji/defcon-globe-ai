@@ -100,8 +100,7 @@ def test_the_watch_goes_on_when_the_game_comes_back(server: Serve, sit: Callable
     game.wait_until_asked("state", 3)
     game.refuse()
     game.cut()
-    until(lambda: cockpit.trouble is not None)
-    assert "No DEFCON client answers" in str(cockpit.trouble)
+    until(lambda: "No DEFCON client answers" in str(cockpit.trouble))         # At first it may be the connection that broke, if an order was on its way
     game.open()
     until(lambda: cockpit.trouble is None)
     cockpit.stop_watch()
