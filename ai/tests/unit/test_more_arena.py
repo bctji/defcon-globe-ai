@@ -29,7 +29,7 @@ from defcon_ai import arena, client, launcher, session
 from defcon_ai.arena import DEALS, Arena, Match, Pilot, Setup, describe, read_results, summary, tell
 from defcon_ai.client import GameClient
 from defcon_ai.errors import RequestTimeout
-from defcon_ai.launcher import ClientInfo
+from defcon_ai.launcher import ClientInfo, InUse
 from defcon_ai.models import Hello, Status
 from defcon_testkit import defect
 from defcon_testkit.world import Clock
@@ -626,6 +626,23 @@ def test_the_janitor_stops_what_an_arena_has_left_and_nobody_elses_client(monkey
     monkeypatch.setattr(sys, "stdin", io.StringIO("+5200\n+5201\n-5200\n"))
     assert arena.main(["janitor"]) == 0
     assert stopped == [5201]
+
+
+@defect("arena.py:855-856", "`launcher.stop` refuses to end a client under a program that still plays in it (`InUse`), and the janitor does not catch that. The players of an arena that was killed "
+                            "run on, so it gives up at the first client of theirs, and all others go on with their matches for ever")
+def test_the_janitor_does_not_give_up_at_a_client_in_which_somebody_still_plays(monkeypatch: pytest.MonkeyPatch) -> None:
+    stopped: list[int] = []
+
+    def stop(info: ClientInfo) -> None:
+        if info.port == 5200:
+            raise InUse("The game client on port 5200 is in use: defcon-player (process 77) plays in it.")
+        stopped.append(info.port)
+
+    monkeypatch.setattr(launcher, "running", lambda: [ClientInfo(NO_PROCESS, port, "", [], "", 0.0) for port in (5200, 5201, 5202)])
+    monkeypatch.setattr(launcher, "stop", stop)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("+5200\n+5201\n+5202\n"))
+    arena.main(["janitor"])
+    assert stopped == [5201, 5202]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
