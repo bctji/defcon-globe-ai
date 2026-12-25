@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 import pytest
 
-from defcon_ai.board import Board, parse_ref
+from defcon_ai.board import Board, parse_ref, switching
 from defcon_ai.models import Event
 from defcon_ai.report import Reporter, summarise_events
 from defcon_testkit.golden import check_golden
@@ -192,8 +192,8 @@ def test_a_silo_that_is_firing_is_not_switching(seat: Seat) -> None:
     here = seat("match", "defcon1_incoming")
     fired = [silo for silo in here.board.units("silo") if silo.state == "launch" and silo.queue and 0 < (silo.nukes or 0) < 18]
     assert fired, "silos that have launched several missiles, and have more to do"
-    line = next(line for line in here.reporter.full().splitlines() if "silos in launch mode" in line and "NOT FIRED" not in line)
-    assert "switching" not in line
+    assert all(silo.switching_in > 0 for silo in fired), "the game sends it for every reload, too"
+    assert not any(switching(silo) for silo in fired)
 
 
 def test_only_units_that_are_there_wait_for_orders(seat: Seat) -> None:
