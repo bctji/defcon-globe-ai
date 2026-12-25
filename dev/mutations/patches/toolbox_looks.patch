@@ -1,0 +1,115 @@
+diff --git a/ai/src/defcon_ai/toolbox.py b/ai/src/defcon_ai/toolbox.py
+index b4dfeb2..7716500 100644
+--- a/ai/src/defcon_ai/toolbox.py
++++ b/ai/src/defcon_ai/toolbox.py
+@@ -105,7 +105,7 @@ class Remarks:
+ 
+     @staticmethod
+     def _tell(words: str, whom: list[str], times: int) -> str:
+-        if len(whom) > 1:
++        if len(whom) > 1 or whom and whom[0] not in words:
+             return f"Refused for {', '.join(whom[:6])}{f' and {len(whom) - 6} more' if len(whom) > 6 else ''}: {words}"
+         return ("Refused: " if times == 1 else f"Refused {times} times: ") + words
+ 
+@@ -244,6 +244,9 @@ class Toolbox:
+     def _spare_ourselves(self, aim: Aim) -> None:
+         """A missile at a bare position hits whatever is there, also what is ours."""
+         ours: list[City | Unit] = [*self.board.units(*BUILDINGS), *(city for city in self.board.state.cities if city.team == self.board.me or self.board.is_ally(city.team))]
++        for ship in self.board.units(*SHIPS):
++            if geo.distance(aim.lon, aim.lat, ship.lon, ship.lat) <= 2.0:
++                raise ToolFailure(f"{aim.label} is beside your own fleet f{ship.fleet}.")
+         for thing in ours:
+             if geo.distance(aim.lon, aim.lat, thing.lon, thing.lat) <= 2.0:
+                 raise ToolFailure(f"{aim.label} is beside {f'{thing.name}, a city of yours or of your ally' if isinstance(thing, City) else f'your own {thing.type} u{thing.id}'}, and a missile hits everything within "
+@@ -308,7 +311,7 @@ class Toolbox:
+             several = " and " in fleets
+             remarks.note(f"{who(risen)} came up: radar can see {'it' if len(risen) == 1 else 'them'} now, and {fleets or 'their fleet'} {'have' if several else 'has'} stopped. If {'they are' if several else 'it is'} told to sail on, "
+                          "the submarines dive and fire no more.")
+-        self._touch(units)
++        self._touch(done)
+         return done
+ 
+     def _free(self, unit: Unit) -> int | None:
+@@ -348,7 +351,7 @@ class Toolbox:
+             return True
+ 
+         self._confirm(visible)
+-        self._touch([unit for unit, _ in shots])
++        self._touch([unit for (unit, _), answer in zip(shots, answers) if answer is not None])
+         return answers
+ 
+     def waiting(self, unit: Unit) -> list[Aim]:
+@@ -360,6 +363,8 @@ class Toolbox:
+         """What the model hears. A refusal if nothing was done."""
+         if not done and remarks.refusals:
+             raise ToolFailure(" ".join([*remarks.notes, remarks.refusals]))
++        if not done and not remarks.notes:
++            raise ToolFailure("None of these units can do that. Look at `options` for the states that they have.")
+         return Outcome(" ".join(filter(None, [done, *remarks.notes, remarks.refusals])), trouble=bool(remarks.refusals))
+ 
+     # -----------------------------------------------------------------------------------------------------------------
+@@ -410,6 +415,8 @@ class Toolbox:
+             kinds.setdefault(one.type, one)
+         chosen = list(kinds.values()) if len({one.fleet for one in kinds.values()}) == 1 and None not in {one.fleet for one in kinds.values()} else list(kinds.values())[:1]
+         texts, trouble = [], False
++        if state and len(chosen) > 1 and not any(mode.name == state for one in chosen for mode in self.board.modes(one.type)):
++            raise ToolFailure(f"None of these ships has a state {state}.")
+         for one in chosen:
+             text, wrong = self._options_of(one, state if any(mode.name == state for mode in self.board.modes(one.type)) or len(chosen) == 1 else None, limit)
+             texts.append(text)
+@@ -449,13 +456,13 @@ class Toolbox:
+             elif target.type in ("city", *BUILDINGS) and wanted != "defend":
+                 odds = f"{target.odds:.0f}% to get through alone"
+             else:
+-                odds = f"{target.odds:.0f}% to hit" + (", out of reach" if details.type in SHIPS and wanted not in AIRCRAFT_OF and target.distance > reach else "")
++                odds = f"{target.odds:.0f}% to hit" + (", out of reach" if details.type in SHIPS and wanted not in AIRCRAFT_OF and target.distance > reach or wanted == "fighters" and target.distance > FUEL["fighter"] else "")
+             lines.append(f"  {ref('e', target.id)} {what} of t{target.team}: {target.distance:.0f} degrees, {time:.0f} s, {odds}{coming}")
+         if wanted == "mirv" and targets:
+-            lines.append('Those that hit the same cities halve the same people again. strike(["t1"], weapons="mirv", missiles=10) shares them out by itself.')
++            lines.append(f'Those that hit the same cities halve the same people again. strike(["t{targets[0].team}"], weapons="mirv", missiles=10) shares them out by itself.')
+         truce = [f"t{team.id}" for team in self.board.state.teams if team.we_ceasefire and not team.ally]
+-        if truce and targets:
+-            lines.append(f"{' and '.join(truce)} {'is' if len(truce) == 1 else 'are'} left out, because you have a ceasefire there.")
++        if truce:
++            lines.append(f"{' and '.join(truce)} {'is' if len(truce) == 1 else 'are'} left out, because you have a ceasefire there." + (" A MIRV does not know of it." if wanted == "mirv" else ""))
+         if any("out of reach" in line for line in lines):
+             lines.append("An order to attack what is out of reach makes the whole fleet sail there.")
+         if any(target.odds < 95 and target.type in ("city", *BUILDINGS) for target in targets) and wanted in ("launch", "doomsday", "bombers"):
+@@ -505,7 +512,8 @@ class Toolbox:
+         lon, lat = self.resolver.place(at)[1:] if at else geo.middle(cities) if cities and zoom != 1 else (None, None)
+         if zoom is None:
+             zoom = 3.0 if at or lon is None else max(1.0, min(4.0, 125.0 / (max(geo.distance(lon, lat or 0.0, *city) for city in cities) + 10.0)))
+-            zoom = round(2 * zoom) / 2 if lon is not None else 1.0
++            zoom = min(zoom, 72.5 / max([1.0, *(abs(city[1] - (lat or 0.0)) for city in cities)])) if not at and lon is not None else zoom
++            zoom = max(1.0, math.floor(2 * zoom) / 2) if lon is not None else 1.0
+         if self.pictures:
+             picture = self.eyes.look(lon, lat, zoom, view, layers)
+             if picture:
+@@ -777,6 +785,8 @@ class Toolbox:
+         wanted = missiles or sum(need.values())
+         if missiles:
+             kinds = ("mirv", "subs", "doomsday", "silos") if weapons == "auto" else (weapons,)
++            if weapons in ("auto", "mirv") and not self._quiet(plan, aims.values()):
++                raise ToolFailure("Every MIRV there would hit somebody with whom you have a ceasefire. End it first (diplomacy).")
+             plan.spend(self._quiet(plan, aims.values()) if weapons in ("auto", "mirv") else list(aims.values()), missiles, NOBODY_LEFT, *kinds)
+             need = Counter()
+         else:
+@@ -1034,6 +1044,7 @@ class Toolbox:
+             remarks = Remarks()
+             accepted = self._give([("clear_orders", {"id": unit.id}) for unit in chosen], remarks)
+             self._touch(chosen)
++            self._confirm(lambda: all(now is None or not now.queue for now in (self.board.unit(unit.id) for unit in chosen)))
+             return self._answer(f"{plural(accepted, 'unit')} forgot {'its' if accepted == 1 else 'their'} waiting orders." if accepted else "", remarks)
+         return self._attack(units, chosen, state, target, to, count)
+ 
+@@ -1483,8 +1494,8 @@ class Toolbox:
+         to choose.
+         """
+         self.client.set_speed(speed)
+-        time.sleep(0.2)
+-        status = self.board.refresh()
++        self._confirm(lambda: self.board.status.speed == speed)
++        status = self.board.status
+         slower = [f"{self.board.team_name(int(team))} wants {wish:g}x" for team, wish in status.speed_requests.items() if wish < speed and int(team) != self.board.me]
+         return Outcome(f"You asked for {speed}x. The match runs at {status.speed:g}x." + (f" {', '.join(slower)}." if slower and status.speed < speed else ""))
+ 

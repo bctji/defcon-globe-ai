@@ -1,5 +1,49 @@
 # Which wrong changes do the tests notice?
 
+## Start here
+
+- 1,185 small mistakes were put into the code, one at a time, and the offline tests were run on each. 614 of them, about half, were noticed by no test.
+- For all of these but 2 there is a test now: 923 new ones, in `ai/tests/unit/test_more_*.py` and `ai/tests/recorded/test_more_*.py`. They need no game, no network and no key.
+- While they were written, 359 real defects of the package turned up. 60 are mended, 299 are open. Each open one has a test that shows it and says how it should be. That test is marked with
+  `@defect("file.py:lines", "what is wrong")` and is expected to fail, so the suite is green with it.
+- When somebody mends a defect, its test passes, and the run says so in its last lines ("mended: 3", with the names). Then the mark has to go.
+- The package itself was not changed here. For eight modules there are trial repairs in `patches/`, which turn 119 of the marks green.
+
+### Ten defects to mend first
+
+| | where | what happens | trial repair |
+|--:|---|---|---|
+| 1 | `toolbox.py:1272-1275` | `order(attack, state=launch, to="Paris")` fires a nuclear missile at our own city | `toolbox_flies_and_talks` |
+| 2 | `autopilot.py:486-506` | rules that get the controls in the middle of the war, also the dead hand, order the submarines to fire and send them away in the same step: they dive, and the strike is off | |
+| 3 | `toolbox.py:235-237, 311, 351` | units whose order was refused count as ordered by hand, and the rules leave them alone for ten minutes: all silos and submarines, at the beginning of the nuclear war | `toolbox_looks` |
+| 4 | `resolver.py:142-146` | a city that is not in this match, or a country, is taken for the name that is most like it: missiles for Porto go to Porto Alegre, a strike at India hits Indianapolis | |
+| 5 | `mcp_server.py:111-112, 120-139` | with `--autopilot full`, in a match that was there before the server, nobody plays | |
+| 6 | `mcp_server.py:353-360` | a `wait` that ends in an error leaves the match running at 20x while the model thinks | |
+| 7 | `toolbox.py:1102-1109` | a fleet with a further place on its way is sent on although its submarines have just come up to fire | |
+| 8 | `toolbox.py:882-883, 893` | a second strike with bombers takes those that are already flying to a target | `toolbox_fires` |
+| 9 | `toolbox.py:811, 823, 826, 829` | the host of a match is team 0, and `if group.team` takes that for no team: every guest strikes the host with the wrong numbers | `toolbox_fires` |
+| 10 | `player/keys.py:103-105` | where one key is the beginning of another, the rest of the longer one stays in the transcript | |
+
+All of them are below, ranked by what they do.
+
+### Bringing this branch onto a newer `main`
+
+```
+git fetch origin
+git switch -c with-tests origin/cloud/tests
+git merge origin/main                                       # went through without a conflict with 6ed9267
+cd ai
+python -m pip install -e ".[all,test]" pytest-xdist
+python -m pytest tests/unit tests/recorded -n 4 > run.txt   # two to four minutes
+python ../dev/mutations/unmark.py run.txt                   # takes the mark off every test whose defect was mended meanwhile, and lists what needs a reader
+git diff                                                    # and run the tests once more
+```
+
+What needs a reader is a test whose stand-in or wording does not fit the new code, or a mark that says something else than what happens now: `ai/tests/README.md`, "Known mistakes", says what to do.
+With `main` at 6ed9267, 50 of 5,300 cases differ after the merge: `unmark.py` takes nine marks off, and some thirty tests have to be read, most of them because a tool says something in other words or `order` takes its parameters by name only.
+
+## How it was measured
+
 The code of the package was changed on purpose, one small mistake at a time (a comparison turned round, a boundary moved, a branch removed, a default or a word swapped, a wrong
 field), and the offline suite (`tests/unit`, `tests/recorded`) was run on each. A mistake that no test notices is a gap. For every gap that matters there is now a test in
 `ai/tests/unit/test_more_*.py` or `ai/tests/recorded/test_more_*.py`, which fails with the mistake and passes without it.
@@ -566,6 +610,18 @@ The album
 - Files of the game that may only be read are copied as such, so that the settings of the copy could not be written. (read)
 - Nothing holds that PNGs of another kind (16 bits, interlaced) are refused (`cinema.py:476`).
 - `storybook.py:346-347, 548, 902-904`: a missile that its own side has destroyed counts as shot down, the number of missiles "seen in the air at once" can be that of the film, and DEFCON 1 is always drawn at 30:00. (read)
+
+The rules, at the end (line numbers of `c989b23`). Somebody ran each of the first five and saw it, but the time was over before there was a test
+- `salvo.py:55` with `autopilot.py:786-819`: a building that is spared is never among the targets, so nobody knows that it stands there. With `spare=e203` and that silo one degree from Moscow, five missiles go at Moscow.
+  Our own buildings are not known either: on the tape `wreck` five warheads fall 1.25 degrees from our airbase, and two hits destroy one. (seen)
+- `approach.py:31-32`: `clear_way` looks for land only every two degrees, and not at all on ways below four. The three degrees across Nicaragua count as clear, so that fleets in the Caribbean are sent to the Pacific: 17 to
+  32 degrees straight, about 160 to 175 by sea. (seen)
+- `autopilot.py:811`: the game calls a person who has left `cpu`, and then the table of the places where computer players build is used against his silos. (seen)
+- `salvo.py:64` with `autopilot.py:828-831`: missiles that fly to a place where a silo was only suspected are forgotten when the silo is seen beside it. It gets five more. (seen)
+- `salvo.py:112`: nothing holds that what stands beside a target in the far north is counted. `approach.py:57`, `:49`: nothing holds that a place which one fleet cannot reach stays open to the others, and that a fleet
+  which can do nothing better does not sail to the southern end of its reach. (three changes that no test notices)
+- `salvo.py:98`: our own dead count double against what the comment says. `autopilot.py:831`: the nine other warheads of a MIRV that has not split are not counted. `:804-814`: when five of six silos are seen, the places that
+  are left keep all of their chances. (read)
 
 The tools: strikes
 - `toolbox.py:831`: with eleven or more orders waiting for one position the advice is `"e-440022601*1" fires all the same`. `:869`: orders that wait for a bare position do not count for the silo beside it, although the

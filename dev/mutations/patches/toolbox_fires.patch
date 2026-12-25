@@ -1,0 +1,260 @@
+diff --git a/ai/src/defcon_ai/gunnery.py b/ai/src/defcon_ai/gunnery.py
+index 738b43e..f1876c9 100644
+--- a/ai/src/defcon_ai/gunnery.py
++++ b/ai/src/defcon_ai/gunnery.py
+@@ -14,7 +14,7 @@ from .board import reaches
+ from .models import City, Enemy, Unit
+ from .resolver import Aim
+ 
+-WORTH = {"silo": 3.0e6, "airbase": 0.5e6, "radar": 0.3e6}       # Of a building as a target, in people
++WORTH = {"place": 1.0e6, "silo": 3.0e6, "airbase": 0.5e6, "radar": 0.3e6}       # Of a building as a target, in people
+ MISSILE_REACH = 25.0                            # From where a bomber fires its missile, in degrees
+ ARMING = 240.0                                  # Seconds after its start before which it cannot, however near its target is
+ BLAST = 1.9                                     # Degrees around a hit in which buildings are hurt as if it had been meant for them. Measured: 1.92 beside a silo does, 2.01 does not
+@@ -40,8 +40,10 @@ class Launcher:
+         if self.weapon != "bombers":
+             return self.ready_in + geo.nuke_time(arc)
+         flown = max(0.0, arc - MISSILE_REACH) / geo.BOMBER_SPEED
+-        if self.unit.type != "bomber":              # It is still on the ground
+-            flown = max(ARMING, flown)
++        if self.unit.type == "bomber":              # It arms while it flies
++            flown = max(self.ready_in, flown)
++            return flown + geo.nuke_time(abs(arc - flown * geo.BOMBER_SPEED))
++        flown = max(ARMING, flown)
+         return self.ready_in + flown + geo.nuke_time(abs(arc - flown * geo.BOMBER_SPEED))
+ 
+ 
+@@ -148,8 +150,10 @@ class Plan:
+                     for id in (aim.id or 0, *self.blast.beside(aim.id)):
+                         need[id] = max(0, need[id] - 1)
+ 
+-    def spend(self, aims: Sequence[Aim], number: int, least: float, *weapons: str) -> None:
++    def spend(self, aims: Sequence[Aim], number: int, least: float, *weapons: str, quiet: Sequence[Aim] | None = None) -> None:
+         """Fires so many missiles, each where it kills most of the people in `aims`, until that is less than `least`. Buildings count as in `worth`."""
++        for aim in aims:
++            self.blast.add(aim)
+         wanted = {aim.id for aim in aims} | {other for aim in aims for other in self.blast.beside(aim.id)}
+ 
+         def gain(aim: Aim, weapon: str) -> float:
+@@ -159,13 +163,11 @@ class Plan:
+ 
+         able = list(weapons)
+         while number > 0 and able:
+-            best, aim, weapon = max(((gain(aim, weapon), aim, weapon) for weapon in able for aim in aims), key=lambda choice: choice[0])
+-            if best < least:
++            choices = sorted(((gain(aim, weapon), aim, weapon) for weapon in able for aim in (aims if weapon != "mirv" or quiet is None else quiet)), key=lambda choice: -choice[0])
++            found = next(((worth, aim, launcher) for worth, aim, weapon in choices if worth >= least and (launcher := self._soonest(aim, weapon))), None)
++            if found is None:
+                 return
+-            launcher = self._soonest(aim, weapon)
+-            if launcher is None:                    # Nobody who has this weapon reaches it any more, or it is used up
+-                able.remove(weapon)
+-                continue
++            _, aim, launcher = found
+             self.fire(launcher, aim)
+             number -= 1
+ 
+diff --git a/ai/src/defcon_ai/toolbox.py b/ai/src/defcon_ai/toolbox.py
+index b4dfeb2..90af5f7 100644
+--- a/ai/src/defcon_ai/toolbox.py
++++ b/ai/src/defcon_ai/toolbox.py
+@@ -14,7 +14,7 @@ from typing import Annotated, Any, Callable, Iterable, Literal, NamedTuple, Sequ
+ 
+ from . import geo
+ from .arsenal import EXTRA, HITS_NEEDED, WARHEADS, Magazine, spread
+-from .board import Board, parse_ref, ref
++from .board import Board, parse_ref, reaches, ref
+ from .client import MAX_BATCH, GameClient
+ from .errors import ApiError
+ from .eyes import Eyes, text_map
+@@ -23,7 +23,7 @@ from .places import CLOSED_SEAS, SEAS, describe, parse_position, region_name
+ from .report import Reporter, millions, plural, reach_text, seconds
+ from .resolver import Aim, Resolver, Wish, around, by_distance
+ from .gunnery import MISSILE_REACH, Blast, Launcher, Plan, Shot
+-from .tooling import Doc, Outcome, ToolFailure
++from .tooling import Doc, Outcome, ToolFailure, _word
+ 
+ NUCLEAR_STATES = {"silo": ("launch", "doomsday"), "sub": ("launch", "mirv")}
+ CHAT_LIMIT = 120                # Letters of one line. The game splits longer ones wherever that is
+@@ -353,7 +353,7 @@ class Toolbox:
+ 
+     def waiting(self, unit: Unit) -> list[Aim]:
+         """What the orders are aimed at that a unit has not carried out yet, as far as they were given here."""
+-        return list(self._given.get(unit.id, ()))[-unit.queue:] if unit.queue else []
++        return list(self._given.get(unit.id, ()))[-unit.queue:] if unit.queue else []        # MENDED BELOW
+ 
+     @staticmethod
+     def _answer(done: str, remarks: Remarks) -> Outcome:
+@@ -769,33 +769,45 @@ class Toolbox:
+         coming = self._coming()
+         need, aims = self._wanted(targets, 10 if missiles else missiles_each, coming, remarks)
+         launchers = self._launchers(weapons, units, all_out)
++        named = self.resolver.units(units) if units else []
+         if not launchers:
+             raise ToolFailure(self._nobody_fires(weapons, units, all_out))
++        if not aims and not any(coming.values()):
++            raise ToolFailure(" ".join(remarks.notes) or "There is nobody left to hit, or you have named nobody.")
+         if not aims:
+             raise ToolFailure(" ".join(remarks.notes) or "Everything there that is worth a missile has enough on the way. To fire all the same, name cities and how many hits: \"c31*3\".")
+         plan = Plan(launchers, self._foreign_cities(), coming, self._foreign_buildings())
+         wanted = missiles or sum(need.values())
+         if missiles:
+-            kinds = ("mirv", "subs", "doomsday", "silos") if weapons == "auto" else (weapons,)
+-            plan.spend(self._quiet(plan, aims.values()) if weapons in ("auto", "mirv") else list(aims.values()), missiles, NOBODY_LEFT, *kinds)
++            kinds = ("subs", "mirv", "doomsday", "silos", "bombers") if weapons == "auto" else (weapons,)
++            plan.spend(list(aims.values()), missiles, NOBODY_LEFT, *kinds, quiet=self._quiet(plan, aims.values()) if weapons == "auto" else None)
+             need = Counter()
+         else:
+             self._allocate(plan, need, aims, weapons)
++        if not plan.shots and missiles and any(reaches(launcher.range, geo.distance(launcher.unit.lon, launcher.unit.lat, aim.lon, aim.lat)) for launcher in launchers for aim in aims.values()):
++            raise ToolFailure("No missile is worth it there: hardly anybody is left, or enough is on the way.")
+         if not plan.shots:
+             raise ToolFailure("None of these units reaches a target. Bombers fly 140 degrees at most, silos and submarines reach everything.")
+         shots = self._launch(plan, remarks)
+         if not shots:
+             raise ToolFailure(" ".join([*remarks.notes, remarks.refusals]).strip() or "Nothing was launched.")
+         missing = sum(need.values())
+-        if missiles and len(shots) < missiles:
++        if missiles and len(plan.shots) < missiles:
+             remarks.note(f"You wanted {missiles} missiles. {'No more were free, or' if not plan.free(weapons) else 'More'} would hit hardly anybody.")
+         if units:
+-            idle = [unit for unit in {launcher.unit.id: launcher.unit for launcher in launchers}.values() if unit.id not in {shot.unit.id for shot in shots}]
++            unable = [unit for unit in named if unit.id not in {launcher.unit.id for launcher in launchers} and unit.type not in ("battleship", "radar")]
++            if unable:
++                remarks.note(f"{who(unable)} cannot fire: nothing is left there, or not of this kind.")
++            idle = [unit for unit in {launcher.unit.id: launcher.unit for launcher in launchers}.values() if unit.id not in {shot.unit.id for shot in plan.shots}]
+             if idle:
+                 remarks.note(f"{who(idle)} {'has' if len(idle) == 1 else 'have'} nothing to do: the others bring all that you asked for sooner. {'Ask for more missiles' if missiles else 'Ask for more hits, or for a number of `missiles`'} to let all fire.")
+         if missing:
+-            held_back = weapons in ("auto", "silos", "doomsday") and not all_out and units is None and any(silo.state == "defend" and silo.nukes for silo in self.board.units("silo"))
+-            remarks.note(f"You wanted {plural(wanted, 'hit')}. For {missing} of them no more missiles were free" + (" without taking more silos out of defence (all_out=true would)." if held_back else "."))
++            stock = [self.board.magazine(silo) for silo in self.board.units("silo") if silo.state == "defend"]
++            held_back = weapons in ("auto", "silos", "doomsday") and not all_out and not units and any(weapons != "doomsday" and left.launch or weapons != "silos" and left.extra for left in stock)
++            far = [aim.label for aim in aims.values() if need[aim.id or 0] > 0 and not any(reaches(launcher.range, geo.distance(launcher.unit.lon, launcher.unit.lat, aim.lon, aim.lat)) for launcher in launchers)]
++            if far:
++                remarks.note(f"Out of reach: {', '.join(far)}.")
++            remarks.note("" if far else f"You wanted {plural(wanted, 'hit')}. For {missing} of them no more missiles were free" + (" without taking more silos out of defence (all_out=true would)." if held_back else "."))
+         silos = self.board.units("silo")
+         remarks.note(f"{sum(silo.state == 'defend' for silo in silos)} of {len(silos)} silos defend. {self._stock()}")
+         return self._answer(self._tell(shots, plan), remarks)
+@@ -808,9 +820,14 @@ class Toolbox:
+         aims: dict[int, Aim] = {}
+         for text in names:
+             for group in self.resolver.targets(text):
+-                hits = self._share(group.aims, each or 2, coming) if group.team and group.kind == "city" else [group.hits or each or HITS_NEEDED.get(aim.type, 2) for aim in group.aims]
++                whole = group.team is not None
++                hits = self._share(group.aims, group.hits or each or 2, coming) if whole and group.kind == "city" else [group.hits or each or HITS_NEEDED.get(aim.type, 2) for aim in group.aims]
+                 for aim, number in zip(group.aims, hits):
+                     self._spare_friends(aim)
++                    if aim.type != "place":
++                        ours = [unit for unit in self.board.units(*BUILDINGS) if geo.distance(aim.lon, aim.lat, unit.lon, unit.lat) <= 2.0]
++                        if ours:
++                            remarks.note(f"Your own {who(ours)} is beside {aim.label} and is hit as well.")
+                     if aim.type == "place":
+                         self._spare_ourselves(aim)
+                         number = group.hits or each or 1
+@@ -820,13 +837,13 @@ class Toolbox:
+                         continue
+                     city, waits = self.board.city(aim.id), coming[aim.id]
+                     if city and city.population < NOBODY_LEFT:
+-                        if not group.team:
++                        if not whole:
+                             remarks.note(f"{aim.label} has nobody left and was skipped.")
+                         continue
+-                    if not city and group.team:
++                    if not city and whole:
+                         number -= waits
+                     enough = city.population * 0.5 ** waits < NOBODY_LEFT if city else waits >= HITS_NEEDED.get(aim.type, 11)
+-                    if enough and not group.team and not group.hits:
++                    if enough and not whole and not group.hits:
+                         left = f"{millions(city.population)} left and " if city else ""
+                         remarks.note(f'{aim.label} has {left}{waits} of your warheads on the way, so it was skipped. "{ref("e", aim.id)}*{number}" fires all the same.')
+                     elif number > 0:
+@@ -839,7 +856,8 @@ class Toolbox:
+     def _share(self, aims: Sequence[Aim], each: int, coming: Counter[int]) -> list[int]:
+         """Hits for the cities of a team, `each` on average: as many more for a city as it takes to bring it down to the size of the others, so that every missile kills as many as it can."""
+         people = [city.population if (city := self.board.city(aim.id or 0)) else 0 for aim in aims]
+-        middle = sorted(people)[len(people) // 2] or 1
++        alive = sorted(number for number in people if number >= NOBODY_LEFT)
++        middle = alive[len(alive) // 2] if alive else 1
+         return [min(10, round(each + math.log2(number / middle))) - coming[aim.id or 0] if number >= NOBODY_LEFT else 0 for aim, number in zip(aims, people)]
+ 
+     def _quiet(self, plan: Plan, aims: Iterable[Aim]) -> list[Aim]:
+@@ -862,7 +880,11 @@ class Toolbox:
+         for missile in self.board.state.nukes:
+             if missile.mine and missile.raw.get("mirv") and isinstance(missile.target, dict):
+                 count.update(city.id for city in spread(float(missile.target["lon"]), float(missile.target["lat"]), foreign))
+-        for unit in self.board.units("silo", "sub"):
++        for unit in self.board.units("bomber"):
++            if unit.nukes and unit.destination:
++                near = min([*self.board.state.cities, *self.board.state.enemies], key=lambda thing: geo.distance(thing.lon, thing.lat, unit.destination["lon"], unit.destination["lat"]))
++                count.update([near.id])
++        for unit in [*self.board.units("silo", "sub"), *(base for base in self.board.units("airbase", "carrier") if base.state == "bombers")]:
+             for aim in self.waiting(unit):
+                 count.update([aim.id] if aim.id is not None else [])
+                 count.update(city.id for city in spread(aim.lon, aim.lat, foreign)) if unit.state == "mirv" else None
+@@ -890,10 +912,12 @@ class Toolbox:
+         for unit in self.resolver.units(names) if names else board.state.units:
+             for weapon, states in WEAPONS.items():
+                 state = states.get(unit.type)
++                if unit.type == "bomber" and unit.destination and not names:
++                    continue
+                 if state and (weapons == weapon or weapons == "auto" and (weapon != "bombers" or names)) and (names or unit.state == state or not unit.queue):     # Orders that wait would be forgotten
+                     found.append(self._launcher(unit, weapon))
+         found = [launcher for launcher in found if launcher.free > 0]
+-        if names is None and not all_out:           # Whoever names the units means it
++        if not names and not all_out:           # Whoever names the units means it
+             silos = board.units("silo")
+             free = Counter({launcher.unit.id: 0 for launcher in found if launcher.unit.type == "silo" and launcher.fresh})
+             for launcher in found:
+@@ -912,7 +936,13 @@ class Toolbox:
+             if not armed:
+                 kinds = " or ".join(a(kind) for kind in sorted({unit.type for unit in units}))
+                 return f"There are no nuclear missiles on {kinds}. Silos, submarines, airbases, carriers and bombers have them."
++            if weapons != "auto" and not any(unit.type in WEAPONS[weapons] for unit in armed):
++                return f"{who(armed)} cannot launch with weapons={weapons}: no {' or '.join(sorted({unit.type for unit in armed}))} has them."
+             return f"{who(armed)} cannot launch{'' if weapons == 'auto' else f' with weapons={weapons}'}: there are no missiles left of that kind. {self._stock()}"
++        busy = [unit for unit in self.board.state.units for weapon, states in WEAPONS.items() if weapons in (weapon, "auto") and unit.type in states and unit.queue and unit.state != states[unit.type]
++                and self._launcher(unit, weapon).free > 0]
++        if busy:
++            return f"{who(dict.fromkeys(busy, 0)) if False else ', '.join(dict.fromkeys(ref('u', unit.id) for unit in busy))} have other orders waiting, which they would forget. Name them in `units` to use them all the same."
+         silos = [self.board.magazine(silo) for silo in self.board.units("silo")]
+         held = {"auto": any(silo.launch or silo.extra for silo in silos), "silos": any(silo.launch for silo in silos), "doomsday": any(silo.extra for silo in silos)}
+         if held.get(weapons) and not all_out:
+@@ -946,7 +976,8 @@ class Toolbox:
+             quiet = self._quiet(plan, cities.values())
+             plan.cover(need, quiet, MIRV_PAYS if auto else 1)
+         for weapon in ("subs", ("doomsday", "silos"), "bombers") if auto else (weapons,):
+-            plan.fill(need, list(aims.values()), *([weapon] if isinstance(weapon, str) else weapon))
++            if weapon != "mirv":
++                plan.fill(need, list(aims.values()), *([weapon] if isinstance(weapon, str) else weapon))
+         plan.cover(need, quiet if auto else cities.values(), 1)                 # Better a MIRV for one of them than nothing
+ 
+     def _launch(self, plan: Plan, remarks: Remarks) -> list[Shot]:
+@@ -1027,17 +1058,25 @@ class Toolbox:
+         if action == "set_state":
+             if not state:
+                 raise ToolFailure("Say which state.")
+-            return self._change_state(chosen, state)
++            outcome = self._change_state(chosen, state)
++            return Outcome(outcome.text + (" This has fired at nobody: use action=attack with a target." if target or to else ""), outcome.trouble)
+         if action == "land":
+             return self._land(chosen, target or to)
+         if action == "cancel":
+             remarks = Remarks()
++            idle = [unit for unit in chosen if not unit.queue]
++            chosen = [unit for unit in chosen if unit.queue]
++            if idle:
++                remarks.note(f"No orders are waiting for {who(idle)}.")
++            if not chosen:
++                raise ToolFailure(" ".join(remarks.notes))
+             accepted = self._give([("clear_orders", {"id": unit.id}) for unit in chosen], remarks)
+             self._touch(chosen)
+             return self._answer(f"{plural(accepted, 'unit')} forgot {'its' if accepted == 1 else 'their'} waiting orders." if accepted else "", remarks)
+         return self._attack(units, chosen, state, target, to, count)
+ 
+     def _change_state(self, units: Sequence[Unit], state: str) -> Outcome:
++        state = _word(state, list(dict.fromkeys(mode.name for unit in units for mode in self.board.modes(unit.type)))) or state
+         able = [unit for unit in units if any(mode.name == state for mode in self.board.modes(unit.type)) or not self.board.modes(unit.type)]
+         if not able:
+             kinds = sorted({unit.type for unit in units})

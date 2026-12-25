@@ -1,0 +1,100 @@
+diff --git a/ai/src/defcon_ai/cli.py b/ai/src/defcon_ai/cli.py
+index 33a2958..22d434a 100644
+--- a/ai/src/defcon_ai/cli.py
++++ b/ai/src/defcon_ai/cli.py
+@@ -114,7 +114,8 @@ class Commands:
+         if self.arguments.api or os.environ.get("DEFCON_API"):
+             return str(self.arguments.api or os.environ["DEFCON_API"])
+         clients = launcher.running()
+-        return f"127.0.0.1:{clients[0].port}" if len(clients) == 1 else None
++        free = [info for info in clients if launcher.sitter(info.port) is None]
++        return f"127.0.0.1:{(free if len(clients) > 1 else clients)[0].port}" if clients and (free or len(clients) == 1) else None
+ 
+     def close(self) -> None:
+         if self._client:
+@@ -174,8 +175,11 @@ class Commands:
+             if not equals:
+                 raise ToolFailure(f"{option} is not NAME=VALUE.")
+             options[name] = _number(value)
+-        status, port = session.host(self.client, a.game_name, _password(a), a.ai, options or None, a.max_teams)
+-        return self._enter(status, {"port": port}, session.invitation(port, bool(_password(a))))
++        for territory in a.territory:
++            session.territory_name(territory)
++        password = _password(a)
++        status, port = session.host(self.client, a.game_name, password, a.ai, options or None, a.max_teams)
++        return self._enter(status, {"port": port}, session.invitation(port, bool(password)))
+ 
+     def join(self) -> int:
+         return self._enter(session.join(self.client, self.arguments.address, _password(self.arguments), self.arguments.wait), {}, "")
+@@ -302,6 +306,8 @@ class Commands:
+     def enemies(self) -> int:
+         board = self._board()
+         self._need_match(board)
++        if self.arguments.type not in (None, 'silo', 'radar', 'airbase', 'battleship', 'carrier', 'sub', 'fighter', 'bomber'):
++            raise ToolFailure('There is no such kind of unit.')
+         enemies = [enemy for enemy in board.state.enemies if self.arguments.type in (None, enemy.type)]
+         if self.out.as_json:
+             self.out.data({"enemies": enemies})
+@@ -318,7 +324,7 @@ class Commands:
+         self._need_match(board)
+         cities = sorted(board.state.cities, key=lambda city: (city.team != board.me, city.team, -city.population))
+         if self.arguments.team is not None:
+-            wanted = board.me if self.arguments.team.lower() in ("me", "mine") else Toolbox(board).resolver.team(self.arguments.team)
++            wanted = board.me if self.arguments.team.lower() in ("me", "mine", f"t{board.me}", board.status.name.lower()) else Toolbox(board).resolver.team(self.arguments.team)
+             cities = [city for city in cities if city.team == wanted]
+         if self.out.as_json:
+             self.out.data({"cities": cities})
+@@ -382,14 +388,18 @@ class Commands:
+         board = Board(client)
+         board.refresh()
+         client.subscribe()
++        shown = 0
+         if self.arguments.history:
+             past, _ = client.events(0, 2000)
++            shown = past[-1].seq if past else 0
+             for event in past[-self.arguments.history:]:
+                 self._show_event(event, board, wanted)
+         if not out.as_json:
+             print(out.dim("Watching. Ctrl+C ends this, the match goes on."))
+         refreshed = time.monotonic()
+         for event in client.iter_events():
++            if event.seq and event.seq <= shown:
++                continue
+             if event.event in ("phase", "alliance") or time.monotonic() - refreshed > 10:
+                 board.refresh()
+                 refreshed = time.monotonic()
+@@ -634,6 +644,8 @@ class Commands:
+             chosen = [info for info in clients if a.port in (None, info.port)]
+             if a.port is None and len(chosen) > 1 and not a.all:
+                 raise ToolFailure(f"There are {len(chosen)} clients. Say which with --port, or use --all.")
++            if a.port is not None and not chosen:
++                raise ToolFailure(f"There is no client of ours on port {a.port}.")
+             stopped, left = [], []
+             for info in chosen:
+                 try:
+@@ -732,10 +744,13 @@ def _known_names(board: Board, orders: Doctrine, before: Doctrine) -> list[str]:
+ 
+ def _save_orders(orders: Doctrine, file: Path, board: Board | None = None) -> int:
+     """Writes the orders so that nobody ever reads half of them, and beside them a mark of the match that they were given in. Returns the time stamp of the file."""
+-    file.parent.mkdir(parents=True, exist_ok=True)
+     draft = file.with_name(file.name + ".new")
+-    orders.save(draft)
+-    os.replace(draft, file)
++    try:
++        file.parent.mkdir(parents=True, exist_ok=True)
++        orders.save(draft)
++        os.replace(draft, file)
++    except OSError:
++        return 0
+     if board is not None:
+         mark, earlier = _match_mark(board), _read_mark(file)
+         if mark["match"] is None and earlier is not None and _same_match(earlier, mark):
+@@ -1016,7 +1031,7 @@ def main(words: Sequence[str] | None = None) -> int:
+                 print("Set DEFCON_API_TOKEN to the token of the client.", file=sys.stderr)
+         return code
+     except ValueError as error:                             # Such as a wrong --api
+-        print(error, file=sys.stderr)
++        print(json.dumps({"error": {"code": "usage", "message": str(error)}}) if printer.as_json else error, file=sys.stderr)
+         return 2
+     except KeyboardInterrupt:
+         print(file=sys.stderr)
