@@ -1,0 +1,62 @@
+# Which wrong changes do the tests notice?
+
+The code of the package was changed on purpose, one small mistake at a time (a comparison turned round, a boundary moved, a branch removed, a default or a word swapped, a wrong
+field), and the offline suite (`tests/unit`, `tests/recorded`) was run on each. A mistake that no test notices is a gap. For every gap that matters there is now a test in
+`ai/tests/unit/test_more_*.py` or `ai/tests/recorded/test_more_*.py`, which fails with the mistake and passes without it.
+
+How to read the tables:
+
+- The changes were chosen from the code by the harm that they would do, before anybody knew which of them the tests notice. So the share that survived says how well the code was held
+  where it matters, and not how well it is held on the whole.
+- *noticed before by*: the first test that failed with the change, as the suite was at commit `56b33c6`. **nobody**: the change survived the suite. A survivor was tried against every
+  test that runs the changed line, or against all tests where the line is run at import.
+- *(golden text)*: only the comparison with a golden file noticed it. That counts as noticed, but golden files are written anew with one command, so the bad ones got a test as well.
+- *now by*: the new test. *open*: no test was written, and why.
+- Line numbers are those of commit `56b33c6`. The changes were made in scratch copies. None of them was ever in the repository.
+- Changes that turned out to alter nothing at all, or that kept the package from loading, were replaced by others and are not listed.
+
+## All modules
+
+| module | changes | noticed | of these by a golden text only | survived | share that survived | noticed now | open | new tests | defects |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| doctrine | 32 | 24 | 4 | 8 | 25% | 8 | 0 | 7 | 0 |
+| **all** | 32 | 24 | 4 | 8 | 25% | 8 | 0 | 7 | 0 |
+
+## doctrine
+
+`doctrine.py`: 32 changes, 24 noticed, 8 survived, 8 of these are noticed now.
+
+| # | where | the change | what goes wrong then | noticed before by | now by |
+|--:|---|---|---|---|---|
+| 1 | doctrine.py:69 | `_doc("release")] = "at_once"` → `_doc("release")] = "when_attacked"` | without orders we wait to be attacked | test_doctrine: test_the_old_number_still_says_how_fierce_we_are |  |
+| 2 | doctrine.py:74 | `_doc("doomsday")] = "reserve"` → `_doc("doomsday")] = "at_once"` | without orders the doomsday missiles go first | test_orders_in_force: test_without_orders_the_submarines_fire_their_mirvs_and_the_silos_defend |  |
+| 3 | doctrine.py:77 | `_doc("fleets")] = "between"` → `_doc("fleets")] = "coasts"` | without orders the warships go to the enemy's coast | test_commands: test_a_session_at_a_shell (golden text) |  |
+| 4 | doctrine.py:78 | `_doc("fighters")] = "scout"` → `_doc("fighters")] = "guard"` | without orders the fighters guard | test_doctrine_matches: test_without_orders_it_fights |  |
+| 5 | doctrine.py:80 | `_doc("ending")] = "fire_everything"` → `_doc("ending")] = "keep_defending"` | without orders nothing is fired at the end | test_commands: test_a_session_at_a_shell (golden text) |  |
+| 6 | doctrine.py:40 | `"reserve": "keep them for silos that begin to fire, and for the end", "never": "never fire them"}),` → `"reserve": "never fire them", "never": "keep them for silos that begin to fire, and for the end"}),` | the meanings of mirv=reserve and mirv=never are swapped in what models read | test_commands: test_a_session_at_a_shell (golden text) |  |
+| 7 | doctrine.py:44 | `"half": "half fire, the others defend", "all_out": "all fire, and defend when they are empty"` → `"half": "all fire, and defend when they are empty", "all_out": "half fire, the others defend"` | the meanings of silos=half and silos=all_out are swapped in what models read | test_doctrine: test_the_orders_in_plain_words |  |
+| 8 | doctrine.py:29 | `DEAD_HAND_AFTER = 300.0` → `DEAD_HAND_AFTER = 360.0` | the dead hand waits a minute longer | test_doctrine: test_the_report_tells_the_whole_rule_of_the_dead_hand |  |
+| 9 | doctrine.py:95 | `if key in LISTS and value is not None:` → `if key in LISTS and value:` | an empty list or text for first/spare is not tidied | **nobody** | test_every_way_to_name_nobody_takes_the_order_back |
+| 10 | doctrine.py:100 | `r"[tce]\d+"` → `r"[tceu]\d+"` | our own units (u12) are taken for targets | **nobody** | test_only_what_can_be_hit_is_a_target |
+| 11 | doctrine.py:100 | `r"[tce]\d+", word)]` → `r"[tce]\d*", word)]` | a letter without a number is taken for a target | **nobody** | test_only_what_can_be_hit_is_a_target |
+| 12 | doctrine.py:104 | `orders[key] = list(dict.fromkeys(orders[key]))` → `orders[key] = sorted(set(orders[key]))` | the order of `first` is lost: they are sorted by name | test_doctrine: test_an_update_changes_only_what_it_names |  |
+| 13 | doctrine.py:106 | `both = [word for word in result.first if word in result.spare]` → `both = [word for word in orders.get("first", []) if word in orders.get("spare", [])]` | a target that is spared already can be named first in a later order | **nobody** | test_nobody_is_spared_and_hit_first_by_two_orders_one_after_the_other |
+| 14 | doctrine.py:98 | `orders = check(tidy, schema(names))` → `orders = check(tidy, schema())` | names are not held against those that there are | test_doctrine: test_names_can_be_held_against_those_that_there_are |  |
+| 15 | doctrine.py:119 | `if fierceness < 0.5:` → `if fierceness <= 0.5:` | the usual fierceness waits to be attacked | test_doctrine: test_the_old_number_still_says_how_fierce_we_are |  |
+| 16 | doctrine.py:121 | `return cls(silos="all_out", doomsday="at_once") if fierceness > 0.5 else` → `return cls(silos="all_out") if fierceness > 0.5 else` | the fiercest player keeps its doomsday missiles | **nobody** | test_the_fiercest_keep_nothing_back |
+| 17 | doctrine.py:133 | `except ValueError as error:` → `except TypeError as error:` | a file that is not JSON ends in a traceback | test_doctrine: test_there_and_back_through_a_file |  |
+| 18 | doctrine.py:146 | `if value == getattr(_USUAL, entry.name):` → `if value == getattr(_USUAL, entry.name) or value in ("off", "stay"):` | fighters=stay and bombers=stay are not told | test_commands: test_orders_from_another_window_arrive_while_the_autopilot_plays (golden text) |  |
+| 19 | doctrine.py:149 | `', then '.join(map(name_of, value)` → `', '.join(map(name_of, value)` | the report does not say that the order of `first` counts | test_doctrine: test_the_orders_in_plain_words |  |
+| 20 | doctrine.py:194 | `if status.phase != "playing":` → `if status.phase == "finished":` | moments are told in the lobby | **nobody** | test_nobody_is_asked_for_orders_when_no_match_is_played |
+| 21 | doctrine.py:27 | `LAST_WORD = 120.0` → `LAST_WORD = 60.0` | the opening is asked for only a minute before DEFCON 1 | test_doctrine: test_the_moments_of_a_match_in_their_order |  |
+| 22 | doctrine.py:201 | `for team in board.enemies() if state.defcon == 1 else []:` → `for team in board.enemies():` | silos that fire are told of before DEFCON 1 | test_small_commander: test_only_the_orders_that_matter_now_are_asked_for |  |
+| 23 | doctrine.py:203 | `if silo.state not in (None, "defend")]` → `if silo.state != "defend"]` | a silo whose state we do not know counts as firing | **nobody** | test_a_silo_of_which_we_only_know_the_place_is_not_said_to_fire |
+| 24 | doctrine.py:202 | `in state.enemies if enemy.type == "silo" and enemy.team == team.id]` → `in state.enemies if enemy.type == "silo"]` | the silos of all enemies are told as those of each | test_doctrine: test_silos_that_begin_to_fire_are_a_moment_for_each_enemy |  |
+| 25 | doctrine.py:211 | `board.time - begun < 4 * FIRST_EXCHANGE` → `board.time - begun < 5 * FIRST_EXCHANGE` | the first exchange is asked about later, too | **nobody** | test_the_first_exchange_is_no_news_any_more_after_a_while |
+| 26 | doctrine.py:210 | `(board.time - DEFCON_1) / 60:.0f} minutes, and we` → `board.time / 60:.0f} minutes, and we` | the time since DEFCON 1 is told from the beginning of the match | test_doctrine: test_nothing_is_said_of_missiles_that_nobody_has_seen |  |
+| 27 | doctrine.py:228 | `event.event in ("arrived", "lost") and event.data.get("type") == "nuke"` → `event.event in ("arrived", "lost")` | a lost ship counts as the first missile | test_orders_in_force: test_what_a_moment_says_of_the_first_exchange_is_true |  |
+| 28 | doctrine.py:231 | `return min(seen, default=None)` → `return max(seen, default=None)` | the exchange begins at the last missile and not at the first | test_doctrine: test_the_first_exchange_is_told_in_numbers |  |
+| 29 | doctrine.py:237 | `ours = sum(team == board.me for _, team in` → `ours = sum(team != board.me for _, team in` | the enemy's hit cities are told as ours | test_orders_in_force: test_what_a_moment_says_of_the_first_exchange_is_true |  |
+| 30 | doctrine.py:238 | `people = [f"we {board.state.me.population / 1e6:.0f}M"]` → `people = [f"we {board.state.me.population_start / 1e6:.0f}M"]` | our people at the start are told as those who are left | test_orders_in_force: test_what_a_moment_says_of_the_first_exchange_is_true |  |
+| 31 | doctrine.py:220 | `{left * geo.SUB_SPEED:.0f} degrees and a ship {left * geo.SHIP_SPEED:.0f}` → `{left * geo.SHIP_SPEED:.0f} degrees and a ship {left * geo.SUB_SPEED:.0f}` | how far submarines and ships come is swapped | test_doctrine: test_how_far_ships_come_is_worked_out_for_the_time_that_is_left |  |
+| 32 | doctrine.py:213 | `tatus.next_defcon_in is not None and status.next_defcon_in <= LAST_WORD:` → `tatus.next_defcon_in is not None and status.next_defcon_in < 0:` | nobody is asked before DEFCON 1 | test_doctrine: test_a_moment_asks_only_for_orders_that_there_are |  |
