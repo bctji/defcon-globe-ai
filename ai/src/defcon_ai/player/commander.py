@@ -11,6 +11,10 @@ is no conversation that grows: everything that the model has to remember is in i
 of a match as at its beginning, about 1,000 tokens, or 2,000 with a picture, and fits into the smallest window that servers use.
 
 Whoever plays needs one method, `ask`: one question, one answer, held to a JSON Schema (see `ChatCompletions.ask`).
+
+With a voice (voice.py) the commander says nothing in the chat himself. The voice answers everybody between two consultations, tells him what was said and agreed, and has him
+consulted when that changes something. Without one, as on a computer that needs a minute for every answer, he writes a line for the chat beside his orders. When somebody has spoken to
+him and nothing else is new he gets a question about nothing but the talk, a third as long, and says in his answer whether he wants to change his orders because of it.
 """
 
 from __future__ import annotations
@@ -24,12 +28,14 @@ from ..doctrine import Doctrine, Moment
 from ..errors import DefconError
 from ..eyes import visual_tokens
 from ..models import Picture, Status
+from ..report import quote, read_chat
 from ..tooling import Tool, ToolFailure
 from . import brief, persona
-from .brain import AWAY, Player
+from .brain import AWAY, IN_SHORT, Player
 from .budget import Usage, estimate_tokens
 from .model import Message, ModelFailure, Reply, ToolCall
-from .orders import Field, Question, Unreadable, read
+from .orders import NOTE_LIMIT, WHY_LIMIT, Field, Question, Unreadable, read
+from .voice import Notes
 
 ANSWER = 400                        # Tokens, for a model that does not think first
 THOUGHTS = 6000                     # Tokens on top of it for one that does
@@ -54,6 +60,7 @@ class Commander(Player):
     def __init__(self, *arguments: Any, looks: bool = True, **options: Any) -> None:
         super().__init__(*arguments, **options)
         self.looks = looks
+        self._brevity = len(IN_SHORT) - 1           # His instructions are as short as they can be
         self._look: list[str] = []                  # What it wants to see with the next question
         self._saw: list[str] = []                   # And what it had asked for when it got the present one
         self.note = ""
@@ -71,6 +78,12 @@ class Commander(Player):
         self._then: dict[str, Any] = {}             # The orders that were in force when it was asked
         self._took = 0.0                            # Game seconds that went by while the model thought about its last answer
         self._said: dict[str, set[str]] = {}        # What was said, and to whom
+        self._mine: list[brief.Said] = []           # The same in the order in which it was said
+        self._notes = Notes()                       # What he must not forget of the others, if he talks with them himself
+        self._read = self._reads = 0                # The last word of the others that he has answered, and the last one in the present question
+        self._talking = False                       # The present question is about nothing but the talk
+        self._rethink = ""                          # Why he wants to change his orders after a talk
+        self._ordered_at = 0.0                      # Game time at which he was asked for orders the last time
         self._spoke_at = -1e9                       # Game time
         self.settings.min_game_gap = max(self.settings.min_game_gap, BREATH)
 
@@ -109,7 +122,13 @@ class Commander(Player):
         if allies != self._then_allies and self._level:                     # Whoever is thrown out of an alliance is told by nobody else
             changed = [f"t{team} {board.team_name(team)} is {'your ally now' if team in allies else 'not your ally any more'}" for team in sorted(allies ^ self._then_allies)]
             return Moment("alliance", f"{', and '.join(changed)}.", ("first", "spare", "release"))
-        if brief.spoken_to(board, self._seen)[0]:
+        if self._talks():
+            assert self.voice is not None
+            if self.voice.wakes():
+                return Moment("chat", f"You have talked with the others, and this came of it: {quote(self.voice.calls, 240)}", ("first", "spare", "release"))
+        elif self._rethink:
+            return Moment("talk", self._rethink, ("first", "spare", "release"))
+        elif brief.spoken_to(board, self._read)[0]:
             return Moment("chat", "Another player has spoken to you.", ("first", "spare", "release"))
         lost = brief.losses(board, self._seen)
         if sum(lost.values()) >= HEAVY and total:
@@ -118,12 +137,22 @@ class Commander(Player):
         if any(event.seq > self._seen and event.event == "vote" and event.data.get("result") is None and event.data.get("by") != board.me and event.data.get("vote") in open_votes
                for event in board.events):
             return Moment("vote", "There is a vote.", ("first", "spare"))
-        if board.state.defcon == 1 and board.time - self._turn_time >= RHYTHM * min(3, 1 + self._idle) and to_win:
+        if board.state.defcon == 1 and board.time - self._ordered_at >= RHYTHM * min(3, 1 + self._idle) and to_win:
             return Moment("time", "Some minutes have passed. Do your orders still fit?", ("first", "spare", "aim", "silos"))
         left = self._hand_in()
         if left is not None and left <= COUNTDOWN:
             return Moment("dead_hand_counts", f"Your land is hit and the dead hand is armed. It fires in {max(0.0, left):.0f} s unless you answer.", ("release", "first"))
         return None
+
+    def _talks(self) -> bool:
+        """Whether somebody else speaks for us in the chat."""
+        return self.voice is not None and self.voice.off is None
+
+    def _intent(self) -> list[str]:
+        """What the commander is up to, for the part that talks."""
+        cockpit = self.cockpit
+        orders = " ".join(cockpit.autopilot.doctrine.sentences(cockpit._name).values())
+        return [self.note, f"Your orders in force: {orders}" if orders else ""]
 
     def _strike(self) -> list[str]:
         """What the seat has said about the dead hand since the model last heard anything: that it has struck, what had left when the commander was back, and what was stopped."""
@@ -167,10 +196,12 @@ class Commander(Player):
                     return
             elif not self.gone and time.monotonic() - self._turn_ended >= settings.min_gap:
                 left = self._hand_in()
-                urgent = left is not None and left <= COUNTDOWN or cockpit.autopilot.dead_hand_fired is not None or bool(self._strike())
+                urgent = left is not None and left <= COUNTDOWN or cockpit.autopilot.dead_hand_fired is not None or bool(self._strike() or self._rethink)
                 rested = urgent or board.time - self._turn_time >= settings.min_game_gap
                 if rested and self._moment():
                     return
+            if self.voice and not self.voice.beside and self.away_until is None:
+                self.voice.step()                   # A server at home does one thing at a time, and the war comes first
             time.sleep(0.25)
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -182,7 +213,7 @@ class Commander(Player):
         self.turn += 1
         if not self.system:
             me = cockpit.board.state.me
-            self.system = persona.commander_prompt(settings.name, settings.personality, brief.lands_of(me.territories if me else []))
+            self.system = persona.commander_prompt(settings.name, settings.personality, brief.lands_of(me.territories if me else []), model=self.model.name, own=settings.own)
             self.journal.write("system", *self._now(), text=self.system, tools=["one question at a time"])
         if cockpit.autopilot.dead_hand_fired is not None and self._line_is_back():
             cockpit.heard()                         # So he is back in command, and the seat says what had left and what is stopped
@@ -191,9 +222,12 @@ class Commander(Player):
             toolbox = cockpit.toolbox
             toolbox.pictures = self.model.sees and settings.eyes_every > 0
             toolbox.eyes.width, toolbox.eyes.height = settings.picture or (None, None)
-            picture, shows = self._see() if toolbox.pictures and ((self.turn - 1) % settings.eyes_every == 0 or self._look) else (None, "")
+            toolbox.on_chat = toolbox.on_chat or self._heard_myself         # A voice keeps the talk itself
+            self._talking = self._only_talk()
+            picture, shows = self._see() if not self._talking and toolbox.pictures and ((self.turn - 1) % settings.eyes_every == 0 or self._look) else (None, "")
             self._gather()                          # What the staff did goes into the log. The brief says what came of it, and repeats only what concerns the dead hand
-            text = self._brief(shows if picture else "")
+            text = self._talk() if self._talking else self._brief(shows if picture else "")
+            self._voiced = self.voice.take() if self.voice else []          # It stands in the brief
         self._fresh = self._missed = False
         self._reported, self._meanwhile = self._strike(), []
         return Message([], text, [picture] if picture else [])
@@ -253,9 +287,9 @@ class Commander(Player):
         """The brief with its question. Remembers what the question was about, to understand the answer. `shows`: what the picture beside it shows, if there is one."""
         board, since = self.cockpit.board, self._seen
         moment = self._moment() or Moment("time", "Do your orders still fit?", ("first", "spare", "aim", "silos"))
-        spoken, self._answer_to = brief.spoken_to(board, since)
+        spoken, self._answer_to = brief.spoken_to(board, self._read)
         self._deals = brief.deals(board)
-        happened, said = brief.news(board, since), brief.chat(board, since)
+        happened, said = brief.news(board, since), brief.chat(board, since, mine=self._mine)
         orders, left = self.cockpit.autopilot.doctrine, self._hand_in()
         harm = brief.losses(board, 0)
         odd = brief.contradictions(board, orders, harm)
@@ -269,11 +303,12 @@ class Commander(Player):
             "Your leadership gave the orders below before you took command. They hold until you change them, and you may." if self.turn == 1 and self.settings.orders else "",
             " ".join(["YOUR ORDERS IN FORCE:", *(told.values() or ["None yet, your staff does what usually works best."])]),
             f'YOUR NOTE from last time, before all that follows: "{self.note}"' if self.note else "",
-            *brief.standing(board, harm, self._named()),
+            *brief.standing(board, harm, self._named(), persona.kinds(board.status, self.settings.knows)),
             brief.incoming(board),
             brief.Arsenal.of(board).text() if board.state.defcon <= 3 else "",
             f"NEWS: {'; '.join(happened)}." if happened else "",
             *(["CHAT, words of other players:", *(f"  {line}" for line in said)] if said else []),
+            *self._of_the_talk(),
             shows,
             *(["YOUR STAFF POINTS OUT:", *(f"  {line}" for line in odd)] if odd else []),
         ]
@@ -285,20 +320,72 @@ class Commander(Player):
             others = [f"t{team.id}" for team in board.state.teams]
             fields.append(brief.look_field(["me", *others, *(f"me-{name}" for name in others), *(name for name in self._names() if name.startswith("c"))]))
         fields.append(brief.note_field())
-        talks = self.settings.chat and self.settings.personality.strip().lower() != "silent"
+        talks = self.settings.chat and self.settings.personality.strip().lower() != "silent" and not self._talks()
         if talks and (spoken or self.turn == 1 or board.state.defcon != self._level or board.time - self._spoke_at > SILENCE):
-            to = self._answer_to
-            fields.append(brief.say_field("" if not spoken else {"all": "all", "allies": "your allies"}.get(to) or self.cockpit._name(to)))
+            fields.append(brief.say_field(self._reader() if spoken else ""))
         self._question = Question(fields)
         self._now_asked = (moment.name, brief.last_seq(board.events) or since, board.state.defcon, self._launching(), self._allies())
+        self._reads = self._now_asked[1]
         self._then, self._grave = orders.to_dict(), left is not None or moment.name == "dead_hand_struck"
         return "\n".join([*filter(None, lines), "", self._question.words()])
+
+    @property
+    def notes(self) -> Notes:
+        return self.voice.notes if self.voice else self._notes
+
+    def _reader(self) -> str:
+        """Who reads the answer, in words."""
+        return {"all": "all", "allies": "your allies"}.get(self._answer_to) or self.cockpit._name(self._answer_to)
+
+    def _heard_myself(self, text: str, to: str) -> None:
+        """What we say ourselves, by whomever. The game tells it to all but us."""
+        self._mine = [*self._mine, (self.cockpit.board.time, {"public": "all", "alliance": "allies"}.get(to.strip().lower(), to.strip().lower()), text)][-40:]
+
+    def _only_talk(self) -> bool:
+        """Whether nothing is new but what somebody has said. As long as the dead hand counts every question is about that too."""
+        moment = self._moment()
+        return moment is not None and moment.name == "chat" and not self._talks() and self._hand_in() is None
+
+    def _talk(self) -> str:
+        """The question about nothing but the talk. What happened in the war meanwhile is told with the next question about orders, so nothing of it counts as heard."""
+        board, orders = self.cockpit.board, self.cockpit.autopilot.doctrine
+        said, (_, self._answer_to) = brief.chat(board, 0, 6, self._mine), brief.spoken_to(board, self._read)
+        speakers = {f"t{who}" for who, _, _ in (read_chat(event) for event in board.events if event.seq > self._read and event.event == "chat") if who >= 0 and who != board.me}
+        self._deals = brief.deals(board, speakers)
+        sentences = orders.sentences(self.cockpit._name)
+        told = [sentences[name] for name in ("release", "first", "spare") if name in sentences]
+        lines = [
+            f"{brief.headline(board).removeprefix('BRIEF at ')} Somebody has spoken to you, and nothing else is new.",
+            "WHO SITS AT THE TABLE:", *(f"  {line}" for line in brief.table(board, brief.losses(board, 0), persona.kinds(board.status, self.settings.knows))),
+            " ".join(["YOUR ORDERS IN FORCE, which nobody else knows:", *told]) if told else "",
+            f'YOUR NOTE, which nobody else knows: "{self.note}"' if self.note else "",
+            *self._of_the_talk(),
+            "THE LAST WORDS IN THE CHAT, the newest at the end:", *(f"  {line}" for line in said),
+        ]
+        fields = [Field("why", "what he wants from you, and whether you believe him, in at most 12 words", limit=WHY_LIMIT), brief.say_field(self._reader()),
+                  Field("remember", 'for your notes, at most 15 words: who has promised what, and how far you believe him, from 0 to 10. Or ""', limit=NOTE_LIMIT, usual=""),
+                  Field("change", '"yes" if your orders have to change because of this, and you are asked for them at once, otherwise "no"', ("no", "yes"), usual="no")]
+        if self._deals:
+            fields.append(brief.deal_field(self._deals))
+        self._question = Question(fields)
+        self._now_asked, self._reads = ("chat", *self._now_asked[1:]), brief.last_seq(board.events)
+        self._then, self._grave = orders.to_dict(), False
+        return "\n".join([*filter(None, lines), "", self._question.words()])
+
+    def _of_the_talk(self) -> list[str]:
+        """What the voice has said, agreed and noted: what is new, and the notes from before that, as far as there is room for them. Whoever speaks himself knows the rest."""
+        news = self.voice.news()[-6:] if self.voice else []
+        notes = [note for note in self.notes.lines() if not any(line.endswith(note.partition("] ")[2]) for line in news)][-4:]
+        return [*(["YOUR VOICE IN THE CHAT, since you were asked last:", *(f"  {line}" for line in news)] if news else []),
+                *(["NOTED EARLIER about the others:", *(f"  {note}" for note in notes)] if notes else [])]
 
     def _worth_asking(self, moment: Moment, orders: Doctrine) -> tuple[str, ...]:
         """The orders of the moment, and those that a commander must be able to change whenever he is asked."""
         first = ["release"] if orders.release != "at_once" else []          # As long as he holds back, the first question is whether he still wants to
         first += ["dead_hand"] if orders.dead_hand == "armed" else []
         last = ["dead_hand"] if moment.name == "before_defcon_1" else []    # Who may be too slow has to say so before the war
+        board = self.cockpit.board                      # At DEFCON 3 it is wise to hunt ships with the bombers. From DEFCON 1 on each of them can carry a nuclear missile
+        last += ["bombers"] if board.state.defcon <= 2 and orders.bombers != "strike" and board.bombers_ready() else []
         return tuple(dict.fromkeys([*first, *moment.orders, *last]))
 
     def _named(self) -> int:
@@ -358,7 +445,7 @@ class Commander(Player):
         for remark in remarks:
             self.journal.write("note", *self._now(), text=f"Left out of the answer: {remark}.")
         self._took = max(0.0, self.cockpit.board.time - began)
-        self._obey(decision)
+        (self._reply if self._talking else self._obey)(decision)
 
     def _room(self) -> int:
         """Tokens for an answer."""
@@ -367,6 +454,7 @@ class Commander(Player):
     def _obey(self, decision: dict[str, Any]) -> None:
         """Puts a decision into force."""
         moment, self._seen, self._level, self._warned, self._then_allies = self._now_asked
+        self._read, self._rethink = self._reads, ""
         grave = self._grave or self._hand_in() is not None or self.cockpit.autopilot.dead_hand_fired is not None
         self.cockpit.told(moment)
         self.cockpit.heard()                        # Also by an answer that changes nothing: the commander is there. If the dead hand has struck meanwhile, his own orders are in force again
@@ -385,14 +473,30 @@ class Commander(Player):
                 self.journal.write("note", *self._now(), text=f"The orders stay as they are: {error.message}")
         if self.pace.still:
             self.pace.act()
+        dealt = self._deal(decision)
+        self.note = str(decision.get("note") or "") or self.note
+        self._look = list(decision.get("look") or [])
+        self._say(str(decision.get("say") or ""), self._answer_to)
+        self._idle, self._ordered_at = 0 if update or dealt else self._idle + 1, self.cockpit.board.time
+
+    def _reply(self, decision: dict[str, Any]) -> None:
+        """What comes of a talk: a line, perhaps a deal and a note, and perhaps the question which orders fit now."""
+        self._read = self._reads
+        self.cockpit.heard()
+        self._say(str(decision.get("say") or ""), self._answer_to)
+        self._deal(decision)
+        self.notes.add(self.cockpit.board.time, str(decision.get("remember") or ""))
+        if decision.get("change") == "yes":
+            why = str(decision.get("why") or "")
+            self._rethink = f"You have talked with {'the others' if self._answer_to == 'all' else self._reader()}, and want to change your orders because of it{f': {quote(why, 200)}' if why else '.'}"
+
+    def _deal(self, decision: dict[str, Any]) -> bool:
+        """Makes or breaks the agreement that was decided on."""
         deal = self._deals.get(str(decision.get("deal")))
         if deal:
             action, team, vote = deal
             self._carry_out(ToolCall("deal", "diplomacy", {"action": action, "team": team, "vote": vote}))
-        self.note = str(decision.get("note") or "") or self.note
-        self._look = list(decision.get("look") or [])
-        self._say(str(decision.get("say") or ""), self._answer_to)
-        self._idle = 0 if update or deal else self._idle + 1
+        return bool(deal)
 
     def _say(self, text: str, to: str) -> None:
         heard = self._said.setdefault(text.lower(), set())
@@ -422,7 +526,7 @@ class Commander(Player):
         assert self.model is not None
         if self.settings.personality.strip().lower() == "silent":
             return
-        question = Question([brief.say_field()])
+        question = Question([brief.say_field(over=True)])
         message = Message([], f"THE MATCH IS OVER. {verdict} Final scores: {table}.\nSay a last word to the others.\n\n{question.words()}")
         self._now_asked = ("the_end", *self._now_asked[1:])
         self._account(message)

@@ -337,7 +337,7 @@ def test_a_client_that_still_writes_its_recording_is_left_to_it(server: Serve, t
     assert game.asked("quit") and recording.is_file() and recording.read_text("utf-8") == "complete"
 
 
-@defect("cli.py:673-688, launcher.py:637-644", "`running` leaves out a client of ours that does not answer, and `defcon client stop` knows no other list. So the one that "
+@defect("cli.py:674-689, launcher.py:637-644", "`running` leaves out a client of ours that does not answer, and `defcon client stop` knows no other list. So the one that "
                                                "needs it most, a client that hangs, cannot be stopped: No client is running that was started here", raises=pytest.fail.Exception, at="It still runs")
 def test_a_client_of_ours_that_hangs_can_be_stopped(silent: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     client = subprocess.Popen([sys.executable, silent])

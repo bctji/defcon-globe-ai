@@ -354,6 +354,7 @@ dead_hand  What happens if our land is hit and nothing is heard from you
     armed              If nuclear weapons have hit our land and the commander is silent for 5 minutes of the match, all that is left goes at those who hit us, whatever else is ordered. Silos defend first while many missiles come in
 first  whom and what to hit before everything else, in this order: first=t2,c31
 spare  whom and what nothing is fired at: spare=t1    An empty value takes the order back: spare=
+turn  whom we turn on, and when, whatever we have agreed with them: turn="t1 t3 at 30:00"    Nobody is told before
 
 $ defcon orders
 ORDERS IN FORCE
@@ -487,15 +488,16 @@ e34  silo  Player 1  defend  on radar  Southern Russia 43N 44E
 $ defcon report
 BRIEFING
 You are t0 "Tester", you hold Europe (Atlantic to Ukraine).
-t1 is "Player 1", the computer, holds Russia: enemy.
+t1 is "Player 1", the computer, holds Russia: enemy, but you have a ceasefire with him.
 YOUR CITIES, millions of people at the start, position:
 c16 Istanbul 16.1 41N 29E; c15 Paris 11.9 49N 2E; c14 London 9.9 52N 0E; c13 Madrid 7.1 40N 4W; c17 Barcelona 6.0 41N 2E; c12 Rome 4.6 42N 12E; c11 Berlin 3.9 53N 13E; c10 Athens 3.5 38N 24E; c18 Milan 3.4 45N 9E; c8 Lisbon 3.2 39N 9W; c9 Kyiv 3.2 50N 31E; c19 Manchester 2.9 53N 2W; c6 Minsk 2.2 54N 28E; c7 Brussels 2.2 51N 4E; c5 Vienna 2.1 48N 16E; c4 Bucharest 2.0 44N 26E; c20 Hamburg 2.0 54N 10E; c3 Warsaw 1.9 52N 21E; c21 Lyon 1.8 46N 5E; c22 Glasgow 1.8 56N 4W; c2 Stockholm 1.7 59N 18E; c23 Marseille 1.7 43N 5E; c24 Munich 1.6 48N 12E; c1 Belgrade 1.5 45N 20E; c0 Copenhagen 1.4 56N 13E
 CITIES OF t1 (centre 29 degrees from yours: missiles take 226 s, bombers 576 s, ships 960 s, submarines 1439 s), millions of people at the start, position:
 c25 Moscow 31.6 56N 38E; c26 Saint Petersburg 13.7 60N 30E; c27 Novosibirsk 4.2 55N 83E; c28 Yekaterinburg 3.8 57N 61E; c29 Nizhny Novgorod 3.2 56N 44E; c30 Kazan 3.2 56N 49E; c31 Omsk 3.0 55N 73E; c32 Samara 3.0 53N 50E; c33 Rostov-On-Don 2.9 47N 40E; c34 Ufa 2.9 55N 56E; c35 Krasnoyarsk 2.8 56N 93E; c36 Perm 2.7 58N 56E; c37 Voronezh 2.7 52N 39E; c38 Volgograd 2.6 49N 44E; c39 Krasnodar 2.3 45N 39E; c40 Saratov 2.2 52N 46E; c41 Tyumen 2.0 57N 66E; c42 Irkutsk 1.6 52N 104E; c43 Khabarovsk 1.6 48N 135E; c44 Yaroslavl 1.6 58N 40E; c45 Orenburg 1.4 52N 55E; c46 Novokuznetsk 1.4 54N 87E; c47 Astrakhan 1.4 46N 48E; c48 Kirov 1.3 59N 50E; c49 Stavropol 1.1 45N 42E
 
 SITUATION at 00:06:21 (382 s) DEFCON 4, DEFCON 3 in 338 s | speed 20x
-SCORE you 0 (100M of 100M alive) | t1 Player 1 0 (100M)
+SCORE you 0 (100M of 100M alive) | t1 "Player 1" 0 (100M)
 NOT PLACED YET 2 airbase, 10 battleship, 10 carrier, 10 sub (lost at DEFCON 3)
+CEASEFIRE you hold your fire at t1, and nobody can tell you whether they do the same
 FLEETS on their way: f0 106 s, f1 149 s
 YOUR FORCES
   silos defending: u1 20, u2 20, u3 20, u4 20, u5 20, u6 20 missiles, and 10 doomsday missiles each

@@ -14,7 +14,7 @@ from defcon_testkit import defect, knows
 
 @knows("match", "russia")
 @pytest.mark.parametrize("source, moment", [("match", "defcon1_late"), ("russia", "defcon1_late")])
-@defect("toolbox.py:1420-1421", "an aircraft that was on its way to another base counts there and not where we have just sent it, until the board looks again. Those that "
+@defect("toolbox.py:1508-1509", "an aircraft that was on its way to another base counts there and not where we have just sent it, until the board looks again. Those that "
                                 "turn round all get the same place: five of twenty bombers are sent to a carrier that has room for two, although other bases have room")
 def test_when_all_bombers_are_called_home_no_base_gets_more_than_it_has_room_for(seat: Callable[..., SimpleNamespace], source: str, moment: str) -> None:
     here = seat(source, moment, obliging=True)

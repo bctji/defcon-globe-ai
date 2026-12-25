@@ -55,7 +55,7 @@ def test_a_damaged_line_does_not_end_the_story(tmp_path: Path) -> None:
     assert out.getvalue().splitlines() == ["[00:00:10 D5] NOTE one", "[00:00:10 D5] NOTE three"]
 
 
-@defect("player/journal.py:131-136", "only what is no JSON is skipped. Where a match was cut off in the middle of a letter (one that takes several bytes), its story "
+@defect("player/journal.py:156-161", "only what is no JSON is skipped. Where a match was cut off in the middle of a letter (one that takes several bytes), its story "
                                      "ends in a traceback, and `--provider replay` does not begin at all", raises=UnicodeDecodeError)
 def test_a_match_that_was_cut_off_in_the_middle_of_a_letter_can_be_told(tmp_path: Path) -> None:
     journal = kept(tmp_path, "test", "one", "K\u00f6ln is hit")
@@ -66,7 +66,7 @@ def test_a_match_that_was_cut_off_in_the_middle_of_a_letter_can_be_told(tmp_path
 
 
 @pytest.mark.skipif(not os.path.exists("/dev/full"), reason="only Linux has a disk that is always full")
-@defect("player/journal.py:92-126", "what cannot be written ends the match with a traceback. Then `close` fails as well, so that `main` does not get to leave the "
+@defect("player/journal.py:114-146", "what cannot be written ends the match with a traceback. Then `close` fails as well, so that `main` does not get to leave the "
                                     "match and to stop the game client", raises=OSError, at=("journal.write(", "journal.close("))
 def test_a_full_disk_does_not_end_the_match(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """After two hours, and for a host it is everybody's match. The story can still be told on the terminal."""
@@ -95,7 +95,7 @@ def test_short_keys_are_taken_out_as_well(tmp_path: Path, token: str) -> None:
         assert token not in text and "401: [key] is wrong" in text
 
 
-@defect("player/keys.py:103-105", "keys are taken out in the order in which they stand in the environment. Where one is the beginning of another, only that beginning "
+@defect("player/keys.py:111-113", "keys are taken out in the order in which they stand in the environment. Where one is the beginning of another, only that beginning "
                                 "becomes [key], and the rest of the longer one is written down")
 def test_a_key_that_begins_like_another_is_taken_out_whole() -> None:
     assert redact("401: tester:not-a-password is wrong", [Secret("tester"), Secret("tester:not-a-password")]) == "401: [key] is wrong"

@@ -120,12 +120,14 @@ def enter_lobby(client: GameClient, name: str | None = None, territories: Sequen
     ours = [*next((seat.territories for seat in status.teams if seat.kind == "me"), [])]                    # As it will be when the server has heard of everything
     wanted = [territory_name(territory) for territory in territories]
     if wanted:
-        each, taken = _territories_each(client), {territory for seat in status.teams if seat.kind != "me" for territory in seat.territories}
+        each, taken = 0, {territory for seat in status.teams if seat.kind != "me" for territory in seat.territories}
         too_much = []
         for territory in wanted:
             if territory in ours:
                 continue
-            while territory not in taken and len(ours) >= each:
+            if ours and territory not in taken:
+                each = each or _territories_each(client)
+            while each and territory not in taken and len(ours) >= each:
                 old = next((entry for entry in ours if entry not in wanted), ours[0])
                 client.set_territory(old, False)
                 ours.remove(old)
@@ -152,6 +154,13 @@ def enter_lobby(client: GameClient, name: str | None = None, territories: Sequen
                 and (ready is None or seat.ready == ready):
             break
     return remarks
+
+
+def radar_rule(client: GameClient) -> str:
+    """Who shares his radar with whom in this match. At one table it was promised, traded and lied about before anybody tried, and nobody could."""
+    value = next((option.get("value") for option in _options(client) if option.get("name") == "RadarSharing"), None)
+    return {0: "Nobody shares his radar in this match, not even allies.", 1: "Allies see each other's radar in this match. Nobody can lend it to anybody else.",
+            3: "Everybody sees everybody's radar in this match."}.get(value if isinstance(value, int) else -1, "")
 
 
 def describe_lobby(status: Status) -> str:

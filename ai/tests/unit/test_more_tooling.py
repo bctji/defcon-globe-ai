@@ -67,7 +67,7 @@ def test_a_picture_and_bad_news_arrive_although_something_was_left_out() -> None
     look = dataclasses.replace(TOOLS["look"], function=lambda **_: Outcome("Half of the map.", trouble=True, pictures=[picture]))
     outcome = look.call({"zoom": 3, "reason": "to see more"})
     assert outcome.pictures == [picture] and outcome.trouble
-    assert outcome.text == "There is no parameter reason, so I left it out. Parameters: at, zoom, view, layers.\nHalf of the map."
+    assert outcome.text == "There is no parameter reason, so I left it out. Parameters: at, zoom, view, layers, stand, height, move.\nHalf of the map."
 
 
 def test_of_two_orders_in_one_call_not_only_the_first_is_carried_out() -> None:

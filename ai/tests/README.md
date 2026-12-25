@@ -114,7 +114,7 @@ To see the mistakes that are left, with file, lines and what is wrong: `python -
 With the game client where `defcon client start` finds it:
 
 ```
-python -m defcon_testkit.record all                         # about 25 minutes. A match that takes another course is played again by itself
+python -m defcon_testkit.record all                         # about half an hour. A match that takes another course is played again by itself
 python -m defcon_testkit.golden --write                     # the golden texts follow the new matches. What fails here has to be read: see below
 python -m pytest unit recorded                              # and now everything has to pass
 ```

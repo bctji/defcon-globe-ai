@@ -211,8 +211,9 @@ def says(text: str) -> dict[str, Any]:
 def test_what_has_ended_one_wait_does_not_end_the_next(sit: Sit) -> None:
     seat = sit(Match((1910.0, "chat", says("Peace?")), (2000.0, "chat", says("War."))))
     seat.use("wait")
-    assert seat.use("wait").startswith('Woken by: t1 says "Peace?".') and seat.game.time == 1910
-    assert seat.use("wait").startswith('Woken by: t1 says "War.".') and seat.game.time == 2000
+    for words, when in (("Peace?", 1910), ("War.", 2000)):
+        text = seat.use("wait")
+        assert text.startswith("Woken by: t1 Red speaks.") and f't1 Red to all: "{words}"' in text and seat.game.time == when
     assert seat.use("wait").startswith("120 game seconds have passed.") and seat.game.time == 2120
 
 
@@ -257,7 +258,7 @@ def test_a_wait_that_was_given_up_leaves_the_news_to_the_next(sit: Sit) -> None:
     assert text.startswith("Woken by: you lost silo u3 to t2.") and "YOU LOST silo u3" in text
 
 
-@defect("mcp_server.py:531-549", "with its answer the game gives the latest 200 events, also if the one for which it answers is older (docs/AGENT_API_OBSERVED.md, section 7). On the tape "
+@defect("mcp_server.py:577-595", "with its answer the game gives the latest 200 events, also if the one for which it answers is older (docs/AGENT_API_OBSERVED.md, section 7). On the tape "
         "`match` as many happen within 174 seconds, which are nine real ones at 20x, and with people in it a match does not wait for a model that thinks. `reason` says event then, nothing "
         "is found among the 200, and the wait goes on although what it waits for is there")
 def test_an_answer_is_not_overlooked_because_much_has_happened_since(sit: Sit) -> None:
@@ -268,11 +269,11 @@ def test_an_answer_is_not_overlooked_because_much_has_happened_since(sit: Sit) -
     for missile in range(250):
         game.happen("sighted", id=300 + missile, type="nuke", team=2, lon=40.0, lat=55.0)
     text = seat.use("wait", until=["chat"])
-    assert 'CHAT, said by other players\n  t1 Red to all: "Agreed."' in text
-    assert text.startswith('Woken by: t1 says "Agreed.".')
+    assert 'CHAT, words of other players:\n  t1 Red to all: "Agreed."' in text
+    assert text.startswith("Woken by: t1 Red speaks.")
 
 
-@defect("mcp_server.py:206-211, 549", "the alarm remembers every event that a wait has read, also of a wait that was given up and has told nobody. The first launch of an enemy, who "
+@defect("mcp_server.py:247-252, 595", "the alarm remembers every event that a wait has read, also of a wait that was given up and has told nobody. The first launch of an enemy, who "
         "fires on for minutes, does not end the next wait either: it comes back when its time is over")
 def test_a_launch_that_only_a_wait_that_was_given_up_has_seen_is_still_news(sit: Sit) -> None:
     seat = sit(Match())
@@ -280,11 +281,11 @@ def test_a_launch_that_only_a_wait_that_was_given_up_has_seen_is_still_news(sit:
     seat.game.script = [(1903.0, "launch", {"team": 2, "lon": 40.0, "lat": 55.0, "more": False}), (1905.0, seat.own.give_up)]
     assert "launches" not in seat.use("wait") and seat.game.time == 1905
     text = seat.use("wait")
-    assert "LAUNCHES DETECTED since the last report\n  t2 from Moscow region" in text, "nobody has heard of it before"
+    assert "LAUNCHES DETECTED since the last report\n  t2 from e201 silo Moscow region" in text, "nobody has heard of it before"
     assert text.startswith("Woken by: t2 Blue launches missiles from Moscow region.")
 
 
-@defect("mcp_server.py:549, alarm.py:141", "the dead that a wait has counted before it was given up are counted again by the next one: 5 million become 10, and a commander is called for a "
+@defect("mcp_server.py:595, alarm.py:146", "the dead that a wait has counted before it was given up are counted again by the next one: 5 million become 10, and a commander is called for a "
         "heavy loss that there was not")
 def test_nobody_dies_twice_because_a_person_has_interrupted(sit: Sit) -> None:
     game = Match()
@@ -332,17 +333,14 @@ def test_a_commander_can_ask_to_be_called_when_he_loses_a_ship(sit: Sit) -> None
     assert seat.use("wait", until=["lost"]).startswith("Woken by: you lost sub u11 to t2.") and game.time == 1950
 
 
-@defect("player/brief.py:255-264, mcp_server.py:197-200", "a brief has the last four lines of the chat and does not say that there were more, and all of them count as told: what was said "
-        "before those never reaches a commander")
 def test_a_commander_hears_of_it_when_the_others_have_said_more_than_a_brief_holds(sit: Sit) -> None:
     seat = sit(Match(*((1910.0 + number, "chat", says(f"Line {number}.")) for number in range(6))), mode="full")
     seat.begin()
     briefs = [seat.use("wait", seconds=60, until=["finished"]), seat.use("wait", seconds=60)]
-    assert briefs[0].count('t1 "Red" says: "Line ') == 4 and "CHAT" not in briefs[1]
-    assert "Line 0." in briefs[0] or "2 more" in briefs[0]
+    assert briefs[0].count('t1 Red to all: "Line ') == 6 and "CHAT" not in briefs[1]
 
 
-@defect("mcp_server.py:520-522", "`until` says: Come back only for these. If the rules play, or if nothing is left to fire, the turns of the war end the wait all the same")
+@defect("mcp_server.py:566-568", "`until` says: Come back only for these. If the rules play, or if nothing is left to fire, the turns of the war end the wait all the same")
 def test_a_commander_who_waits_for_an_answer_is_called_for_nothing_else(sit: Sit) -> None:
     game = Match((2200.0, "chat", says("Agreed.")), time=2100.0)
     seat = sit(game, mode="full")
@@ -352,7 +350,7 @@ def test_a_commander_who_waits_for_an_answer_is_called_for_nothing_else(sit: Sit
     assert seat.use("wait", until=["chat"]).startswith('Woken by: t1 says "Agreed.".')
 
 
-@defect("mcp_server.py:137-140, 164", "the first brief says that situation(full=true) lists all short names. After a first report of any kind that has no list of cities any more, only "
+@defect("mcp_server.py:143-146, 173", "the first brief says that situation(full=true) lists all short names. After a first report of any kind that has no list of cities any more, only "
         "briefing=true has it")
 def test_a_commander_finds_the_names_where_the_first_brief_says_that_they_are(sit: Sit) -> None:
     """He needs them for `first` and `spare`: "cities (c31) or buildings (e210)"."""
@@ -361,7 +359,7 @@ def test_a_commander_finds_the_names_where_the_first_brief_says_that_they_are(si
     assert "c66 Cairo" in seat.use("situation", full=True)
 
 
-@defect("mcp_server.py:644-647, cockpit.py:358", "names are held against the board as it was read last, and before the first report it was never read. Whoever goes on with a match after "
+@defect("mcp_server.py:690-693, cockpit.py:361", "names are held against the board as it was read last, and before the first report it was never read. Whoever goes on with a match after "
         "the server was started anew, and mistypes a city that he wants to spare, reads that his order is in force")
 def test_a_name_that_nobody_has_is_refused_also_before_the_first_report(sit: Sit) -> None:
     seat = sit(Match())
@@ -370,7 +368,7 @@ def test_a_name_that_nobody_has_is_refused_also_before_the_first_report(sit: Sit
     assert "I know nothing called c999" in sit(Match()).read("command", spare=["c999"])
 
 
-@defect("doctrine.py:102-109", "command writes t1 Red and c25 Moscow, and nobody where there is none, as all reports do. Whoever writes the same is refused: `first takes short names from "
+@defect("doctrine.py:107-116", "command writes t1 Red and c25 Moscow, and nobody where there is none, as all reports do. Whoever writes the same is refused: `first takes short names from "
         "the report ... \"moscow\" is none`. strike understands c25 Moscow")
 @pytest.mark.parametrize("names, meant", [(["t1 Red"], ["t1"]), ("c25 Moscow", ["c25"]), ("nobody", [])])
 def test_command_understands_the_names_that_it_writes_itself(sit: Sit, names: Any, meant: list[str]) -> None:
@@ -432,7 +430,7 @@ def test_the_match_stops_when_a_person_interrupts_a_wait(sit: Sit, mode: str, be
     assert speeds == [0, 20, 0] and seat.game.time == 1910 and sum(bell.waits for bell in seat.bells) == bells
 
 
-@defect("mcp_server.py:438-445", "a wait lets the match run, and only one that comes to its end stops it again. If the connection breaks in it, or the game is too slow to answer, the model "
+@defect("mcp_server.py:480-489", "a wait lets the match run, and only one that comes to its end stops it again. If the connection breaks in it, or the game is too slow to answer, the model "
         "reads an error and thinks about it while the match goes on at 20x")
 def test_a_wait_that_fails_does_not_leave_the_match_running(sit: Sit) -> None:
     seat = sit(Match())
@@ -444,7 +442,7 @@ def test_a_wait_that_fails_does_not_leave_the_match_running(sit: Sit) -> None:
     assert seat.game.speed == 0
 
 
-@defect("mcp_server.py:249-260", "wait says: Against computer players only, it is the only time that passes at all. But nothing else stops the match, so it runs on for a model that "
+@defect("mcp_server.py:290-301", "wait says: Against computer players only, it is the only time that passes at all. But nothing else stops the match, so it runs on for a model that "
         "begins with situation(), in a match that was there before the server or that it has come back to")
 def test_the_match_stands_still_for_a_model_that_looks_first(sit: Sit) -> None:
     seat = sit(Match())
@@ -452,7 +450,7 @@ def test_the_match_stands_still_for_a_model_that_looks_first(sit: Sit) -> None:
     assert seat.game.speed == 0
 
 
-@defect("mcp_server.py:249-260", "nothing but wait stops the match, also when it has run on because nobody said anything for two minutes: a commander who comes back then and gives orders "
+@defect("mcp_server.py:290-301", "nothing but wait stops the match, also when it has run on because nobody said anything for two minutes: a commander who comes back then and gives orders "
         "thinks about the next ones while it runs on at 20x")
 def test_the_match_stands_still_again_when_a_commander_is_back(sit: Sit) -> None:
     seat = sit(Match(), mode="full")
@@ -529,7 +527,7 @@ def test_who_comes_back_hears_that_the_dead_hand_has_struck(sit: Sit) -> None:
     assert "dead hand" in seat.use("wait").lower()
 
 
-@defect("mcp_server.py:649-650", "that nobody carries the orders out is said of all of them. In mode reflexes the dead hand is carried out: it takes the seat and fires everything")
+@defect("mcp_server.py:695-696", "that nobody carries the orders out is said of all of them. In mode reflexes the dead hand is carried out: it takes the seat and fires everything")
 def test_an_armed_dead_hand_is_not_said_to_do_nothing(sit: Sit) -> None:
     seat = sit(Match())
     seat.use("wait")
@@ -538,7 +536,7 @@ def test_an_armed_dead_hand_is_not_said_to_do_nothing(sit: Sit) -> None:
     assert "Nobody carries them out yet" not in text
 
 
-@defect("mcp_server.py:797-809, tooling.py:64", "arguments are checked before the server says that it has heard the model, so a call with a wrong word is no call: the dead hand goes on "
+@defect("mcp_server.py:853-865, tooling.py:64", "arguments are checked before the server says that it has heard the model, so a call with a wrong word is no call: the dead hand goes on "
         "counting, and so do the two minutes of a commander. The rules for models say: Any call of a tool tells it that you are there")
 def test_a_call_with_a_wrong_word_is_heard_as_well(sit: Sit) -> None:
     seat = sit(Match())
@@ -550,7 +548,7 @@ def test_a_call_with_a_wrong_word_is_heard_as_well(sit: Sit) -> None:
     assert seat.cockpit.autopilot.heard == 2000
 
 
-@defect("mcp_server.py:135-136, 144-165", "only the first report starts the watch, and the first brief does not. With --autopilot full, in a match that was there before the server or that "
+@defect("mcp_server.py:138-139, 150-174", "only the first report starts the watch, and the first brief does not. With --autopilot full, in a match that was there before the server or that "
         "was opened in the window of the game, a commander gets one brief after the other, and nobody plays")
 def test_the_rules_play_a_match_that_was_there_before_the_server(sit: Sit) -> None:
     seat = sit(Match(), mode="full")
@@ -558,7 +556,7 @@ def test_the_rules_play_a_match_that_was_there_before_the_server(sit: Sit) -> No
     assert seat.cockpit._watch is not None
 
 
-@defect("mcp_server.py:445-461", "when the rules fail at every look, the watch notes why (cockpit.py:497) and goes on, and the server never reads the note: a commander gets his briefs, and "
+@defect("mcp_server.py:489-505", "when the rules fail at every look, the watch notes why (cockpit.py:500) and goes on, and the server never reads the note: a commander gets his briefs, and "
         "nobody plays for the rest of the match")
 def test_a_commander_hears_that_his_rules_do_not_work(sit: Sit, monkeypatch: pytest.MonkeyPatch) -> None:
     seat = sit(Match(), mode="full")
@@ -588,7 +586,7 @@ def test_every_match_of_a_conversation_begins_with_its_briefing(sit: Sit) -> Non
         seat.use("leave_match")
 
 
-@defect("mcp_server.py:228-230, 436", "what a model has been told belongs to a match, but only host_match, join_match and leave_match begin a new one. When the person at the window of the "
+@defect("mcp_server.py:269-271, 478", "what a model has been told belongs to a match, but only host_match, join_match and leave_match begin a new one. When the person at the window of the "
         "game leaves a match that is over and opens the next, the first wait lets two minutes pass at once, and nobody says who plays and what the cities are called")
 def test_the_next_match_that_a_person_opens_begins_with_its_briefing(sit: Sit) -> None:
     game = Match()
@@ -609,7 +607,7 @@ def test_what_a_model_orders_is_written_down(sit: Sit) -> None:
     assert [(entry["kind"], entry.get("by")) for entry in book] == [("match", None), ("order", "model")]
 
 
-@defect("mcp_server.py:228-234", "a logbook is only begun by host_match, join_match and leave_match. In a match that was there before the server, also when it was started anew in the "
+@defect("mcp_server.py:269-275", "a logbook is only begun by host_match, join_match and leave_match. In a match that was there before the server, also when it was started anew in the "
         "middle of one of its own, nothing that is ordered is written down, and an album of that match has no story")
 def test_what_a_model_orders_in_a_match_that_was_there_is_written_down_too(sit: Sit) -> None:
     seat = sit(Match(), written=True)
@@ -618,7 +616,7 @@ def test_what_a_model_orders_in_a_match_that_was_there_is_written_down_too(sit: 
     assert seat.cockpit.logbook is not None
 
 
-@defect("mcp_server.py:228-232, 455-461, 669-676", "standing orders hold in the next match, too, and nothing that a model reads at its beginning says so. Another conversation in the same "
+@defect("mcp_server.py:269-273, 499-505, 715-722", "standing orders hold in the next match, too, and nothing that a model reads at its beginning says so. Another conversation in the same "
         "program hands its match over, and the rules never fire, because somebody had said release=hold an hour before")
 def test_orders_from_the_match_before_are_not_in_force_in_secret(sit: Sit) -> None:
     seat = sit(Match(phase="idle"))
@@ -662,7 +660,7 @@ def test_the_first_alliance_can_be_chosen_too(sit: Sit) -> None:
     assert seat.game.given("set_alliance") == [{"alliance": 0}]
 
 
-@defect("mcp_server.py:231, 663-676", "autopilot is taken without a match, too, and says that the match runs on by itself now. Then host_match or join_match take the mode back without a "
+@defect("mcp_server.py:272, 709-722", "autopilot is taken without a match, too, and says that the match runs on by itself now. Then host_match or join_match take the mode back without a "
         "word, and nobody plays")
 def test_who_hands_over_a_match_before_there_is_one_is_not_forgotten(sit: Sit) -> None:
     seat = sit(Match(phase="idle"))
@@ -686,7 +684,7 @@ def test_a_match_that_the_host_closes_ends_the_wait(sit: Sit) -> None:
     assert "Call host" not in text, "no tool has this name"
 
 
-@defect("mcp_server.py:427-433, 447-454", "the game says why a match is gone (`status.error`), and nobody passes it on. In the lobby a model reads `The phase is idle.`, by hand `There is "
+@defect("mcp_server.py:469-475, 491-498", "the game says why a match is gone (`status.error`), and nobody passes it on. In the lobby a model reads `The phase is idle.`, by hand `There is "
         "no match running, the phase is idle.`, a commander gets a brief, and whoever was thinking at that time reads `You are not in a match`, as if there had never been one")
 @pytest.mark.parametrize("phase, mode, thinks", [("lobby", "reflexes", False), ("playing", "reflexes", False), ("playing", "full", False), ("playing", "reflexes", True)],
                          ids=["in the lobby", "by hand", "as a commander", "while it thinks"])
@@ -703,7 +701,7 @@ def test_who_loses_his_match_hears_why(sit: Sit, phase: str, mode: str, thinks: 
     assert HOST_IS_GONE in text
 
 
-@defect("mcp_server.py:144-165, 451", "a brief is written without a look at the phase. When the host has closed the match, a commander reads that DEFCON is 5 at 00:00, that everybody "
+@defect("mcp_server.py:150-174, 495", "a brief is written without a look at the phase. When the host has closed the match, a commander reads that DEFCON is 5 at 00:00, that everybody "
         "builds, and that his weapons are used up")
 def test_a_commander_does_not_take_the_end_of_a_match_for_the_beginning_of_another(sit: Sit) -> None:
     game = Match()
@@ -715,7 +713,7 @@ def test_a_commander_does_not_take_the_end_of_a_match_for_the_beginning_of_anoth
     assert "DEFCON 5" not in text and "used up" not in text
 
 
-@defect("mcp_server.py:451-454", "the last report is made, which counts as told, and thrown away. What the others have said since the one before (good game, another one?) never reaches a "
+@defect("mcp_server.py:495-498", "the last report is made, which counts as told, and thrown away. What the others have said since the one before (good game, another one?) never reaches a "
         "model: neither this wait nor any later one nor situation() has it, though one can still answer in the chat")
 def test_the_last_words_of_the_others_are_not_lost(sit: Sit) -> None:
     game = Match((1910.0, "chat", says("Good game. Another one?")))
@@ -777,7 +775,7 @@ def test_the_prompt_says_what_the_person_wants(sit: Sit, ask: Ask, wishes: dict[
     assert [text for text in wanted if text not in words] == [] == [text for text in unwanted if text in words]
 
 
-@defect("mcp_server.py:919-920", "`You are not in a match` is only a guess before the first call of a tool: the server has not looked yet. Whoever opens his program anew in the middle of "
+@defect("mcp_server.py:975-976", "`You are not in a match` is only a guess before the first call of a tool: the server has not looked yet. Whoever opens his program anew in the middle of "
         "a match and gives the model this resource has it believe that, and it is told to open another one")
 def test_the_situation_is_not_denied_before_anybody_has_looked(sit: Sit, ask: Ask) -> None:
     seat = sit(Match())
@@ -902,7 +900,7 @@ def test_without_the_sdk_the_server_says_what_to_install(monkeypatch: pytest.Mon
     assert mcp_server.main([]) == 2 and "defcon-mcp needs the MCP SDK in version 2" in capsys.readouterr().err
 
 
-@defect("mcp_server.py:978-986, 816", "the module that is tried is in version 1 of the SDK as well. With that one, which other programs install, the server goes on and ends in a traceback: "
+@defect("mcp_server.py:1034-1042, 872", "the module that is tried is in version 1 of the SDK as well. With that one, which other programs install, the server goes on and ends in a traceback: "
         "cannot import name 'MCPError'. What to install is not said", raises=ImportError)
 def test_an_sdk_that_is_too_old_is_noticed(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """In version 1 the server is in the same place, and the error is called McpError."""

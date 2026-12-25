@@ -76,14 +76,27 @@ def test_our_own_proposals_do_not_wake_us(alarm: Alarm) -> None:
 
 def test_people_are_heard_and_the_game_itself_is_not(alarm: Alarm) -> None:
     assert told(alarm, event("chat", **{"from": None, "name": None, "to": "public", "text": "Agent has joined the game"})) == {}
-    assert told(alarm, event("chat", **{"from": 1, "name": "Red", "to": "public", "text": "Hello"})) == {"chat": 't1 says "Hello"'}
-    assert told(alarm, event("chat", **{"from": None, "name": "Watcher", "to": "spectators", "text": "Boom"})) == {"chat": 'Watcher says "Boom"'}
+    assert told(alarm, event("chat", **{"from": 1, "name": "Red", "to": "public", "text": "Hello"})) == {"chat": "t1 Red speaks"}
+    assert told(alarm, *(event("chat", **{"from": 2, "name": "Blue", "to": "private", "text": f"Part {part}"}) for part in range(3))) == {"chat": "t2 Blue speaks to you alone"}
+    assert told(alarm, event("chat", **{"from": None, "name": "Watcher", "to": "spectators", "text": "Boom"})) == {"chat": "Watcher speaks"}
 
 
 def test_an_alliance_that_ends_is_news_and_shared_radar_is_not(alarm: Alarm) -> None:
     assert told(alarm, event("alliance", team=3, alliance=0, ally=True, shares_radar=True)) == {"alliance": "t3 Friend is your ally now"}
     assert told(alarm, event("alliance", team=3, alliance=0, ally=True, shares_radar=False)) == {}
     assert told(alarm, event("alliance", team=3, alliance=3, ally=False, shares_radar=False)) == {"alliance": "t3 Friend is not your ally any more"}
+
+
+def test_what_others_agree_among_themselves_is_news(alarm: Alarm) -> None:
+    """Asia joined America in the middle of a war of nerves, and Russia learned of it from a word in a list. And an ally who was one before we came is one: his going is news."""
+    for team in alarm.board.state.teams:
+        team.alliance = team.id if team.id < 3 else 0
+    alarm.reported()
+    assert told(alarm, event("alliance", team=2, alliance=1, ally=False, shares_radar=False)) == {"alliance": "t2 Blue is allied with t1 Red now"}
+    assert told(alarm, event("alliance", team=2, alliance=1, ally=False, shares_radar=True)) == {}, "radar alone"
+    assert told(alarm, event("alliance", team=2, alliance=2, ally=False, shares_radar=False)) == {"alliance": "t2 Blue has left his alliance"}
+    assert told(alarm, event("alliance", team=3, alliance=3, ally=False, shares_radar=False)) == {"alliance": "t3 Friend is not your ally any more"}
+    assert told(alarm, event("alliance", team=0, alliance=2, ally=False, shares_radar=False)) == {}, "about ourselves: what we win or lose by it comes with an event of its own"
 
 
 def test_many_of_a_kind_are_summed_up(alarm: Alarm) -> None:

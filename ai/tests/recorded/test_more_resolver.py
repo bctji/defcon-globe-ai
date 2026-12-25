@@ -33,7 +33,7 @@ def aimed_at(here: SimpleNamespace, text: str) -> list[tuple[float, float]] | st
         return refused.message
 
 
-@defect("resolver.py:157-161", "a name that is not on the board is taken for the only one that begins with it or is three quarters like it, however far away that is. "
+@defect("resolver.py:164-170", "a name that is not on the board is taken for the only one that begins with it or is three quarters like it, however far away that is. "
                                "Missiles for Asmara go to Samara, 39 degrees from there, those for Porto to Porto Alegre and those for Orsk to Omsk, all of them "
                                "cities of the game's own list. Places were cured of this (places.py), targets were not")
 def test_a_strike_at_a_city_that_is_not_in_this_match_hits_no_other_one(seat: Seat) -> None:
@@ -49,7 +49,7 @@ def test_a_strike_at_a_city_that_is_not_in_this_match_hits_no_other_one(seat: Se
     assert wrong == {}
 
 
-@defect("resolver.py:157-161", "the same with countries, which are no targets at all. A strike at India hits Indianapolis, one at Poland Portland, one at Vietnam "
+@defect("resolver.py:164-170", "the same with countries, which are no targets at all. A strike at India hits Indianapolis, one at Poland Portland, one at Vietnam "
                                "Vienna and one at Laos Lagos. Nobody who writes that means them, and they may belong to somebody with whom there is a ceasefire")
 def test_a_strike_at_a_country_hits_no_city_that_sounds_like_it(seat: Seat) -> None:
     wrong = {}
@@ -62,7 +62,7 @@ def test_a_strike_at_a_country_hits_no_city_that_sounds_like_it(seat: Seat) -> N
     assert wrong == {}
 
 
-@defect("resolver.py:175-187", "a target is cut at every comma, unless a city on the board has exactly this comma in its name or the parts are bare numbers. The "
+@defect("resolver.py:184-196", "a target is cut at every comma, unless a city on the board has exactly this comma in its name or the parts are bare numbers. The "
                                "strike is refused because DC, USA, Egypt or 74W is not a target, although the same words are understood where a place is asked for")
 @pytest.mark.parametrize("text, city", [("Washington, DC", "Washington, D.C."), ("New York, USA", "New York"), ("Cairo, Egypt", "Cairo"), ("40.7N, 74W", None)])
 def test_a_comma_in_a_name_or_a_position_does_not_make_two_targets(seat: Seat, text: str, city: str | None) -> None:
@@ -72,7 +72,7 @@ def test_a_comma_in_a_name_or_a_position_does_not_make_two_targets(seat: Seat, t
     assert aimed_at(here, text) == [where]
 
 
-@defect("resolver.py:152-160", "the other names of a city are only known where a place is asked for (places.py). Scouts find Bombay, Peking and NYC, and a strike "
+@defect("resolver.py:157-169", "the other names of a city are only known where a place is asked for (places.py). Scouts find Bombay, Peking and NYC, and a strike "
                                "there is refused because that is not a target")
 @pytest.mark.parametrize("text, city", [
     ("NYC", "New York"), ("LA", "Los Angeles"), ("Bombay", "Mumbai"), ("Peking", "Beijing"), ("Leningrad", "Saint Petersburg"), ("Saigon", "Ho Chi Minh City")])

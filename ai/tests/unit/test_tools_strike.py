@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import copy
+import dataclasses
 from typing import Any
 
 import pytest
 
 from defcon_ai.board import Board
+from defcon_ai.errors import ApiError
 from defcon_ai.models import City, Enemy, Fleet, Me, State, Status, Team, Unit, UnitDetails, UnitState
 from defcon_ai.toolbox import Toolbox
 from defcon_ai.tooling import ToolFailure
@@ -31,7 +34,7 @@ class Game:
         return Status(phase="playing", team=0, defcon=self.defcon, speed=1, next_defcon_in=self.soon)
 
     def state(self, *_: str) -> State:
-        return State(time=2000.0, defcon=self.defcon, me=Me(team=0, territories=["russia"]), teams=[Team(id=id, name=name, we_ceasefire=id in self.truce) for id, name in ((1, "Red"), (2, "Blue"))], units=list(self.units), fleets=[Fleet(id=3, units=[13, 15])],
+        return State(time=2000.0, defcon=self.defcon, me=Me(team=0, territories=["russia"]), teams=[Team(id=id, name=name, we_ceasefire=id in self.truce) for id, name in ((1, "Red"), (2, "Blue"))], units=copy.deepcopy(self.units), fleets=[Fleet(id=3, units=[13, 15])],
                      enemies=list(self.enemies), cities=list(self.cities))
 
     def events(self, since: int = 0, limit: int = 100) -> tuple[list[Any], int]:
@@ -39,7 +42,7 @@ class Game:
 
     def unit(self, id: int) -> UnitDetails:
         unit = next(unit for unit in self.units if unit.id == id)
-        return UnitDetails(id=id, type=unit.type, state=unit.state, states=STATES[unit.type])
+        return UnitDetails(id=id, type=unit.type, state=unit.state, states=STATES[unit.type], queue=unit.queue, lon=unit.lon, lat=unit.lat)
 
     def set_state(self, id: int, state: str) -> None:
         unit = next(unit for unit in self.units if unit.id == id)
@@ -94,6 +97,33 @@ def test_what_is_ordered_already_is_not_thrown_away(seat: tuple[Toolbox, Game]) 
         tools.strike(["Away*3"], weapons="subs", units=["u13", "u15"])
 
 
+def test_what_the_rules_have_ordered_is_told_as_it_is(seat: tuple[Toolbox, Game]) -> None:
+    """The rules order past the tools, so `options` listed the targets of an old strike as what the silo would fire at next. The player saw missiles for a dead city, and cancelled what the rules had
+    aimed well."""
+    tools, game = seat
+    tools.client.targets = lambda *_: []                                # type: ignore[method-assign, assignment]
+    tools.strike(["Away*2"], weapons="doomsday", all_out=True)
+    game.units[0].state, game.units[0].queue = "launch", 3
+    for target in (84, 100002, -7):
+        tools.gave(5, target, 33.0, 44.0)
+    assert "3 orders waiting: e84 silo 1, c2 Away 1, 44N 33E 1" in tools.options("u5").text
+
+
+def test_whoever_asks_for_a_weapon_outranks_the_rules(seat: tuple[Toolbox, Game]) -> None:
+    """Sixty doomsday missiles started two and a half minutes late, because the silos had to fire what the rules had ordered. The answer was "there are no missiles left of that kind. Left to fire: 60
+    doomsday missiles in silos"."""
+    tools, game = seat
+    game.units[0].state, game.units[0].queue = "launch", 18
+    with pytest.raises(ToolFailure, match=r"^Those that have missiles left of that kind still have to fire what you ordered before, and another state would throw that away: u5 \(18 in state launch\)\."):
+        tools.strike(["Away"], weapons="doomsday", all_out=True)
+    tools.gave(5, 84, 30.0, 60.0)
+    text = tools.strike(["Away"], weapons="doomsday", all_out=True).text
+    assert "2 doomsday missiles ordered from u5: c2 Away 2" in text and "What the rules had ordered there is dropped with it: u5 18." in text and game.units[0].state == "doomsday"
+    game.units[0].state, game.units[0].queue = "launch", 18
+    with pytest.raises(ToolFailure, match="still have to fire what you ordered before"):
+        tools.strike(["Away"], weapons="doomsday", all_out=True)
+
+
 def test_submarines_that_have_come_up_can_be_struck(seat: tuple[Toolbox, Game]) -> None:
     """Six of them lay still for a hundred seconds, and eight missiles at two places sank them all. Six others killed 56 million people, and the tool had said that they move."""
     tools, game = seat
@@ -139,6 +169,41 @@ def test_a_mirv_that_would_break_another_ceasefire_is_not_fired(seat: tuple[Tool
         tools.strike(["t1"], weapons="mirv", missiles=3)
     assert "ordered from" in tools.strike(["t1"], missiles=3, all_out=True).text and all("state" not in order for order in game.orders)
     assert {unit.state for unit in game.units if unit.queue} <= {"launch", "doomsday"}
+
+
+def test_an_order_that_is_refused_takes_nobody_away_from_the_rules(seat: tuple[Toolbox, Game]) -> None:
+    """The rules leave alone for ten minutes what somebody has ordered by hand. They did so too when the game had refused the order, and the silo stood idle."""
+    tools, game = seat
+
+    def refuse(*_: Any, **__: Any) -> None:
+        raise ApiError("Not now.", "not_permitted")
+
+    set_state, game.set_state = game.set_state, refuse                  # type: ignore[method-assign, assignment]
+    with pytest.raises(ToolFailure, match="Not now"):
+        tools.order(["u5"], "set_state", state="launch")
+    assert not tools.touched
+    game.set_state = set_state                                          # type: ignore[method-assign]
+    game.request = lambda method, params: {"results": [{"error": {"code": -1, "message": "Not now.", "data": {"code": "not_permitted"}}} for _ in params["orders"]]}       # type: ignore[method-assign]
+    with pytest.raises(ToolFailure, match="Not now"):
+        tools.strike(["Away"], weapons="silos", all_out=True)
+    assert set(tools.touched) == {5}, "its state was changed, and that is an order"
+    tools.touched.clear()
+    with pytest.raises(ToolFailure):
+        tools.strike(["Away"], weapons="silos", all_out=True)
+    assert set(tools.touched) == {5}
+
+
+def test_nothing_is_fired_that_comes_down_after_the_end(seat: tuple[Toolbox, Game]) -> None:
+    """The rules sent bombers on ways of 2,113 seconds when the match had 1,260 left, six times, and the brief said "what is not fired by then was built for nothing"."""
+    tools, game = seat
+    status = game.status
+    game.status = lambda: dataclasses.replace(status(), victory_timer=game.left)                                       # type: ignore[method-assign, attr-defined]
+    game.left = 60.0                                                                                                   # type: ignore[attr-defined]
+    with pytest.raises(ToolFailure, match="The match ends in 60 s, and nothing that these units have comes down there before that"):
+        tools.strike(["Away"], weapons="silos", all_out=True)
+    game.left = 400.0                                                                                                  # type: ignore[attr-defined]
+    text = tools.strike(["Away*9"], weapons="silos", all_out=True).text
+    assert "3 missiles ordered from u5: c2 Away 3 (first in 316 s)" in text and "For 6 of them no more missiles were free that arrive before the match ends." in text
 
 
 def test_enough_on_the_way_is_an_answer(seat: tuple[Toolbox, Game]) -> None:

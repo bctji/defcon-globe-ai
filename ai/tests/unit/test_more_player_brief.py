@@ -37,7 +37,7 @@ def test_everybody_is_told_for_what_he_is() -> None:
                     for index, (team, state) in enumerate(states)]
     assert brief.standing(look(game), {2: 4e6}) == [
         "YOU hold Europe: 0 points, 22 of 22 million people alive.",
-        't1 "Red", a human, holds Africa, you have a ceasefire with him: 0 points, 28 of 28 million alive. He has killed none of yours. Nobody has seen him launch a missile. '
+        't1 "Red", who can talk, holds Africa, you have a ceasefire with him: 0 points, 28 of 28 million alive. He has killed none of yours. Nobody has seen him launch a missile. '
         "You have seen 3 silos of his, 2 of them fire and cannot defend him. His largest cities: c66 Cairo 15, c67 Lagos 10, c68 Durban 2 million.",
         't2 "Blue" holds Russia, enemy: 0 points, 48 of 48 million alive. He killed 4.0 million of yours. Nobody has seen him launch a missile. '
         "You have seen 1 silo of his, none of them fires. His largest cities: c25 Moscow 32, c26 Saint Petersburg 14, c27 Omsk 3 million."]
@@ -53,14 +53,15 @@ def test_the_cities_that_are_named_are_those_where_most_people_are_left() -> Non
 
 
 @pytest.mark.parametrize("bombers, nukes, queue, ready, told", [
-    (5, 2, 0, 2, "2 bombers with a missile each."), (1, 8, 0, 1, "1 bomber with a missile each."), (3, 3, 1, 2, "2 bombers with a missile each."),
+    (5, 2, 0, 2, "2 bombers with a missile each."), (1, 8, 0, 1, "1 bomber with a missile each."),
+    (3, 3, 1, 2, "2 bombers with a missile each. 1 bomber with a missile has its order or is in the air."),
     (4, 0, 0, 0, "nothing. All your nuclear weapons are used up."), (0, 8, 0, 0, "nothing. All your nuclear weapons are used up.")])
 def test_a_bomber_counts_if_there_is_a_missile_for_it(bombers: int, nukes: int, queue: int, ready: int, told: str) -> None:
     """It is all that is left here. As long as there is something (`total`), the commander is asked every few minutes what to do with it."""
     game = SmallGame()
     for unit in game.units:
         unit["nukes"] = 0
-    game.units[-1].update(bombers=bombers, nukes=nukes, queue=queue)
+    game.units[-1].update(bombers=bombers, nukes=nukes, queue=queue, state="bombers")        # Whoever waits there to start is one of them
     arsenal = brief.Arsenal.of(look(game))
     assert arsenal.total == ready and arsenal.text() == f"YOU STILL HAVE {told}"
 
@@ -102,9 +103,6 @@ def test_what_has_been_told_is_no_news_any_more() -> None:
     assert brief.losses(board, told) == {1: 1_000_000} and brief.news(board, told) == ["t1 hit your city London, 1.0 million dead"]
 
 
-@defect("player/brief.py:96-98, board.py:22, 584-590", "the dead are counted in the events, and the board keeps the last 2,000 of those. The tape of a match of three teams has "
-                                           "1,636, so in a larger one the first exchange drops out, and the commander reads of the one who has done him the "
-                                           "most harm: He has killed none of yours")
 def test_what_an_enemy_has_done_is_not_forgotten_in_a_long_match() -> None:
     game = SmallGame()
     game.hit(0, 5.0, by=2)
@@ -120,7 +118,7 @@ def test_what_an_enemy_has_done_is_not_forgotten_in_a_long_match() -> None:
 
 @pytest.mark.parametrize("last, to", [({"from": 1, "to": "alliance"}, "allies"), ({"from": 1, "to": "private"}, "t1"), ({"from": 2, "to": "public"}, "all")])
 def test_an_answer_goes_where_the_last_word_came_from(last: dict[str, Any], to: str) -> None:
-    """What is said among allies is not answered in front of everybody. The last four messages are shown, so the one that wants an answer is among them."""
+    """What is said among allies is not answered in front of everybody. The last four messages are shown, so the one that wants an answer is among them, and what was said to us alone is not pushed out."""
     game = SmallGame(humans=True)
     game.happen("chat", **{"from": 2, "to": "private", "text": "Word 0"})
     for number in (1, 2, 3):
@@ -128,7 +126,7 @@ def test_an_answer_goes_where_the_last_word_came_from(last: dict[str, Any], to: 
     game.happen("chat", **last, text="Word 4")
     board = look(game)
     assert brief.spoken_to(board, 0) == (True, to)
-    assert re.findall(r"Word \d", " ".join(brief.chat(board, 0))) == ["Word 1", "Word 2", "Word 3", "Word 4"]
+    assert re.findall(r"Word \d", " ".join(brief.chat(board, 0))) == ["Word 0", "Word 1", "Word 2", "Word 3", "Word 4"]
 
 
 def test_what_the_commander_agrees_to_is_what_the_game_hears() -> None:
@@ -153,7 +151,7 @@ def test_what_the_commander_agrees_to_is_what_the_game_hears() -> None:
 
 @pytest.mark.parametrize("vote, whom", [({"what": "kick", "by": 1, "team": 2}, "t2"), ({"what": "join", "by": 0, "alliance": 1}, "you")],
                          ids=["somebody is to be thrown out", "we have asked"])
-@defect("player/brief.py:210", "`vote 3 by t1: kick, open` does not say who is to be thrown out, and the commander has to vote yes or no on it. What he has proposed "
+@defect("player/brief.py:217", "`vote 3 by t1: kick, open` does not say who is to be thrown out, and the commander has to vote yes or no on it. What he has proposed "
                                "himself is told as the wish of a t0 of whom he has never heard: nobody tells him that this is he")
 def test_a_vote_says_whom_it_is_about(vote: dict[str, Any], whom: str) -> None:
     game = SmallGame(humans=True)

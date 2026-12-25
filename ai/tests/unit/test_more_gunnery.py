@@ -101,7 +101,7 @@ def test_a_silo_is_worth_as_much_as_a_city_of_three_million() -> None:
     assert [shot.aim.id for shot in plan.shots] == [cities[0].id, silo.id]
 
 
-@defect("gunnery.py:165-168", "the best target decides for a whole kind of missile: when nobody reaches it, the kind is used no more, although others are in reach. A "
+@defect("gunnery.py:166-169", "the best target decides for a whole kind of missile: when nobody reaches it, the kind is used no more, although others are in reach. A "
                               "salvo of bombers at a team whose largest city is far away is refused with `None of these units reaches a target`, and one of bombers in "
                               "the air with little fuel, too")
 def test_a_city_out_of_reach_does_not_end_a_salvo_of_bombers() -> None:

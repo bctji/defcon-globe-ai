@@ -149,7 +149,7 @@ def test_what_happens_while_the_connection_is_broken_is_told_afterwards(server: 
     assert [event.seq for event in board.events] == list(range(1, 66))
 
 
-@defect("board.py:357-372", "the last event is noted while events are still being fetched. If there are so many that the board has to ask twice, and the second question fails, "
+@defect("board.py:382-398", "the last event is noted while events are still being fetched. If there are so many that the board has to ask twice, and the second question fails, "
                             "the first 2,000 are thrown away and never asked for again. Whoever comes into a long war at that moment hears of nothing that was before")
 def test_what_was_heard_before_the_connection_broke_is_told_afterwards(server: Callable[..., TapeServer], connect: Callable[..., GameClient]) -> None:
     game = server("match", "defcon3_scouting", events=[{**event, "seq": number} for number, event in enumerate(tape("match").events * 2, 1)])

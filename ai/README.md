@@ -7,7 +7,8 @@ what a human could do. These commands sit down there:
 | command | what it is for |
 |---|---|
 | `defcon` | You play from a terminal, or a script does. Every command takes `--json`. |
-| `defcon-player` | A language model plays on its own: one on your own computer, or Claude with your own key. |
+| `defcon-player` | A language model plays on its own: one on your own computer, or Claude with your own key. You can talk with it in the chat of the game while it tries to beat you. |
+| `defcon-table` | Several language models and people at one table, each model with its own key: [docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md). |
 | `defcon-mcp` | An MCP server. In Claude Desktop, Claude Code or any other MCP client, a model plays or helps you play. |
 | `defcon-album` | Tells a match in pictures. |
 | `defcon-arena` | Plays many matches at once and says which way of playing is better. |
@@ -142,13 +143,13 @@ A client has one seat, so one program plays in it at a time. `defcon-player` and
 
 1. the one that you name, with `--api 127.0.0.1:5031` or in the variable `DEFCON_API`;
 2. one that was started here with `defcon client start` and in which no other program plays;
-3. the game with its window open, if you have started it with a port for programs: `Defcon.exe --api-port 5030`. A program plays along
+3. the game with its window open, if you have started it with a port for programs: `.\Defcon.exe --api-port 5030`. A program plays along
    with you there. It cannot leave a match that was there before it came;
 4. otherwise they start one of their own, on the next free port, and stop it in the end.
 
 So two chats or two players at once get a client each, and can play against each other: `defcon-player --host --wait-for 1` in one terminal,
 `defcon-player --join 127.0.0.1` in another. A client that somebody else has started is left alone unless you name it. `defcon client` lists those
-that run here, and `defcon doctor` says who plays in them.
+that run here, and who plays in them.
 
 ## A model on your own computer
 
@@ -169,8 +170,9 @@ window that servers use. `--profile full` gives a model all the tools instead.
 | Ollama | `http://localhost:11434/v1` | none |
 | LM Studio | `http://localhost:1234/v1` | none |
 | vLLM | `http://localhost:8000/v1` | none |
-| OpenRouter | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
-| OpenAI | `https://api.openai.com/v1` (the default) | `OPENAI_API_KEY` |
+| OpenRouter | `openrouter`, or `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
+| OpenAI | `openai`, or `https://api.openai.com/v1` (the default) | `OPENAI_API_KEY` |
+| Google, xAI, Mistral, DeepSeek, Groq | `google`, `xai`, `mistral`, `deepseek`, `groq` | `GEMINI_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `GROQ_API_KEY` |
 | anything else | its address | `--key-env NAME`, or `--ask-key` |
 
 **[docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)** says how to set up each server (Ollama needs one setting for more than the commander), what a small
@@ -267,8 +269,32 @@ nothing to do is asked less often.
 the war go on in real time meanwhile). With other people in the match it never waits: orders are checked against the game as it is when they
 arrive, not as it was when the model began to think.
 
-**It is somebody to play against.** `--personality` takes `sporting`, `general`, `diplomat`, `machine`, `gambler`, `silent`, or a description in your own
-words. It talks in the game's chat, in character, and answers when spoken to. `--no-chat` keeps it quiet.
+**It knows what it is.** The model is told plainly that it is a large language model with a seat in this game, what it sees and with what it acts, who the
+others are as far as anybody knows, and that the game's old computer players follow a script and it does not. It may bluff about the war, but never claims to
+be a person. `--personality` takes `sporting`, `general`, `diplomat`, `machine`, `gambler`, `silent`, or a description in your own words, and
+`--system-prompt FILE` puts a text of yours before everything else that it is told.
+
+**It has a staff.** The built-in rules work for the model: they build, sail, scout, defend and fight every second, by standing orders that it gives with the tool
+`command`. What it orders by hand they leave alone. Nuclear weapons wait for its word, unless it falls silent while its land is hit. `--no-staff` gives it
+nothing but reflexes, and `--order release=when_attacked` says what the staff goes by at first.
+
+**You can talk with it.** A second line to the model listens to the chat and answers within seconds, while the first one plays: to all, to its allies, or to you
+alone. It bargains, makes and breaks agreements at once, remembers who promised what, and tells the playing side when something was said that matters.
+`--talk-model` takes another model for that, such as a faster one. `--no-voice` has it talk only when it is its turn, and `--no-chat` keeps it quiet. What is
+said in the chat goes to the service of every model that hears it. A server on your own computer does one thing at a time, so there the talk gets its turn
+between the questions of the war. Where a line would take longer than about 15 seconds, as on a computer without a graphics card, the model writes its lines
+beside its orders instead, and says so before the match.
+
+## Several of them, and you
+
+```
+defcon-table claude gpt-5@openai qwen3.5:9b@ollama      # opens a match, seats the three, and waits for you
+```
+
+Each has its own key, its own character and its own memory, and all of them can talk with you and with each other. People and models can be mixed as you like, up to six.
+[docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md) has the rest.
+
+## What a match leaves behind
 
 **The record.** Every match leaves a log that tells what the model saw, what it decided and why, and what came of it, and a transcript with the
 same as one JSON object per line ([where](#where-things-are-kept)). `defcon-player --replay FILE.jsonl` tells a match again.
@@ -317,7 +343,8 @@ Its layout is always the same, and the system prompt (the rules, a strategy guid
 match, so that providers can cache what a model has read already.
 
 Sizes, measured in a whole match against two computer players in the real headless client (94 turns, 2 hours 12 minutes
-of game time, a turn about every 80 game seconds). Tokens are estimated at three characters each, because counting them
+of game time, a turn about every 80 game seconds), before the model had a staff and a voice: with them the system prompt has about 1,100 tokens more, the tools as many, and
+every answer in the chat reads 1,300 to 1,800 besides. Tokens are estimated at three characters each, because counting them
 exactly needs a key. A real model reports the exact numbers with every answer, and the log shows them.
 
 | what | characters | tokens, about |
@@ -352,6 +379,20 @@ The flat map is the default because one picture of it has the whole war in it an
 hides half of the world, and is the better picture of the Arctic. From zoom 3 on every ship has its name. In the whole
 world's view your ships go by their fleet, and what is crowded has only part of its labels: the reports name everything.
 
+The tool `look` has a third view, `camera`, with which a model stands where it wants on the globe: low over its coast
+looking out to sea, above the pole, or behind a missile, and moves on from there as with the arrow keys.
+
+```
+look(view="camera", stand="Lisbon", at="sea", height="low")
+look(view="camera", stand="missile", at="New York")
+look(move="right 30, closer")
+```
+
+For that the game plays the recording of the running match again with the eyes of this seat, so the picture shows no more
+than the seat sees. It takes some seconds, more in a long match, and can be half a minute old, because the game writes
+the recording that often. It needs a client that records (`defcon client start` does, if it can draw). Where it cannot be
+had, the globe from straight above comes instead, with the reason.
+
 A client without graphics answers `no_graphics`. Then, and whenever the model cannot see, `look` gives a map of letters
 and the reports stay text. Nothing else changes.
 
@@ -369,7 +410,8 @@ and the reports stay text. Nothing else changes.
 
 `DEFCON_AI_HOME` names another folder. **Recordings:** the game records every match, and its war archive holds the last fifty. What programs play
 is recorded in `replays`, so that it does not push your own matches out of your archive. The headless client records only when it is told to:
-`defcon client start --record`. `defcon-album print` draws large pictures of a recorded match, `defcon-album --help` says more.
+`defcon client start --record`. `defcon replays` lists the recordings, and `defcon replays verify FILE` plays one again and says whether it is still the
+same war. `defcon-album print` with the path of a recording draws large pictures of that match, `defcon-album --help` says more.
 
 ## Tests
 
@@ -395,7 +437,7 @@ recordings of the real engine.
 | `eyes.py` | pictures, their cost, and the map of letters |
 | `cli.py`, `launcher.py`, `session.py`, `doctor.py` | `defcon`, starting game clients and who plays in which, getting into a match, what works here |
 | `mcp_server.py` | `defcon-mcp` |
-| `player/` | `defcon-player`: the commander, the loop for models that do everything, Claude, OpenAI-style endpoints, budget, keys, character, log and transcript |
+| `player/` | `defcon-player`: the commander, the loop for models that do everything, the voice in the chat, Claude, OpenAI-style endpoints, budget, keys, character, log and transcript. `defcon-table` is `player/table.py` |
 | `album.py`, `arena.py` | `defcon-album` and `defcon-arena` |
 | `texts/` | the rules and the strategy guide that models read |
 | `install.bat`, `defcon*.bat` | the installation and the commands for Windows |

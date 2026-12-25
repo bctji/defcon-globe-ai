@@ -236,7 +236,7 @@ def test_two_places_that_the_game_likes_and_that_are_too_near_to_each_other_are_
     assert coast.ordered == coast.buildings() == [("radar", 20.0, 40.0), ("radar", 20.0, 52.0)]
 
 
-@defect("toolbox.py:641-645, 683-689", "for a place \"towards\" somebody, and for none at all, the game is asked for as many suggestions as buildings are missing. "
+@defect("toolbox.py:716-720, 758-764", "for a place \"towards\" somebody, and for none at all, the game is asked for as many suggestions as buildings are missing. "
                                        "When another wish of the same order has just taken one of them, or the game has forgotten a building there, none is left. The "
                                        "answer is that there is no legal spot left, and the building is not placed")
 @pytest.mark.parametrize("near, forgotten", [("Home; towards Home", False), ("towards Red Town; towards 60,61", False), (None, True), ("towards Red Town", True)])
@@ -248,7 +248,7 @@ def test_there_is_room_as_long_as_the_game_knows_another_place(coast: Coast, nea
     assert "There is no legal spot left" not in text and len(coast.buildings()) == (near or "").count(";") + 1
 
 
-@defect("toolbox.py:648", "a single building may stand five degrees from where it was wanted, and has to keep 5.05 from every other, and from a place where the game "
+@defect("toolbox.py:723", "a single building may stand five degrees from where it was wanted, and has to keep 5.05 from every other, and from a place where the game "
                           "has forgotten one. So it is always refused where one of ours stands, however much room is around: \"no legal spot for an airbase within 5 "
                           "degrees of Home ... There is room at Poland 55N 20E (5 degrees away)\". Two of them in one order would get it")
 @pytest.mark.parametrize("forgotten", [False, True], ids=["a silo stands there", "the game forgets what is ordered there"])
@@ -262,7 +262,7 @@ def test_a_building_finds_room_beside_the_place_where_it_was_wanted(coast: Coast
     assert text.startswith("Placed 1 airbase") and geo.distance(*coast.buildings()[-1][1:], 20.0, 50.0) < 7
 
 
-@defect("toolbox.py:658-669", "what does not stand three seconds after its order counts as forgotten, and the next one is ordered beside it. A client that is further "
+@defect("toolbox.py:733-744", "what does not stand three seconds after its order counts as forgotten, and the next one is ordered beside it. A client that is further "
                               "behind the server, as it was seen to be in the first moment of a match (by 6.3 and by 81.8 seconds), builds all of them in the end, "
                               "and nothing can be taken back. The answer is that the game did not carry out the orders")
 def test_a_game_that_is_behind_does_not_build_more_than_was_wanted(coast: Coast, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -275,7 +275,7 @@ def test_a_game_that_is_behind_does_not_build_more_than_was_wanted(coast: Coast,
     assert len(coast.buildings()) <= 2
 
 
-@defect("toolbox.py:657-669", "whatever the reason is for which the game refuses a building, its place counts as one where none can stand, and the next is tried. "
+@defect("toolbox.py:732-744", "whatever the reason is for which the game refuses a building, its place counts as one where none can stand, and the next is tried. "
                               "While the match is paused this takes three seconds each time, and ends with the answer that there is no legal spot left")
 def test_a_paused_match_is_not_told_as_a_land_without_room(coast: Coast) -> None:
     coast.pause_after = 0
@@ -309,7 +309,7 @@ def test_a_paused_match_is_not_told_as_a_sea_without_room(coast: Coast) -> None:
     assert "The game is paused" in text and "room" not in text
 
 
-@defect("toolbox.py:754-756", "the first place without room ends the order for all fleets. Those for the places behind it are not placed, and the answer does not "
+@defect("toolbox.py:829-831", "the first place without room ends the order for all fleets. Those for the places behind it are not placed, and the answer does not "
                               "mention them")
 def test_a_place_without_room_does_not_cost_the_fleets_for_the_other_places(coast: Coast) -> None:
     text = coast.heard("place", what="fleet", near="Baltic Sea; -20,30; -20,60", ships=["sub"] * 4)
@@ -317,7 +317,7 @@ def test_a_place_without_room_does_not_cost_the_fleets_for_the_other_places(coas
     assert [(fleet.lon, fleet.lat) for fleet in coast.fleets] == [(-20.0, 30.0), (-20.0, 60.0)]
 
 
-@defect("toolbox.py:805-812", "an error that has nothing to do with the place ends the order without a word about the fleets that are placed already. They cannot be "
+@defect("toolbox.py:880-887", "an error that has nothing to do with the place ends the order without a word about the fleets that are placed already. They cannot be "
                               "taken back, and whoever does not know of them orders them once more")
 def test_fleets_that_are_placed_are_told_of_whatever_happens_to_the_next(coast: Coast) -> None:
     coast.pause_after = 2
@@ -424,7 +424,7 @@ def test_each_aircraft_flies_to_the_place_that_is_nearest_to_it(coast: Coast) ->
     assert coast.goals() == {8: (5.0, 50.0), 7: (5.0, 30.0)} and "u8 flies to 50N 5E" in text and "u7 flies to 30N 5E" in text
 
 
-@defect("toolbox.py:161, 1291-1296", "a point where another fleet of ours lies or goes is never asked about. When all that would do are taken, a fleet of a size that "
+@defect("toolbox.py:164, 1379-1384", "a point where another fleet of ours lies or goes is never asked about. When all that would do are taken, a fleet of a size that "
                                      "nobody has asked for yet hears that none of its size can go there, with an empty reason, and with the same sea among those that "
                                      "it could go to instead")
 def test_a_sea_that_is_full_of_our_ships_is_not_told_as_one_that_is_too_narrow(coast: Coast) -> None:
@@ -436,7 +436,7 @@ def test_a_sea_that_is_full_of_our_ships_is_not_told_as_one_that_is_too_narrow(c
     assert "No fleet of this size" not in text
 
 
-@defect("toolbox.py:167-169", "one order asks the game 250 questions at most, and a fleet that does not fit anywhere uses up 147 of them. A smaller one behind two "
+@defect("toolbox.py:170-172", "one order asks the game 250 questions at most, and a fleet that does not fit anywhere uses up 147 of them. A smaller one behind two "
                               "such is not asked about any more, and hears that no fleet of its size can go there")
 def test_a_small_fleet_goes_where_the_large_ones_before_it_do_not_fit(coast: Coast) -> None:
     coast.room = lambda lon, lat: 1 if lon < 0 else 0
@@ -447,7 +447,7 @@ def test_a_small_fleet_goes_where_the_large_ones_before_it_do_not_fit(coast: Coa
     assert coast.goals() == {2: (-1.0, 50.0)}
 
 
-@defect("toolbox.py:1290", "the question where a fleet fits stands outside of the `try`. When one goes down while those before it get their orders, as it happens in "
+@defect("toolbox.py:1378", "the question where a fleet fits stands outside of the `try`. When one goes down while those before it get their orders, as it happens in "
                            "a battle, it ends the whole order: the fleets behind it stay where they are, and nobody hears of those that sail. The second order for "
                            "one that was forgotten (1171) stands outside, too")
 def test_a_fleet_that_is_sunk_in_the_meantime_does_not_end_the_order_for_the_others(coast: Coast) -> None:
@@ -483,7 +483,7 @@ def test_a_fleet_that_cannot_go_on_is_told_of(coast: Coast) -> None:
     assert "Greenland Sea (" in done[0] and "Barents Sea" not in done[0], "of the seas near there only those that it can get to"
 
 
-@defect("toolbox.py:119-123, 1255", "a refusal names those whom it is about only if there are several. What happens by itself is told one by one, so that nobody who "
+@defect("toolbox.py:122-126, 1343", "a refusal names those whom it is about only if there are several. What happens by itself is told one by one, so that nobody who "
                                     "reads \"Refused: No fleet of this size can go there\" in his report knows which fleet lies still, nor where it could not go")
 def test_the_fleet_that_cannot_go_on_is_named(coast: Coast) -> None:
     coast.lies(-20.0, 24.0)
@@ -494,7 +494,7 @@ def test_the_fleet_that_cannot_go_on_is_named(coast: Coast) -> None:
     assert "f0" in done[0]
 
 
-@defect("toolbox.py:1247", "a fleet counts as arrived only within nine degrees of the place that was named. The second fleet for a sea is sent to a point nine "
+@defect("toolbox.py:1335", "a fleet counts as arrived only within nine degrees of the place that was named. The second fleet for a sea is sent to a point nine "
                            "degrees from its middle, and lies a little beside that point in the end. When that is farther out, its way ends there, and nobody is "
                            "told. In a large sea fleets are sent up to 21 degrees from the middle, and those for the North Sea, which no ship can enter, wait nine "
                            "degrees from it")
@@ -508,7 +508,7 @@ def test_every_fleet_goes_on_from_where_it_was_sent(coast: Coast) -> None:
     assert [text.split(" sails")[0] for text in coast.tools.sail_on()] == ["f0", "f1"]
 
 
-@defect("toolbox.py:1254", "whoever sends a fleet on does not look where our other fleets lie or go, as `_move` does. All fleets with the same way are sent to one "
+@defect("toolbox.py:1342", "whoever sends a fleet on does not look where our other fleets lie or go, as `_move` does. All fleets with the same way are sent to one "
                            "and the same point, where one missile sinks them all")
 def test_fleets_that_go_on_to_a_sea_keep_apart_there(coast: Coast) -> None:
     coast.lies(-20.0, 24.0)
@@ -519,7 +519,7 @@ def test_fleets_that_go_on_to_a_sea_keep_apart_there(coast: Coast) -> None:
     assert geo.distance(*coast.goals()[0], *coast.goals()[1]) >= BETWEEN_FLEETS
 
 
-@defect("toolbox.py:1219-1220", "the way of a fleet is forgotten before anybody knows whether the new order can be carried out. When it is refused, the fleet goes on "
+@defect("toolbox.py:1305-1306", "the way of a fleet is forgotten before anybody knows whether the new order can be carried out. When it is refused, the fleet goes on "
                                 "to the next place of its old way and stays there, and the refusal does not say so")
 def test_an_order_that_is_refused_does_not_end_the_way_that_a_fleet_is_on(coast: Coast) -> None:
     coast.lies(-20.0, 24.0)

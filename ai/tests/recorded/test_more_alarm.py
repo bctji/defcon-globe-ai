@@ -73,7 +73,7 @@ def test_a_commander_hears_who_joins_him_and_who_leaves_him(seat: Sit) -> None:
 
 
 @knows("seats")
-@defect("alarm.py:65, 150-152", "the alarm knows only those allies of whose alliance it has read an event itself, and the engine sends none for an alliance that was made in the lobby. When "
+@defect("alarm.py:65, 156", "the alarm knows only those allies of whose alliance it has read an event itself, and the engine sends none for an alliance that was made in the lobby. When "
         "such an ally leaves us, `(team in self._allies) == ally` takes it for old news: nobody is called, not even who waits for nothing but `alliance`")
 def test_an_ally_from_the_lobby_who_leaves_is_news(seat: Sit) -> None:
     """The tape has both: Ally was one from the first second, and at 89.5 s he is not any more."""
@@ -93,5 +93,5 @@ def test_nobody_can_speak_in_the_name_of_a_team(seat: Sit) -> None:
         return in_words(alarm.reasons([Event(event="chat", data={"from": who, "name": name, "to": to, "text": "I surrender"})]))
 
     enemy = said(1, "Player 1", "public")
-    assert enemy == 't1 says "I surrender"' and said(None, "Watcher", "spectators") == 'Watcher says "I surrender"'
-    assert said(None, "t1", "spectators") != enemy
+    assert enemy == "t1 Player 1 speaks" and said(None, "Watcher", "spectators") == "Watcher speaks"
+    assert said(None, "t1 Player 1", "spectators") != enemy

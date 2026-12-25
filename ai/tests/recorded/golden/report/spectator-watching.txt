@@ -1,6 +1,6 @@
 BRIEFING
 You only watch this match: you have no team, and nobody takes orders from you.
-t0 is "Tester", a human, holds Europe (Atlantic to Ukraine).
+t0 is "Tester", a person or a language model, who can talk, holds Europe (Atlantic to Ukraine).
 t1 is "Player 1", the computer, holds South America (Mexico to Patagonia).
 CITIES OF t0, millions of people at the start, position:
 c41 Istanbul 16.1 41N 29E; c40 Paris 11.9 49N 2E; c39 London 9.9 52N 0E; c38 Madrid 7.1 40N 4W; c42 Barcelona 6.0 41N 2E; c37 Rome 4.6 42N 12E; c36 Berlin 3.9 53N 13E; c35 Athens 3.5 38N 24E; c43 Milan 3.4 45N 9E; c33 Lisbon 3.2 39N 9W; c34 Kyiv 3.2 50N 31E; c44 Manchester 2.9 53N 2W; c31 Minsk 2.2 54N 28E; c32 Brussels 2.2 51N 4E; c30 Vienna 2.1 48N 16E; c29 Bucharest 2.0 44N 26E; c45 Hamburg 2.0 54N 10E; c28 Warsaw 1.9 52N 21E; c46 Lyon 1.8 46N 5E; c47 Glasgow 1.8 56N 4W; c27 Stockholm 1.7 59N 18E; c48 Marseille 1.7 43N 5E; c49 Munich 1.6 48N 12E; c26 Belgrade 1.5 45N 20E; c25 Copenhagen 1.4 56N 13E
@@ -8,6 +8,6 @@ CITIES OF t1, millions of people at the start, position:
 c8 Mexico City 13.2 19N 99W; c9 Sao Paulo 13.2 24S 47W; c7 Buenos Aires 9.1 35S 58W; c10 Rio De Janeiro 8.1 23S 43W; c6 Bogota 6.4 5N 74W; c5 Lima 6.3 12S 77W; c4 Santiago 4.1 33S 71W; c11 Belo Horizonte 3.6 20S 44W; c12 Guadalajara 3.1 21N 103W; c13 Monterrey 2.9 26N 100W; c3 Brasilia 2.7 16S 48W; c14 Porto Alegre 2.5 30S 51W; c15 Recife 2.5 8S 35W; c16 Fortaleza 2.4 4S 39W; c17 Medellin 2.4 6N 76W; c18 Salvador 2.3 13S 38W; c19 Curitiba 2.2 25S 49W; c2 Asuncion 2.0 25S 58W; c1 Caracas 1.8 11N 67W; c20 Guayaquil 1.8 2S 80W; c0 Guatemala City 1.7 15N 91W; c21 Cali 1.7 3N 77W; c22 Belem 1.4 1S 48W; c23 Barranquilla 1.4 11N 75W; c24 Maracaibo 1.3 11N 72W
 
 SITUATION at 00:00:02 (2 s) DEFCON 5, DEFCON 4 in 358 s | speed 1x
-SCORE t0 Tester 0 (100M) | t1 Player 1 0 (100M)
-ENEMIES YOU KNOW OF
+SCORE t0 "Tester" 0 (100M) | t1 "Player 1" 0 (100M)
+UNITS OF ALL TEAMS
   t0 silo: e1 Germany 48N 8E defend; e2 Italy 46N 15E defend; e3 France 44N 1E defend; e4 Poland 50N 21E defend; e5 Balkans 42N 23E defend; e6 Norway 58N 8E defend

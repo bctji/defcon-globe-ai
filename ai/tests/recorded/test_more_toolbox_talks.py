@@ -26,7 +26,7 @@ def test_a_private_word_can_be_the_first_thing_that_somebody_does_in_a_match(clo
 
 
 @knows("match")
-@defect("toolbox.py:1615-1618", "the toolbox remembers that it has asked, and at a shell every command has a toolbox of its own. `Call this again if you want that`, says "
+@defect("toolbox.py:1710-1713", "the toolbox remembers that it has asked, and at a shell every command has a toolbox of its own. `Call this again if you want that`, says "
                                 "the answer, and the next call gets the same answer: whoever plays from a shell has no ceasefire as long as a missile of his is in the air")
 def test_a_ceasefire_can_be_had_from_a_shell(server: Callable[..., TapeServer], clock: Clock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
                                              tmp_path: Path) -> None:

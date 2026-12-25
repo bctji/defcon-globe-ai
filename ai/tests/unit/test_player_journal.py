@@ -140,7 +140,7 @@ def test_what_others_write_down_about_the_match_lies_beside_the_transcript(tmp_p
     assert Journal(None, "test").beside("logbook.jsonl") is None, "who writes no files gets none"
 
 
-@defect("journal.py:85-90", "the name has only seconds in it, so that a second match in the same second (two players started by a script) overwrites the record of the first")
+@defect("journal.py:85 __init__", "the name has only seconds in it, so that a second match in the same second (two players started by a script) overwrites the record of the first")
 def test_two_matches_do_not_share_a_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from defcon_ai.player import journal as module
     monkeypatch.setattr(module.time, "strftime", lambda pattern: "20261225-120000")

@@ -62,6 +62,9 @@ class Game:
     def measure(self, *_: Any) -> dict[str, Any]:
         return {}
 
+    def options(self) -> list[dict[str, Any]]:
+        return [{"name": "RadarSharing", "value": 1}]
+
     def close(self) -> None:
         pass
 
@@ -109,7 +112,7 @@ def test_a_loss_waits_until_the_last_report_is_a_while_ago() -> None:
 
 def test_what_cannot_wait_does_not() -> None:
     game = Game((1003.0, "chat", {"from": 1, "name": "Red", "to": "public", "text": "Peace?"}))
-    assert sit(game).wait().text.startswith('Woken by: t1 says "Peace?".') and game.time == 1003.0
+    assert sit(game).wait().text.startswith("Woken by: t1 Red speaks.") and game.time == 1003.0
 
 
 def test_whoever_names_an_event_gets_it_at_once_and_nothing_else() -> None:
@@ -138,7 +141,7 @@ def test_whoever_has_nothing_left_to_fire_is_not_called_for_every_hit() -> None:
     for number, event in enumerate(game.script):
         event.seq = number + 1
     game.missiles = 0
-    assert sit(game).wait().text.startswith('Woken by: t1 says "Good game".')
+    assert sit(game).wait().text.startswith("Woken by: t1 Red speaks.")
 
 
 def test_the_match_stands_still_while_the_model_thinks() -> None:
@@ -349,6 +352,13 @@ def test_the_orders_at_the_start_are_in_the_description() -> None:
     assert "At the start: release=at_once, aim=both, mirv=at_once, doomsday=reserve, silos=defend, " in tool.description
 
 
+def test_none_is_no_order() -> None:
+    """`release="none"` was taken for left out. The one who had said it believed that nothing would be fired, and his rules fired at once."""
+    by_name = {tool.name: tool for tool in all_tools(Cockpit(may_start=False))}
+    with pytest.raises(ToolFailure, match=r'release="none" can be read in two ways\. Leave release out if it shall stay as it is, or say one of: at_once, .*hold'):
+        by_name["command"].call({"release": "none"})
+
+
 def test_nothing_is_said_twice_in_an_order() -> None:
     tools = sit(Game())
     command = next(tool for tool in all_tools(tools.cockpit, match_tools=tools) if tool.name == "command")
@@ -374,7 +384,7 @@ def test_a_commander_reads_where_the_fleets_are_until_the_war_begins() -> None:
     tools = sit(game, mode="full")
     tools.told._brief = []                                              # Else it does not repeat what the first one said
     text = tools.told.brief()
-    assert "YOUR FLEETS: f2 2 sub Northeast Atlantic 45N 30W." in text and "SHIPS OF OTHERS that you see: t1 1 ship Northeast Atlantic." in text
+    assert "YOUR FLEETS: f2 2 sub Northeast Atlantic 45N 30W, 1 ship of t1 within 10 degrees." in text and "SHIPS OF OTHERS that you see: t1 1 ship Northeast Atlantic." in text
     game.level = 1
     assert "YOUR FLEETS" not in tools.told.brief()
 
@@ -472,7 +482,12 @@ def test_a_commander_reads_what_is_in_his_hand() -> None:
     tools = sit(game, mode="full")
     tools.cockpit.board.refresh()
     tools.cockpit.autopilot._taken = {7: 1000.0, 8: 1000.0, 27: 1020.0}
-    assert "IN YOUR HAND, until they have done what you ordered, 00:27:00 at the latest: f1, u27." in tools.told.brief()
+    assert "IN YOUR HAND, until they have done what you ordered, 00:27:00 at the latest: f1, u27.\n" in tools.told.brief() + "\n"
+    # He had kept four fleets for a salvo of his own, "at the latest" was eight minutes away, and his rules emptied them in the first seconds of the war
+    game.level = 2
+    assert 'f1, u27. When DEFCON 1 begins your rules fire with those that have no missiles waiting. If you want to do that yourself: command(release="hold").' in tools.told.brief()
+    tools.cockpit.autopilot.doctrine = dataclasses.replace(tools.cockpit.autopilot.doctrine, release="hold")
+    assert "your rules fire" not in tools.told.brief()
 
 
 def test_a_commander_reads_who_fires_at_him() -> None:
@@ -538,7 +553,7 @@ def test_somebody_who_speaks_wakes_us_at_once(mode: Any) -> None:
         tools.cockpit.told(name)
     by_name = {tool.name: tool for tool in all_tools(tools.cockpit, match_tools=tools)}
     text = by_name["wait"].call({"seconds": 600}).text
-    assert game.time == 1010.0 and text.startswith('Woken by: t2 says "Red lies to you.".') and text.count("Red lies to you.") == 2 and "SAID IN THE CHAT" not in text
+    assert game.time == 1010.0 and text.startswith("Woken by: t2") and text.count("Red lies to you.") == 1 and "SAID IN THE CHAT" not in text
 
 
 def test_alliances_are_made_in_the_lobby() -> None:
@@ -555,6 +570,76 @@ def test_alliances_are_made_in_the_lobby() -> None:
     by_name = {tool.name: tool for tool in all_tools(cockpit, match_tools=tools)}
     text = by_name["wait"].call({}).text
     assert game.time == 1010.0 and "The match has not started yet." in text and 'Red to all: "Who is with me?"' in text
+
+
+def test_a_wait_in_the_lobby_ends_when_it_was_asked_to() -> None:
+    """A wait of ten seconds took twenty-five. The clock of the match stands still there, so the seconds are those on the wall."""
+    game = Game()
+    game.phase = "lobby"
+    asked: list[float] = []
+
+    def wait(seconds: float | None = None, until: Any = None, timeout_real: float = 30.0, since: int | None = None) -> Waited:
+        asked.append(timeout_real)
+        time.sleep(timeout_real)
+        return Waited(reason="timeout", time=0.0)
+
+    game.wait = wait                                                    # type: ignore[method-assign, assignment]
+    cockpit = Cockpit(may_start=False)
+    SEATS.append(cockpit)
+    cockpit._client = game                                              # type: ignore[assignment]
+    cockpit._renew()
+    assert "The match has not started yet." in MatchTools(cockpit).wait(seconds=0.3).text and 0.2 < sum(asked) < 0.4
+
+
+def words(*lines: tuple[int, str, str]) -> list[tuple[float, str, dict[str, Any]]]:
+    return [(1010.0, "chat", {"from": who, "name": f"P{who}", "to": to, "text": text}) for who, to, text in lines]
+
+
+@pytest.mark.parametrize("mode", ["reflexes", "full"])
+def test_no_word_is_lost(mode: Any) -> None:
+    """Three of four players at a table read only the beginning of lines that were for them alone, because the brief had room for four and a long message takes three. One asked for it once more in
+    front of everybody: "of the correction you owe the book it showed me ten words and swallowed the rest"."""
+    long = "Marshal, thirty-two thirty. Istanbul, Kyiv, Berlin are mine, with a straight face, and you will not see one launch before"
+    game = Game(*words((1, "private", long), (1, "private", "that minute is over."), (2, "public", "Deal."), *((2, "public", f"Remark number {number}.") for number in range(5)), (1, "public", "Zero is good.")))
+    tools = sit(game, mode=mode)
+    by_name = {tool.name: tool for tool in all_tools(tools.cockpit, match_tools=tools)}
+    text = by_name["wait"].call({"seconds": 60}).text
+    assert f'to you alone: "{long} that minute is over."' in text and all(text.count(f"Remark number {number}.") == 1 for number in range(5)) and text.count("CHAT") == 1
+    assert "Remark" not in by_name["wait"].call({"seconds": 60}).text
+
+
+def test_the_rest_of_a_message_is_not_left_behind(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its lines are sent one after the other, and the first one wakes whoever waits."""
+    game = Game(*words((1, "private", "Marshal, thirty-two thirty. Istanbul, Kyiv, Berlin are mine, with a straight face, and you will not see one launch before")),
+                (1011.0, "chat", {"from": 1, "name": "P1", "to": "private", "text": "that minute is over."}))
+    tools = sit(game)
+    monkeypatch.setattr(mcp_server.time, "sleep", lambda _: setattr(game, "time", max(game.time, 1011.0)))
+    assert 'before that minute is over."' in tools.wait(seconds=60).text
+
+
+def test_a_promise_of_the_peace_can_be_read_in_the_war() -> None:
+    """The game keeps 2,000 events, and a war fills them in minutes. Two of four players wanted to look up what had been promised, and all of it was gone."""
+    game = Game(*words((1, "private", "No missile of mine at your land before minute 35."), (2, "public", "Good evening, friends.")), *((1100.0 + number, "sighted", {"id": number, "team": 1, "type": "fighter"}) for number in range(2500)))
+    tools = sit(game)
+    status = game.status
+    game.status = lambda: dataclasses.replace(status(), teams=[Seat(id=0, kind="me"), Seat(id=1, name="Red", kind="human"), Seat(id=2, name="Blue", kind="human")])                 # type: ignore[method-assign]
+    for moment in range(1100, 3700, 100):
+        game.time = float(moment)
+        tools.cockpit.board.refresh()
+    assert not any(event.event == "chat" for event in tools.cockpit.board.events)
+    text = tools.cockpit.toolbox.chat().text
+    assert 't1 Red to you alone: "No missile of mine at your land before minute 35."' in text and "Good evening, friends." in text
+    assert "Good evening" not in tools.cockpit.toolbox.chat(to="t1").text and "minute 35" in tools.cockpit.toolbox.chat(to="Red").text
+
+
+def test_a_flood_of_words_says_where_the_rest_is() -> None:
+    game = Game(*words(*((1 + number % 2, "public", f"Remark number {number}.") for number in range(20))))
+    tools = sit(game)
+    game.time = 1100.0
+    tools.cockpit.board.refresh()
+    text = tools.told.said_meanwhile()
+    assert "(and 8 before these: chat() without a text shows them)" in text and "number 7." not in text and "number 8." in text and "number 19." in text
+    assert tools.told.said_meanwhile() == ""
 
 
 def test_who_can_be_talked_to_is_told_at_the_beginning() -> None:
@@ -596,6 +681,71 @@ def test_at_a_table_of_models_the_match_hurries_only_when_nobody_thinks(monkeypa
     assert game.speeds[-1] == 20, "whoever has gone does not hold the others up for ever"
     with pytest.raises(ToolFailure, match="not 3"):
         by_name["set_speed"].call({"speed": 20, "while_thinking": 3})
+
+
+def test_everybody_hears_that_the_match_runs_at_another_speed() -> None:
+    """One had asked for speed 1 to sort out who shoots where. DEFCON 1 was 412 real seconds away then and no longer 80, and another, who had written his plan by the clock on the wall, saw it in a picture."""
+    game = table(speed_requests={"0": 20.0, "1": 1.0}, next_defcon_in=400.0)
+    game.level = 2
+    tools = sit(game, mode="full")
+    tools.told.brief()
+    assert "THE MATCH RUNS" not in tools.told.brief()
+    game.speed = 1.0
+    assert "THE MATCH RUNS AT 1x now, and no longer at 20x: t1 Red asks for it. DEFCON 1 is 400 s of real time away." in tools.told.report()
+    assert "THE MATCH RUNS" not in tools.told.brief()
+    tools.pace.thinking = 1
+    game.speed = 20.0
+    assert "THE MATCH RUNS" not in tools.told.brief(), "it goes up and down with everybody's thoughts, as they have agreed"
+
+
+def test_an_ally_who_leaves_wakes_us_whatever_we_wait_for() -> None:
+    """He waited for DEFCON 1 only, and saw after it that his ally had left him a few seconds before."""
+    game = table()
+    game.script = [Event(event="alliance", seq=1, time=1030.0, data={"team": 1, "alliance": 1, "ally": False, "shares_radar": False})]
+    state = game.state
+    game.state = lambda *sections: dataclasses.replace(state(), teams=[Team(id=1, name="Red", ally=game.time < 1030.0)])                 # type: ignore[method-assign]
+    tools = sit(game)
+    text = tools.wait(seconds=300, until=["defcon"]).text
+    assert text.startswith("Woken by: t1 Red is not your ally any more.") and game.time == 1030.0
+
+
+def test_a_ceasefire_that_is_gone_is_told_once() -> None:
+    game = table()
+    state, truce = game.state, {1}
+    game.state = lambda *sections: dataclasses.replace(state(), teams=[Team(id=1, name="Red", we_ceasefire=1 in truce)])                   # type: ignore[method-assign]
+    tools = sit(game, mode="full")
+    tools.cockpit.toolbox.truces[1] = False
+    assert "CEASEFIRE" not in tools.told.brief()
+    truce.clear()
+    assert 'YOUR CEASEFIRE with t1 Red IS GONE: one of you has changed his alliance, and the game forgets it then. Your units fire at him. diplomacy("ceasefire") sets it again.' in tools.told.brief()
+    assert "CEASEFIRE" not in tools.told.brief() + tools.told.report()
+
+
+def test_a_ceasefire_that_is_gone_before_the_war_is_set_again() -> None:
+    """The reflexes do that, and a report that comes a moment before them does it for them."""
+    game = table()
+    game.level = 3
+    state, truce = game.state, {1}
+    game.state = lambda *sections: dataclasses.replace(state(), teams=[Team(id=1, name="Red", we_ceasefire=1 in truce)])                   # type: ignore[method-assign]
+    game.ceasefire = lambda team, on=True: truce.add(team)                                                                                # type: ignore[attr-defined]
+    tools = sit(game, mode="full")
+    tools.cockpit.toolbox.truces[1] = True
+    truce.clear()
+    text = tools.told.brief()
+    assert "IS GONE" not in text and "your ceasefire with t1 Red is set again" in text and truce == {1}
+
+
+def test_what_an_ally_has_stands_in_the_brief() -> None:
+    """It was in the pictures alone. The brief said of a friend whose six silos lay open: "You have seen none of his silos"."""
+    game = Game()
+    state = game.state
+    things = [Enemy(id=184 + number, type="silo", team=1, lon=10.0, lat=50.0) for number in range(2)] + [Enemy(id=190, type="airbase", team=1, lon=10.0, lat=50.0)] + [
+        Enemy(id=200 + number, type="battleship", team=1, lon=-30.0, lat=45.0) for number in range(3)] + [Enemy(id=210, type="fighter", team=1, lon=-30.0, lat=45.0)]
+    game.state = lambda *sections: dataclasses.replace(state(), teams=[Team(id=1, name="Envoy", ally=True)], allies=things)                    # type: ignore[method-assign]
+    tools = sit(game, mode="full")
+    tools.told._brief = []                                              # Else it does not repeat what the first one said
+    text = tools.told.brief()
+    assert "YOUR ALLY t1 Envoy has, as far as you see: 2 silos (e184, e185), 1 airbase, 3 ships Northeast Atlantic." in text
 
 
 def test_a_pause_cannot_be_forgotten_at_a_table() -> None:

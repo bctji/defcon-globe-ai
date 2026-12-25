@@ -216,7 +216,8 @@ def test_every_command_that_is_recommended_is_understood(computer: Path, monkeyp
     with Endpoint(kind="ollama", model="qwen3.5:4b") as server:
         monkeypatch.setattr(doctor, "LOCAL_SERVERS", (("Ollama", server.url),))
         commands = [shlex.split(line) for line in doctor.suggestions(doctor.examine(start=False)) if line.startswith("    ")]
-    assert {program for program, *_ in commands} == {"@defcon", "@defcon-player"} and len(commands) >= 8
+    assert {program for program, *_ in commands} == {"@defcon", "@defcon-player", "@defcon-table"} and len(commands) >= 8
+    commands = [words for words in commands if words[0] != "@defcon-table"]                    # The table has tests of its own for what it is told
     for program, *words in commands:
         understood = (cli.build_parser() if program == "@defcon" else player_parser()).parse_args(words)
         for change in getattr(understood, "changes", []):

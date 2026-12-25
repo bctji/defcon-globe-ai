@@ -175,7 +175,7 @@ def test_who_fires_his_extra_missiles_is_armed_too(text: str, unit: int, state: 
 @pytest.mark.parametrize("order, done", [
     (("order", ["u1", "u999", "u3"], "set_state", {"state": "launch"}), {"set_state": 2}), (("order", ["all fighters", "all bombers"], "land"), {"land": 1}),
     pytest.param(("strike", ["c25", "e999", "c26"]), {"attack": 4}, marks=defect(
-        "toolbox.py:883-893, resolver.py:151", "the first name of a target that leads to nothing ends the whole strike. A silo that was destroyed a second ago, and all the others that were named are not fired at either"))],
+        "toolbox.py:960-970, resolver.py:155", "the first name of a target that leads to nothing ends the whole strike. A silo that was destroyed a second ago, and all the others that were named are not fired at either"))],
     ids=["a unit that is gone", "a kind that is not there", "a target that is gone"])
 def test_what_is_gone_does_not_keep_the_others_from_their_orders(order: tuple[Any, ...], done: dict[str, int]) -> None:
     tools, game = sit()
@@ -211,7 +211,7 @@ def test_a_team_is_known_by_its_land_as_the_briefing_calls_it(land: str) -> None
     assert set(fired(game)) == {202}
 
 
-@defect("resolver.py:235", "a team is known by the code of its land in the lobby, south_asia, and not by the name that the briefing gives it, Southern Asia. The "
+@defect("resolver.py:244", "a team is known by the code of its land in the lobby, south_asia, and not by the name that the briefing gives it, Southern Asia. The "
                            "answer is that there is no such team")
 def test_whoever_holds_southern_asia_is_known_by_it_too() -> None:
     tools, game = sit()
@@ -251,8 +251,6 @@ def test_several_positions_in_one_strike_are_all_fired_at() -> None:
     assert Counter((order["lon"], order["lat"]) for order in game.given("attack")) == {(70.0, 50.0): 1, (80.0, 50.0): 2, (70.0, 40.0): 1}
 
 
-@defect("resolver.py:157-161", "what stands beside a name is passed over, as long as the whole is three quarters like a city. `not Moscow` is a strike at Moscow, and "
-                               "`Moscow (5)` gets the usual two missiles without a word about the five")
 @pytest.mark.parametrize("text, hits", [("not Moscow", {}), ("Moscow (5)", {MOSCOW: 5}), ("5 Moscow", {MOSCOW: 5})])
 def test_words_beside_the_name_of_a_target_are_not_passed_over(text: str, hits: dict[int, int]) -> None:
     """They are understood, or the target is refused."""
@@ -261,7 +259,7 @@ def test_words_beside_the_name_of_a_target_are_not_passed_over(text: str, hits: 
     assert fired(game) in (hits, {}), heard
 
 
-@defect("resolver.py:193", "a number of hits below one is made one. `c66*0`, as somebody writes who lists his targets with what each shall get, launches a missile")
+@defect("resolver.py:202", "a number of hits below one is made one. `c66*0`, as somebody writes who lists his targets with what each shall get, launches a missile")
 def test_whoever_shall_get_no_missile_gets_none() -> None:
     tools, game = sit()
     tools.strike(["c25*2", "c66*0"])
@@ -269,7 +267,7 @@ def test_whoever_shall_get_no_missile_gets_none() -> None:
     assert CAIRO not in fired(game)
 
 
-@defect("resolver.py:149-150, 229-233", "a team that there is not, and our own, are only looked for among the others. The answer is that t9 is a team, and that one of "
+@defect("resolver.py:153-154, 238-242", "a team that there is not, and our own, are only looked for among the others. The answer is that t9 is a team, and that one of "
                                         "its cities would be a target")
 @pytest.mark.parametrize("team", ["t9", "t0"])
 def test_nobody_is_sent_for_the_cities_of_a_team_that_is_none(team: str) -> None:
@@ -277,7 +275,7 @@ def test_nobody_is_sent_for_the_cities_of_a_team_that_is_none(team: str) -> None
     assert "is a team. Name one of its cities" not in hear(tools.strike, [team])
 
 
-@defect("resolver.py:141, 151", "a number is only looked for among the enemy's units, and u201 only among ours. The answer is that the target may have been destroyed, "
+@defect("resolver.py:145, 155", "a number is only looked for among the enemy's units, and u201 only among ours. The answer is that the target may have been destroyed, "
                                 "although c25 and e201 are there and the number fits nothing else. Two cities that are sent as [25, 26] arrive like that")
 @pytest.mark.parametrize("text, meant", [("25", "c25"), ("u201", "e201")])
 def test_a_wrong_letter_does_not_make_a_target_disappear(text: str, meant: str) -> None:
@@ -307,7 +305,7 @@ def test_toward_a_place_is_towards_it() -> None:
     assert flights[0] == flights[1] == flights[2]
 
 
-@defect("resolver.py:275-277", "a text with commas is a list wherever each part of it is a name by itself, and France, Russia and Egypt are names of regions. Paris, "
+@defect("resolver.py:284-286", "a text with commas is a list wherever each part of it is a name by itself, and France, Russia and Egypt are names of regions. Paris, "
                                "France is two places: one silo more is built than was asked for, in the middle of the country, and half of the aircraft fly there")
 @pytest.mark.parametrize("text, city", [("Paris, France", (2.0, 49.0)), ("Moscow, Russia", (38.0, 56.0)), ("Cairo, Egypt", (31.0, 30.0))])
 def test_a_city_with_its_country_is_one_place(text: str, city: tuple[float, float]) -> None:
@@ -318,7 +316,7 @@ def test_a_city_with_its_country_is_one_place(text: str, city: tuple[float, floa
     assert [(unit["lon"], unit["lat"]) for unit in game.units] == [city], heard
 
 
-@defect("resolver.py:275-280, places.py:268", "a list with commas is only taken apart where each name in it stands in the first tables. With one that does not "
+@defect("resolver.py:284-289, places.py:268", "a list with commas is only taken apart where each name in it stands in the first tables. With one that does not "
                                               "(Denmark, UK, a position, a city that is not in this match) the whole text is looked up as one name, and that finds the "
                                               "first place and drops the others without a word: all scouts fly to Norway")
 @pytest.mark.parametrize("text, places", [
@@ -334,7 +332,7 @@ def test_a_list_of_places_loses_none_of_them(text: str, places: int) -> None:
     assert flights[1] == flights[0], heard
 
 
-@defect("resolver.py:271-277", "each part between commas is looked up by itself, and a number alone is the short name of a unit. Only a text of nothing but numbers is "
+@defect("resolver.py:280-286", "each part between commas is looked up by itself, and a number alone is the short name of a unit. Only a text of nothing but numbers is "
                                "kept together, so that a word beside them is enough: `towards 37,56`, where Moscow lies, sends half of the aircraft to our submarine "
                                "u37 and the others to our battleship u56. On the board of a real match that happens with half of all whole degrees in Europe")
 @pytest.mark.parametrize("text, places", [("towards 12,21", [(12.0, 21.0)]), ("Moscow, 12,21", [(12.0, 21.0), (38.0, 56.0)]), ("12,21 and 11,21", [(11.0, 21.0), (12.0, 21.0)])])
@@ -345,7 +343,7 @@ def test_the_numbers_of_a_position_are_not_two_of_our_units(text: str, places: l
     assert sorted(set(scouted(game))) == places, heard
 
 
-@defect("resolver.py:280", "brackets, quotation marks and commas are taken off each name of a list, but a list of one is looked up as it was written: `c25;` is "
+@defect("resolver.py:289", "brackets, quotation marks and commas are taken off each name of a list, but a list of one is looked up as it was written: `c25;` is "
                            "refused, although `c25; c26;` are two places")
 @pytest.mark.parametrize("one, two", [("c25;", "c25; c26;"), ("c25,", "c25, c26,"), ("(c25)", "(c25), (c26)"), ('"c25"', '"c25", "c26"'), ("[c25]", "[c25, c26]")])
 def test_one_place_may_be_written_as_a_list_of_several(one: str, two: str) -> None:
@@ -355,7 +353,7 @@ def test_one_place_may_be_written_as_a_list_of_several(one: str, two: str) -> No
     assert scouted(game) == [(38.0, 56.0)], heard
 
 
-@defect("resolver.py:241-260", "words like near and around are only taken off names (places.py:201-207). A silo near=\"near Moscow\" is understood, and one "
+@defect("resolver.py:250-269", "words like near and around are only taken off names (places.py:201-207). A silo near=\"near Moscow\" is understood, and one "
                                "near=\"near c25\" is refused as a place that nobody knows")
 @pytest.mark.parametrize("text", ["near {}", "around {}", "{} area"])
 def test_near_a_short_name_is_near_the_city(text: str) -> None:
@@ -381,7 +379,7 @@ def answer(tools: Toolbox, question: str, text: str) -> Any:
         return refused.message
 
 
-@defect("resolver.py:93-110, 135-160, 239-263", "a short name is only known alone. Where the reports and the answers of the tools write more beside it, `c66 Cairo`, "
+@defect("resolver.py:93-110, 139-169, 248-272", "a short name is only known alone. Where the reports and the answers of the tools write more beside it, `c66 Cairo`, "
                                                "`e201 silo` or `u1 silo`, it is refused when it is given back like that. (A long name such as c65 Kinshasa passes as a "
                                                "target, because it is alike enough)")
 @pytest.mark.parametrize("label, question", [
@@ -395,7 +393,7 @@ def test_a_name_can_be_given_back_as_the_reports_write_it(label: str, question: 
     assert answer(tools, question, label) == answer(tools, question, label.split()[0])
 
 
-@defect("resolver.py:239-263", "what the tools themselves call the middle of a team or of a land is no name that they know. After `the middle of t1 is 69 degrees from "
+@defect("resolver.py:248-272", "what the tools themselves call the middle of a team or of a land is no name that they know. After `the middle of t1 is 69 degrees from "
                                "u26, and a fighter has fuel for 45` somebody tries `towards the middle of t1`, and that is refused as a place that nobody knows")
 @pytest.mark.parametrize("text", ["t1", "Africa"])
 def test_a_place_can_be_given_back_as_the_answers_call_it(text: str) -> None:

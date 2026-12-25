@@ -245,7 +245,7 @@ def test_half_an_order_is_not_carried_out() -> None:
 # What is wrong today
 
 
-@defect("player/chat_completions.py:345-370", "the thoughts of a model count in the length of the conversation, although they do not stay in it. When an answer had "
+@defect("player/chat_completions.py:355-380", "the thoughts of a model count in the length of the conversation, although they do not stay in it. When an answer had "
                                               "more of them than the next message has words, the next request looks shorter than it should be: the log says that the "
                                               "server has dropped the beginning, and a new conversation is begun. Where the window is not known, a much too small one "
                                               "is set, and from then on every turn begins a new conversation")
@@ -259,7 +259,7 @@ def test_a_model_that_thinks_for_long_has_not_lost_the_beginning_of_the_conversa
         assert not mind.cut and mind.remarks == []
 
 
-@defect("player/chat_completions.py:145", "what the web library calls an HTTPException is not caught: a line that breaks in the middle of an answer ends the program "
+@defect("player/chat_completions.py:155", "what the web library calls an HTTPException is not caught: a line that breaks in the middle of an answer ends the program "
                                           "with a traceback, in the middle of the match", raises=http.client.HTTPException)
 def test_a_line_that_breaks_in_the_middle_of_an_answer_can_come_back() -> None:
     """The server was stopped, or has crashed. The autopilot could play until it is there again."""
@@ -268,7 +268,7 @@ def test_a_line_that_breaks_in_the_middle_of_an_answer_can_come_back() -> None:
         assert fails(mind).kind == "away" and mind.send(REPORT, 10.0).text == "Yes."
 
 
-@defect("player/chat_completions.py:145", "the same before the match: a typing error in the port, or a port where something else listens, ends in a traceback instead "
+@defect("player/chat_completions.py:155", "the same before the match: a typing error in the port, or a port where something else listens, ends in a traceback instead "
                                           "of a sentence", raises=http.client.HTTPException)
 @pytest.mark.parametrize("port", ["typing error", "somebody else"])
 def test_an_address_where_no_such_server_is(port: str) -> None:
@@ -276,7 +276,7 @@ def test_an_address_where_no_such_server_is(port: str) -> None:
         ChatCompletions("local", server.url if port == "somebody else" else "http://127.0.0.1:8811v1").check()
 
 
-@defect("player/chat_completions.py:136-137", "the time is that between two signs of life. Some services send an empty line now and then while the model thinks, and "
+@defect("player/chat_completions.py:146-147", "the time is that between two signs of life. Some services send an empty line now and then while the model thinks, and "
                                               "then an answer may take as long as it likes, whatever --turn-timeout says", raises=pytest.fail.Exception)
 def test_empty_lines_do_not_buy_an_answer_more_time() -> None:
     with Line([HEAD + b"\r\n", *[b"\n"] * 20, YES]) as server:
@@ -291,7 +291,7 @@ def test_an_empty_account_does_not_make_a_model_blind() -> None:
         assert mind.sees and mind.remarks == []
 
 
-@defect("player/chat_completions.py:238-241", "with a picture the text is never empty, so that `The picture:` is never said. Beside the picture that a model has asked "
+@defect("player/chat_completions.py:248-251", "with a picture the text is never empty, so that `The picture:` is never said. Beside the picture that a model has asked "
                                               "for (`look`) it reads `Nothing new.`")
 def test_a_picture_that_was_asked_for_is_something_new() -> None:
     with Endpoint(lambda body, number: say("", call("look")) if number == 0 else say("Yes.")) as server:
@@ -302,7 +302,7 @@ def test_a_picture_that_was_asked_for_is_something_new() -> None:
         assert picture["type"] == "image_url" and "Nothing new" not in words["text"]
 
 
-@defect("player/chat_completions.py:387-390", "without tags around each of them only the first of several calls is read. The others are neither carried out nor kept "
+@defect("player/chat_completions.py:397-400", "without tags around each of them only the first of several calls is read. The others are neither carried out nor kept "
                                               "as text, and the model hears nothing of it")
 @pytest.mark.parametrize("words", ['{"name": "strike", "parameters": {"targets": ["c25"]}}\n{"name": "wait", "parameters": {}}',
                                    '[TOOL_CALLS][{"name": "strike", "arguments": {"targets": ["c25"]}}, {"name": "wait", "arguments": {}}]'],
@@ -313,7 +313,7 @@ def test_all_calls_that_arrive_as_text_are_carried_out(words: str) -> None:
         assert [entry.name for entry in mind_at(server).send(REPORT, 10.0).calls] == ["strike", "wait"]
 
 
-@defect("player/chat_completions.py:399", "`rstrip` takes a set of letters, not a word: before a call that was written as text the last word loses every j, s, o and n "
+@defect("player/chat_completions.py:409", "`rstrip` takes a set of letters, not a word: before a call that was written as text the last word loses every j, s, o and n "
                                           "at its end, in the log and in the conversation")
 @pytest.mark.parametrize("words, between", [("I hit Boston", "\n"), ("We fire on all silos", " ```json\n")])
 def test_words_before_a_call_keep_their_last_letters(words: str, between: str) -> None:
@@ -326,7 +326,7 @@ def test_words_before_a_call_keep_their_last_letters(words: str, between: str) -
 # What OpenRouter says, which is in the README's table: as we remember its documentation, not tried
 
 
-@defect("player/chat_completions.py:160-161", "404 always means that the model does not exist. OpenRouter also says it when a model cannot see, and the first report "
+@defect("player/chat_completions.py:170-171", "404 always means that the model does not exist. OpenRouter also says it when a model cannot see, and the first report "
                                               "has a picture with it: then the autopilot plays the whole match, although a model that refuses a picture is to get text "
                                               "from then on", raises=ModelFailure)
 def test_a_picture_that_nobody_can_look_at_is_left_out_there_too() -> None:
@@ -338,7 +338,7 @@ def test_a_picture_that_nobody_can_look_at_is_left_out_there_too() -> None:
         assert mind.send(Message([], "Look.", [PICTURE]), 10.0).text == "Yes." and not mind.sees
 
 
-@defect("player/chat_completions.py:156-157", "403 always means a wrong key. OpenRouter also says it when a report was found offensive, which can happen to one that "
+@defect("player/chat_completions.py:166-167", "403 always means a wrong key. OpenRouter also says it when a report was found offensive, which can happen to one that "
                                               "is about missiles on cities: then the autopilot plays the rest of the match, and the log says that the key is not "
                                               "accepted")
 def test_one_report_that_was_found_offensive_does_not_take_the_key_away() -> None:
@@ -346,7 +346,7 @@ def test_one_report_that_was_found_offensive_does_not_take_the_key_away() -> Non
         assert fails(mind_at(server)).kind in ("rejected", "away")
 
 
-@defect("player/chat_completions.py:305", "every reason to stop that is not known counts as a good end, also `error`, OpenRouter's word for an answer that broke off: "
+@defect("player/chat_completions.py:315", "every reason to stop that is not known counts as a good end, also `error`, OpenRouter's word for an answer that broke off: "
                                           "half an order is carried out, here on city 2 instead of city 26")
 def test_an_order_that_broke_off_is_not_carried_out() -> None:
     with Endpoint(lambda body, number: say("", call("strike", raw='{"targets": ["c25", "c2'), finish="error")) as server, contextlib.suppress(ModelFailure):

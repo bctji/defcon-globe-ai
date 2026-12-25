@@ -34,7 +34,7 @@ VERSIONS = "3.10,3.11,3.12,3.13,3.14,3.15"
 EXTRAS = {"bare": "", "full": "[all]"}
 NEEDS_AN_EXTRA = ("defcon_ai.player.claude",)               # Only imported by who asks for Claude, and he is told what to install
 COMMANDS = {"defcon --help": ["defcon_ai", "--help"], "defcon orders --words": ["defcon_ai", "orders", "--words"], "defcon doctor --no-start": ["defcon_ai", "doctor", "--no-start"],
-            "defcon-player --help": ["defcon_ai.player.main", "--help"], "defcon-arena --help": ["defcon_ai.arena", "--help"], "defcon-album --help": ["defcon_ai.album", "--help"],
+            "defcon-player --help": ["defcon_ai.player.main", "--help"], "defcon-table --help": ["defcon_ai.player.table", "--help"], "defcon-arena --help": ["defcon_ai.arena", "--help"], "defcon-album --help": ["defcon_ai.album", "--help"],
             "defcon-mcp --help": ["defcon_ai.mcp_server", "--help"]}
 
 # For the Pythons of Windows: what Windows has and Wine 9.0 has not. Without the names, the libraries take their other way

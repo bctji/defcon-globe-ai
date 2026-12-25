@@ -96,7 +96,7 @@ def test_two_pilots_in_one_match_one_of_them_a_program_of_its_own(home: Path) ->
 
 
 @pytest.mark.skipif(os.name == "nt", reason="there is no such signal on Windows")
-@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGKILL])
+@pytest.mark.parametrize("number", [signal.SIGTERM, getattr(signal, "SIGKILL", 9)])
 def test_nothing_is_left_when_the_arena_is_stopped(home: Path, number: signal.Signals) -> None:
     """Politely, and in a way that leaves it no time to tidy up: then its janitor does."""
     out = home / "results.jsonl"

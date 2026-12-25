@@ -40,6 +40,7 @@ class Client(SmallGame):
     `plan`: what happens when somebody waits for the first time, the second time and so on, in the lobby too."""
 
     port = 5999
+    clock: Any = None                   # That of the program, once it runs
 
     def __init__(self, phase: str = "idle", until: float = 2000.0, winner: int | None = 0, plan: dict[int, Callable[[], object]] | None = None, **moment: Any) -> None:
         super().__init__(**moment)
@@ -63,6 +64,8 @@ class Client(SmallGame):
 
     def go_on(self) -> None:
         self.waits += 1
+        if self.clock is not None:
+            self.clock.now += 1.5                       # Half a minute of the match at speed 20
         self.time += 30.0 if self.phase == "playing" and self.speed else 0.0
         self.plan.pop(self.waits, lambda: None)()
         if self.phase == "playing" and self.time >= self.until:
@@ -114,7 +117,7 @@ class Waits(Clock):
 
     def __init__(self, client: Client) -> None:
         super().__init__()
-        self.client, self.begun = client, self.now
+        self.client, self.begun, client.clock = client, self.now, self
 
     def sleep(self, seconds: float) -> None:
         super().sleep(seconds)
@@ -162,8 +165,9 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp
             client.cockpit = Cockpit(*arguments, **options)
             return client.cockpit
 
+        clock = Waits(client)
         for module in (program, brain, commander, session):
-            monkeypatch.setattr(module, "time", Waits(client))
+            monkeypatch.setattr(module, "time", clock)
         monkeypatch.setattr(launcher, "connect_or_start", lambda *_: (client, client.started))
         monkeypatch.setattr(program, "Cockpit", sit)
         try:
@@ -336,9 +340,9 @@ def test_a_server_that_is_not_to_be_asked_only_hears_of_the_match(run: Run) -> N
 
 @pytest.mark.parametrize("window, told", [(4096, "The model goes on as the commander, with short reports."), (300, "The autopilot plays the rest of the match.")])
 def test_a_window_that_is_too_small_does_not_end_the_match(run: Run, window: int, told: str) -> None:
-    """The server says so only when it gets the first report. The commander gets a try, and if there is no room even for him the rules play on."""
+    """The server says so only when it gets the first report. The instructions are cut three times, then the commander gets a try, and if there is no room even for him the rules play on."""
     with Endpoint(window=window) as server:
-        evening = run(Client(), *TWO, *at(server), "--no-check")
+        evening = run(Client(until=2600.0), *TWO, *at(server), "--no-check")
     assert evening.code == 0 and told in evening.err and isinstance(evening.player, Commander)
 
 

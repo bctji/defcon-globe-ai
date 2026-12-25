@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 from pathlib import Path
 from typing import Any, get_args, get_type_hints
 
@@ -62,7 +63,7 @@ def test_the_schema_is_closed_and_asks_for_nothing() -> None:
     assert list(form["properties"]) == [entry.name for entry in dataclasses.fields(Doctrine)]
     for name, entry in form["properties"].items():
         assert len(entry["description"]) < 320 and "\n" not in entry["description"]
-        if name not in LISTS:
+        if name in WORDS:
             assert entry["type"] == "string" and entry["enum"] == list(WORDS[name][2])
             assert all(f"{word}: {meaning(name, word)}" in entry["description"] for word in WORDS[name][2])
     assert schema(["t1", "c31"])["properties"]["first"]["items"] == {"type": "string", "enum": ["t1", "c31"]}
@@ -72,10 +73,10 @@ def test_the_schema_is_closed_and_asks_for_nothing() -> None:
 def test_every_word_has_a_meaning_and_every_meaning_a_word() -> None:
     hints = get_type_hints(Doctrine)
     for name in hints:
-        if name not in LISTS:
+        if name in WORDS:
             assert get_args(hints[name]) == tuple(WORDS[name][2]), name
             assert getattr(Doctrine(), name) in WORDS[name][2]
-    assert set(hints) == {*WORDS, *LISTS}
+    assert set(hints) == {*WORDS, *LISTS, "turn"}
 
 
 def test_the_orders_in_plain_words() -> None:
@@ -221,3 +222,28 @@ def test_the_report_tells_the_whole_rule_of_the_dead_hand() -> None:
     line = Doctrine(dead_hand="armed").sentences()["dead_hand"]
     assert line.startswith("Dead hand: armed. If nuclear weapons have hit our land") and "5 minutes" in line and "at those who hit us" in line
     assert "dead_hand" not in Doctrine().sentences()
+
+
+@pytest.mark.parametrize("text, told", [("t1, t3 @ 00:30:00", "t1 t3 at 30:00"), ("T1 and t2 at 1:05:00", "t1 t2 at 65:00"), ("t2", "t2 at 30:00"), ("t1 now", "t1 now"), ("nobody", ""), ('["t1"] at 32:30', "t1 at 32:30")])
+def test_the_order_to_turn_on_somebody_is_read_as_people_write_it(text: str, told: str) -> None:
+    assert Doctrine().changed({"turn": text}).turn == told
+
+
+@pytest.mark.parametrize("text", ["t1 at 30", "Moscow at 30:00", "at 30:00", "t1 at 30:00 or so", "t1 when I say so"])
+def test_a_turn_that_nobody_understands_is_refused_with_an_example(text: str) -> None:
+    with pytest.raises(ToolFailure, match='"t1 t3 at 30:00"'):
+        Doctrine().changed({"turn": text})
+
+
+def test_a_turn_says_whom_and_when_and_what_happens_then() -> None:
+    orders = Doctrine().changed({"turn": "t3 t1 at 30:00"})
+    assert orders.turning() == (["t3", "t1"], 1800.0) and Doctrine().turning() == ([], math.inf)
+    assert orders.sentences(lambda name: {"t3": "t3 Envoy"}.get(name, name)) == {
+        "turn": "At 30:00 we turn on t3 Envoy, then t1: our alliance and our ceasefire with them end, and we fire at them first. Nobody is told before."}
+    assert Doctrine.of(orders.to_dict()) == orders and orders.for_another_match() == Doctrine()
+
+
+def test_an_empty_word_does_not_take_a_turn_back() -> None:
+    """Models fill in what they do not mean to change with an empty text. That must not end a plan that was made ten minutes ago."""
+    orders = Doctrine().changed({"turn": "t1 at 30:00"})
+    assert orders.changed({"release": "hold", "turn": ""}).turn == "t1 at 30:00" and orders.changed({"turn": "nobody"}).turn == ""

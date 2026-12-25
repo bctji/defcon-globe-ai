@@ -279,7 +279,7 @@ def test_a_film_that_breaks_off_has_no_pictures(camera: Camera, tmp_path: Path) 
         cinema.film(tmp_path / "war.dcrec", takes, tmp_path / "prints", (320, 180), tmp_path)
 
 
-@defect("cinema.py:265-269, 697-699", "the game is started in the folder of the studio. If DEFCON_AI_HOME is a path from where we are, so are those of its script and of that "
+@defect("cinema.py:265-267, 699-701", "the game is started in the folder of the studio. If DEFCON_AI_HOME is a path from where we are, so are those of its script and of that "
                                       "folder, and the game finds neither (launcher.py:543 makes such paths whole)", raises=CinemaError, at="cinema.film(")
 def test_our_folder_may_be_named_from_where_we_are(camera: Camera, installation: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
@@ -304,7 +304,7 @@ def test_a_survey_sees_the_whole_match(camera: Camera, tmp_path: Path) -> None:
     assert not list((tmp_path / "work").glob("frame_*.png")), "1,500 pictures of the empty sea are nothing to keep"
 
 
-@defect("cinema.py:723", "the deeds go through a set, whose order is another one in every run. Of the missiles that rise in the same picture any can be told as the first of "
+@defect("cinema.py:725", "the deeds go through a set, whose order is another one in every run. Of the missiles that rise in the same picture any can be told as the first of "
                          "the war, and the next print of the same match names another")
 def test_what_is_in_one_picture_of_a_survey_keeps_its_order(camera: Camera, tmp_path: Path) -> None:
     camera.happened = [(5000, "marker", "launch", float(lon), 50.0, 0.0) for lon in range(-120, 120, 10)]
@@ -312,7 +312,7 @@ def test_what_is_in_one_picture_of_a_survey_keeps_its_order(camera: Camera, tmp_
     assert [deed.lon for deed in war.deeds] == [float(lon) for lon in range(-120, 120, 10)]
 
 
-@defect("cinema.py:723", "the set makes one of all deeds that are alike. A silo fires its ten doomsday missiles within ten seconds, all from one place, and a picture of the "
+@defect("cinema.py:725", "the set makes one of all deeds that are alike. A silo fires its ten doomsday missiles within ten seconds, all from one place, and a picture of the "
                          "survey holds eight of them: an album tells of 12 missiles in the air where 60 were launched")
 def test_every_missile_of_a_silo_counts(camera: Camera, tmp_path: Path) -> None:
     camera.happened = [(1000 + second // 2, "marker", "launch", 10.5, 50.8, 0.0) for second in range(10)]
@@ -376,7 +376,7 @@ def test_a_picture_with_few_colours_is_unpacked_as_it_was() -> None:
     assert body == b"".join(bytes(colours[x, y]) for y in range(20) for x in range(30))
 
 
-@defect("cinema.py:838-852", "only the first eight bytes are looked at before the picture is unpacked. One that breaks off (the disk was full) ends the album in a traceback",
+@defect("cinema.py:840-854", "only the first eight bytes are looked at before the picture is unpacked. One that breaks off (the disk was full) ends the album in a traceback",
         raises=(zlib.error, struct.error))
 @pytest.mark.parametrize("there", [20, 100])
 def test_a_damaged_picture_is_said_in_one_line(there: int) -> None:

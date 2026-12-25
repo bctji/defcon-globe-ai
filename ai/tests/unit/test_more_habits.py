@@ -66,7 +66,7 @@ def fired_at_places(while_he_builds: str, at_the_end: str) -> int:
     return sum(order.get("target") is None for order in game.given("attack"))
 
 
-@defect("autopilot.py:816, habits.py:1-7", "the game calls a player `human` until he leaves, and `cpu` from then on. What he is gets asked when the missiles are fired, and not when the "
+@defect("autopilot.py:883, habits.py:1-7", "the game calls a player `human` until he leaves, and `cpu` from then on. What he is gets asked when the missiles are fired, and not when the "
                                            "silos were built, so a table that says nothing about people is used against what a person has built. On the tape `seats` it was so with the "
                                            "third player: one of his six silos stands within reach of any of its places")
 def test_a_person_who_has_left_has_not_built_by_habit() -> None:

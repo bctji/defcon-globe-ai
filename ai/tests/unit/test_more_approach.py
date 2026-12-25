@@ -26,7 +26,7 @@ def test_a_place_that_is_closed_to_one_fleet_is_open_to_another() -> None:
 
 
 @defect("approach.py:31-32", "only every second degree of a way is looked at, and nothing at all of one that is shorter than four. So narrow countries do not count, and the rules "
-                             "believe that more than the game (autopilot.py:523). With South America as the only enemy they send submarines from the Caribbean to the Pacific, 17 to 32 "
+                             "believe that more than the game (autopilot.py:574). With South America as the only enemy they send submarines from the Caribbean to the Pacific, 17 to 32 "
                              "degrees for a bird. For a ship that is the way round the whole continent, which takes hours: on the tape `match` the game says 222 degrees from the "
                              "Atlantic to the Pacific off Central America, where a bird flies 69")
 @pytest.mark.parametrize("start, goal", [((-83.1, 12.0), (-86.2, 12.0)), ((-80.0, 12.0), (-84.7, 9.0)), ((-76.9, 12.0), (-84.7, 6.0)), ((97.5, 8.5), (101.0, 8.5))],

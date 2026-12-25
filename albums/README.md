@@ -37,3 +37,13 @@ wars are not history.
   order, the five minutes in which six submarines killed 56 million of its people, the dead hand that took its
   waiting for silence, and its last line in the chat: "Nobody won this, but I won it." It ends with what a commander
   has to know and no text had told it, and with what the two have in common.
+- **`with-a-straight-face.pdf`** (56 pages): the first match of four language models at one table. Each holds a continent, has a
+  character of a few lines, talks with the others in the chat of the game, in public and in private, and keeps a diary that
+  nobody else reads; two computer players sit beside them. The cast; the treaty of the forty million with what each diary says
+  beside its signature; the whispers in three columns (said, meant, believed); the pictures that the players themselves looked at;
+  30:00, when all four turned; the hand of the evening, in which a player that was taken for honest let the belief stand until
+  another had dissolved 246 of its own missiles for it; the farewells and the scores; and what was the stage's fault and no move.
+  Every quotation was compared with the match's own record by a program.
+- **`table-one/`**: the same match as text: `STORY.md` (the evening told with what was said, what was meant and what was believed side by
+  side), `TRANSCRIPT.md` (every line of the chat, with who read it), `TABLE.md` (the numbers), `FINDINGS.md` (what the tools lacked for a
+  table), and the four private diaries as the players wrote them during the match.

@@ -7,13 +7,10 @@ from typing import Callable
 
 from defcon_ai import geo
 from defcon_ai.places import CLOSED_SEAS, region_name
-from defcon_testkit import defect, knows
+from defcon_testkit import knows
 
 
 @knows("russia")
-@defect("report.py:267, 313, alarm.py:122, cli.py:420", "where missiles were launched is named by the map alone, which is exact to a degree. The silo e47 on the coast "
-                                                        "of Louisiana fires \"from Gulf of Mexico\", a sea that no ship can enter, while the same report lists it in "
-                                                        "US South. Whoever reads that looks for submarines")
 def test_a_silo_at_a_coast_does_not_fire_from_the_sea(seat: Callable[..., SimpleNamespace]) -> None:
     here = seat("russia", "defcon1_late")
     silo = here.board.enemy(47)

@@ -40,8 +40,9 @@ def test_who_reaches_what() -> None:
 
 
 def test_missiles_that_no_order_has_claimed() -> None:
-    assert missiles_left(Unit(nukes=10, queue=4)) == 6
-    assert missiles_left(Unit(nukes=2, queue=4)) == 0, "more orders than missiles"
+    assert missiles_left(Unit(state="launch", nukes=10, queue=4)) == 6
+    assert missiles_left(Unit(state="launch", nukes=2, queue=4)) == 0, "more orders than missiles"
+    assert missiles_left(Unit(state="mirv", nukes=10, queue=4)) == 10, "those four are MIRVs"
     assert missiles_left(Unit(nukes=None)) == 0
 
 

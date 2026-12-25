@@ -32,3 +32,6 @@ table1/TABLE.md
 table1/FINDINGS.md
 table1/seat*/notes.md
 tools/after/sides.txt
+arena/TURN.md
+tools/OPEN.md
+qwen/INTEGRATION-OPEN.md

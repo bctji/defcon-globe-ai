@@ -173,7 +173,6 @@ def test_an_alliance_from_the_proposal_to_the_end(duel: Duel) -> None:
     assert kick["team"] == duel.west_team and kick["my_answer"] == "yes", "who proposes has said yes"
 
 
-@pytest.mark.xfail(strict=False, reason='drift: summarise_events takes every `alliance` event for somebody joining, also when an ally only begins to share his radar or an alliance ends')
 def test_the_report_tells_what_an_alliance_event_means(duel: Duel) -> None:
     """The event also comes when nothing but the sharing of radar changes, and for the end of an alliance."""
     since = newest(duel.west)

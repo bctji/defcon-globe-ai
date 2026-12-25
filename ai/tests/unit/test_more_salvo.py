@@ -95,7 +95,7 @@ def silo(id: int, team: int, lon: float, lat: float) -> dict[str, Any]:
     return {"id": id, "type": "silo", "team": team, "lon": lon, "lat": lat, "visible": True, "state": "defend"}
 
 
-@defect("salvo.py:55, autopilot.py:791-801", "whoever is spared is taken off the list of targets, and `Prospect` knows no building that is not on it. So the rule that nothing is fired "
+@defect("salvo.py:55, autopilot.py:858-868", "whoever is spared is taken off the list of targets, and `Prospect` knows no building that is not on it. So the rule that nothing is fired "
                                              "that would hit somebody whom we spare holds for cities alone: the missiles for a city destroy the silo that the orders spare, or that of a "
                                              "team with which we have a ceasefire. In test_salvo.py the spared silo is among the targets, where the rules never put it")
 @pytest.mark.parametrize("team, orders, ceasefire", [(1, {"spare": ["t1"]}, False), (2, {"spare": ["e203"]}, False), (1, {}, True)],
@@ -110,7 +110,7 @@ def test_a_building_that_is_spared_is_not_hit_with_its_neighbour(team: int, orde
     assert shots[MOSCOW] == 0
 
 
-@defect("salvo.py:55, autopilot.py:821-824", "`Prospect` hears of our own cities and not of our own buildings. The rules fire at towns beside our silos and airbases as if nothing stood "
+@defect("salvo.py:55, autopilot.py:888-891", "`Prospect` hears of our own cities and not of our own buildings. The rules fire at towns beside our silos and airbases as if nothing stood "
                                              "there, although `one missile hits all ships and buildings within 2 degrees` (texts/rules.md). On the tape `wreck` five warheads of their "
                                              "first salvo come down 1.25 degrees from an airbase of ours, and two destroy one")
 def test_a_small_town_is_not_worth_a_silo_of_our_own() -> None:
@@ -125,7 +125,7 @@ def test_a_small_town_is_not_worth_a_silo_of_our_own() -> None:
     assert at_omsk(73.0) == 0
 
 
-@defect("autopilot.py:809-819, 833-836, salvo.py:64", "missiles at a mere place are counted under the number of that place. It is struck off the list when a silo is seen near it, and "
+@defect("autopilot.py:876-886, 900-903, salvo.py:64", "missiles at a mere place are counted under the number of that place. It is struck off the list when a silo is seen near it, and "
                                                       "they are forgotten with it, also while they are in the air: the silo gets five more. With the usual orders that is rare: on the "
                                                       "tape `match` silos showed themselves 12 to 15 minutes after DEFCON 1 had begun, and the first salvo was down. With silos=all_out 5 "
                                                       "of 28 such missiles were still on their way, and on the tape `russia`, where the rules begin to fire after nine minutes, all of "

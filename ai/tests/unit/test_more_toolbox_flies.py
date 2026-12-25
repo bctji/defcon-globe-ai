@@ -216,7 +216,7 @@ def test_whoever_is_named_goes_however_the_names_are_written() -> None:
     assert [order["id"] for order in game.given("move")] == [40, 42] and "Left alone" not in text
 
 
-@defect("toolbox.py:1499-1525", "the tool knows how many aircraft each base has, and does not look. The nearest base gets more places "
+@defect("toolbox.py:1587-1613", "the tool knows how many aircraft each base has, and does not look. The nearest base gets more places "
                                 "than it has fighters, the game refuses what is too much, and another base that has enough of them sends "
                                 "a second one to a place that has one already. City 20 gets nobody, and the answer does not say so")
 def test_a_base_gets_no_more_places_than_it_has_aircraft() -> None:
@@ -232,7 +232,7 @@ def test_places_that_get_nobody_because_the_base_is_empty_are_named() -> None:
     assert "City 20" in text and "City 30" in text
 
 
-@defect("toolbox.py:1228-1238", "places for which there is no aircraft are passed over. Whoever sends one bomber "
+@defect("toolbox.py:1315-1326", "places for which there is no aircraft are passed over. Whoever sends one bomber "
                                 "to three places reads that it flies to the first, and nothing of the other two")
 def test_places_for_which_there_is_no_aircraft_in_the_air_are_named() -> None:
     """From a base the answer says it: `Nobody is left for City 30.`"""
@@ -260,7 +260,7 @@ def test_a_carrier_near_the_goal_is_a_way_home() -> None:
     assert "No fuel for the way back: u50 (fuel for 45 degrees, 20 to fly)." in read(nowhere_to_go, ["u50"], "move", to="City 40")[0]
 
 
-@defect("toolbox.py:1230-1232", "`towards` is only understood by aircraft on the ground. One in the air is sent all the way and falls "
+@defect("toolbox.py:1317-1319", "`towards` is only understood by aircraft on the ground. One in the air is sent all the way and falls "
                                 "into the sea, although the description of `to` promises both the same: as far as their fuel lasts")
 def test_an_aircraft_in_the_air_flies_towards_a_place_as_far_as_its_fuel_lasts() -> None:
     game = Sky().add(1, "airbase", 0.0).add(40, "bomber", 5.0, fuel=60.0)
@@ -269,7 +269,7 @@ def test_an_aircraft_in_the_air_flies_towards_a_place_as_far_as_its_fuel_lasts()
     assert 50.0 < game.given("move")[0]["lon"] - 5.0 <= 60.0
 
 
-@defect("toolbox.py:1532-1535", "`towards` means as far as the fuel lasts, and that is 149 degrees for a bomber. The game lets it go no farther than 140 "
+@defect("toolbox.py:1620-1623", "`towards` means as far as the fuel lasts, and that is 149 degrees for a bomber. The game lets it go no farther than 140 "
                                 "from its base, and refuses the order: from South America towards somebody in South Asia, 149 degrees away, no bomber starts", at="== [1]")
 def test_bombers_fly_towards_the_other_side_of_the_earth_as_far_as_the_game_lets_them() -> None:
     game = Sky().add(1, "airbase", 0.0)
@@ -278,7 +278,7 @@ def test_bombers_fly_towards_the_other_side_of_the_earth_as_far_as_the_game_lets
     assert 130.0 < game.given("attack")[0]["lon"] <= 140.0
 
 
-@defect("toolbox.py:1574-1579", "a bomber does not fly to the city, it fires its missile 25 degrees before it and turns round there. The answer counts "
+@defect("toolbox.py:1662-1667", "a bomber does not fly to the city, it fires its missile 25 degrees before it and turns round there. The answer counts "
                                 "the whole way twice, and says of bombers for everything between 75 and 99 degrees away that they do not come back")
 def test_a_bomber_that_fires_from_afar_has_the_fuel_to_come_back() -> None:
     """80 degrees: 55 out and 55 back, of the 150 for which it has fuel. (docs/AGENT_API_OBSERVED.md, section 9)"""
@@ -289,7 +289,7 @@ def test_a_bomber_that_fires_from_afar_has_the_fuel_to_come_back() -> None:
 
 
 @pytest.mark.parametrize("city, told, taken", [(8, 63, 260), (20, 157, 304), (30, 296, 382)])
-@defect("toolbox.py:1548-1549", "the flight time is handed on as the game gives it, and the game forgets that a bomber cannot fire in its first 240 seconds. `options` "
+@defect("toolbox.py:1636-1637", "the flight time is handed on as the game gives it, and the game forgets that a bomber cannot fire in its first 240 seconds. `options` "
                                 "and `strike` know it. Whoever sends a bomber at a city 8 degrees away reads that it hits after one minute, and it takes more than four")
 def test_a_bomber_needs_four_minutes_before_it_can_fire(city: int, told: int, taken: int) -> None:
     """`taken` was measured on the engine (docs/AGENT_API_OBSERVED.md, section 9)."""
@@ -322,7 +322,7 @@ def test_the_last_place_of_a_base_is_given_away_once() -> None:
     assert landed(game) == [(50, 1), (51, 2), (52, 2)]
 
 
-@defect("toolbox.py:1420", "with every aircraft that looks for room those of the other type are forgotten, although they are on their way. As soon as "
+@defect("toolbox.py:1508", "with every aircraft that looks for room those of the other type are forgotten, although they are on their way. As soon as "
                            "a bomber stands between two fighters in the list, the second fighter is sent to the place that the first one has taken")
 def test_a_bomber_between_two_fighters_does_not_make_their_base_larger() -> None:
     game = Sky().add(1, "airbase", 0.0, fighters=9).add(2, "airbase", 0.0, 20.0).add(50, "fighter", 3.0).add(51, "bomber", 3.0).add(52, "fighter", 3.0)
@@ -332,7 +332,7 @@ def test_a_bomber_between_two_fighters_does_not_make_their_base_larger() -> None
 
 
 @pytest.mark.parametrize("who", ["the player", "the reflexes"])
-@defect("toolbox.py:1420-1421", "an aircraft that was on its way to another base counts there and not where we have just sent it, until the board looks "
+@defect("toolbox.py:1508-1509", "an aircraft that was on its way to another base counts there and not where we have just sent it, until the board looks "
                                 "again. So all that turn round get the same place: in the recorded match five bombers go to a carrier that has room for two")
 def test_aircraft_that_are_sent_to_another_base_take_their_places_there(who: str) -> None:
     """Both fly to u3, which is full. u1 is near and has one place, u2 is farther away and has five."""
@@ -347,7 +347,7 @@ def test_aircraft_that_are_sent_to_another_base_take_their_places_there(who: str
     assert landed(game)[1:] == [(51, 2)]
 
 
-@defect("toolbox.py:1232, 1420", "whoever was sent to a base keeps his place there when he is sent somewhere else. While the reflexes are off, "
+@defect("toolbox.py:1319, 1508", "whoever was sent to a base keeps his place there when he is sent somewhere else. While the reflexes are off, "
                                  "which ask for him at every look, the next fighter flies to another base although there is room, or is refused")
 def test_whoever_is_sent_elsewhere_gives_his_place_back() -> None:
     game = Sky().add(1, "airbase", 0.0, fighters=9).add(2, "airbase", 0.0, 20.0).add(50, "fighter", 3.0).add(51, "fighter", 4.0)
@@ -366,7 +366,7 @@ def test_if_all_bases_that_were_named_are_full_the_nearest_is_taken() -> None:
     assert landed(game) == [(50, 1)]
 
 
-@defect("toolbox.py:1410-1412", "the client drops what the game says to the order, and the tool knows it, too, "
+@defect("toolbox.py:1498-1500", "the client drops what the game says to the order, and the tool knows it, too, "
                                 "and is silent: `u50 lands at u1`. It does not, it flies on to somewhere else")
 def test_an_aircraft_that_is_sent_to_a_full_base_does_not_land_there() -> None:
     game = Sky().add(1, "airbase", 0.0, fighters=10).add(2, "airbase", 0.0, 15.0).add(50, "fighter", 3.0)
@@ -375,7 +375,7 @@ def test_an_aircraft_that_is_sent_to_a_full_base_does_not_land_there() -> None:
     assert re.search(r"no room|full", text)
 
 
-@defect("toolbox.py:1410-1412", "the client drops the warning of the game, and nobody holds the fuel against the way, as "
+@defect("toolbox.py:1498-1500", "the client drops the warning of the game, and nobody holds the fuel against the way, as "
                                 "`move` does. A fighter with fuel for 4 degrees that is 30 degrees from home `lands at u1`")
 def test_whoever_does_not_get_home_is_said_to_be_lost() -> None:
     game = Sky().add(1, "airbase", 0.0).add(50, "fighter", 30.0, fuel=4.0)
@@ -393,7 +393,7 @@ def test_when_a_base_has_just_been_destroyed_the_next_one_is_tried() -> None:
     assert "There is no unit 2. It may have been destroyed or have landed." in text and wrong
 
 
-@defect("toolbox.py:1388", 'the descriptions name "c31", and a city, region or sea, as where one can land. Whoever writes what the '
+@defect("toolbox.py:1476", 'the descriptions name "c31", and a city, region or sea, as where one can land. Whoever writes what the '
                            'report says of the base, "at Britain", hears: I do not understand the units "britain"', raises=ToolFailure, at='"land", to=')
 def test_a_place_to_land_can_be_named_like_every_other_place() -> None:
     game = Sky().add(1, "airbase", 0.0).add(2, "airbase", 22.0).add(50, "fighter", 9.0)
@@ -422,7 +422,7 @@ def test_missiles_that_are_ordered_one_by_one_are_shared_out_and_told() -> None:
 
 
 @pytest.mark.parametrize("goal", [{"to": "Home"}, {"target": "-20,0.5"}], ids=["by its name", "by its position"])
-@defect("toolbox.py:1453-1456", "only what has an owner is held against friends and ourselves. A city that is named with `to`, or a position, has none, "
+@defect("toolbox.py:1541-1544", "only what has an owner is held against friends and ourselves. A city that is named with `to`, or a position, has none, "
                                 "so that order(attack) fires a nuclear missile at our own city, and says when it comes down. `strike` refuses the same")
 def test_no_missile_is_ordered_at_our_own_city(goal: dict[str, str]) -> None:
     game = Sky(defcon=1).add(5, "silo", 0.0)
@@ -433,7 +433,7 @@ def test_no_missile_is_ordered_at_our_own_city(goal: dict[str, str]) -> None:
 
 
 @pytest.mark.parametrize("units, state", [(["u5"], "fighters"), (["all airbases"], "launch"), (["u1"], "fighter")])
-@defect("toolbox.py:1458-1483", "units that do not have the state are left out, and if nobody is left the answer is an empty text, without a refusal: no aircraft "
+@defect("toolbox.py:1546-1571", "units that do not have the state are left out, and if nobody is left the answer is an empty text, without a refusal: no aircraft "
                                 "has started, and the model that wrote `fighter` for `fighters` believes that all is well. `set_state` says which states there are")
 def test_a_state_that_nobody_has_is_not_passed_over_in_silence(units: list[str], state: str) -> None:
     game = Sky().add(1, "airbase", 0.0).add(5, "silo", 3.0)
@@ -443,7 +443,7 @@ def test_a_state_that_nobody_has_is_not_passed_over_in_silence(units: list[str],
     assert text and wrong
 
 
-@defect("toolbox.py:1458-1459", "of the units that were named only those that have the state get the order, and nobody hears of the "
+@defect("toolbox.py:1546-1547", "of the units that were named only those that have the state get the order, and nobody hears of the "
                                 "others. Whoever sends an airbase and a fighter that is in the air already waits for two and gets one")
 def test_whoever_was_named_and_cannot_do_it_is_mentioned() -> None:
     game = Sky().add(1, "airbase", 0.0).add(50, "fighter", 3.0)
@@ -452,7 +452,7 @@ def test_whoever_was_named_and_cannot_do_it_is_mentioned() -> None:
     assert "u50" in text
 
 
-@defect("toolbox.py:1458-1462", "the base is switched before anybody has looked whether its aircraft get there. The order is refused, and "
+@defect("toolbox.py:1546-1550", "the base is switched before anybody has looked whether its aircraft get there. The order is refused, and "
                                 "the bombers that waited for their turn are gone all the same, and need two minutes to be ready again")
 def test_an_order_that_is_refused_changes_nothing() -> None:
     game = Sky().add(1, "airbase", 0.0, state="bombers", queue=2)

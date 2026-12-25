@@ -52,6 +52,9 @@ def test_travel_times_are_those_of_the_game(asked: GameClient, arc: float) -> No
 
 
 def test_what_holds_before_anybody_asks(shared_match: GameClient) -> None:
+    """The values in geo.py are those of preview 5b. In preview 1 missiles were half as fast again, which is why the board asks the game."""
+    if shared_match.measure((0.0, 0.0), (179.0, 0.0))["nuke_time"] < 1000:
+        pytest.skip("this game has the faster missiles of preview 1")
     defaults = runpy.run_path(geo.__file__)
     for name in SPEEDS:
         setattr(geo, name, defaults[name])

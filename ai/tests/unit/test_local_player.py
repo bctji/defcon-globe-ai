@@ -16,12 +16,13 @@ from typing import Any, Callable
 
 import pytest
 
+from defcon_ai import guide
 from defcon_ai.autopilot import Autopilot, Reflexes
 from defcon_ai.errors import ConnectionLost, RequestTimeout
 from defcon_ai.models import Seat, Status, Waited
 from defcon_ai.player import brain
 from defcon_ai.player import main as program
-from defcon_ai.player.brain import REMINDER, Player, Settings
+from defcon_ai.player.brain import IN_SHORT, REMINDER, Player, Settings, in_short
 from defcon_ai.player.budget import Budget
 from defcon_ai.player.chat_completions import ChatCompletions
 from defcon_ai.player.commander import Commander
@@ -56,11 +57,30 @@ class Table:
         return Waited(reason="timeout", time=self.game.time, last=len(self.game.happened))
 
     def play(self) -> Status:
-        return self.player.play()
+        """The whole match. A player that has given up waits for the end of a match in which no time passes, and one evening the whole suite waited with it. So a match that takes half a minute has failed."""
+        ends: list[Any] = []
+
+        def play() -> None:
+            try:
+                ends.append(self.player.play())
+            except BaseException as error:  # noqa: BLE001 - it belongs to the test
+                ends.append(error)
+
+        match = threading.Thread(target=play, daemon=True)
+        match.start()
+        match.join(timeout=30.0)
+        assert ends, f"This match does not come to its end. The last that was heard of it:\n{self.log.getvalue()[-1500:]}"
+        if isinstance(ends[0], BaseException):
+            raise ends[0]
+        return ends[0]      # type: ignore[no-any-return]
 
     def said(self, number: int) -> str:
         content = self.server.requests[number]["messages"][-1]["content"]
         return str(content)
+
+
+def waits_only(body: dict[str, Any], number: int) -> Any:
+    return say("", call("wait"))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -142,6 +162,41 @@ def test_a_window_that_turns_out_smaller_makes_shorter_conversations() -> None:
         assert 400 in server.answers and server.answers[-1] == 200 and table.player.gone is None
         assert table.player.settings.context_limit <= 0.75 * 7000, "0.7 of what the player itself had counted, because this server does not say how much it holds"
         assert "Conversations are kept below" in table.log.getvalue() and "AUTOPILOT" not in table.log.getvalue()
+
+
+def test_who_holds_little_is_told_less() -> None:
+    """The instructions had grown with every improvement, each time by a little, until a model that holds 7,000 tokens had nothing left to play with. Now that is a rule and no luck."""
+    shorter = []
+    for window in (131072, 12000, 9000, 7000):
+        with Endpoint(waits_only, window=window) as server:
+            table = Table(server, context_limit=60000, staff=True)
+            table.play()
+            system, tools = server.requests[0]["messages"][0]["content"], server.requests[0]["tools"]
+            brevity = table.player._brevity
+            assert set(server.answers) == {200}, "nothing is refused, because it is known before"
+            assert ("# DEFCON: the rules that matter" in system) is (brevity < 2) and ("THE RULES IN SHORT" in system) is (brevity > 1) and (guide.strategy().strip() in system) is (brevity < 1)
+            assert ("AUTOPILOT" not in table.log.getvalue()) and (not brevity or IN_SHORT[brevity] in table.log.getvalue())
+            shorter.append((brevity, len(system) + len(str(tools))))
+    assert [brevity for brevity, _ in shorter] == sorted(brevity for brevity, _ in shorter) and shorter[0][0] == 0 and shorter[-1][0] == len(IN_SHORT) - 1
+    assert shorter[-1][1] < 0.6 * shorter[0][1]
+
+
+def test_a_server_that_does_not_say_what_it_holds_is_told_less_each_time_it_refuses() -> None:
+    with Endpoint(waits_only, kind="hearth", tells=False, window=5200) as server:
+        table = Table(server, context_limit=60000)
+        table.play()
+        assert server.answers[0] == 400 and server.answers[-1] == 200 and table.player._brevity > 0 and table.player.gone is None
+        assert "AUTOPILOT" not in table.log.getvalue()
+
+
+def test_a_tool_in_short_is_the_same_tool() -> None:
+    with Endpoint(waits_only) as server:
+        table = Table(server, staff=True)
+        for tool in table.player._make_tools():
+            short = in_short(tool)
+            assert short.name == tool.name and short.function == tool.function and type(short) is type(tool)
+            assert set(short.schema["properties"]) == set(tool.schema["properties"]) and len(str(short.schema)) <= len(str(tool.schema)) and len(short.description) <= len(tool.description)
+            assert [part.get("enum") for part in short.schema["properties"].values()] == [part.get("enum") for part in tool.schema["properties"].values()]
 
 
 def test_a_server_that_forgets_the_beginning_gets_a_new_conversation() -> None:

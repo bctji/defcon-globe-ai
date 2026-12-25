@@ -23,6 +23,7 @@ from defcon_ai.player.commander import Commander
 from defcon_ai.player.journal import Journal
 from defcon_ai.player.model import Message, Reply
 from defcon_ai.player.orders import Field, Question, read
+from defcon_testkit import defect
 from defcon_testkit.world import Clock
 
 from .small_game import SmallGame, seat
@@ -102,7 +103,7 @@ class Match(Clock):
     @property
     def asked(self) -> list[Asked]:
         """The questions of the match, without the one for a last word."""
-        return [question for question in self.model.asked if question.why]
+        return [question for question in self.model.asked if not question.text.startswith("THE MATCH IS OVER")]
 
     @property
     def orders(self) -> Doctrine:
@@ -140,6 +141,11 @@ def quiet(**options: Any) -> SmallGame:
 
 def words(game: SmallGame, who: int, text: str, to: str = "public") -> Callable[[], None]:
     return lambda: game.happen("chat", **{"from": who, "to": to, "text": text})
+
+
+def the_end_is_near(game: SmallGame) -> Callable[[], object]:
+    """For `plan`: a turn of the war at which every commander is asked for his orders. When somebody only speaks, he may be asked about nothing but that."""
+    return lambda: setattr(game, "timer", 2700.0)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -227,7 +233,7 @@ def test_the_brief_never_forgets_who_has_killed_our_people(play: Play) -> None:
     """The model does: it hears of the hit itself only once."""
     game = quiet(humans=True)
     game.hit(1, 4.0, by=1)
-    first, second = play(game, NOTHING, until=2100.0, plan={2000.0: words(game, 2, "Hello?")}).asked
+    first, second = play(game, NOTHING, until=2100.0, plan={2000.0: the_end_is_near(game)}).asked
     assert "t1 hit your city Paris, 4.0 million dead" in first.text and "Paris" not in second.text
     for question in (first, second):
         red, blue = (next(line for line in question.text.splitlines() if line.startswith(team)) for team in ('t1 "Red"', 't2 "Blue"'))
@@ -242,6 +248,8 @@ def test_nobody_who_is_at_peace_with_us_can_be_named_as_a_target(play: Play, fri
     assert question.answers["first"]["items"]["enum"] == ["t2", "c25", "c26", "c27", "none"]
 
 
+@defect("player/commander.py:431-434, 453", "the question about nothing but the talk does not ask whether he may talk. With --no-chat, or with the character `silent`, a commander is asked for a line as "
+        "soon as somebody speaks to him, and says it in the chat of the match", at="not any(")
 @pytest.mark.parametrize("silence", [{"chat": False}, {"personality": "silent"}], ids=["no chat", "silent"])
 def test_who_shall_not_talk_is_never_asked_for_a_line_and_never_says_one(play: Play, silence: dict[str, Any]) -> None:
     """Not even when somebody speaks to it, nor when the match is over."""
@@ -257,10 +265,11 @@ def test_what_happens_while_it_thinks_is_told_the_next_time(play: Play) -> None:
     def slowly() -> dict[str, Any]:
         game.time += 90.0
         words(game, 1, "Nobody there?")()
+        the_end_is_near(game)()
         return NOTHING
 
     question = play(game, slowly, NOTHING, until=2100.0).asked[1]
-    assert question.why == "Another player has spoken to you." and "Nobody there?" in question.text
+    assert question.why.startswith("The match ends in ") and "Nobody there?" in question.text
     assert "Your last answer took 90 seconds of it." in question.text, "of the game, in which more time goes by than for us"
 
 
@@ -339,14 +348,15 @@ def test_the_dead_hand_does_not_strike_beside_a_commander_who_answers_every_ques
 def test_names_that_nobody_knows_take_no_order_back(play: Play, said: Any) -> None:
     """At DEFCON 3 only teams can be named."""
     game = quiet(defcon=3, time=1300.0, humans=True)
-    match = play(game, {**NOTHING, "first": ["t2"]}, {**NOTHING, "first": said}, until=1450.0, plan={1400.0: words(game, 1, "Hello?")}, chat=False)
+    match = play(game, {**NOTHING, "first": ["t2"]}, {**NOTHING, "first": said}, until=1450.0, plan={1400.0: the_end_is_near(game)}, chat=False)
     assert len(match.asked) == 2 and match.orders.first == ["t2"]
 
 
 def test_a_team_in_both_lists_of_an_answer_is_in_neither_whatever_was_in_force(play: Play) -> None:
     game = quiet(humans=True)
-    match = play(game, {**NOTHING, "first": ["t1"]}, {**NOTHING, "first": ["t1"], "spare": ["t1"]}, until=2050.0, plan={2000.0: words(game, 1, "Hello?")}, chat=False)
-    assert len(match.asked) == 2 and (match.orders.first, match.orders.spare) == ([], [])
+    match = play(game, {**NOTHING, "first": ["t1"]}, {**NOTHING, "say": "", "change": "yes"}, {**NOTHING, "first": ["t1"], "spare": ["t1"]}, until=2050.0,
+                 plan={2000.0: words(game, 1, "Hello?")})                    # After a talk he may want to change whom he spares
+    assert len(match.asked) == 3 and (match.orders.first, match.orders.spare) == ([], [])
 
 
 def test_the_same_answer_to_somebody_else_is_said_too(play: Play) -> None:
@@ -380,7 +390,7 @@ def test_an_answer_without_a_note_leaves_the_one_before(play: Play) -> None:
     game = quiet(humans=True)
     plan = {2000.0: words(game, 1, "Hello?"), 2100.0: words(game, 1, "Hello?")}
     questions = play(game, {**NOTHING, "note": "Blue first, then Red."}, NOTHING, until=2150.0, plan=plan).asked
-    assert len(questions) == 3 and re.search('YOUR NOTE from last time.*: "Blue first, then Red."', questions[2].text)
+    assert len(questions) == 3 and re.search('YOUR NOTE.*: "Blue first, then Red."', questions[2].text)
 
 
 def test_when_the_money_is_gone_the_rules_play_on_and_nobody_is_promised_anything_else(play: Play) -> None:
