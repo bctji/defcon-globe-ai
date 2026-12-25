@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Annotated, Any, Callable, Collection, Literal, Mapping, Sequence
 
 from . import geo
-from .board import Board
+from .board import Board, nuclear_hit
 from .tooling import Doc, ToolFailure, check, parameters
 
 DEFCON_1 = 1800.0               # Game time at which nuclear weapons are allowed
@@ -225,7 +225,7 @@ def moment(board: Board, asked: Collection[str] = (), fires_at: float | None = N
 def _first_missile(board: Board) -> float | None:
     """When we saw the first sign of a nuclear weapon in this match: the launch or the hit of anybody, or one of our own. None: nobody has fired yet, as far as we know."""
     seen = [launch.time for launch in board.launches]
-    seen += [event.time for event in board.events if event.event == "city_hit" or event.event in ("arrived", "lost") and event.data.get("type") == "nuke"]
+    seen += [event.time for event in board.events if nuclear_hit(event) or event.event in ("arrived", "lost") and event.data.get("type") == "nuke"]
     if any(missile.mine for missile in board.state.nukes):
         seen.append(board.time)
     return min(seen, default=None)
@@ -233,7 +233,7 @@ def _first_missile(board: Board) -> float | None:
 
 def _who_is_left(board: Board, begun: float) -> str:
     """What the first exchange has done, in numbers that everybody can see."""
-    hit = {(event.data.get("id"), event.data.get("team")) for event in board.events if event.event == "city_hit"}
+    hit = {(event.data.get("id"), event.data.get("team")) for event in board.events if nuclear_hit(event)}
     ours = sum(team == board.me for _, team in hit)
     people = [f"we {board.state.me.population / 1e6:.0f}M"] if board.state.me else []
     people += [f"t{team.id} {team.name} {team.population / 1e6:.0f}M" for team in board.state.teams]

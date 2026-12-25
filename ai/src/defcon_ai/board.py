@@ -24,6 +24,7 @@ COURSE_WIDTH = 0.5              # Degrees to either side. The ellipses that the 
 BLAST_AT_SEA = 2.0              # Degrees. A missile sinks all ships that are so near
 MAGAZINES = {"silo": (20, 30.0), "sub": (10, 10.0)}     # Missiles for state launch at the start, and seconds from one to the next
 MOST_ESTIMATES = 25             # How many flights are worked out per refresh
+NUCLEAR = 0.15                  # The part of the people in a city that a nuclear weapon kills at least. In 650 recorded hits it was nearly half, and never less than a quarter
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -565,6 +566,15 @@ class Board:
 def missiles_left(unit: Unit) -> int:
     """Missiles that a silo or submarine can still launch, not counting orders that wait."""
     return max(0, (unit.nukes or 0) - unit.queue)
+
+
+def nuclear_hit(event: Event) -> bool:
+    """Whether a nuclear weapon has hit a city. The game sends `city_hit` for other things as well that come down on one, probably wrecks of aircraft: three of 650
+    recorded hits killed 6 to 11% of the people, one of them at DEFCON 3. Whoever takes such a hit for the beginning of the war strikes back at nobody's attack."""
+    if event.event != "city_hit":
+        return False
+    deaths, left = (float(event.data.get(name) or 0) for name in ("deaths", "left"))
+    return deaths >= NUCLEAR * (deaths + left)
 
 
 def switching(unit: Unit) -> bool:

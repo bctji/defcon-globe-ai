@@ -14,6 +14,7 @@ from typing import Any, Callable
 import pytest
 
 from defcon_ai import client as client_module
+from defcon_ai.board import NUCLEAR, nuclear_hit
 from defcon_ai.client import GameClient
 from defcon_ai.errors import ConnectionLost, DefconError, NotReachable
 from defcon_ai.models import Event
@@ -296,3 +297,16 @@ def test_past_events_can_be_read_in_portions(server: Serve, connect: Connect, st
     rest, last = client.events(last, 500)
     assert [event.seq for event in rest] == numbers(story[100:250]) and last == 250
     assert client.events(last, 500) == ([], 250)
+
+
+@pytest.mark.parametrize("name", ["match", "russia", "tools"])
+def test_nuclear_weapons_kill_much_more_than_wrecks(name: str) -> None:
+    """Of 650 recorded hits on cities three were by something else. The line between them has to stay clear of both."""
+    shares = {}
+    for event in tape(name).events:
+        people = event["data"]["deaths"] + event["data"]["left"] if event["event"] == "city_hit" else 0
+        if people >= 5e5:                       # Smaller numbers are rounded too much
+            shares[event["seq"]] = event["data"]["deaths"] / people
+            assert nuclear_hit(Event.read(event)) == (shares[event["seq"]] > NUCLEAR)
+    wrecks = [share for share in shares.values() if share < NUCLEAR]
+    assert len(wrecks) == 1 and wrecks[0] < 0.8 * NUCLEAR and min(share for share in shares.values() if share > NUCLEAR) > 1.6 * NUCLEAR

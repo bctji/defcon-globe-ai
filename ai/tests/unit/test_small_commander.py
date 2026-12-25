@@ -485,6 +485,24 @@ def test_the_hand_never_strikes_because_nobody_has_asked() -> None:
         assert desk.moment() == "dead_hand_counts", "a slow one is asked again at once"
 
 
+def test_a_wreck_on_a_city_does_not_start_the_dead_hand() -> None:
+    """At DEFCON 3 a fighter fell on Lisbon and killed 6% of its people. The hand counted from there, struck at DEFCON 2, and took back the order to hold."""
+    game = SmallGame(defcon=3, time=1000.0)
+    with Endpoint(answers(NOTHING)) as server:
+        desk = armed(game, server)
+        cockpit = desk.player.cockpit
+        game.hit(1, 0.7, by=2)
+        game.time += 600.0
+        cockpit.board.refresh()
+        assert not cockpit.autopilot.dead_hand_due() and cockpit.autopilot.dead_hand_at is None and cockpit.autopilot.step() is not None
+        assert cockpit.autopilot.dead_hand_fired is None and desk.orders.release == "hold"
+        assert "a wreck fell on your city Paris, 0.7 million dead, no nuclear weapon" in desk.turn()
+        game.defcon, game.soon = 1, None
+        game.hit(1, 5.0, by=2)
+        cockpit.board.refresh()
+        assert not cockpit.autopilot.dead_hand_due() and cockpit.autopilot.dead_hand_at == game.time + 300.0
+
+
 def test_whoever_breaks_a_truce_releases_our_missiles() -> None:
     """A team with which we have a ceasefire is no enemy, so its first launch did not count as an attack, and neither did what it hit."""
     game = SmallGame(time=1900.0)

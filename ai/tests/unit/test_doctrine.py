@@ -9,7 +9,7 @@ from typing import Any, get_args, get_type_hints
 
 import pytest
 
-from defcon_ai.board import Board, Launch
+from defcon_ai.board import Board, Launch, nuclear_hit
 from defcon_ai.client import GameClient
 from defcon_ai.doctrine import LISTS, WORDS, Doctrine, moment, schema
 from defcon_ai.models import Enemy, Event, Missile, State, Status, Team
@@ -178,6 +178,20 @@ def test_nothing_is_said_of_missiles_that_nobody_has_seen() -> None:
     assert _name(_board(1, 2159)) is None and _name(_board(1, 9000)) == "nobody_fires" and _name(_board(1, 9000), "nobody_fires") is None
     assert _name(_board(1, 2700, launched=2400)) is None, "the clock runs from the first missile, not from DEFCON 1"
     assert _name(_board(1, 2760, launched=2400)) == "first_exchange_over"
+
+
+def test_a_wreck_that_falls_on_a_city_is_no_missile() -> None:
+    """The game sends the same event for it. On one of the tapes a wreck fell on Lisbon at DEFCON 3, and six seconds after DEFCON 1 had begun the commander was asked about
+    "13 minutes after the first missile"."""
+    board = _board(1, 1806)
+    board.events.append(Event("city_hit", 2, 1024.6, {"id": 100033, "city": "Lisbon", "team": -1, "by": None, "deaths": 200_000, "left": 3_000_000}))
+    assert _name(board) is None and not nuclear_hit(board.events[-1])
+    board.state.time = 2160.0
+    found = moment(board)
+    assert found is not None and found.name == "nobody_fires", "and nobody has fired since"
+    board.events.append(Event("city_hit", 3, 1800.0, {"id": 100033, "city": "Lisbon", "team": -1, "by": 1, "deaths": 1_400_000, "left": 1_600_000}))
+    found = moment(board)
+    assert found is not None and found.name == "first_exchange_over" and "1 cities are hit" in found.why
 
 
 def test_our_own_missiles_count_as_well() -> None:

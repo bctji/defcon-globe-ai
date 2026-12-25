@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
 from ..arsenal import WARHEADS, Magazine
-from ..board import Attack, Board, city_ref
+from ..board import Attack, Board, city_ref, nuclear_hit
 from ..doctrine import Doctrine
 from ..models import City, Event, Fleet
 from ..report import clock, listing, plural, quote, read_chat
@@ -148,6 +148,7 @@ def news(board: Board, since: int, most: int = 7) -> list[str]:
     lines: list[str] = []
     killed: Counter[int] = Counter()                    # Of an enemy, by us
     dead: Counter[tuple[str, int]] = Counter()          # In a city of ours, by whom
+    wrecks: Counter[str] = Counter()                    # The same, but by no nuclear weapon
     lost: Counter[str] = Counter()
     sunk: Counter[tuple[str, int]] = Counter()          # What we destroyed, and what we saw others destroy
     fell: Counter[tuple[str, int]] = Counter()
@@ -162,6 +163,9 @@ def news(board: Board, since: int, most: int = 7) -> list[str]:
         team, by = data.get("team"), data.get("by")
         if event.event == "launch" and isinstance(team, int) and team != board.me and not board.is_ally(team):
             launched.append(team)
+        elif event.event == "city_hit" and not nuclear_hit(event):
+            if team == board.me:
+                wrecks[str(data.get("city", "a city"))] += int(data.get("deaths") or 0)
         elif event.event == "city_hit":
             if team == board.me:
                 dead[str(data.get("city", "a city")), by if isinstance(by, int) else -1] += int(data.get("deaths") or 0)
@@ -184,6 +188,7 @@ def news(board: Board, since: int, most: int = 7) -> list[str]:
     lines += [f"{f't{by}' if by >= 0 else 'somebody'} hit your city {city}, {people(count)} dead" for (city, by), count in dead.most_common(3)]
     if len(dead) > 3:
         lines.append(f"and {len(dead) - 3} more of your cities, {people(sum(count for _, count in dead.most_common()[3:]))} dead")
+    lines += [f"a wreck fell on your city {city}, {people(count)} dead, no nuclear weapon" for city, count in wrecks.items()]
     lines += [f"you killed {people(count)} of t{team}" for team, count in killed.most_common()]
     if shot_down:
         lines.append(f"{plural(shot_down, 'missile')} of yours shot down")

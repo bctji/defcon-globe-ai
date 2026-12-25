@@ -16,7 +16,7 @@ from typing import Callable, Collection, Literal, Sequence
 
 from . import geo
 from .arsenal import HITS_NEEDED, spread
-from .board import Board, ref
+from .board import Board, nuclear_hit, ref
 from .doctrine import DEAD_HAND_AFTER, DEFCON_1, Doctrine
 from .errors import ApiError
 from .models import BUILDINGS, City, Enemy, Fleet, Team, Unit, UnitDetails
@@ -246,7 +246,7 @@ class Autopilot:
             if event.seq <= self._last_event:
                 continue
             self._last_event = event.seq
-            ours = event.event == "city_hit" and event.data.get("team") == board.me
+            ours = nuclear_hit(event) and event.data.get("team") == board.me
             if not ours and not (event.event == "lost" and event.data.get("type") in BUILDINGS) or event.data.get("by") == board.me:
                 continue
             if self._land_hit is None:
