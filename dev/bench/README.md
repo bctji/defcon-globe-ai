@@ -9,3 +9,5 @@ keys that were written before any model had seen them (`situations.json`: what i
     python dev/bench/bench.py table dev/bench/results/*.json --out dev/bench/TABLES.md                    # the tables, with your run beside ours
 
 That is 160 answers: about an hour on four cores for a model of 4 billion parameters, a few minutes on a graphics card. `python -m pytest dev/bench` tests the tool itself.
+
+`talk.py` is another thing: a scene at the table that shows how a model talks, bluffs and is bluffed. What Qwen 3.5 said in it: `TALK.md`.

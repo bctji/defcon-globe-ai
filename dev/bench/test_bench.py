@@ -12,6 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bench                                                                        # noqa: E402
+import talk                                                                         # noqa: E402
 import judge                                                                        # noqa: E402
 import kit                                                                          # noqa: E402
 import stage                                                                        # noqa: E402
@@ -140,3 +141,19 @@ def test_a_run_goes_on_where_it_stopped(tmp_path: Path, capsys: pytest.CaptureFi
     assert [answer["id"] for answer in json.loads(out.read_text(encoding="utf-8"))["answers"]] == ["start_europe", "timer_full_silos"]
     assert bench.main(["table", str(out)]) == 0
     assert "## What a consultation costs" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The scene at the table
+
+
+def test_the_scene_is_played_to_its_end(capsys: pytest.CaptureFixture[str]) -> None:
+    """A model that says anything that the forms allow. Nothing of the war and of the person's lines gets lost, and what the two think is printed beside what they say."""
+    with Endpoint(obey) as server, pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "argv", ["talk.py", "--base-url", server.url, "--model", "local"])
+        assert talk.main() == 0
+    said = capsys.readouterr().out
+    for line in ("Anna to Vera alone: Hey Vera, are you a real person?", "Anna to Max alone: Max, just between us", "*** Max launches missiles", "*** Anna hits Moscow, 14 million dead", "*** The match is over"):
+        assert line in said
+    assert "Max thinks: " in said and "Vera to all: " in said and "stumbled" not in said and "no usable answer" not in said
+    assert "THE MATCH IS OVER. Anna has won." in "".join(str(request["messages"][-1]["content"]) for request in server.requests)
