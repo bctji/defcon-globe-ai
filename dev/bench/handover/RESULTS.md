@@ -1,7 +1,7 @@
 # Five measurements with a small language model, without the game
 
-**The 9B against the 4B**, on the question that decided the match: the 9B is the better talker and the worse commander. As long as `at_once` is in force, it stops the strike
-in 1 of 48 answers, the 4B in 11 of 48 (p = 0.004). What works with both is to give the model its own orders back: nothing leaves in 11 and in 12 of 12.
+**The 9B against the 4B**, on the question that decided the match: the larger model does worse. As long as `at_once` is in force, the 9B stops the strike in 1 of
+48 answers, the 4B in 11 of 48 (p = 0.004). What works with both is to give the model its own orders back: nothing leaves in 11 and in 12 of 12.
 It costs 192 seconds for a new question with its picture on these four processors, the 4B 41. A graphics card is another world.
 
 **Measured**: that question (2), whole with both models. The turns of the unchanged player (1) with the 4B, 19 of 32 answers, the rest is running.
