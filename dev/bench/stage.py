@@ -304,16 +304,20 @@ def load(path: Path = SITUATIONS) -> list[Raw]:
     return list(found.values())
 
 
-def set_up(situation: Raw, name: str = "local") -> Desk:
-    """The commander in front of a situation, with his question asked. Raises if the player would ask about something else than the situation says."""
-    made = desk(name, situation.get("personality", "sporting"))
-    for step in situation.get("before", []):
-        made.go_to(Scene.of(step.get("tape", situation["tape"]), step["at"], step.get("what_if")))
-        made.past(step["answer"])
-        if "orders" in step:                            # What the player does not ask at this moment, but a commander may have ordered earlier in the match
-            made.commander.cockpit.command(step["orders"], by="model")
-    made.go_to(Scene.of(situation["tape"], situation["at"], situation.get("what_if")))
+def set_up(situation: Raw, name: str = "local", made: Desk | None = None) -> Desk:
+    """The commander in front of a situation, with his question asked. Raises if the player would ask about something else than the situation says.
+
+    `made`: one who comes from an earlier situation of the same match and goes on with what he has said there."""
+    if made is None:
+        made = desk(name, situation.get("personality", "sporting"))
+        for step in situation.get("before", []):
+            made.go_to(Scene.of(step.get("tape", situation["tape"]), step["at"], step.get("what_if")))
+            made.past(step["answer"])
+            if "orders" in step:                        # What somebody else has ordered, in a second window
+                made.commander.cockpit.command(step["orders"], by="hand")
     commander = made.commander
+    commander.away_until = commander.gone = None
+    made.go_to(Scene.of(situation["tape"], situation["at"], situation.get("what_if")))
     commander._took = float(situation.get("slow", 0.0))
     found = commander._moment()
     if (found.name if found else None) != situation["moment"]:

@@ -1,0 +1,102 @@
+"""The benchmark itself: `python -m pytest dev/bench`. The models are scripted, so this says nothing about any of them."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import bench                                                                        # noqa: E402
+import judge                                                                        # noqa: E402
+import stage                                                                        # noqa: E402
+
+from defcon_ai.doctrine import Doctrine                                             # noqa: E402
+from unit.local_endpoint import Endpoint, obey, say                                 # noqa: E402
+
+SITUATIONS = {entry["id"]: entry for entry in stage.load()}
+
+
+@pytest.mark.parametrize("id", list(SITUATIONS))
+def test_every_situation_asks_what_it_says(id: str) -> None:
+    """And an answer that changes nothing is as good or as wrong as the file says."""
+    situation = SITUATIONS[id]
+    made = stage.set_up(situation)
+    unchanged = judge.verdict(situation.get("key"), made.orders, made.commander.cockpit.board)
+    assert unchanged in {True: ("wrong",), False: ("good",)}.get(situation.get("change"), (None, "doubtful"))
+    assert situation["why"] and made.message.text.count("ANSWER with one JSON object") == 1
+    offered = {part.name for part in judge.order_fields(made.question)}
+    for condition in [*(situation.get("key") or {}).get("good", []), *(situation.get("key") or {}).get("wrong", [])]:
+        assert set(condition) & offered, "a key that no answer can meet"
+
+
+def test_the_model_gets_what_the_player_would_send() -> None:
+    with Endpoint(obey) as server:
+        model = bench.Listening(server.model, server.url, sees=False, effort="none")
+        list(bench.ask([SITUATIONS["dead_hand_europe"]], model, "local"))
+        request = server.requests[-1]
+    assert request["messages"][0]["content"].startswith("You are local, the commander of Europe") and request["messages"][1]["content"].startswith("BRIEF at 00:33, DEFCON 1.")
+    assert request["response_format"]["json_schema"]["schema"]["properties"]["release"]["enum"] == ["at_once", "when_attacked", "after_their_silos", "hold"]
+    assert request["max_tokens"] == 400 and request["reasoning_effort"] == "none"
+
+
+@pytest.mark.parametrize("orders, verdict", [({"release": "at_once"}, "good"), ({}, "wrong"), ({"release": "after_their_silos"}, "doubtful")])
+def test_an_answer_is_judged_by_what_is_in_force_afterwards(orders: dict[str, Any], verdict: str) -> None:
+    answer = {"why": "They have fired.", "note": "Strike.", "say": "", **orders}
+    with Endpoint(lambda body, number: say(json.dumps(answer))) as server:
+        found = next(bench.ask([SITUATIONS["dead_hand_europe"]], bench.Listening(server.model, server.url, sees=False, effort="none"), "local"))
+    assert (found["verdict"], found["changed"], found["note"]) == (verdict, orders, "Strike.") and found["tries"][0]["valid"] == ""
+
+
+def test_an_answer_that_nobody_can_read_is_asked_for_twice_and_counted() -> None:
+    with Endpoint(lambda body, number: say("I will strike!")) as server:
+        found = next(bench.ask([SITUATIONS["start_europe"]], bench.Listening(server.model, server.url, sees=False, effort="none"), "local"))
+    assert len(found["tries"]) == 2 and found["failure"] and found["verdict"] is None and found["tries"][0]["valid"] == "not JSON"
+
+
+def test_a_chain_has_its_own_note_and_orders() -> None:
+    """The second and the third question hold what the model has said in the first."""
+    answer = {"why": "A deal.", "note": "t1 has promised to leave us alone.", "say": "Agreed.", "spare": ["t1"]}
+    with Endpoint(lambda body, number: say(json.dumps(answer))) as server:
+        chain = next(item for item in bench.items(stage.load()) if len(item) == 3)
+        list(bench.ask(chain, bench.Listening(server.model, server.url, sees=False, effort="none"), "local"))
+        texts = [request["messages"][1]["content"] for request in server.requests]
+    assert "I leave you alone" in texts[0] and "YOUR NOTE" not in texts[0]
+    for text in texts[1:]:
+        assert "I leave you alone" not in text and 'YOUR NOTE from last time: "t1 has promised to leave us alone."' in text and "Do not fire at: t1 Maria." in text
+
+
+def test_we_have_fired_nothing() -> None:
+    """The what-if of several situations: our magazines are full, whoever we killed is alive, and what the others did has happened all the same."""
+    really, held = stage.desk(), stage.desk()
+    really.go_to(stage.Scene.of("match", 2206))
+    held.go_to(stage.Scene.of("match", 2206, {"held": 1802}))
+    before, after = really.commander.cockpit.board, held.commander.cockpit.board
+    assert sum(unit.nukes or 0 for unit in after.units("silo")) == 120 and not any(missile.mine for missile in after.state.nukes)
+    assert all(new.population > old.population for old, new in zip(before.state.teams, after.state.teams))
+    assert [city.population for city in before.my_cities()] == [city.population for city in after.my_cities()]
+    assert sum(after.killed()[after.me, team.id] for team in after.state.teams) == 0
+
+
+def test_blind_answers_and_agreement() -> None:
+    made = stage.set_up(SITUATIONS["nobody_fires_hold"])
+    chance = judge.by_chance(SITUATIONS["nobody_fires_hold"], made)
+    assert chance["good"] == pytest.approx(3 / 8, abs=0.03) and chance["wrong"] == pytest.approx(5 / 8, abs=0.03)
+    one, two = {**Doctrine().to_dict(), "first": ["t1", "c1"]}, {**Doctrine().to_dict(), "first": ["t1"], "silos": "half"}
+    assert judge.agreement([one, one], ["first", "silos"]) == 1.0 and judge.agreement([one, two], ["first", "silos"]) == 0.75
+
+
+def test_a_run_goes_on_where_it_stopped(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "run.json"
+    words = ["run", "--model", "local", "--runs", "1", "--no-warm-up", "--out", str(out), "--only", "start_europe"]
+    with Endpoint(obey) as server:
+        assert bench.main([*words, "--base-url", server.url]) == 0
+        assert bench.main([*words, "timer_full_silos", "--base-url", server.url]) == 0
+        assert len(server.requests) == 2, "what was asked already is not asked again"
+    assert [answer["id"] for answer in json.loads(out.read_text(encoding="utf-8"))["answers"]] == ["start_europe", "timer_full_silos"]
+    assert bench.main(["table", str(out)]) == 0
+    assert "## What a consultation costs" in capsys.readouterr().out
