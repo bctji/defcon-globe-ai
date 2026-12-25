@@ -3,7 +3,7 @@
 The question was whether Qwen 3.5 with 4 or 9 billion parameters commands a DEFCON seat with sense or by chance, when `defcon-player --profile commander` asks it. `bench.py` asked it at 32 moments of recorded
 matches, five times each. What is good and what is plainly wrong was written down before any model had seen a question. All numbers are in [TABLES.md](TABLES.md), every single answer is in `results/`.
 
-**State on 25 December 2026, 09:40 UTC: the 4B on Ollama without thinking is finished, with three versions of the question. Everything else is still running or has not begun** (the list is at the end). So nothing here is about
+**State on 25 December 2026, 09:25 UTC: the 4B on Ollama without thinking is finished, with three versions of the question. Everything else is still running or has not begun** (the list is at the end). So nothing here is about
 the 9B yet, about thinking, or about the other server.
 
 ## In short
