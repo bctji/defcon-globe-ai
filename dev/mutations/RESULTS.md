@@ -26,7 +26,8 @@ How to read the tables:
 | logbook | 24 | 9 | 1 | 15 | 62% | 14 | 1 | 10 | 2 |
 | board | 29 | 16 | 0 | 13 | 45% | 13 | 0 | 15 | 2 |
 | report | 33 | 27 | 10 | 6 | 18% | 6 | 0 | 18 | 5 |
-| **all** | 211 | 113 | 22 | 98 | 46% | 97 | 1 | 113 | 17 |
+| client | 30 | 18 | 3 | 12 | 40% | 12 | 0 | 15 | 4 |
+| **all** | 241 | 131 | 25 | 110 | 46% | 109 | 1 | 128 | 21 |
 
 ## doctrine
 
@@ -319,3 +320,47 @@ Defects found in report, each held by a strict expected failure:
 - `report.py:385`: only the twelve targets with most missiles are named, and nothing says that there are more: 86 of the 143 missiles in the air here are on their way to 34 targets that the report does not mention, so that whoever plans the next strike hits them a second time. Every other list says how much it leaves out (`test_all_our_missiles_in_the_air_are_accounted_for` in `tests/recorded/test_more_report.py`)
 - `report.py:531-534`: every `alliance` event is told as somebody joining. When we leave, the game sends one for each of the others, who are where they were: the report says that our former ally has joined an alliance, and not that he may shoot at us now (`test_whoever_stays_where_he_was_has_not_joined_an_alliance` in `tests/recorded/test_more_report.py`)
 - `report.py:299-308`: from DEFCON 1 on, whoever only watches is told that he is out of nuclear weapons (`test_who_only_watches_is_not_told_of_weapons_of_his_own` in `tests/recorded/test_more_report.py`)
+
+## client
+
+`client.py`: 30 changes, 18 noticed, 12 survived, 12 of these are noticed now.
+
+| # | where | the change | what goes wrong then | noticed before by | now by |
+|--:|---|---|---|---|---|
+| 1 | client.py:45 | `elif text.count(":") == 1:` → `elif ":" in text:` | an IPv6 address without brackets is refused as if it had a wrong port | test_address: test_addresses |  |
+| 2 | client.py:192 | `parse_address(address or os.environ.get("DEFCON_API") or` → `parse_address(os.environ.get("DEFCON_API") or address or` | DEFCON_API counts more than the address that a command was given, so that orders go to another game | test_client: test_the_address_comes_from_the_environment |  |
+| 3 | client.py:235 | `patience = self.reconnect_for if self._was_connected else 0.0` → `patience = self.reconnect_for` | where no game client runs, every command tries for 15 seconds before it says so | test_client: test_nobody_there |  |
+| 4 | client.py:264 | `link.close() raise` → `raise` | every connection that did not get past the greeting stays open, until the game takes no more | **nobody** | test_who_is_not_let_in_leaves_no_connection_behind |
+| 5 | client.py:71 | `self._socket.settimeout(None)` → (nothing) | the connection breaks whenever the game says nothing for five seconds, so every longer wait fails | **nobody** | test_the_time_for_connecting_does_not_go_on_running |
+| 6 | client.py:31 | `MAX_ANSWER = 16 * 1024 * 1024` → `MAX_ANSWER = 1024 * 1024` | a picture of more than a megabyte breaks the connection instead of being seen | **nobody** | test_a_picture_of_some_megabytes_arrives_whole |
+| 7 | client.py:116 | `orphans = list(self._pending.values()) self._pending.clear()` → `self._pending.clear() orphans = list(self._pending.values())` | who waits for an answer when the connection breaks is not told, waits out the whole time, and his question is not asked again | test_client: test_a_game_that_stays_away_is_given_up |  |
+| 8 | client.py:141 | `except (OSError, ValueError) as error: # JSON and UTF-8 errors are ValueErrors` → `except OSError as error:` | after one garbled line the client is deaf, and every request from then on goes without an answer | test_client: test_a_look_is_repeated_on_a_new_connection |  |
+| 9 | client.py:158 | `ApiError(str(details.get("message") or error), str(details.get("code") or "internal"))` → `ApiError(str(details.get("code") or "internal"), str(details.get("message") or error))` | whoever is refused something reads a code instead of the reason, and programs that go by the code do the wrong thing | test_client: test_a_client_that_wants_a_token |  |
+| 10 | client.py:35 | `"events", "subscribe", "find_games", "screenshot"})` → `"events", "subscribe", "find_games", "screenshot", "batch"})` | a salvo on which the connection breaks is fired a second time | test_playback: test_an_obliging_world_does_what_it_is_told |  |
+| 11 | client.py:293 | `for key, value in params.items() if value is not None})` → `for key, value in params.items() if value})` | zero and no are left out of orders: nothing can be paused, taken back or done to team 0 | test_reflexes: test_fleets_sail_to_seas_that_they_can_reach |  |
+| 12 | client.py:224 | `if waiter: waiter.close()` → (nothing) | a program that is closed while it waits keeps a connection to the game, and hangs until the wait is over | **nobody** | test_closing_ends_a_wait |
+| 13 | client.py:275 | `self._ready_link(patience=self.reconnect_for)` → `self._ready_link(patience=0.0)` | who only listens hears nothing any more once the game has been away for a moment | **nobody** | test_who_only_listens_waits_for_a_game_that_is_away |
+| 14 | client.py:318 | `if not batch: return found found += batch` → `found += batch if len(batch) <= limit: return found` | of what happened during a long absence only the first 500 events are told | does not come to an end |  |
+| 15 | client.py:337 | `for event in sorted(missed + held, key` → `for event in sorted(missed, key` | what happens while a broken connection comes back is lost | **nobody** | test_what_happens_behind_the_last_look_at_the_past_is_told_as_well |
+| 16 | client.py:342 | `{"since": event.seq - 1, "limit": 1}` → `{"since": event.seq, "limit": 1}` | after a short break everything that happened since the game was started is told as news | test_events: test_a_game_that_has_forgotten_the_oldest_events_is_still_the_same |  |
+| 17 | client.py:380 | `return elif not self.connected: self._ready_link()` → `return` | `defcon watch` goes on in silence when the game is gone for good | does not come to an end |  |
+| 18 | client.py:387 | `int(answer.get("last") or 0)` → `int(answer.get("newest") or 0)` | who reads the past in portions goes on behind the newest event, and never sees what lies between | test_events: test_past_events_can_be_read_in_portions |  |
+| 19 | client.py:408 | `timeout=timeout_real + self.timeout` → `timeout=self.timeout` | every wait of more than ten seconds fails, because the game has not answered in time | **nobody** | test_what_takes_its_time_is_not_given_up |
+| 20 | client.py:433 | `timeout=seconds + self.timeout` → `timeout=self.timeout` | looking for matches for ten seconds or longer fails, because the game has not answered in time | **nobody** | test_what_takes_its_time_is_not_given_up |
+| 21 | client.py:527 | `timeout=max(self.timeout, 30.0) if timeout is None else` → `timeout=self.timeout if timeout is None else` | a picture that takes longer to draw than ten seconds is given up | **nobody** | test_what_takes_its_time_is_not_given_up |
+| 22 | client.py:398 | `GameClient(self.host, self.port, self._token, f"{self.name} (waiting)` → `GameClient(self.host, self.port, None, f"{self.name} (waiting)` | where the game wants a token nobody can wait | **nobody** | test_who_waits_shows_the_token_as_well |
+| 23 | client.py:419 | `self._order("host", name=name, password=password, max_teams=max_teams` → `self._order("host", name=name, max_teams=max_teams` | a match with a password is open to everybody | **nobody** | test_an_order_is_given_once_and_word_by_word |
+| 24 | client.py:448 | `(status.error and waited > 2.0)` → `status.error` | who tries to join once more after a failure is told the old error at once, although the new try is under way | **nobody** | test_an_error_of_an_earlier_try_does_not_end_the_next_one |
+| 25 | client.py:491 | `self._order("targets", id=id, state=state, limit=limit)` → `self._order("targets", id=id, limit=limit)` | asked what a silo could hit with its missiles, the game answers for the state that it is in now | test_reports: test_every_name_in_a_report_can_be_used |  |
+| 26 | client.py:526 | `for name, value in params.items() if value is not None},` → `for name, value in params.items() if value},` | pictures that are asked for without labels have them all the same | test_commands: test_a_picture_goes_into_a_file |  |
+| 27 | client.py:501 | `{"lon": near[0], "lat": near[1]}` → `{"lon": near[1], "lat": near[0]}` | what is to be placed near somewhere goes elsewhere: longitude and latitude are swapped | test_commands: test_a_session_at_a_shell (golden text) | test_a_question_is_asked_again_in_the_same_words |
+| 28 | client.py:562 | `self._order("chat", text=text, to=to)` → `self._order("chat", text=text)` | what is whispered to one player is read by all | test_commands: test_a_session_at_a_shell (golden text) | test_an_order_is_given_once_and_word_by_word |
+| 29 | client.py:565 | `self._order("ceasefire", team=team, on=on)` → `self._order("ceasefire", team=team)` | a ceasefire can neither be offered nor ended: a word is missing in the order, and the game refuses it | test_commands: test_a_session_at_a_shell (golden text) | test_an_order_is_given_once_and_word_by_word |
+| 30 | client.py:584 | `missing = min(start + MAX_BATCH, len(orders)) - len(results)` → `missing = len(orders) - len(results)` | of more than a hundred orders at once, those behind the first hundred are said to have failed although they are on their way | test_client: test_a_batch_is_sent_in_portions_and_keeps_its_order |  |
+
+Defects found in client, each held by a strict expected failure:
+
+- `client.py:152-154`: the game answers a line that it cannot read without the number of the request, and that answer is dropped. Who asked waits until his time is over, and hears that the game did not answer (`test_a_request_that_the_game_cannot_read_is_refused_with_its_reason` in `tests/recorded/test_more_client.py`)
+- `client.py:152-154`: the game tells the seventeenth program that connects why it is turned away, without the number of a request, and that answer is dropped. The person reads that the game closed the connection (`test_who_finds_no_place_at_the_game_is_told_so` in `tests/recorded/test_more_client.py`)
+- `client.py:66-70`: what can be no name of a computer (two dots in a row, a dot in front, more than 63 letters without one) raises a UnicodeError, which is no OSError. `defcon --api` answers with a remark about a codec, and the MCP server tells the model of a mistake in defcon-mcp (`test_nobody_is_there_under_a_name_that_no_computer_can_have` in `tests/recorded/test_more_client.py`)
+- `client.py:217-221`: `close` needs the lock of the thread that connects again. That one looks between two tries whether the client was closed, but not while it waits for the greeting: with a game that hangs `defcon watch` ends ten seconds after Ctrl+C (`test_closing_does_not_wait_for_a_greeting` in `tests/recorded/test_more_client.py`)
