@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import contextlib
+import textwrap
 import time
 from typing import Any, Sequence
 
 from .client import GameClient, parse_address
-from .errors import ApiError, DefconError
+from .errors import ApiError, DefconError, RequestTimeout
 from .launcher import own_addresses
 from .models import TERRITORY_NAMES, Status
 from .places import TERRITORIES
+from .report import listing
 from .tooling import ToolFailure
 
 GAME_PORT = 5010
 MOST_TEAMS = 6                  # One for each territory
 USUAL_ROOM = 3                  # Teams in a match, if nobody says otherwise
+LONGEST_NAME = 47               # Letters in the name of a player
+LONGEST_MATCH_NAME = 23
 CODES = "This match needs launch codes (option LaunchCodes), which only a person can enter in the window of the game. No program can fire a missile in it"
 
 
@@ -52,6 +57,12 @@ def _options(client: GameClient) -> list[dict[str, Any]]:
         return []
 
 
+def _territories_each(client: GameClient) -> int:
+    """How many territories a team can have in this match. One in a game that does not tell."""
+    found = next((option.get("value") for option in _options(client) if option.get("name") == "TerritoriesPerTeam"), None)
+    return found if isinstance(found, int) and found > 0 else 1
+
+
 def host(client: GameClient, name: str | None = None, password: str | None = None, computer_players: int = 0, options: dict[str, Any] | None = None,
          max_teams: int | None = None) -> tuple[Status, int]:
     """Opens a match on this computer. Returns the status and the port. If it cannot be set up as it was asked for, no match is left behind."""
@@ -62,9 +73,16 @@ def host(client: GameClient, name: str | None = None, password: str | None = Non
     if client.status().phase == "finished":
         client.leave()
         client.wait_for_phase("idle")
-    patience, client.timeout = client.timeout, max(client.timeout, 45.0)        # On a computer that has much to do it takes a while, and a match opens that nobody waits for any more
+    if name and len(name) > LONGEST_MATCH_NAME:             # Cut like the name of a player, but between two words if there are any
+        name = textwrap.shorten(name, LONGEST_MATCH_NAME, placeholder="") or name.strip()[:LONGEST_MATCH_NAME]
+    patience, client.timeout = client.timeout, max(client.timeout, 45.0)        # On a computer that has much to do it takes a while
     try:
         port = client.host_game(name, password, max_teams or room_for(computer_players, options), options)
+    except RequestTimeout:
+        client.timeout = patience
+        with contextlib.suppress(DefconError):
+            client.leave()                                  # The game does one thing after the other: this comes when the match is open after all, and nobody waits for it any more
+        raise
     finally:
         client.timeout = patience
     try:
@@ -80,31 +98,45 @@ def host(client: GameClient, name: str | None = None, password: str | None = Non
 def room_for(computer_players: int, options: dict[str, Any] | None = None) -> int | None:
     """How many teams the match needs room for: ourselves, the computer players, and one friend as long as there is a territory for him. None if the usual room will do."""
     teams = computer_players + 1
-    lands = max(1, int((options or {}).get("TerritoriesPerTeam") or 1))
+    try:
+        lands = max(1, int((options or {}).get("TerritoriesPerTeam") or 1))
+    except (TypeError, ValueError):                         # A word where a number belongs. The game says what the option can be
+        lands = 1
     room = max(teams, min(teams + 1, MOST_TEAMS // lands))
     return room if room > USUAL_ROOM else None
 
 
 def enter_lobby(client: GameClient, name: str | None = None, territories: Sequence[str] = (), alliance: int | None = None, ready: bool | None = None) -> list[str]:
-    """Sets what is given. Returns remarks on what did not work, and goes on: a taken territory is no reason to stay away."""
+    """Sets what is given. Returns remarks on what did not work, and goes on: a taken territory is no reason to stay away.
+
+    We keep the territories that we have as long as there is room for the new ones, and always if a new one belongs to somebody else already."""
     remarks = []
     status = client.status()
     if status.phase != "lobby":
-        return ["The match is running already, so nothing can be changed any more."] if name or territories or alliance is not None else []
+        why = {"playing": "The match is running already, so nothing can be changed any more.", "finished": "The match is over, so nothing can be changed any more."}
+        return [why.get(status.phase, "You are in no match, so nothing of that was set.")] if name or territories or alliance is not None else []
     if name:
-        client.set_name(name[:47])
-    mine = next((seat.territories for seat in status.teams if seat.kind == "me"), [])
+        client.set_name(name[:LONGEST_NAME])
+    ours = [*next((seat.territories for seat in status.teams if seat.kind == "me"), [])]                    # As it will be when the server has heard of everything
     wanted = [territory_name(territory) for territory in territories]
     if wanted:
-        for territory in mine:
-            if territory not in wanted:
-                client.set_territory(territory, False)
+        each, taken = _territories_each(client), {territory for seat in status.teams if seat.kind != "me" for territory in seat.territories}
+        too_much = []
         for territory in wanted:
-            if territory not in mine:
-                try:
-                    client.set_territory(territory)
-                except ApiError as error:
-                    remarks.append(error.message)
+            if territory in ours:
+                continue
+            while territory not in taken and len(ours) >= each:
+                old = next((entry for entry in ours if entry not in wanted), ours[0])
+                client.set_territory(old, False)
+                ours.remove(old)
+                too_much += [old] if old in wanted else []
+            try:
+                client.set_territory(territory)
+                ours.append(territory)
+            except ApiError as error:
+                remarks.append(error.message)
+        if too_much:
+            remarks.append(f"A team can have {each} {'territory' if each == 1 else 'territories'} in this match, so you have {listing(ours)} and not {listing(too_much)}.")
     if alliance is not None:
         client.set_alliance(alliance)
     if ready is not None:
@@ -116,7 +148,7 @@ def enter_lobby(client: GameClient, name: str | None = None, territories: Sequen
         seat = next((seat for seat in now.teams if seat.kind == "me"), None)
         if now.phase != "lobby" or seat is None:
             break
-        if (not name or seat.name == name[:47]) and (remarks or set(wanted) <= set(seat.territories)) and (alliance is None or seat.alliance == alliance) \
+        if (not name or seat.name == name[:LONGEST_NAME]) and (not wanted or set(ours) == set(seat.territories)) and (alliance is None or seat.alliance == alliance) \
                 and (ready is None or seat.ready == ready):
             break
     return remarks

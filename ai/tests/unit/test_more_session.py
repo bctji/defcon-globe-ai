@@ -11,11 +11,10 @@ from defcon_ai import client as client_module
 from defcon_ai import launcher, session
 from defcon_ai.client import GameClient
 from defcon_ai.cockpit import Cockpit
-from defcon_ai.errors import ApiError, DefconError, RequestTimeout
+from defcon_ai.errors import ApiError, RequestTimeout
 from defcon_ai.mcp_server import all_tools
 from defcon_ai.models import Seat
 from defcon_ai.tooling import ToolFailure
-from defcon_testkit import defect
 from defcon_testkit.world import Clock
 
 
@@ -51,9 +50,11 @@ class Lobby(GameClient):
     def on_options(self) -> dict[str, Any]:
         if self.settings is None:
             raise ApiError("There is no method 'options'. Call help for a list.", "unknown_method")
-        return {"options": [{"name": name, "value": value, "default": 0} for name, value in self.settings.items()]}
+        return {"options": [{"name": name, "value": value, "default": 0} for name, value in {"TerritoriesPerTeam": self.each, **self.settings}.items()]}
 
-    def on_host(self, name: str = "", **_: Any) -> dict[str, Any]:
+    def on_host(self, name: str = "", options: dict[str, Any] | None = None, **_: Any) -> dict[str, Any]:
+        if not isinstance((options or {}).get("TerritoriesPerTeam", 1), int):
+            raise ApiError("TerritoriesPerTeam has to be a number from 1 to 6.", "bad_params")
         if len(name) > 23:
             raise ApiError("The parameter 'name' is too long. It can have 23 characters.", "bad_params")
         self._enter()
@@ -135,8 +136,6 @@ def test_a_match_may_take_half_a_minute_to_open(lobby: Open) -> None:
     assert (status.phase, port) == ("lobby", 5010) and game.timeout == 10.0, "and whatever is asked later is not waited for so long"
 
 
-@defect("session.py:65-77", "only what goes wrong after the match was opened makes us leave it. When the game takes longer than 45 seconds `host` ends with an error, "
-                            "and the match opens all the same: we sit in it, friends find it in their list, and the next try hears that we are in a match already")
 def test_a_match_that_opens_too_late_is_not_left_behind(lobby: Open) -> None:
     """`host` promises that no match is left behind. The game serves one request after the other, so a word to leave comes when the match is open."""
     game = lobby("idle", takes=60.0)
@@ -145,9 +144,6 @@ def test_a_match_that_opens_too_late_is_not_left_behind(lobby: Open) -> None:
     assert game.phase == "idle"
 
 
-@defect("session.py:67", "the name of a match goes to the game as it is, and the game takes 23 letters. `host_match(match_name=\"Friendly match against two "
-                         "computers\")` is refused because the parameter `name` is too long, and the tool has none: it has match_name and player_name, and neither "
-                         "says how long it can be. `defcon-album war` names the match after the album, so no album can have a longer title", raises=ApiError, at="session.host(")
 def test_a_match_with_a_long_name_is_opened_all_the_same(lobby: Open) -> None:
     """The name of a player is cut to what the game takes."""
     game = lobby("idle")
@@ -155,12 +151,9 @@ def test_a_match_with_a_long_name_is_opened_all_the_same(lobby: Open) -> None:
     assert game.phase == "lobby"
 
 
-@defect("session.py:83", "the number of territories is read here before the game has seen it, and nobody expects a word. `defcon host --option TerritoriesPerTeam=two` "
-                         "prints `invalid literal for int() with base 10: 'two'`, and not which option it is and what it can be, as the game says it of every option",
-                         raises=ValueError)
 def test_a_word_where_an_option_wants_a_number_is_refused_by_the_game(lobby: Open) -> None:
     game = lobby("idle")
-    with contextlib.suppress(DefconError):
+    with pytest.raises(ApiError, match="TerritoriesPerTeam has to be a number"):
         session.host(game, computer_players=1, options={"TerritoriesPerTeam": "two"})
 
 
@@ -197,9 +190,6 @@ def test_whoever_wants_something_else_in_a_match_that_runs_hears_that_it_is_too_
     assert session.enter_lobby(game) == [] and set(game.asked) == {"status"}
 
 
-@defect("session.py:98-107, 119", "our own territory is given back before the game has said whether the new one is free. If it is taken we have neither, and the "
-                                  "answer still shows the old one as ours, because the server takes half a second. On the tape `lobby` the match began so: we were in "
-                                  "Russia, and a computer player had our Europe")
 def test_whoever_wants_a_territory_that_is_taken_keeps_his_own(lobby: Open) -> None:
     game = lobby(mine=["europe"])
     assert session.enter_lobby(game, None, ["south_asia"]), "it is taken"
@@ -208,8 +198,6 @@ def test_whoever_wants_a_territory_that_is_taken_keeps_his_own(lobby: Open) -> N
     assert game.seat.territories == ["europe"]
 
 
-@defect("session.py:102-122", "where a team has one territory, the second that is named takes the place of the first. `enter_lobby` waits two seconds for both, sees "
-                              "that it does not have them, and returns no remark: `defcon lobby --territory europe --territory africa` ends in Africa, and with 0")
 def test_more_land_than_a_team_can_have_is_told(lobby: Open) -> None:
     game = lobby()
     remarks = session.enter_lobby(game, None, ["europe", "africa"])
@@ -217,8 +205,17 @@ def test_more_land_than_a_team_can_have_is_told(lobby: Open) -> None:
     assert remarks
 
 
-@defect("session.py:92-93", "every phase but the lobby is taken for a match that runs. Without a match, `defcon lobby --territory europe` prints `Not in a match.` and "
-                            "below it `The match is running already, so nothing can be changed any more.` It says the same when the match is over")
+@pytest.mark.parametrize("each, mine, wanted, had", [
+    (2, ["europe"], ["africa"], ["africa", "europe"]), (2, ["europe", "africa"], ["russia"], ["africa", "russia"]), (2, ["europe", "africa"], ["russia", "africa"], ["africa", "russia"]),
+    (2, ["europe", "africa"], ["south_asia"], ["africa", "europe"]), (3, ["europe"], ["africa", "russia"], ["africa", "europe", "russia"]), (1, ["europe"], ["europe"], ["europe"])],
+    ids=["there is room", "one has to go", "the one that is not wanted goes", "somebody has it", "room for three", "it is ours already"])
+def test_old_land_goes_only_where_new_land_needs_the_room(lobby: Open, each: int, mine: list[str], wanted: list[str], had: list[str]) -> None:
+    game = lobby(mine=mine, each=each, options={})
+    remarks = session.enter_lobby(game, None, wanted)
+    game.clock.sleep(1.0)
+    assert sorted(game.seat.territories) == had and bool(remarks) is ("south_asia" in wanted)
+
+
 @pytest.mark.parametrize("phase", ["idle", "finished"])
 def test_a_match_that_is_not_there_is_not_said_to_run(lobby: Open, phase: str) -> None:
     [remark] = session.enter_lobby(lobby(phase), None, ["europe"])
@@ -241,16 +238,13 @@ def tool(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Lobby], Callable
         cockpit.close()
 
 
-@defect("mcp_server.py:378-395, session.py:98-101", "a model can name one territory, and with it gives back every other. In a match with two for each team it names "
-                                                    "Europe, then Africa, and has Africa alone, without a word about Europe. `europe, africa` is refused: there is no "
-                                                    "such territory. So it never gets the land that it wants")
 def test_a_model_can_take_all_the_land_that_a_team_can_have(lobby: Open, tool: Callable[[Lobby], Callable[..., str]]) -> None:
     """Three players with two territories each fill the map."""
-    game = lobby(each=2)
+    game = lobby(each=2, options={})
     assert session.enter_lobby(game, None, ["europe", "africa"]) == [] and game.seat.territories == ["europe", "africa"], "a program gets both"
     held = []
     for words in (["europe", "africa"], ["europe, africa"]):
-        game = lobby(each=2)
+        game = lobby(each=2, options={})
         choose = tool(game)
         for word in words:
             with contextlib.suppress(ToolFailure):
