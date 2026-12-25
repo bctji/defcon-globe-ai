@@ -22,8 +22,9 @@ How to read the tables:
 | doctrine | 32 | 24 | 4 | 8 | 25% | 8 | 0 | 7 | 0 |
 | autopilot | 44 | 14 | 7 | 30 | 68% | 30 | 0 | 37 | 3 |
 | arsenal | 19 | 15 | 0 | 4 | 21% | 4 | 0 | 4 | 0 |
-| logbook | 24 | 9 | 1 | 15 | 62% | 14 | 1 | 9 | 1 |
-| **all** | 119 | 62 | 12 | 57 | 48% | 56 | 1 | 57 | 4 |
+| cockpit | 30 | 8 | 0 | 22 | 73% | 22 | 0 | 22 | 5 |
+| logbook | 24 | 9 | 1 | 15 | 62% | 14 | 1 | 10 | 2 |
+| **all** | 149 | 70 | 12 | 79 | 53% | 78 | 1 | 80 | 10 |
 
 ## doctrine
 
@@ -147,6 +148,51 @@ Defects found in autopilot, each held by a strict expected failure:
 | 18 | arsenal.py:85 | `*(split + geo.nuke_time(` → `*(geo.nuke_time(` | the nine others are told to come down before they can, by the first half of the way | test_tools_arsenal: test_and_when |  |
 | 19 | arsenal.py:84 | `middle = geo.between(*start, *target, SPLIT_AT)` → `middle = start` | the nine others are thought to start where the submarine is | test_tools_arsenal: test_and_when |  |
 
+## cockpit
+
+`cockpit.py`: 30 changes, 8 noticed, 22 survived, 22 of these are noticed now.
+
+| # | where | the change | what goes wrong then | noticed before by | now by |
+|--:|---|---|---|---|---|
+| 1 | cockpit.py:29 | `LOOKING = ("situation", "look", "options")` → `LOOKING = ("situation", "look")` | a question about one unit counts as an order: it stands in the logbook as done by hand, and a match that stands still runs on for it | **nobody** | test_the_logbook_has_what_was_done_by_hand_and_no_looks |
+| 2 | cockpit.py:33 | `"full": "the built-in rules play the whole match, by the standing orders that are in force", "off": "nothing …` → `"full": "nothing happens by itself", "off": "the built-in rules play the whole match, by the standing orders …` | the meanings of the autopilot's modes are swapped: a model that has to stop switches everything off where it meant to hand over the match | **nobody** | test_each_mode_does_what_models_read_about_it |
+| 3 | cockpit.py:48 | `allow_early_nukes: bool = False` → `allow_early_nukes: bool = True` | a model may launch nuclear weapons before DEFCON 1 although nobody has allowed it | **nobody** | test_nobody_launches_before_defcon_1_unless_the_seat_was_told_that_it_may |
+| 4 | cockpit.py:48 | `interval: float = 0.5` → `interval: float = 5.0` | the reflexes look only every five seconds, which is 100 s of a fast match: silos go back to defence too late | **nobody** | test_the_watch_looks_twice_a_second_and_outlives_our_mistakes |
+| 5 | cockpit.py:78 | `launcher.connect_or_start(self.address, self.program, self.may_start, self.player)` → `launcher.connect_or_start(self.address, self.program, player=self.player)` | a game client is started although that was forbidden (--no-start) | **nobody** | test_a_seat_that_may_not_start_a_game_client_does_not |
+| 6 | cockpit.py:132 | `self.stop_watch() with self.lock:` → `with self.lock:` | the watch goes on after the seat was closed, connects again and may start another game client | **nobody** | test_nobody_keeps_watch_in_a_seat_that_was_closed |
+| 7 | cockpit.py:138 | `launcher.stop(self.started) self.started = None` → `self.started = None` | the game client that was started for us runs on when the program has ended, with nobody at the controls of its match | **nobody** | test_only_a_client_that_was_started_for_the_seat_ends_with_it |
+| 8 | cockpit.py:93 | `Autopilot(self._toolbox, self.fierceness)` → `Autopilot(self._toolbox)` | the fierceness that was asked for is not that of the autopilot | test_cockpit_matches: test_the_fierceness_that_was_asked_for_survives |  |
+| 9 | cockpit.py:94 | `self._asked = set() if self.logbook` → `if self.logbook` | in the second match of a seat nobody is asked at DEFCON 3, before DEFCON 1 and so on, because the first match had these moments, too | test_logbook: test_a_moment_is_told_once |  |
+| 10 | cockpit.py:99 | `if self.doctrine.first or self.doctrine.spare:` → `if self.doctrine.first and self.doctrine.spare:` | whom to spare or to hit first is taken over into the next match, where the same short name is somebody else | **nobody** | test_neither_list_of_names_outlives_its_match |
+| 11 | cockpit.py:147 | `self.heard() outcome: Outcome` → `outcome: Outcome` | a model that plays with the tools is not heard: the dead hand strikes and takes the seat from it in the middle of its turn | **nobody** | test_the_dead_hand_waits_for_a_model_that_only_looks |
+| 12 | cockpit.py:148 | `outcome: Outcome = getattr(self.toolbox, name)(**arguments) if name not in LOOKING: self.note_hand(name, argu…` → `outcome: Outcome = getattr(self.toolbox, name)(**arguments) if name not in LOOKING: self.note_hand(name, argu…` | the reflexes and the rules act in the middle of an order that a model gives | **nobody** | test_nothing_acts_by_itself_in_the_middle_of_an_order |
+| 13 | cockpit.py:149 | `if name not in LOOKING:` → `if name in LOOKING:` | the logbook has every look of a model, and nothing of what it did by hand | **nobody** | test_the_logbook_has_what_was_done_by_hand_and_no_looks |
+| 14 | cockpit.py:161 | `session.host(self.client, name, password, computer_players, options,` → `session.host(self.client, name, None, computer_players, options,` | a match that was to be private is open to everybody | **nobody** | test_a_private_match_is_private |
+| 15 | cockpit.py:161 | `options, max_teams) self._renew()` → `options, max_teams)` | the second match that a seat hosts begins with the memory of the first: its autopilot does nothing for as long as the first one lasted | **nobody** | test_every_match_that_we_enter_is_watched_and_played_from_its_beginning |
+| 16 | cockpit.py:170 | `self.watch() return status` → `return status` | nobody keeps watch in a match that we join: no reflexes, no autopilot | **nobody** | test_every_match_that_we_enter_is_watched_and_played_from_its_beginning |
+| 17 | cockpit.py:175 | `self.client, name, territories, alliance, ready)` → `self.client, name, territories, alliance)` | whoever says that he is ready is not, and the match never begins | **nobody** | test_what_is_chosen_in_the_lobby_reaches_the_game |
+| 18 | cockpit.py:182 | `if self.client.status().phase != "idle":` → `if self.client.status().phase == "playing":` | a lobby or a match that is over is not left: the client stays in it, and the next match is refused | **nobody** | test_a_lobby_and_a_match_that_is_over_are_left_too |
+| 19 | cockpit.py:198 | `before = autopilot.doctrine` → `before = self.doctrine or Doctrine()` | the first order takes back what the fierceness has said, and one after the strike of the dead hand takes back the strike | test_logbook: test_orders_that_the_dead_hand_gives_are_written_as_its_own |  |
+| 20 | cockpit.py:201 | `for name in [*orders.first, *orders.spare]:` → `for name in orders.first:` | a name in `spare` that nobody has is taken without a word, and whoever was meant is fired at | **nobody** | test_a_name_that_nobody_has_is_refused_in_both_lists |
+| 21 | cockpit.py:204 | `self.doctrine = autopilot.doctrine = self._orders = orders` → `self.doctrine = autopilot.doctrine = orders` | every order of the commander stands in the logbook a second time, as one of the dead hand | test_logbook: test_orders_that_the_dead_hand_gives_are_written_as_its_own |  |
+| 22 | cockpit.py:229 | `if found is not None and mark:` → `if found is not None:` | a commander who was away at a turning point of the match is not asked about it again | test_logbook: test_a_moment_is_told_once |  |
+| 23 | cockpit.py:243 | `f"logbook-{self.client.port}.jsonl"` → `"logbook.jsonl"` | two seats on one computer write into the same logbook | **nobody** | test_every_seat_has_a_logbook_of_its_own |
+| 24 | cockpit.py:244 | `self.started.replays if self.started else None` → `self.started.log if self.started else None` | the logbook names the wrong place for the recordings, so that the album of the match has none | **nobody** | test_every_seat_has_a_logbook_of_its_own |
+| 25 | cockpit.py:260 | `before in ("idle", "connecting", "finished")` → `before in ("idle", "connecting")` | a rematch in the window of the game begins with the memory of the last match: the autopilot sits it out | test_cockpit_matches: test_a_match_that_we_did_not_open_ourselves_starts_with_a_clean_slate |  |
+| 26 | cockpit.py:265 | `if phase != "playing" or self.mode == "off" or board.status.speed == 0:` → `if phase != "playing" or board.status.speed == 0:` | whoever has switched everything off still has silos turned back to defence and aircraft sent home | **nobody** | test_each_mode_does_what_models_read_about_it |
+| 27 | cockpit.py:280 | `began) self._orders = orders` → `began)` | the strike of the dead hand is written into the logbook again at every look, twice a second | test_seat: test_the_dead_hand_takes_the_seat_when_nobody_speaks |  |
+| 28 | cockpit.py:289 | `if self._watch is not None and self._watch.is_alive(): return` → (nothing) | asking for the watch a second time leaves the first one running for ever, also when the match was left | **nobody** | test_there_is_never_more_than_one_watch |
+| 29 | cockpit.py:308 | `except Exception as error: # noqa: BLE001 - a mistake of ours must not end the watch without a word self.trou…` → (nothing) | one mistake of ours ends the watch without a word: no reflexes and no autopilot for the rest of the match | **nobody** | test_the_watch_looks_twice_a_second_and_outlives_our_mistakes |
+| 30 | cockpit.py:314 | `taken = [text for _, text in self.notes] self.notes.clear()` → `taken = [text for _, text in self.notes]` | what happened by itself is told anew with every report | test_seat: test_what_the_modes_do |  |
+
+Defects found in cockpit, each held by a strict expected failure:
+
+- `cockpit.py:177-185`: the seat goes on believing that it is in the match that it has left. When somebody opens the next one in the window of the game, its lobby does not look like that of another match, and the autopilot does nothing for as long as the first one lasted (`test_a_match_that_somebody_opens_after_we_have_left_one_is_played_from_its_beginning` in `tests/unit/test_more_cockpit.py`)
+- `mcp_server.py:260-261, autopilot.py:132-134`: the number is noted in the autopilot of this match, which has made orders of it when the match began and never looks at it again. A model that hands over the match with fierceness=0, "waits to be attacked", sees its missiles fly at the next look (`test_a_match_is_handed_over_with_the_fierceness_that_was_asked_for` in `tests/unit/test_more_cockpit.py`)
+- `mcp_server.py:184-223`: only `host_match`, `join_match` and `autopilot` ask for the watch. In a match that was there already, which somebody has opened in the window of the game, or from before the server was started anew, no reflexes run, although the model reads that they do (`test_a_match_that_was_there_already_is_watched_too` in `tests/unit/test_more_cockpit.py`)
+- `cockpit.py:200-203`: all names that are in force are looked up again with every order, also those that the order does not touch. Once a building that was named has been destroyed, which is what it was named for, no order gets through any more, not even release=hold, until the commander finds out that he has to take the dead name out (`test_a_target_that_is_destroyed_does_not_stand_in_the_way_of_other_orders` in `tests/recorded/test_more_cockpit.py`)
+- `cockpit.py:177-184`: the watch is stopped before the game is asked, and nobody starts it again when that is refused: the match goes on without reflexes and without the autopilot, although the mode still says `full` (`test_a_match_that_is_not_ours_to_leave_is_still_watched` in `tests/recorded/test_more_cockpit.py`)
+
 ## logbook
 
 `logbook.py`: 24 changes, 9 noticed, 15 survived, 14 of these are noticed now.
@@ -181,3 +227,4 @@ Defects found in autopilot, each held by a strict expected failure:
 Defects found in logbook, each held by a strict expected failure:
 
 - `logbook.py:86-101`: the line of the match counts as written before it is. If that one time the disk is full or the folder is not there, the match has no line of its own for ever, and `read(last_match=True)` gives its orders to the match before it (`test_a_match_whose_first_line_could_not_be_written_gets_it_later` in `tests/unit/test_more_logbook.py`)
+- `logbook.py:124-127`: only what cannot be opened is forgiven. A line that was cut off in the middle of a letter that takes two bytes (a disk that was full, a name such as Zoë) is no UTF-8, and `read` ends with a UnicodeDecodeError, and the album with it, although all lines before it are whole (`test_a_line_that_ends_in_the_middle_of_a_letter_is_left_out` in `tests/unit/test_more_logbook.py`)
