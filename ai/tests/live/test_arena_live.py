@@ -96,8 +96,8 @@ def test_two_pilots_in_one_match_one_of_them_a_program_of_its_own(home: Path) ->
 
 
 @pytest.mark.skipif(os.name == "nt", reason="there is no such signal on Windows")
-@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGKILL])
-def test_nothing_is_left_when_the_arena_is_stopped(home: Path, number: signal.Signals) -> None:
+@pytest.mark.parametrize("name", ["SIGTERM", "SIGKILL"])          # By their names: Windows does not have the second one, and would stop at this line
+def test_nothing_is_left_when_the_arena_is_stopped(home: Path, name: str) -> None:
     """Politely, and in a way that leaves it no time to tidy up: then its janitor does."""
     out = home / "results.jsonl"
     arena = _start(home, "play", "--matches", "2", "--at-once", "2", "--ai", "1", "--out", str(out))
@@ -105,13 +105,13 @@ def test_nothing_is_left_when_the_arena_is_stopped(home: Path, number: signal.Si
     while len(launcher.running()) < 2 and time.monotonic() < until:
         time.sleep(0.3)
     assert len(launcher.running()) == 2
-    arena.send_signal(number)
+    arena.send_signal(getattr(signal, name))
     text, _ = arena.communicate(timeout=60)
     until = time.monotonic() + 20
     while (launcher.running() or not _nobody_answers()) and time.monotonic() < until:
         time.sleep(0.3)
     assert launcher.running() == [] and _nobody_answers(), text
-    if number == signal.SIGTERM:
+    if name == "SIGTERM":
         assert arena.returncode == 130 and "defcon-arena resume" in text
         assert not out.exists()
         assert len(json.loads((home / "results" / "plan.json").read_text(encoding="utf-8"))["matches"]) == 2
