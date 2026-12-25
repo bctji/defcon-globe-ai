@@ -140,6 +140,9 @@ def run(arguments: argparse.Namespace) -> int:
             print("The time is up. Start it again to go on.")
             return 3
         for answer in asking(item, model, arguments.name):
+            if "cannot be reached" in answer["failure"]:    # The server has gone away. That is no answer of the model's
+                print(f"{answer['id']}: {answer['failure']}. Start it again to go on.")
+                return 4
             answer["run"] = number
             if arguments.thoughts:
                 with open(arguments.thoughts, "a", encoding="utf-8") as file:
