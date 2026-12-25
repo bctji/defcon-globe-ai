@@ -186,6 +186,12 @@ class Voice:
         with self.cockpit.lock:
             return math.inf if self.off else 0.0 if self._open or self._extra else self.clock() - self._last
 
+    def people(self) -> bool:
+        """Whether anybody else is at the table who is a person, as far as we know."""
+        with self.cockpit.lock:
+            status = self.cockpit.board.status
+            return bool(status.spectators) or any(not self._program(f"t{seat.id}") for seat in status.other_humans)
+
     # -----------------------------------------------------------------------------------------------------------------
     # Listening
 

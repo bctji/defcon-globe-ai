@@ -266,7 +266,7 @@ def test_an_evening(house: House, tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     party, out = evening(made, tmp_path, [Secret("claudes-own-key-123"), Secret(KEY)])
     assert party.play() == 0
     party.close()
-    assert [options["name"] for options in house.started] == ["Claude", "Vera"] and all(options["by"] == "defcon-table" for options in house.started)
+    assert [options["name"] for options in house.started] == ["Claude", "Vera"] and all(options["by"] == "defcon-table" and options["port"] != 5030 for options in house.started)
     assert [entry for entry in house.done if entry[1] in ("host", "join")] == [(0, "host", ("Test", None, 1, {"Speed": 2}, 4)), (1, "join", "127.0.0.1:5010")]
     first, second = answers(party)
     assert first["key"] == "claudes-own-key-123" and second["key"] == KEY and first["secrets"] == second["secrets"] == [], "each has its own and sees no other"

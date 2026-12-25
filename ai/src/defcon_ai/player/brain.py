@@ -653,9 +653,9 @@ class Player:
                            scores={seat.name: seat.score for seat in status.teams}, tokens=self.budget.spent.total, cost=self.budget.cost)
 
     def _stay(self, voice: "Voice") -> None:
-        """Stays at the table as long as people talk, but not for ever."""
+        """Stays at the table as long as people talk, but not for ever. Programs among themselves need no time to find their words."""
         began = time.monotonic()
-        while voice.quiet_for() < self.settings.stay and time.monotonic() - began < self.settings.longest_stay:
+        while voice.quiet_for() < self.settings.stay * (1.0 if voice.people() else 0.25) and time.monotonic() - began < self.settings.longest_stay:
             try:
                 self.cockpit.board.refresh()
             except DefconError:                             # The host has gone, and the game with him

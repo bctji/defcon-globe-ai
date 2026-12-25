@@ -312,7 +312,8 @@ class Evening:
         """A game client for each model, all of them in the lobby of one match."""
         table, address = self.table, self.table.join
         for index, guest in enumerate(table.guests):
-            info = launcher.start(name=guest.name, eyes=False if guest.eyes.lower() in ("off", "no", "0") else None, by="defcon-table")
+            port = launcher.free_port(launcher.DEFAULT_PORT + 1)        # The usual one is for the window of whoever plays here
+            info = launcher.start(name=guest.name, port=port, eyes=False if guest.eyes.lower() in ("off", "no", "0") else None, by="defcon-table")
             launcher._tie(info.pid)
             self.clients.append(info)
             launcher.stand_up(info.port)                # The seat is for the player
