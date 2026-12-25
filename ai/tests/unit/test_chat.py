@@ -10,7 +10,6 @@ import random
 import pytest
 
 from defcon_ai.toolbox import CHAT_LIMIT, tidy_chat
-from defcon_testkit import defect
 
 GAME_SPLITS_AT = 120                # What the game takes as one message. Longer ones it splits by itself: measured with preview 5b
 
@@ -78,18 +77,15 @@ def test_other_limits() -> None:
     assert tidy_chat("one two three four", limit=9, most=2) == ["one two", "three"]
 
 
-@defect("toolbox.py:26", "the game splits messages after 120 characters. A line of 121 to 128 arrives as two, the second one a stub of a few letters")
 def test_a_line_is_not_split_again_by_the_game() -> None:
     assert max(len(line) for text in messages(3) for line in tidy_chat(text)) <= GAME_SPLITS_AT
 
 
-@defect("toolbox.py:703-705", "percent signs are spelled out before NFKC, which turns the full-width and the small percent sign into the plain one")
 @pytest.mark.parametrize("sign", ["\uff05", "\ufe6a"], ids=["full-width", "small"])
 def test_no_percent_sign_gets_through(sign: str) -> None:
     assert "%" not in "".join(tidy_chat(f"50{sign} sure"))
 
 
-@defect("toolbox.py:706-717", "only the first line loses its slash. The game refuses a line that begins with one, after the lines before it were sent")
 def test_no_line_is_a_command() -> None:
     text = "I have thought about it for a long time and here is what I say to you and to everybody else who can read this tonight. /quit is not an option"
     assert [line for line in tidy_chat(text) if line.startswith("/")] == []

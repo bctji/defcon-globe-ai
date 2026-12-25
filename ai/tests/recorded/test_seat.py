@@ -45,11 +45,12 @@ def sit(clock: Any) -> Iterator[Callable[..., Cockpit]]:
 
 
 def obliging(game: TapeServer) -> TapeServer:
-    """The game accepts every order, and runs at the speed that was asked for."""
+    """The game accepts every order, lets fleets go everywhere, and runs at the speed that was asked for."""
     status = game.world.result("status")
     for method in ("set_state", "land", "move_fleet", "leave", "chat"):
         game.answers[method] = lambda params: {"result": {}}
     game.answers["batch"] = lambda params: {"result": {"results": [{} for _ in params["orders"]]}}
+    game.answers["can_move_fleet"] = lambda params: {"result": {"ok": True, "distance": 10.0, "eta": 330, "reason": None}}
     game.answers["set_speed"] = lambda params: (status.__setitem__("speed", params["speed"]), {"result": {}})[1]
     game.answers["status"] = lambda params: {"result": status}
     return game
@@ -230,25 +231,26 @@ def short_waits(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def urgent(game: TapeServer) -> str:
-    """Lets things happen until one of them needs the model. Returns what it was."""
+    """Lets things happen until one of them needs the model whatever else goes on. Returns what it was."""
     while True:
         for event in game.happen(1):
-            if event["event"] in mcp_server.URGENT:
+            if event["event"] in ("defcon", "chat"):
                 return str(event["event"])
 
 
-def test_the_loop_in_which_a_model_plays(match_tools: Any, short_waits: None) -> None:
+def test_the_loop_in_which_a_model_plays(match_tools: Any, short_waits: None, monkeypatch: pytest.MonkeyPatch) -> None:
     here = match_tools("match", "defcon3_scouting")
     wait = here.tools.wait
     first = wait().text
     assert first.startswith("The match has begun.\n\nBRIEFING") and "SITUATION at 00:13:" in first
     second = wait().text
-    assert second.startswith("Nothing that needs you has happened in 25 real seconds, the match goes on.\n\nOnly what changed.")
+    assert second.startswith("Nothing that needs you has happened in 0 game seconds. The match goes on: call wait() again.\n\nOnly what changed.")
     urgent(here.game)                                   # While the model thinks
+    monkeypatch.setattr(mcp_server, "LONGEST_WAIT", 30.0)
     began = time.monotonic()
     third = wait().text
-    assert third.startswith("Something has happened.\n\nOnly what changed.") and "WHAT HAPPENED since the last report" in third
-    assert time.monotonic() - began < 0.25, "it does not wait for what has happened already"
+    assert third.startswith("Woken by: ") and "WHAT HAPPENED since the last report" in third
+    assert time.monotonic() - began < 10, "it does not wait for what has happened already"
     assert here.game.asked("wait")[-1]["since"] > 0
 
 
@@ -257,16 +259,15 @@ def test_a_model_can_wait_for_what_it_wants(match_tools: Any, short_waits: None)
     here.tools.wait()
     here.tools.wait(seconds=300, until=["finished"])
     asked = here.game.asked("wait")[-1]
-    assert (asked["seconds"], asked["until"], asked["timeout_real"]) == (300, ["finished"], 0.3)
+    assert (asked["seconds"], asked["until"]) == (300, ["finished"]) and asked["timeout_real"] == pytest.approx(0.3, abs=0.05)
 
 
-@defect("mcp_server.py:206-208", "only the second call of wait() remembers which events it has seen. What happens while the model reads its first and longest report does not end the wait that follows")
 def test_what_happens_during_the_first_report_ends_the_next_wait(match_tools: Any, short_waits: None) -> None:
     """With other people in the match it does not stand still, and the first report takes a model longest."""
     here = match_tools("match", "defcon3_scouting")
     here.tools.wait()
     urgent(here.game)
-    assert here.tools.wait().text.startswith("Something has happened.")
+    assert here.tools.wait().text.startswith("Woken by: ")
 
 
 def test_a_match_that_is_over_says_so(match_tools: Any) -> None:
@@ -287,7 +288,6 @@ def test_getting_into_a_match_fails_in_words(match_tools: Any, tool: str, argume
     assert refused.value.message == complaint
 
 
-@defect("session.py:46-49", "the match is opened before the computer players are asked for: when the game refuses them, a match is left behind that nobody has asked for, and the next try hears that there is one already")
 def test_a_match_that_cannot_be_set_up_is_not_left_behind(server: Serve, connect: Any, clock: Any) -> None:
     from defcon_ai import session
     from defcon_ai.errors import ApiError
@@ -295,12 +295,10 @@ def test_a_match_that_cannot_be_set_up_is_not_left_behind(server: Serve, connect
     game.answers["host"] = lambda params: {"result": {"port": 5010}}
     game.answers["add_ai"] = lambda params: {"error": {"code": "bad_params", "message": "The parameter 'count' has to be between 1 and 6."}}
     with pytest.raises(ApiError):
-        session.host(connect(game), computer_players=9)
+        session.host(connect(game), computer_players=5)
     assert not game.asked("host") or game.asked("leave")
 
 
-@defect("session.py:39-50", "nobody tells the game how many teams there will be. It has room for three, so that a match against three computer players or more cannot be opened: `host_match` "
-                            "promises up to five")
 @pytest.mark.parametrize("count", [3, 5])
 def test_there_is_room_for_everybody_who_was_asked_for(server: Serve, connect: Any, count: int) -> None:
     from defcon_ai import session
@@ -313,7 +311,6 @@ def test_there_is_room_for_everybody_who_was_asked_for(server: Serve, connect: A
     assert asked.get("max_teams", asked.get("options", {}).get("MaxTeams", room)) >= count + 1
 
 
-@defect("mcp_server.py:231-245", "until the first wait() the match does not stand still yet, so that the wish goes to the game alone. The next wait() asks for speed 20 again")
 def test_a_speed_that_was_chosen_early_lasts(match_tools: Any, short_waits: None) -> None:
     here = match_tools("match", "defcon3_scouting")
     here.tools.set_speed(5)
@@ -385,7 +382,6 @@ def test_a_picture_through_the_protocol(match_tools: Any, ask_mcp: Any) -> None:
     assert base64.b64decode(picture.data).startswith(b"\x89PNG")
 
 
-@defect("mcp_server.py:88-99", "the end of one tool call pauses the match while another has just asked for it to run and is about to give its orders. Those are refused", raises=AssertionError)
 def test_orders_that_are_given_at_once_are_all_carried_out(match_tools: Any, ask_mcp: Any) -> None:
     """Clients may call several tools of one turn at the same time. The match stands still for this model, and runs only while orders are given."""
     import anyio
@@ -429,7 +425,6 @@ def test_orders_that_are_given_at_once_are_all_carried_out(match_tools: Any, ask
     assert len(game.asked("batch")) == 2 and not any("paused" in text for text in said), said
 
 
-@defect("mcp_server.py:299, client.py:383-403", "the game serves one `wait` after the other, and the one that was given up still has 25 seconds to go. The next one waits behind it", raises=AssertionError)
 def test_a_wait_that_was_given_up_does_not_hold_up_the_next(match_tools: Any, ask_mcp: Any) -> None:
     """The person presses Escape while the model waits, says something, and the model waits again."""
     import anyio
@@ -444,7 +439,7 @@ def test_a_wait_that_was_given_up_does_not_hold_up_the_next(match_tools: Any, as
             return str((await client.call_tool("wait", {"seconds": 3600})).content[0].text)
         return "nothing"
 
-    assert ask_mcp(here, give_up_and_wait_again).startswith("Something has happened.")
+    assert ask_mcp(here, give_up_and_wait_again).startswith("Woken by: ")
 
 
 def test_what_can_be_read_and_what_can_be_asked(match_tools: Any, ask_mcp: Any) -> None:

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import io
 import os
 import signal
 import sys
@@ -23,8 +24,10 @@ from typing import Any, Callable, Sequence
 
 from .. import __version__, launcher, session
 from ..cockpit import Cockpit
+from ..doctrine import Doctrine
 from ..errors import DefconError, NotReachable
 from ..models import SPEEDS, Status
+from ..tooling import ToolFailure
 from . import journal as journals
 from . import keys, persona
 from .brain import Player, Settings
@@ -37,7 +40,7 @@ DEFAULT_COST = 5.0                  # Dollars for one match, unless --max-cost s
 DEFAULT_TOKENS = 3_000_000          # Tokens for one match with a model whose price we do not know
 KEY_VARIABLES = {"api.openai.com": "OPENAI_API_KEY", "openrouter.ai": "OPENROUTER_API_KEY"}
 
-# What the player with all tools needs from a server at home. Its first request has 7,000 tokens at the start of a match and 10,000 in the war,
+# What the player with all tools needs from a server at home. Below it he is told what to expect. Its first request has 7,000 tokens at the start of a match and 10,000 in the war,
 # a picture takes about 1,100 more, and there has to be room for a few turns on top
 FULL_WINDOW = 14_000
 FULL_REQUEST = 8_500
@@ -59,7 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     match.add_argument("--join", metavar="HOST[:PORT]", help="join the match at this address or host name")
     match.add_argument("--host", action="store_true", help="open a match on this computer")
     match.add_argument("--ai", type=int, default=0, metavar="N", help="with --host: number of computer players")
-    match.add_argument("--wait-for", type=int, metavar="N", help="with --host: begin only when N other people have joined and are ready (default: 1 without --ai, otherwise 0)")
+    match.add_argument("--wait-for", type=int, metavar="N", help="with --host: begin only when N other people are there, as players who are ready or as spectators "
+                       "(default: 1 without --ai, otherwise 0)")
     match.add_argument("--game-name", metavar="NAME", help="with --host: name of the match")
     match.add_argument("--option", action="append", default=[], metavar="NAME=VALUE", help="with --host: a game option from data/gameoptions.txt")
     match.add_argument("--ask-password", action="store_true", help="ask for the password of the match (or set DEFCON_PASSWORD)")
@@ -89,12 +93,16 @@ def build_parser() -> argparse.ArgumentParser:
     mind.add_argument("--context-limit", type=int, metavar="TOKENS", help="begin a new conversation when this one has grown so long (default 60000. For a model on your own computer: "
                       "as much as its server holds, up to that)")
     mind.add_argument("--profile", choices=("auto", "full", "commander"), default="auto", help="full: the model gets all tools and gives every order. commander: it is asked at the moments that matter "
-                      "and gives standing orders, which the built-in rules carry out. auto (default): commander for small models, small windows and slow computers, otherwise full")
+                      "and gives standing orders, which the built-in rules carry out. auto (default): commander for a model on your own computer or network, otherwise full")
 
     play = parser.add_argument_group("how it plays")
     play.add_argument("--personality", default=persona.DEFAULT, metavar="TEXT", help=f"one of {', '.join(persona.PERSONALITIES)}, or a description in your own words")
     play.add_argument("--no-chat", action="store_true", help="do not talk in the game's chat")
     play.add_argument("--eyes", metavar="N|off", help="send a picture of the map with every Nth report, for models that can see (default 4, 1 for --profile commander)")
+    play.add_argument("--picture", metavar="WxH", help="for --profile commander: the size of his pictures in pixels (default 1456x728). Smaller ones are read faster and show fewer names: "
+                      "1092x546 has 42 percent fewer tokens and 14 percent fewer names")
+    play.add_argument("--order", action="append", default=[], metavar="NAME=VALUE", help="for --profile commander: a standing order that is in force when the model takes command, such as "
+                      "release=hold or first=t1,c31. The model hears of it and may change it (names and values: defcon orders --help)")
     play.add_argument("--fierceness", type=float, default=0.5, help="of the autopilot, when it has to take over: 0 waits to be attacked, 1 strikes at once")
 
     money = parser.add_argument_group("the budget, for one match")
@@ -173,18 +181,22 @@ def get_ready(model: Model, say: Callable[[str], None]) -> None:
 
 
 def profile_of(asked: str, model: Model | None) -> tuple[str, str]:
-    """How the model plays, "full" or "commander", and why, if that needs an explanation."""
-    if asked != "auto" or not getattr(model, "at_home", False):
-        return ("full" if asked == "auto" else asked), ""
+    """How the model plays, "full" or "commander", and what speaks against it, if anything.
+
+    A model at home commands, whatever its size: the rules do in milliseconds what it would need minutes for, and it does what they cannot, look and judge."""
+    home = getattr(model, "at_home", False)
+    chosen = asked if asked != "auto" else "commander" if home else "full"
+    if chosen != "full" or not home:
+        return chosen, ""
     server, reads, writes = model.server, model.reads, model.writes             # type: ignore[union-attr]
     if server.window and server.window < FULL_WINDOW:
-        return "commander", f"the server holds only {server.window:,} tokens, and the full set of tools needs about 16,000. {server.remedy(32768)}"
+        return chosen, f"the server holds only {server.window:,} tokens, and all tools need about 16,000. {server.remedy(32768)}"
     seconds = FULL_REQUEST / reads + 200 / writes if reads and writes else 0.0
     if seconds > SLOWEST_TURN:
-        return "commander", f"with the full set of tools it would take about {seconds:.0f} seconds to begin a conversation on this computer"
+        return chosen, f"with all tools it takes about {seconds:.0f} seconds to begin a conversation on this computer"
     if server.billions and server.billions < SMALLEST_FULL:
-        return "commander", f"it has only {server.billions:.1f} billion parameters"
-    return "full", ""
+        return chosen, f"it has only {server.billions:.1f} billion parameters, and there are ten tools to keep in mind"
+    return chosen, ""
 
 
 def limit_of(asked: int | None, model: Model | None) -> int:
@@ -239,6 +251,13 @@ def options_of(arguments: argparse.Namespace) -> dict[str, Any]:
     return options
 
 
+def guests_of(arguments: argparse.Namespace) -> int:
+    """How many other people a host waits for. Somebody who hosts without computer players has friends in mind, and would start alone if he said ready."""
+    if not arguments.host:
+        return 0
+    return arguments.wait_for if arguments.wait_for is not None else 0 if arguments.ai else 1
+
+
 def enter(cockpit: Cockpit, arguments: argparse.Namespace, say: Callable[[str], None], entered: list[str]) -> None:
     """Hosts or joins as asked. `entered` gets a word as soon as there is a match that this run has to leave again: one that was running before is
     none of our business, and least of all ours to end."""
@@ -250,7 +269,9 @@ def enter(cockpit: Cockpit, arguments: argparse.Namespace, say: Callable[[str], 
                      "(defcon leave), or name another client with --api.")
     if arguments.host:
         entered.append("hosted")
-        _, port = cockpit.host(arguments.game_name, password, arguments.ai, options_of(arguments) or None)
+        options = options_of(arguments)
+        seats = min(6, 1 + arguments.ai + guests_of(arguments))         # The game makes room for three unless it is told otherwise
+        _, port = cockpit.host(arguments.game_name, password, arguments.ai, options or None, max_teams=seats if seats > 3 and "MaxTeams" not in options else None)
         say(f"The match is open on port {port}. {session.invitation(port, bool(password))}")
     elif arguments.join:
         entered.append("joined")
@@ -261,11 +282,35 @@ def enter(cockpit: Cockpit, arguments: argparse.Namespace, say: Callable[[str], 
         cockpit.watch()
 
 
+def picture_of(arguments: argparse.Namespace) -> tuple[int, int] | None:
+    if not arguments.picture:
+        return None
+    width, _, height = arguments.picture.lower().partition("x")
+    if not (width.isdigit() and height.isdigit() and 200 <= int(width) <= 2048 and 200 <= int(height) <= 2048):
+        raise Misuse("--picture is a width and a height in pixels, from 200 to 2048, for example 1092x546.")
+    return int(width), int(height)
+
+
+def orders_of(arguments: argparse.Namespace) -> dict[str, Any]:
+    """The standing orders of the command line, checked before a match is entered. Names of teams and cities are only known in the match."""
+    orders: dict[str, Any] = {}
+    for pair in arguments.order:
+        name, equals, value = pair.partition("=")
+        if not equals:
+            raise Misuse(f"--order {pair} is not NAME=VALUE.")
+        orders[name.strip()] = value.strip()
+    try:
+        full = Doctrine().changed(orders).to_dict()
+    except ToolFailure as error:
+        raise Misuse(f"--order: {error.message}") from None
+    return {name: full[name] for name in orders}
+
+
 def take_seat(cockpit: Cockpit, arguments: argparse.Namespace, name: str, say: Callable[[str], None]) -> Status:
     """Takes the seat, says ready, and waits for the match to begin."""
     client = cockpit.client
-    guests = arguments.wait_for if arguments.wait_for is not None else 1 if arguments.host and not arguments.ai else 0
-    waiting = arguments.host and guests > 0
+    guests = guests_of(arguments)
+    waiting = guests > 0
     for remark in cockpit.take_seat(name, arguments.territory, arguments.alliance, ready=not waiting):
         say(remark)
     shown = ""
@@ -275,7 +320,7 @@ def take_seat(cockpit: Cockpit, arguments: argparse.Namespace, name: str, say: C
             return status
         if status.phase not in ("lobby", "connecting"):
             raise DefconError(f"The match did not begin: {status.error or f'the phase is {status.phase}'}.")
-        here = sum(1 for seat in status.other_humans if seat.ready)
+        here = sum(1 for seat in status.other_humans if seat.ready) + len(status.spectators)
         lobby = session.describe_lobby(status)
         if lobby != shown:
             shown = lobby
@@ -306,7 +351,7 @@ def _heed_signals() -> None:
 
 def main(words: Sequence[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):             # A Windows code page has no place for every letter of a chat. A file gets all of them
-        if hasattr(stream, "reconfigure"):
+        if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace") if stream.isatty() else stream.reconfigure(encoding="utf-8", errors="replace")
     arguments = build_parser().parse_args(words)
     if arguments.replay:
@@ -339,14 +384,18 @@ def main(words: Sequence[str] | None = None) -> int:
         profile, why = profile_of(arguments.profile, model)
         if profile == "commander" and not hasattr(model, "ask"):
             raise Misuse("--profile commander is for models behind an OpenAI-style endpoint (--provider openai).")
+        orders = orders_of(arguments)
+        if orders and profile != "commander":
+            raise Misuse("--order is for --profile commander. With the full set of tools the model gives every order itself.")
         if profile == "commander":
-            say(f"{model.name if model else 'The model'} plays as the commander: it gives standing orders, the built-in rules carry them out"
-                + (f", because {why.rstrip('.')}" if why else "") + "." + (" (--profile full gives it all tools.)" if why else ""))
+            say(f"{model.name if model else 'The model'} plays as the commander: it gives standing orders, and the built-in rules carry them out second by second. (--profile full gives it all tools instead.)")
+        elif why:
+            say(f"{model.name if model else 'The model'} plays with all tools. That may be too much here: {why.rstrip('.')}. (--profile commander lets it give standing orders instead.)")
 
         settings = Settings(name=name, personality=arguments.personality, chat=not arguments.no_chat, speed=arguments.speed, think_speed=think_speed_of(arguments),
                             eyes_every=int(eyes) if eyes.isdigit() else 0 if eyes else 1 if profile == "commander" else 4,
                             turn_timeout=arguments.turn_timeout or (600.0 if getattr(model, "at_home", False) else 120.0),
-                            context_limit=limit_of(arguments.context_limit, model), hands_over=hasattr(model, "ask"))
+                            context_limit=limit_of(arguments.context_limit, model), hands_over=hasattr(model, "ask"), orders=orders, picture=picture_of(arguments))
         cockpit = Cockpit(arguments.api, may_start=not arguments.no_start, player=name, program="defcon-player", fierceness=arguments.fierceness)
         enter(cockpit, arguments, say, entered)
         take_seat(cockpit, arguments, name, say)
@@ -354,7 +403,7 @@ def main(words: Sequence[str] | None = None) -> int:
         folder = None if arguments.no_log else Path(arguments.log).expanduser() if arguments.log else launcher.home() / "matches"
         journal = journals.Journal(folder, name, secrets, None if arguments.quiet else sys.stderr, arguments.keep_pictures)
         journal.write("start", name=name, provider=model.provider if model else "autopilot", model=model.name if model else "the built-in rules", profile=profile if model else "",
-                      personality=arguments.personality, budget=budget.line().split("budget: ")[-1] if budget.max_cost or budget.max_tokens else "",
+                      personality=arguments.personality, picture=arguments.picture or "", speed=arguments.speed, think_speed=think_speed_of(arguments), budget=budget.line().split("budget: ")[-1] if budget.max_cost or budget.max_tokens else "",
                       version=__version__)
         player = (Commander if profile == "commander" else Player)(cockpit, model, budget, journal, settings)
         status = player.play()

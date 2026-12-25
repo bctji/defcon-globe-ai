@@ -12,7 +12,7 @@ from __future__ import annotations
 import dataclasses
 import random
 from collections import Counter
-from typing import Callable, Collection, Literal
+from typing import Callable, Collection, Literal, Sequence
 
 from . import geo
 from .arsenal import HITS_NEEDED, spread
@@ -22,7 +22,7 @@ from .errors import ApiError
 from .models import BUILDINGS, City, Enemy, Fleet, Team, Unit, UnitDetails
 from .places import SEAS, Region
 from .report import plural
-from .toolbox import Toolbox
+from .toolbox import FUEL, Toolbox
 from .tooling import ToolFailure
 
 HANDS_OFF = 600.0               # Game seconds for which we leave a unit alone that somebody else gave an order
@@ -53,6 +53,7 @@ class Reflexes:
         self.board: Board = toolbox.board
         self.silos: SiloPolicy = silos
         self._landing: dict[int, int] = {}          # Aircraft that we sent home, and where to
+        self._errands: dict[int, tuple[object, bool]] = {}      # Where each aircraft is going, and whether whoever sent it meant one way
         self._builder = Autopilot(toolbox)
 
     def run(self) -> list[str]:
@@ -86,27 +87,48 @@ class Reflexes:
         return [f"missiles are coming in: {', '.join(ref('u', silo.id) for silo in done)} back to defence"] if done else []
 
     def _land(self) -> list[str]:
-        done = []
+        done: list[Unit] = []
+        moved: list[Unit] = []
         flying = {plane.id: plane for plane in self.board.units("fighter", "bomber")}
         self._landing = {id: base for id, base in self._landing.items() if id in flying and self.board.unit(base)}
+        self._errands = {id: errand for id, errand in self._errands.items() if id in flying}
         for plane in flying.values():
-            if plane.fuel is None or plane.landing is not None or plane.id in self._landing:
+            crowded = plane.landing is not None and not self.toolbox.fits_in(plane)         # The game does not count those that are on the way to the same base
+            if plane.fuel is None or not crowded and (plane.landing is not None or plane.id in self._landing):
                 continue
             pads = self.toolbox.landing_pads(plane)
-            if not pads:
+            if not pads or self._sent_one_way(plane, pads):
                 continue
+            if crowded and (full := self.board.unit(plane.landing or 0)) and plane.fuel > sum(geo.distance(a.lon, a.lat, b.lon, b.lat) for a, b in ((plane, full), (full, pads[0]))) + 3.0:
+                continue                            # The game sends it on when it gets there, and it has the fuel for that
             home = geo.distance(plane.lon, plane.lat, pads[0].lon, pads[0].lat)
             speed = geo.FIGHTER_SPEED if plane.type == "fighter" else geo.BOMBER_SPEED
             reserve = 3.0 + 2.0 * speed * (self.board.status.speed or 1)        # It has to turn round, and flies on until we look again
-            if plane.fuel > home + reserve or plane.fuel < home * 0.8:
+            if not crowded and plane.fuel > home + reserve or plane.fuel < home * (1.0 if crowded else 0.8):
                 continue                            # Enough left, or too late anyway
             if plane.type == "bomber" and plane.nukes and plane.state == "launch":
                 continue                            # It carries a missile to its target, that is worth a bomber
             base = self.toolbox.land_somewhere(plane)
             if isinstance(base, Unit):
                 self._landing[plane.id] = base.id
-                done.append(plane)
-        return [f"low on fuel: {', '.join(ref('u', plane.id) for plane in done)} sent home"] if done else []
+                (moved if crowded else done).append(plane)
+        return ([f"low on fuel: {', '.join(ref('u', plane.id) for plane in done)} sent home"] if done else []) + (
+            [f"no room where they were going to land: {', '.join(ref('u', plane.id) for plane in moved)} sent to other bases"] if moved else [])
+
+    def _sent_one_way(self, plane: Unit, pads: Sequence[Unit]) -> bool:
+        """Whether somebody sent it farther than its fuel lasts for the way there and back to any base. He meant it so: it flies on until it is there, and turns home by itself then.
+
+        Judged once for every errand, when it begins: later on each plane that flies on has too little. One that we see for the first time when it has flown for a while is not judged."""
+        goal = plane.destination
+        if not isinstance(goal, dict) or goal.get("lon") is None or goal.get("lat") is None:
+            return False
+        errand = plane.target if plane.target is not None else (round(goal["lon"]), round(goal["lat"]))
+        known, fuel = self._errands.get(plane.id), plane.fuel or 0.0
+        if known is None or known[0] != errand:
+            way = geo.distance(plane.lon, plane.lat, goal["lon"], goal["lat"])
+            back = min(geo.distance(goal["lon"], goal["lat"], pad.lon, pad.lat) for pad in pads)
+            self._errands[plane.id] = (errand, fuel < way + back and (known is not None or fuel > 0.9 * FUEL[plane.type]))
+        return self._errands[plane.id][1]
 
     def _place_leftovers(self) -> list[str]:
         status, me = self.board.status, self.board.state.me
@@ -254,7 +276,7 @@ class Autopilot:
             for id in guilty:
                 if foes[id].we_ceasefire:                   # Our own units would not fire at them
                     self.board.client.ceasefire(id, False)
-            self.toolbox.chat("Dead hand: our land was hit and nobody stopped the clock. Everything that we have left is on its way to "
+            self.toolbox.chat("Dead hand: our land was hit and nobody stopped the clock. All we have left is on its way to "
                               + (" and ".join(foes[id].name for id in guilty) or "all of you") + ".")
         except (ToolFailure, ApiError):                     # Then nobody hears of it. It strikes all the same
             pass
@@ -282,7 +304,7 @@ class Autopilot:
         near = None
         if self._failed["fleet"] < 3 and (ships[0] == "sub" or self.random.random() < 0.5):
             rivals = self._rivals() if ships[0] == "sub" else self._rivals()[:1]        # On the side of the enemy, and of all of them in turn if they can hit any
-            near = "; ".join("{:.1f},{:.1f}".format(*self._centre(team)) for team in rivals) or None
+            near = "; ".join("towards {:.1f},{:.1f}".format(*self._centre(team)) for team in rivals) or None
         try:
             return self.toolbox.place("fleet", max(1, min(left.get(ship, 0) // ships.count(ship) for ship in set(ships))), near, ships).text   # type: ignore[arg-type]
         except (ToolFailure, ApiError) as error:

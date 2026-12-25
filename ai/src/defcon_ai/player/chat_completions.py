@@ -5,7 +5,8 @@ Claude goes through Anthropic's own SDK, see claude.py.
 
 Endpoints differ in small things, and this module adapts once instead of failing: a model that turns out not to accept pictures gets
 text from then on, a server that wants `max_completion_tokens` gets that name, and one that does not know how to hold a model to a schema is
-not asked to again. A server at home is asked about itself first (server.py).
+not asked to again. Where a refusal does not say what it is about, everything that not every server knows is left out, one thing after the other,
+until the request goes through. A server at home is asked about itself first (server.py).
 
 What small models and their servers do wrong is put right here, so that nobody else has to know about it:
 
@@ -25,7 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Sequence
+from typing import Any, Collection, Sequence
 
 from ..eyes import visual_tokens
 from ..models import Picture
@@ -45,6 +46,8 @@ THINKING_ROOM = 8000                # The same for one that thinks first
 _TOO_LONG = re.compile(r"context.{0,3}(size|length|window)|context_length|maximum context|(prompt|input|request).{0,20}(is too long|is longer|too large)|overflows?\b", re.IGNORECASE)
 _ABOUT_PICTURES = re.compile(r"image|mmproj|multimodal|multi-modal|vision|picture", re.IGNORECASE)
 _ABOUT_THE_REQUEST = re.compile(r"argument|template|parse|json|grammar|schema|tool", re.IGNORECASE)
+# What not every server knows, in the order in which it is left out when nobody says what is wrong
+EXTRAS = ("response_format", "chat_template_kwargs", "reasoning_effort", "pictures")
 
 
 def is_private(host: str) -> bool:
@@ -68,12 +71,12 @@ class _StayHere(urllib.request.HTTPRedirectHandler):
     """Follows a redirect only within the address that the user gave. Python sends the key along to wherever a server points, and a key for one
     service must never get to another."""
 
-    def redirect_request(self, request: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> urllib.request.Request | None:
-        if _origin(newurl) != _origin(request.full_url):
+    def redirect_request(self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> urllib.request.Request | None:
+        if _origin(newurl) != _origin(req.full_url):
             scheme, host, port = _origin(newurl)
-            raise ModelFailure(f"{_origin(request.full_url)[1]} sends us on to {scheme}://{host}:{port}. We do not follow, because the key is not meant for that address. "
+            raise ModelFailure(f"{_origin(req.full_url)[1]} sends us on to {scheme}://{host}:{port}. We do not follow, because the key is not meant for that address. "
                                "If it is the right one, give it with --base-url.", "gone")
-        return super().redirect_request(request, fp, code, msg, headers, newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 class ChatCompletions:
@@ -103,8 +106,8 @@ class ChatCompletions:
         self.remarks: list[str] = []            # What changed by itself, for the log
         self._max_name = "max_tokens"
         self.effort = effort                    # None: the model thinks as it likes
-        self._holds_schema = True
-        self._template_switch = self.at_home    # Thinking is switched through the chat template: only servers at home know that, others may refuse it
+        self._known: set[str] = set()           # Of EXTRAS, what this server has accepted
+        self._unknown: set[str] = set() if self.at_home else {"chat_template_kwargs"}       # And what it does not get. Strangers may refuse the switch in the template
         self._messages: list[dict[str, Any]] = []
         self._tools: list[dict[str, Any]] = []
         self._context = 0
@@ -153,8 +156,10 @@ class ChatCompletions:
         if code == 404:
             return ModelFailure(f"{self.host} has no {path} for the model {self.name} (404): {said}", "gone")
         about_us = code == 500 and (_ABOUT_PICTURES.search(said) or _ABOUT_THE_REQUEST.search(said))
-        return ModelFailure(f"{self.host} answered with an error ({code}): {said}",
-                            "rejected" if about_us else "away" if code in (408, 409, 425, 429) or code >= 500 else "rejected")
+        failure = ModelFailure(f"{self.host} answered with an error ({code}): {said}",
+                               "rejected" if about_us else "away" if code in (408, 409, 425, 429) or code >= 500 else "rejected")
+        failure.puzzling = code in (400, 415, 422, 500, 501)        # It may be about something in the request that we could leave out
+        return failure
 
     def _ask_server(self, path: str, body: dict[str, Any] | None = None) -> Any:
         """Something that is not part of OpenAI's interface. None if the server has nothing there."""
@@ -236,38 +241,51 @@ class ChatCompletions:
             new.append({"role": "user", "content": text})
         return new
 
-    def _request(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], schema: dict[str, Any] | None, most: int | None) -> dict[str, Any]:
+    def _request(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], schema: dict[str, Any] | None, most: int | None,
+                 without: Collection[str] = ()) -> dict[str, Any]:
         body: dict[str, Any] = {"model": self.name, "messages": messages}
         if tools:
             body |= {"tools": tools, "tool_choice": "auto"}
         room = most or self.max_output or ((ANSWER_ROOM if self.effort == "none" else THINKING_ROOM) if self.at_home else None)
         if room:
             body[self._max_name] = min(room, max(256, self.server.window // 2)) if self.server.window else room
-        if self.effort:
-            body["reasoning_effort"] = self.effort
-            if self._template_switch:                   # The one switch that hearth documents. llama.cpp's server knows both, Ollama the other one
-                body["chat_template_kwargs"] = {"enable_thinking": self.effort != "none"}
-        if schema and self._holds_schema:
+        if self.effort:                                 # The second one is what hearth documents. llama.cpp's server knows both, Ollama the first
+            body |= {"reasoning_effort": self.effort, "chat_template_kwargs": {"enable_thinking": self.effort != "none"}}
+        if schema:
             body["response_format"] = {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}
-        return body | self.sampling
+        left_out = self._unknown | set(without)
+        if "pictures" in left_out:
+            body["messages"] = [_without_pictures(entry) for entry in messages]
+        return {name: value for name, value in body.items() if name not in left_out} | self.sampling
 
     def _exchange(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], timeout: float, schema: dict[str, Any] | None = None,
                   most: int | None = None) -> tuple[Reply, Usage, dict[str, Any]]:
         """One request and its answer, and the answer once more in the form in which it goes back into the conversation. What the server refuses to
         know is left out."""
-        started = time.monotonic()
+        started, reason = time.monotonic(), ""
+        tried: list[str] = []                           # What was left out just to see whether that helps
         while True:
+            body = self._request(messages, tools, schema, most, tried)
+            used = {name for name in EXTRAS if name in body or name == "pictures" and any(isinstance(entry["content"], list) for entry in body["messages"])}
             try:
-                answer = self._call("/chat/completions", self._request(messages, tools, schema, most), timeout)
+                answer = self._call("/chat/completions", body, timeout)
                 break
             except ModelFailure as failure:
-                if failure.kind != "rejected" or not self._adapt(failure.message, messages, schema):
+                if failure.kind == "rejected" and self._adapt(failure.message):
+                    continue
+                left = [name for name in EXTRAS if name in used - self._known]
+                if not failure.puzzling or not left:
                     raise
+                tried.append(left[0])
+                reason = failure.message[:160]
+        self._known |= used
+        if tried:                                       # What was left out last made the difference. The rest may come back
+            self._give_up(tried[-1], reason)
         seconds = time.monotonic() - started
         answer = answer if isinstance(answer, dict) else {}
         choice = (answer.get("choices") or [{}])[0]
         said = choice.get("message") or {}
-        text = said.get("content") if isinstance(said.get("content"), str) else ""
+        text = str(said["content"]) if isinstance(said.get("content"), str) else ""
         thoughts = said.get("reasoning_content") or said.get("reasoning") or ""
         thoughts = thoughts if isinstance(thoughts, str) else ""
         if "</think>" in text:                          # The server did not know that these are thoughts
@@ -294,31 +312,30 @@ class ChatCompletions:
                 self.writes = float(timings.get("predicted_per_second") or 0.0)
         return Reply(text.strip(), thoughts.strip(), calls, stop, usage, str(answer.get("model") or ""), seconds), usage, kept
 
-    def _adapt(self, said: str, messages: list[dict[str, Any]], schema: dict[str, Any] | None) -> bool:
-        """Leaves out what the server has refused. False if there is nothing that could be left out."""
-        lower, short = said.lower(), said[:160]
+    def _adapt(self, said: str) -> bool:
+        """Leaves out what a refusal is about, if it says so. False if it does not, or if that is left out already."""
+        lower = said.lower()
         if self._max_name == "max_tokens" and "max_completion_tokens" in lower:
             self._max_name = "max_completion_tokens"
             return True
-        if self.effort and self._template_switch and re.search(r"chat_template_kwargs|extra|unrecogni[sz]ed|unknown|unexpected", lower):
-            self._template_switch = False
-            return True
-        if self.effort and ("reasoning" in lower or "effort" in lower):
-            self.remarks.append(f"{self.name} does not take --effort {self.effort} ({short}). It thinks as it likes.")
-            self.effort = None
-            return True
-        if schema and self._holds_schema and re.search(r"response_format|schema|grammar", lower):
-            self.remarks.append(f"{self.host} cannot hold the model to a form ({short}). From now on the model is only asked for it.")
-            self._holds_schema = False
-            return True
-        shown = [entry for entry in messages if isinstance(entry["content"], list)]
-        if shown and self.sees and (_ABOUT_PICTURES.search(said) or not _ABOUT_THE_REQUEST.search(said)):
+        about = "chat_template_kwargs" if "chat_template_kwargs" in lower else "reasoning_effort" if "reasoning" in lower or "effort" in lower else \
+            "response_format" if re.search(r"response_format|json_schema", lower) else "pictures" if _ABOUT_PICTURES.search(said) else ""
+        if not about or about in self._unknown or about in ("chat_template_kwargs", "reasoning_effort") and not self.effort or about == "pictures" and not self.sees:
+            return False
+        self._give_up(about, said[:160])
+        return True
+
+    def _give_up(self, extra: str, reason: str) -> None:
+        """This server does not know something. It does not get it again, and the log says so where it makes a difference."""
+        self._unknown.add(extra)
+        if extra == "pictures":
             self.sees = False
-            self.remarks.append(f"{self.name} does not take pictures ({short}). It gets the map as text from now on.")
-            for entry in shown:
-                entry["content"] = "\n".join([*(part["text"] for part in entry["content"] if part["type"] == "text"), LEFT_OUT])
-            return True
-        return False
+            self.remarks.append(f"{self.name} does not take pictures ({reason}). It gets the map as text from now on.")
+            self._messages = [_without_pictures(entry) for entry in self._messages]
+        elif extra == "response_format":
+            self.remarks.append(f"{self.host} cannot hold the model to a form ({reason}). From now on the model is only asked for it.")
+        elif {"chat_template_kwargs", "reasoning_effort"} <= self._unknown:
+            self.remarks.append(f"{self.name} does not take --effort {self.effort} ({reason}). It thinks as it likes.")
 
     def send(self, message: Message, timeout: float) -> Reply:
         messages = [*self._messages, *self._new_messages(message)]
@@ -385,6 +402,13 @@ class ChatCompletions:
         read = (_characters(messages) + (len(json.dumps(tools)) if tools else 0)) // 3 + pictures * visual_tokens(1280, 800)
         written = estimate_tokens(text) + sum(estimate_tokens(json.dumps(call.arguments)) + 10 for call in calls)
         return Usage(read, written, estimated=True)
+
+
+def _without_pictures(entry: dict[str, Any]) -> dict[str, Any]:
+    """A message as it goes to a model that cannot see."""
+    if not isinstance(entry["content"], list):
+        return entry
+    return {**entry, "content": "\n".join([*(part["text"] for part in entry["content"] if part["type"] == "text"), LEFT_OUT])}
 
 
 def _characters(messages: list[dict[str, Any]]) -> int:

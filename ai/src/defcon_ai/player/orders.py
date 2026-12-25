@@ -89,8 +89,8 @@ def read(text: str, question: Question) -> tuple[dict[str, Any], list[str]]:
         raise Unreadable(f"It had none of the keys {', '.join(part.name for part in question.fields)}.")
     decision: dict[str, Any] = {}
     for part in question.fields:
-        if part.optional and given.get(part.name) is None:
-            continue
+        if part.optional and (given.get(part.name) is None or part.many and given[part.name] in ([], "")):
+            continue                        # An empty list is how a small model says that it has nothing to say. To empty a list it has to write "none"
         value, remark = _value(part, given.get(part.name))
         if remark:
             remarks.append(remark)

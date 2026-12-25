@@ -60,7 +60,7 @@ def test_json_with_small_mistakes(text: str) -> None:
 
 
 @pytest.mark.parametrize("field, given, meant", [
-    ("first", ["C25", "t2 (Russia)"], ["c25", "t2"]), ("first", "c25, t2", ["c25", "t2"]), ("first", "c25", ["c25"]), ("first", "none", []), ("first", [], []),
+    ("first", ["C25", "t2 (Russia)"], ["c25", "t2"]), ("first", "c25, t2", ["c25", "t2"]), ("first", "c25", ["c25"]), ("first", "none", []), ("first", ["none"], []),
     ("first", ["c25", "c25"], ["c25"]), ("missiles", "4", 4), ("missiles", 40, 6), ("missiles", 0, 1), ("missiles", "four", 3), ("silos", "ALL_OUT", "all_out"), ("silos", ["half"], "half"),
     ("say", "None", ""), ("say", None, ""), ("say", "  Duck\n now. ", "Duck now."), ("release", "hold", "hold"),
 ])
@@ -78,6 +78,12 @@ def test_what_is_left_out_stays_as_it_is() -> None:
     """Orders that are not in the answer are not in the decision either, so nobody takes them for a change."""
     assert read('{"silos": "half"}', QUESTION)[0] == {"why": "", "missiles": 3, "silos": "half", "say": ""}
     assert "release" not in read(json.dumps({**GOOD, "release": None}), QUESTION)[0]
+
+
+@pytest.mark.parametrize("empty", [[], "", None])
+def test_an_empty_list_is_no_order(empty: Any) -> None:
+    """In the first real match the model wrote "no action needed yet" and "first": [], and lost its three targets."""
+    assert "first" not in read(json.dumps({**GOOD, "first": empty}), QUESTION)[0]
 
 
 def test_an_order_that_makes_no_sense_changes_nothing() -> None:

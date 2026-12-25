@@ -68,14 +68,14 @@ def test_one_order_may_name_several_places(seat: Seat) -> None:
     assert resolver.places("Paris; 9.1,48.2") == [both[0], (9.1, 48.2)]
 
 
-@defect("toolbox.py:430", "targets are split at commas, and the capital of the United States has one in its name: `strike` refuses the whole order", raises=ToolFailure)
 @pytest.mark.parametrize("name", WITH_COMMA)
 def test_every_city_can_be_struck_by_the_name_that_the_report_gives(seat: Seat, name: str) -> None:
     moment = next((source, moment) for source, moment in (("worlds", "six_teams"), ("match", "defcon1_begins"), ("russia", "defcon1_incoming"))
                   if any(city.name == name for city in seat(source, moment).board.state.cities))
     here = seat(*moment)
-    aims, _ = here.tools._strike_targets([name])
-    assert [aim.label.split(" ", 1)[1] for aim in aims] == [name]
+    for text, number in ((name, 1), (f"{name}, {name}*3", 2), (f"{name.lower()}; c1", 2)):
+        aims = [aim for group in here.tools.resolver.targets(text) for aim in group.aims]
+        assert len(aims) == number and aims[0].label.split(" ", 1)[1] == name, text
 
 
 def test_a_name_that_is_nearly_right(seat: Seat) -> None:
@@ -90,8 +90,6 @@ def test_a_name_that_fits_several_cities_is_asked_back(seat: Seat) -> None:
         resolver.target("San")
 
 
-@defect("resolver.py:110", "cities are looked up in a dictionary of names, so that of two with the same name the last one wins, whose ever it is. The game's list has 52 such names, two Hyderabads "
-                           "and two Birminghams among them")
 def test_two_cities_with_the_same_name_are_asked_back(seat: Seat) -> None:
     here = seat("match", "defcon1_begins")
     mine, theirs = here.board.my_cities()[0], here.board.enemy_cities()[0]
@@ -151,7 +149,6 @@ def test_every_unit_is_found_by_its_short_name(seat: Seat, name: str, moment: st
             resolver.units([ref("e", enemy.id)])
 
 
-@defect("resolver.py:124", "`place` ignores the letter of a short name and looks among cities, enemies and units before fleets, whose numbers begin at 0 as well: f7 becomes the place of enemy 7")
 def test_a_fleet_is_where_it_is(seat: Seat) -> None:
     """ "Sail to f7" and "look at f7" mean our fleet 7."""
     for moment in ("defcon5_placed", "defcon3_fighting", "defcon1_incoming"):
@@ -162,7 +159,6 @@ def test_a_fleet_is_where_it_is(seat: Seat) -> None:
                     assert here.tools.resolver.place(ref("f", fleet.id))[1:] == (fleet.lon, fleet.lat), f"{name}, {moment}: f{fleet.id}"
 
 
-@defect("resolver.py:97-108", "`target` ignores the letter as well: f7, m7 or t7 is taken for enemy 7")
 def test_only_an_enemy_or_a_city_is_a_target(seat: Seat) -> None:
     here = seat("match", "defcon3_fighting")
     enemy = here.board.state.enemies[0]
@@ -213,7 +209,6 @@ def test_teams_by_number_and_by_name(seat: Seat) -> None:
             team(nobody)
 
 
-@defect("resolver.py:154", "without another team the text ends in an empty list: Teams: .")
 def test_no_team_at_all(seat: Seat) -> None:
     with pytest.raises(ToolFailure) as refused:
         seat("worlds", "nobody_else").tools.resolver.team("t1")

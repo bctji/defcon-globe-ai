@@ -12,13 +12,14 @@ the rest of the match if nothing will change (the budget is used up, the key is 
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
-from typing import Annotated, Literal
+from dataclasses import dataclass, field
+from typing import Annotated, Any, Literal
 
+from ..alarm import URGENT, WORDS, Alarm
 from ..cockpit import Cockpit, Mode
 from ..errors import ApiError, ConnectionLost, DefconError, NotReachable, RequestTimeout
 from ..eyes import visual_tokens
-from ..models import EVENT_NAMES, Event, Picture, Status
+from ..models import Picture, Status
 from ..pace import Pace
 from ..report import clock
 from ..tooling import Doc, Outcome, Tool, ToolFailure, tools_of
@@ -27,12 +28,12 @@ from .budget import Budget, Usage, estimate_tokens
 from .journal import Journal
 from .model import Message, Model, ModelFailure, Reply, ToolCall, ToolResult
 
-URGENT = ("launch", "defcon", "chat", "city_hit", "lost", "vote", "victory_timer", "finished")
 MODEL_TOOLS = ("situation", "look", "options", "place", "order", "strike", "diplomacy", "chat")
 QUIET = {5: 60.0, 4: 60.0, 3: 120.0, 2: 120.0, 1: 90.0}        # Game seconds between turns when nothing happens, by DEFCON
 ORDERS = ("place", "order", "strike", "diplomacy", "chat")    # A turn without any of these changed nothing
 PLAN_LIMIT = 1500
 AWAY = (ConnectionLost, NotReachable, RequestTimeout)         # The game client does not answer, which can pass
+KNOCK = 5.0                                                   # Real seconds between two looks whether a server at home is back
 REMINDER = "You have given no orders. Words alone move nothing: call a tool, or call `wait` to end your turn."
 
 
@@ -53,7 +54,10 @@ class Settings:
     retry_longest: float = 300.0
     linger: float = 6.0                 # Real seconds to stay after the end, for the last words
     longest_turn: float = 3600.0        # A model that is too slow gets more and more time for an answer, up to this, if the match waits for it
+    server_patience: float = 120.0      # Real seconds that a match which stands still waits for a server at home that is just starting
     game_patience: float = 60.0         # Real seconds that the game client may be gone or stand still before we give up the match
+    picture: tuple[int, int] | None = None                    # For a commander: width and height of his pictures. None: as the package takes them
+    orders: dict[str, Any] = field(default_factory=dict)      # For a commander: standing orders that somebody gives before the model takes command
     hands_over: bool = False            # Come back from `play` in the middle of the match when the window is too small, for a commander to take the seat
 
 
@@ -90,7 +94,9 @@ class Player:
         self._idle = 0                              # Turns in a row in which the model gave no orders
         self._patience = self.settings.turn_timeout     # Real seconds for the next answer
         self.too_small: str | None = None           # Why not even a new conversation fits into the window of the server. The match is still on
+        self._waited = 0.0                          # Real seconds that we have waited for a server at home to come back, while the match stood still
         self._called = False                        # The model has called a tool in this turn
+        self._alarm: Alarm | None = None            # Knows which events are worth a turn
         self._talked = 0                            # Turns in a row in which it called none at all
         self._game_gone: float | None = None        # Since when the game client does not answer, on the monotonic clock
 
@@ -112,7 +118,8 @@ class Player:
     def wait(
         self,
         seconds: Annotated[float | None, Doc("Game seconds until your next turn if nothing happens. Without it: one to two minutes, and up to eight when you had nothing to do for a while", 10, 900)] = None,
-        until: Annotated[list[Literal[EVENT_NAMES]] | None, Doc(f"Events that end the wait at once. Without it: {', '.join(URGENT)}")] = None,  # type: ignore[valid-type]
+        until: Annotated[list[Literal[tuple(WORDS)]] | None, Doc(f"Come back only for these. Without it, for all that needs you: {', '.join(URGENT)}. launch: an enemy fires from "  # type: ignore[valid-type]
+                                                                 "a place that was quiet. city_hit: one of yours. lost: a ship or a building of yours")] = None,
     ) -> Outcome:
         """Ends your turn. You get the next report when one of the events happens, or when the game seconds are over.
 
@@ -207,7 +214,7 @@ class Player:
         else:
             if self.away_until is not None or self.cockpit.mode != self.mode and not self._talked:
                 self.journal.write("switch", *self._now(), to="model", why="The model is back and plays again.")
-            self.away_until, self._retry, self._refusals = None, self.settings.retry_first, 0
+            self.away_until, self._retry, self._refusals, self._waited = None, self.settings.retry_first, 0, 0.0
             self.cockpit.mode = "full" if self._talked >= 2 else self.mode
         finally:
             self._think(False)
@@ -240,8 +247,17 @@ class Player:
             self._retry = min(self._retry * 2, self.settings.retry_longest)
 
     def _more_time(self, failure: ModelFailure) -> bool:
-        """A slow model is asked again at once, with more time, as long as nobody but us has to wait for it."""
-        if not failure.slow or not self.pace.still or self._patience >= self.settings.longest_turn:
+        """As long as nobody but us has to wait: a slow model is asked again at once, with more time, and a server at home that does not answer may be
+        starting, so it is asked every few seconds for a while. The match stands still meanwhile."""
+        if not self.pace.still:
+            return False
+        if failure.kind == "away" and not failure.slow and getattr(self.model, "at_home", False) and self._waited < self.settings.server_patience:
+            if not self._waited:
+                self.journal.write("note", *self._now(), text=f"{failure.message} The match stands still, so we wait for the server for up to {self.settings.server_patience:.0f} seconds.")
+            self._waited += KNOCK
+            time.sleep(KNOCK)
+            return True
+        if not failure.slow or self._patience >= self.settings.longest_turn:
             return False
         self._patience = min(self._patience * 3, self.settings.longest_turn)
         self.journal.write("note", *self._now(), text=f"{failure.message} The match stands still, so the model gets {self._patience:.0f} seconds from now on.")
@@ -462,8 +478,11 @@ class Player:
     def _gather(self) -> None:
         """Writes down what happened by itself, for the log now and for the model's next report."""
         who = "reflex" if self.cockpit.mode != "full" else "autopilot" if self.mode != "full" else "staff"
-        for text in self.cockpit.take_notes():
-            self.journal.write("by_itself", *self._now(), who=who, text=text)
+        with self.cockpit.lock:
+            taken = list(self.cockpit.notes)            # With the time at which each thing was done, which may be minutes ago if the model has been thinking
+            self.cockpit.notes.clear()
+        for when, text in taken:
+            self.journal.write("by_itself", when, self._now()[1], who=who, text=text)
             self._meanwhile.append(text)
 
     def _pause(self) -> None:
@@ -503,23 +522,15 @@ class Player:
                     raise
                 waited = cockpit.client.wait(max(left, 1.0), until or list(URGENT), 1.0)       # A game from before `since`
                 time.sleep(0.2)
+            self._game_gone = None                              # It answers, so what was before is forgotten: only one long silence counts, not two short ones
             self._seq = waited.last or self._seq
-            wanted = until or URGENT
-            due = due or waited.reason in ("time", "phase") or any(event.event in wanted and (until is not None or self._needs_me(event)) for event in waited.events)
+            if self._alarm is None or self._alarm.board is not board:
+                self._alarm = Alarm(board)
+            due = due or waited.reason in ("time", "phase") or bool(self._alarm.reasons(waited.events, until or URGENT))
             rested = time.monotonic() - self._turn_ended >= settings.min_gap and board.time - self._turn_time >= settings.min_game_gap
             if due and (rested or waited.reason == "phase"):
                 self._gather()
                 return
-
-    def _needs_me(self, event: Event) -> bool:
-        """Whether an event is worth a turn of the model. Our own launches are not, nor are hits on others."""
-        board, data = self.cockpit.board, event.data
-        if event.event == "launch":
-            team = data.get("team")
-            return not data.get("more") and team != board.me and not (isinstance(team, int) and board.is_ally(team))
-        if event.event == "city_hit":
-            return data.get("team") == board.me
-        return True
 
     def _last_words(self, status: Status) -> None:
         """The match is over: tell the model, let it say goodbye, and write down the result."""
