@@ -1,5 +1,5 @@
-"""What a newcomer has to know before the first match: the rules and a strategy guide. The MCP server offers them as resources,
-the autonomous player reads them to its model once."""
+"""What a newcomer has to know before the first match: the rules, a strategy guide, and what talk and deals are worth. The MCP server offers them as resources,
+the autonomous player reads them to its model once, the last one only to a model that holds a lot."""
 
 from __future__ import annotations
 
@@ -16,3 +16,8 @@ def rules() -> str:
 
 def strategy() -> str:
     return _text("strategy.md")
+
+
+def table() -> str:
+    """The others: what a deal is worth in this game, who hears what, and when words count."""
+    return _text("table.md")

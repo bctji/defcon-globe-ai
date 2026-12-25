@@ -271,7 +271,7 @@ arrive, not as it was when the model began to think.
 
 **It knows what it is.** The model is told plainly that it is a large language model with a seat in this game, what it sees and with what it acts, who the
 others are as far as anybody knows, and that the game's old computer players follow a script and it does not. It may bluff about the war, but never claims to
-be a person. `--personality` takes `sporting`, `general`, `diplomat`, `machine`, `gambler`, `silent`, or a description in your own words, and
+be a person. `--personality` takes `sporting`, `general`, `diplomat`, `machine`, `gambler`, `loyal`, `silent`, or a description in your own words, and
 `--system-prompt FILE` puts a text of yours before everything else that it is told.
 
 **It has a staff.** The built-in rules work for the model: they build, sail, scout, defend and fight every second, by standing orders that it gives with the tool

@@ -463,10 +463,10 @@ def test_what_can_be_read_and_what_can_be_asked(match_tools: Any, ask_mcp: Any) 
     here.cockpit.connect()
 
     async def read(client: Any) -> dict[str, str]:
-        return {uri: (await client.read_resource(uri)).contents[0].text for uri in ("defcon://rules", "defcon://strategy", "defcon://situation")}
+        return {uri: (await client.read_resource(uri)).contents[0].text for uri in ("defcon://rules", "defcon://strategy", "defcon://table", "defcon://situation")}
 
     texts = ask_mcp(here, read)
-    assert texts["defcon://rules"] == guide.rules() and texts["defcon://strategy"] == guide.strategy()
+    assert texts["defcon://rules"] == guide.rules() and texts["defcon://strategy"] == guide.strategy() and texts["defcon://table"] == guide.table()
     assert "SITUATION at 00:13:" in texts["defcon://situation"] and texts["defcon://situation"].startswith("BRIEFING")
     assert here.cockpit.toolbox.situation().text.count("ENEMIES YOU KNOW OF") == 1, "a person has read the report, and not the model, so it still gets everything"
     tools = ask_mcp(here, lambda client: client.list_tools()).tools
