@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 PACKAGE = Path(__file__).resolve().parents[2]
-COMMANDS = {"defcon.bat": "defcon_ai.__main__", "defcon-mcp.bat": "defcon_ai.mcp_server", "defcon-player.bat": "defcon_ai.player.main"}
+COMMANDS = {"defcon.bat": "defcon_ai.__main__", "defcon-mcp.bat": "defcon_ai.mcp_server", "defcon-player.bat": "defcon_ai.player.main",
+            "defcon-table.bat": "defcon_ai.player.table"}
 FILES = ["install.bat", *COMMANDS]
 
 pytestmark = pytest.mark.skipif(not (PACKAGE / "install.bat").is_file(), reason="the batch files are not here")

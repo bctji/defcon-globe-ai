@@ -30,8 +30,9 @@ from ..tooling import Tool
 from .budget import Usage, estimate_tokens
 from .keys import Secret
 from .model import Message, ModelFailure, Reply, Stop, ToolCall
+from .services import CLAUDE
 
-DEFAULT_MODEL = "claude-opus-5-6"
+DEFAULT_MODEL = CLAUDE
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 MAX_OUTPUT = 16000                  # Thinking included. Answers are short, but a turn that is cut off is a lost turn
 MORE_OUTPUT = {"high": 32000, "xhigh": 64000, "max": 64000}     # The same for those who are asked to think harder. What ends an answer in practice is the time

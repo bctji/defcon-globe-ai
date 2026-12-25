@@ -9,6 +9,9 @@ import urllib.parse
 from dataclasses import dataclass
 
 
+CLAUDE = "claude-opus-5-6"              # Which Claude it is, if nobody says more
+
+
 @dataclass(frozen=True)
 class Service:
     url: str

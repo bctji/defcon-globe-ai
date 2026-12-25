@@ -65,8 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
     match.add_argument("--join", metavar="HOST[:PORT]", help="join the match at this address or host name")
     match.add_argument("--host", action="store_true", help="open a match on this computer")
     match.add_argument("--ai", type=int, default=0, metavar="N", help="with --host: number of computer players")
-    match.add_argument("--wait-for", type=int, metavar="N", help="with --host: begin only when N other people are there, as players who are ready or as spectators "
-                       "(default: 1 without --ai, otherwise 0)")
+    match.add_argument("--wait-for", type=int, metavar="N", help="say ready only when N others are there, as players who are ready or as spectators, so that the match does not begin without "
+                       "them (default: 1 with --host and without --ai, otherwise 0)")
     match.add_argument("--game-name", metavar="NAME", help="with --host: name of the match")
     match.add_argument("--option", action="append", default=[], metavar="NAME=VALUE", help="with --host: a game option from data/gameoptions.txt")
     match.add_argument("--ask-password", action="store_true", help="ask for the password of the match (or set DEFCON_PASSWORD)")
@@ -82,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     mind = parser.add_argument_group("the model")
     mind.add_argument("--provider", choices=("anthropic", "openai", "replay"), help="anthropic (default), openai for any endpoint that speaks its chat completions, "
                       "replay for the answers of a transcript")
-    mind.add_argument("--model", help="default: claude-opus-5-6")
+    mind.add_argument("--model", help=f"default: {services.CLAUDE}")
     mind.add_argument("--base-url", metavar="URL", help="for --provider openai, such as http://localhost:11434/v1 or https://openrouter.ai/api/v1, or one of the names "
                       f"{', '.join(services.SERVICES)}")
     mind.add_argument("--key-env", metavar="NAME", help="name of the environment variable that holds the key (not the key itself)")
@@ -278,10 +278,10 @@ def options_of(arguments: argparse.Namespace) -> dict[str, Any]:
 
 
 def guests_of(arguments: argparse.Namespace) -> int:
-    """How many other people a host waits for. Somebody who hosts without computer players has friends in mind, and would start alone if he said ready."""
-    if not arguments.host:
-        return 0
-    return arguments.wait_for if arguments.wait_for is not None else 0 if arguments.ai else 1
+    """How many others are waited for. Somebody who hosts without computer players has friends in mind, and would start alone if he said ready."""
+    if arguments.wait_for is not None:
+        return max(0, arguments.wait_for)
+    return 1 if arguments.host and not arguments.ai else 0
 
 
 def enter(cockpit: Cockpit, arguments: argparse.Namespace, say: Callable[[str], None], entered: list[str]) -> None:

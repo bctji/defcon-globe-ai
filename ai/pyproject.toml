@@ -22,6 +22,7 @@ defcon-album = "defcon_ai.album:main"
 defcon-arena = "defcon_ai.arena:main"
 defcon-mcp = "defcon_ai.mcp_server:main"
 defcon-player = "defcon_ai.player.main:main"
+defcon-table = "defcon_ai.player.table:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
