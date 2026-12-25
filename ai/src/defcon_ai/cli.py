@@ -770,6 +770,14 @@ class _Parser(argparse.ArgumentParser):
         self.print_usage(sys.stderr)
         self.exit(2, f"{self.prog}: {message}\n")
 
+    def _match_arguments_partial(self, actions: Sequence[argparse.Action], arg_strings_pattern: str) -> list[int]:
+        """Before Python 3.12.7 and 3.13.1, argparse gives up a word that may be left out when an option comes before it, and then refuses it: the 3 in
+        `place silo --near Paris 3`. Later versions keep it open, and so does this."""
+        counts = super()._match_arguments_partial(actions, arg_strings_pattern)
+        while counts and not counts[-1] and arg_strings_pattern[sum(counts):][:1] == "O":
+            counts.pop()
+        return counts
+
 
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
