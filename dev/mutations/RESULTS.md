@@ -3,11 +3,12 @@
 ## Start here
 
 - 1,287 small mistakes were put into the code, one at a time, and the offline tests were run on each. 638 of them, about half, were noticed by no test.
-- For all of these but 9 there is a test now: 965 new ones, in `ai/tests/unit/test_more_*.py` and `ai/tests/recorded/test_more_*.py`. They need no game, no network and no key.
-- While they were written, 383 real defects of the package turned up. 74 are mended, 309 are open. Each open one has a test that shows it and says how it should be. That test is marked with
+- For all of these but 2 there is a test now: 981 new ones, in `ai/tests/unit/test_more_*.py` and `ai/tests/recorded/test_more_*.py`. They need no game, no network and no key.
+- While they were written, 388 real defects of the package turned up. 100 are mended, 288 are open. Each open one has a test that shows it and says how it should be. That test is marked with
   `@defect("file.py:lines", "what is wrong")` and is expected to fail, so the suite is green with it.
 - When somebody mends a defect, its test passes, and the run says so in its last lines ("mended: 3", with the names). Then the mark has to go.
-- The package itself was not changed here. For eight modules there are trial repairs in `patches/`, which turn 119 of the marks green.
+- 26 of them were mended on this branch, one module per commit: `client.py`, `launcher.py` and the modules of the album. The rest belongs to modules on which others work. For some of those there are trial repairs in
+  `patches/`.
 
 ### Ten defects to mend first
 
@@ -40,7 +41,7 @@ git diff                                                    # and run the tests 
 ```
 
 What needs a reader is a test whose stand-in or wording does not fit the new code, or a mark that says something else than what happens now: `ai/tests/README.md`, "Known mistakes", says what to do.
-That was 50 of 5,300 cases with `main` at 6ed9267, which this branch contains: `unmark.py` took nine marks off, and some thirty tests had to be read, most of them because a tool says something in other words. It took a quarter of an hour. The branch is green with it: 5,173 passed, 11 skipped, 449 expected failures.
+With `main` at 6ed9267, which this branch contains, that was 50 of 5,300 cases: `unmark.py` took nine marks off, and some thirty tests had to be read, most of them because a tool says something in other words. It took a quarter of an hour.
 
 ## How it was measured
 
@@ -78,9 +79,9 @@ How to read the tables:
 | board | 29 | 16 | 0 | 13 | 45% | 13 | 0 | 18 | 4 | 0 |
 | report | 33 | 27 | 10 | 6 | 18% | 6 | 0 | 19 | 4 | 2 |
 | models | 24 | 18 | 2 | 6 | 22% | 6 | 0 | 8 | 0 | 0 |
-| client | 30 | 18 | 0 | 12 | 37% | 12 | 0 | 16 | 5 | 0 |
+| client | 30 | 18 | 0 | 12 | 37% | 12 | 0 | 17 | 0 | 5 |
 | geo | 17 | 16 | 0 | 1 | 6% | 1 | 0 | 1 | 0 | 0 |
-| launcher | 34 | 9 | 0 | 25 | 71% | 25 | 0 | 33 | 12 | 0 |
+| launcher | 34 | 9 | 0 | 25 | 71% | 25 | 0 | 33 | 1 | 11 |
 | doctor | 21 | 1 | 0 | 20 | 95% | 20 | 0 | 23 | 0 | 7 |
 | player_brain | 30 | 9 | 0 | 21 | 70% | 21 | 0 | 30 | 12 | 0 |
 | player_brief | 24 | 3 | 0 | 21 | 88% | 21 | 0 | 18 | 2 | 5 |
@@ -95,10 +96,10 @@ How to read the tables:
 | darkroom | 27 | 12 | 0 | 15 | 45% | 15 | 0 | 17 | 5 | 1 |
 | dispatches | 24 | 11 | 0 | 13 | 45% | 13 | 0 | 19 | 8 | 1 |
 | photographer | 28 | 6 | 0 | 22 | 79% | 22 | 0 | 29 | 9 | 0 |
-| storybook | 34 | 8 | 0 | 26 | 76% | 26 | 0 | 31 | 10 | 2 |
+| storybook | 34 | 8 | 0 | 26 | 76% | 26 | 0 | 31 | 0 | 12 |
 | tape | 20 | 9 | 0 | 11 | 55% | 11 | 0 | 11 | 2 | 0 |
 | eyes | 26 | 17 | 2 | 9 | 35% | 9 | 0 | 11 | 0 | 0 |
-| **all** | 836 | 369 | 37 | 467 | 54% | 465 | 2 | 602 | 138 | 58 |
+| **all** | 836 | 369 | 37 | 467 | 54% | 465 | 2 | 603 | 112 | 84 |
 
 The second stage: the tools that language models call, and what understands their words. These changes were made to the code of `8773e1f`, and tried against all the tests that there were by then, those of the first stage too.
 
@@ -119,25 +120,25 @@ The second stage: the tools that language models call, and what understands thei
 | worldmap | 10 | 9 | 2 | 1 | 10% | 1 | 0 | 2 | 0 | 0 |
 | **all** | 349 | 202 | 26 | 147 | 40% | 147 | 0 | 321 | 147 | 16 |
 
-The third stage: the rules, of which about two thirds were new by then, and the modules on which they rest. These changes were made to the code of `fd9432b`. It was broken off when the time was over: for `salvo`, `approach` and `habits` nobody has written tests.
+The third stage: the rules, of which about two thirds were new by then, and the modules on which they rest. These changes were made to the code of `fd9432b`.
 
 | module | changes | noticed | of these by a golden text only | survived | share that survived | noticed now | open | new tests | defects | mended since |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | rules | 48 | 31 | 4 | 17 | 35% | 17 | 0 | 42 | 24 | 0 |
-| salvo | 32 | 31 | 3 | 1 | 3% | 0 | 1 | 0 | 0 | 0 |
-| approach | 13 | 11 | 0 | 2 | 15% | 0 | 2 | 0 | 0 | 0 |
-| habits | 9 | 5 | 0 | 4 | 44% | 0 | 4 | 0 | 0 | 0 |
-| **all** | 102 | 78 | 7 | 24 | 24% | 17 | 7 | 42 | 24 | 0 |
+| salvo | 32 | 31 | 3 | 1 | 3% | 1 | 0 | 7 | 3 | 0 |
+| approach | 13 | 11 | 0 | 2 | 15% | 2 | 0 | 3 | 1 | 0 |
+| habits | 9 | 5 | 0 | 4 | 44% | 4 | 0 | 5 | 1 | 0 |
+| **all** | 102 | 78 | 7 | 24 | 24% | 24 | 0 | 57 | 29 | 0 |
 
 | module | changes | noticed | of these by a golden text only | survived | share that survived | noticed now | open | new tests | defects | mended since |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| **all stages** | 1287 | 649 | 70 | 638 | 48% | 629 | 9 | 965 | 309 | 74 |
+| **all stages** | 1287 | 649 | 70 | 638 | 48% | 636 | 2 | 981 | 288 | 100 |
 
-## The 309 defects that are open, by what they do
+## The 288 defects that are open, by what they do
 
 Each is held by a strict expected failure (`@defect`) in the new test files, which says so when the defect is mended. Whoever was here did not change the package itself. The worst of each kind come first. A few lines show the same mistake from two sides, and one repair will take both off.
 
-### A match is lost or spoiled: orders are not carried out or turned round, nobody plays, or it stands still (87)
+### A match is lost or spoiled: orders are not carried out or turned round, nobody plays, or it stands still (92)
 
 - `autopilot.py:491-511`: whoever gets the controls in the middle of the war has sent no fleet yet: the rules when a model is gone or `defcon autopilot` is started then, and the dead hand. In one step they have the submarines fire and send their fleet to a better sea. It dives, what was ordered stays on board, and five seconds later the next fleet follows. On the tape of a match these were 98 MIRVs, which count as fired all the same. *test_more_autopilot: test_submarines_that_were_just_told_to_fire_are_not_sent_away*
 - `autopilot.py:395-421, cockpit.py:376-401`: `back` looks at the board as it was before the last salvo was ordered, for nobody has read it since. Whoever calls a tool while the strike is being ordered, which takes seconds, comes in just then. While many missiles come in only the submarines fire, and he reads that their missiles `have left since then and cannot be called back`, and that `nothing waited to be fired`. They all wait, are not taken back then or later, and fly although his order is release=hold. *test_more_rules: test_a_commander_who_is_back_at_once_has_the_strike_stopped*
@@ -170,7 +171,12 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `mcp_server.py:249-260`: wait says: Against computer players only, it is the only time that passes at all. But nothing else stops the match, so it runs on for a model that begins with situation(), in a match that was there before the server or that it has come back to. *test_more_mcp_server: test_the_match_stands_still_for_a_model_that_looks_first*
 - `mcp_server.py:249-260`: nothing but wait stops the match, also when it has run on because nobody said anything for two minutes: a commander who comes back then and gives orders thinks about the next ones while it runs on at 20x. *test_more_mcp_server: test_the_match_stands_still_again_when_a_commander_is_back*
 - `mcp_server.py:228-230, 436`: what a model has been told belongs to a match, but only host_match, join_match and leave_match begin a new one. When the person at the window of the game leaves a match that is over and opens the next, the first wait lets two minutes pass at once, and nobody says who plays and what the cities are called. *test_more_mcp_server: test_the_next_match_that_a_person_opens_begins_with_its_briefing*
+- `salvo.py:55, autopilot.py:791-801`: whoever is spared is taken off the list of targets, and `Prospect` knows no building that is not on it. So the rule that nothing is fired that would hit somebody whom we spare holds for cities alone: the missiles for a city destroy the silo that the orders spare, or that of a team with which we have a ceasefire. In test_salvo.py the spared silo is among the targets, where the rules never put it. *test_more_salvo: test_a_building_that_is_spared_is_not_hit_with_its_neighbour*
+- `salvo.py:55, autopilot.py:821-824`: `Prospect` hears of our own cities and not of our own buildings. The rules fire at towns beside our silos and airbases as if nothing stood there, although `one missile hits all ships and buildings within 2 degrees` (texts/rules.md). On the tape `wreck` five warheads of their first salvo come down 1.25 degrees from an airbase of ours, and two destroy one. *test_more_salvo: test_a_small_town_is_not_worth_a_silo_of_our_own*
+- `approach.py:31-32`: only every second degree of a way is looked at, and nothing at all of one that is shorter than four. So narrow countries do not count, and the rules believe that more than the game (autopilot.py:523). With South America as the only enemy they send submarines from the Caribbean to the Pacific, 17 to 32 degrees for a bird. For a ship that is the way round the whole continent, which takes hours: on the tape `match` the game says 222 degrees from the Atlantic to the Pacific off Central America, where a bird flies 69. *test_more_approach: test_a_way_across_a_narrow_country_is_not_clear*
 - `cockpit.py:195-215`: a match that is played again from its beginning, which the game does when it was out of sync, is a new one for the seat. The rules are made anew and find the hits on our land in it once more, but not the words of the commander. When the match has caught up the dead hand strikes at once, thirty seconds after he has spoken: `nothing heard from the commander in this match`. *test_more_rules: test_the_last_word_of_the_commander_outlives_a_match_that_is_played_again*
+- `autopilot.py:809-819, 833-836, salvo.py:64`: missiles at a mere place are counted under the number of that place. It is struck off the list when a silo is seen near it, and they are forgotten with it, also while they are in the air: the silo gets five more. With the usual orders that is rare: on the tape `match` silos showed themselves 12 to 15 minutes after DEFCON 1 had begun, and the first salvo was down. With silos=all_out 5 of 28 such missiles were still on their way, and on the tape `russia`, where the rules begin to fire after nine minutes, all of them. *test_more_salvo: test_what_flies_to_a_place_counts_for_the_silo_that_shows_itself_there*
+- `autopilot.py:816, habits.py:1-7`: the game calls a player `human` until he leaves, and `cpu` from then on. What he is gets asked when the missiles are fired, and not when the silos were built, so a table that says nothing about people is used against what a person has built. On the tape `seats` it was so with the third player: one of his six silos stands within reach of any of its places. *test_more_habits: test_a_person_who_has_left_has_not_built_by_habit*
 - `autopilot.py:381-386`: the ceasefire is ended in the game, but the board is not read again. The first salvo, which is that of the submarines, still knows of no enemy but the one who has done us least harm. `Everything goes at t2 Blue, then t1 Red`, says the line above it. *test_more_rules: test_the_first_salvo_goes_at_who_killed_most_also_when_we_had_a_ceasefire_with_him*
 - `autopilot.py:300-316`: if one of the units has burnt since the last look, the order to forget is refused for it and taken by all others. The next step finds nothing that waits: nobody is told that anything was taken back, and the missiles count as on their way for as long as they would have been, which for twenty in each silo is a quarter of an hour. Until then their targets get no others. *test_more_rules: test_missiles_that_were_taken_back_do_not_count_although_a_submarine_has_just_burnt*
 - `autopilot.py:313-315, 767`: what was aimed at the places where silos probably stand counts for good, also when it was taken back and has never left. After hold and at_once the likeliest places of all are left out for the rest of the match, although `what may still be fired is planned anew`. *test_more_rules: test_a_place_was_not_fired_at_as_long_as_the_missile_has_not_left*
@@ -274,11 +280,9 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `places.py:164`: only a hyphen counts as a minus. Whoever writes the longer one of the typographers (U+2212) is told to give the position as longitude,latitude, which is what he did. *test_more_places: test_a_printed_minus_is_a_minus*
 - `toolbox.py:1724`: letters with an accent beyond the first 256 are left out, and not only their accents: Będzie pokój arrives as Bdzie pokój. Whoever plays in Polish, Czech or Turkish cannot be understood. The game itself makes plain letters of those that it knows. *test_more_toolbox_talks: test_a_letter_loses_its_accent_and_not_itself*
 
-### A key is shown, or something of somebody else is touched (4)
+### A key is shown, or something of somebody else is touched (2)
 
 - `player/keys.py:103-105`: keys are taken out in the order in which they stand in the environment. Where one is the beginning of another, only that beginning becomes [key], and the rest of the longer one is written down. *test_more_player_journal: test_a_key_that_begins_like_another_is_taken_out_whole*
-- `launcher.py:634`: the file of an earlier version does not say when its process began, and then nobody looks whether that process is there at all: whoever answers at its port by now counts as started here. `defcon client stop` ends his game, and a program that may only visit may leave his match. *test_more_launcher: test_an_old_file_does_not_make_the_game_of_somebody_else_ours*
-- `launcher.py:779-781`: a second program is kept from the game with its window open by the words for a headless client: it was not started here, and to play in it, name it. Whoever does that plays in one seat with the first program, and each gives the other's units orders. *test_more_launcher: test_a_second_program_hears_that_somebody_plays_in_the_open_game_already*
 - `cli.py:117-123`: with more than one client the usual port is taken, whoever plays there, and nobody looks for the client that is free, as the docstring says. Commands without --api end up in the match of another program, or hear that no client answers and that they should start one. *test_more_cli: test_with_several_clients_a_command_goes_to_the_one_that_is_free*
 
 ### The arena draws a wrong conclusion (7)
@@ -291,7 +295,7 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `arena.py:659`: every letter of a name that is not a Latin one becomes the same underscore, so that two players of a match write into one file, one over the other, and both are judged by what is in it. *test_more_arena: test_every_player_has_a_log_of_its_own*
 - `arena.py:1283`: matches of one player on the same deal from the same territory are taken for one. There are 256 deals, so that 300 matches come back as 295. *test_more_arena: test_a_deal_that_was_played_twice_is_played_twice_again*
 
-### A model or a person is told something false (88)
+### A model or a person is told something false (84)
 
 - `toolbox.py:483-485, 494-496`: a MIRV does not know of a ceasefire, and nobody says so before it is ordered. Here the answer ends with `t2 is left out, because you have a ceasefire there`, and the second target that it recommends is Khabarovsk: the nine other warheads all come down in cities of t2, from Tokyo to Beijing. *test_more_toolbox_looks: test_a_mirv_that_breaks_a_ceasefire_is_not_recommended_in_silence*
 - `toolbox.py:389-391`: what waits is looked up among the orders that were given with these tools. The rules give theirs to the game directly (autopilot.py:762), so that afterwards old targets are told for the new orders, and a strike takes warheads for granted that nobody has ordered. *test_more_toolbox_looks: test_what_the_rules_have_ordered_is_not_told_with_the_targets_of_an_earlier_strike*
@@ -376,18 +380,12 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `cli.py:390-402`: the past is asked for after the subscription, so that what happens in between is in both, and is told twice. *test_more_cli: test_an_event_between_the_past_and_the_present_is_told_once*
 - `cli.py:183-184`: the password is asked for once more after the match was opened, only to say in the invitation that there is one. Whoever gives up at this second question has an open match, and nothing of --name, --territory and --ready was done. *test_more_cli: test_a_password_is_asked_for_once*
 - `cli.py:1085-1087`: a wrong address is answered with a bare text, also with --json. The first lines of the module and the README promise {"error": {"code", "message"}} for every error. *test_more_cli: test_errors_are_json_where_json_was_asked_for*
-- `launcher.py:774-785`: what is wrong with the client at the usual port is thrown away. Whoever may not start one reads `All game clients that run here are taken: .`, and nobody is in the list. *test_more_launcher: test_whoever_gets_no_client_hears_what_is_wrong_with_the_one_that_is_there*
-- `client.py:153-157`: the game answers a line that it cannot read without the number of the request, and that answer is dropped. Who asked waits until his time is over, and hears that the game did not answer. *test_more_client: test_a_request_that_the_game_cannot_read_is_refused_with_its_reason*
-- `client.py:153-157`: the game tells the seventeenth program that connects why it is turned away, without the number of a request, and that answer is dropped. The person reads that the game closed the connection. *test_more_client: test_who_finds_no_place_at_the_game_is_told_so*
-- `client.py:66-70`: what can be no name of a computer (two dots in a row, a dot in front, more than 63 letters without one) raises a UnicodeError, which is no OSError. `defcon --api` answers with a remark about a codec, and the MCP server tells the model of a mistake in defcon-mcp. *test_more_client: test_nobody_is_there_under_a_name_that_no_computer_can_have*
 - `player/claude.py:315`: an error that is no JSON is told with all of its body: the page of a gateway (502) puts hundreds of lines of HTML on the terminal and into the log, and what the player does about it stands at their end. *test_more_player_claude: test_the_page_of_a_broken_gateway_does_not_fill_the_log*
 
-### An album tells another story than the match (35)
+### An album tells another story than the match (27)
 
 - `cinema.py:100-110`: of several matches with the same players the latest is taken, so that the orders in a logbook stand beside the film of another match. *test_more_cinema: test_a_logbook_gets_the_recording_of_its_own_match*
 - `album.py:389, 435`: a seat writes all its matches into one logbook, and only the last of them is read. A recording of an earlier one is told with the orders of a match that others have played. *test_more_album: test_a_recording_is_told_with_the_orders_of_its_own_match*
-- `storybook.py:429-432`: the orders of a model count from the moment at which it was asked, although `answered` says when it gave them. Under the pictures of the minutes in between stand orders that nobody had given yet, and those that held are not told. *test_more_storybook: test_an_order_is_in_force_from_when_it_was_given*
-- `storybook.py:424-432`: a new chapter begins before anything is told that was said since the last picture. An order of 00:16:40 stands under the heading of DEFCON 2, which came at 00:20:00. *test_more_storybook: test_an_order_stands_in_the_chapter_of_its_time*
 - `cinema.py:723`: the set makes one of all deeds that are alike. A silo fires its ten doomsday missiles within ten seconds, all from one place, and a picture of the survey holds eight of them: an album tells of 12 missiles in the air where 60 were launched. *test_more_cinema: test_every_missile_of_a_silo_counts*
 - `darkroom.py:207`: the events of our own losses (`lost`) name no team, because they are always ours. They are passed over, so that only the others seem to lose ships. *test_more_darkroom: test_our_own_ships_are_mourned_too*
 - `photographer.py:214-221, 514-520`: the game reports only the launches of others. If our own missiles have been in the air for half a minute, the caption says all the same that the first missile of the war rises now and is theirs, and goes on to count ours. *test_more_photographer: test_whoever_fires_after_us_has_not_fired_the_first_missile*
@@ -404,23 +402,17 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `darkroom.py:314-316`: the minute begins when the film says so, but its hits are counted in the diary, which has them at its own times. Where the two do not agree about a hit (the film counts the dead of the next city, too), the first and worst one falls out. *test_more_darkroom: test_the_worst_minute_has_its_first_hit_in_it*
 - `cinema.py:723`: the deeds go through a set, whose order is another one in every run. Of the missiles that rise in the same picture any can be told as the first of the war, and the next print of the same match names another. *test_more_cinema: test_what_is_in_one_picture_of_a_survey_keeps_its_order*
 - `cinema.py:155-169`: whether the copy is still right is told by the latest date in the data folder alone. A main.dat that comes or goes, which lies beside that folder, or a file that is replaced by an older one is not noticed, and the match is played again on another map than its own. *test_more_cinema: test_the_studio_follows_the_maps_of_the_game*
-- `storybook.py:687-692`: the page shows what a model was asked, what it answered and what it ordered, but not what the rules made of that. It stands in album.md alone: the consultation takes the place of the order (dispatches.py:130-134), and the deeds are lost with it. *test_more_storybook: test_what_came_of_the_orders_of_a_model_is_told_too*
 - `album.py:79`: an order that is what the rules would do anyway is no change for them, and is not written down. The album then tells neither the order nor anything that was done under it, although --order promises both. *test_more_album: test_an_order_that_changes_nothing_is_told_all_the_same*
 - `tape.py:209-215, 232-241`: a recording goes on for a while when the match is over, and so does this clock, at the last speed, although that of the game stands still. `Well played.`, said a minute after the end, stands in the album 20 minutes later. *test_more_tape: test_the_clock_stands_still_when_the_match_is_over*
-- `storybook.py:605-606`: the dead are counted in whole millions, and hits always in the plural. A match that was left after its first hit, which can kill as few as 200,000, shows `0 million people died` and `1 hits on 1 cities`. *test_more_storybook: test_a_small_war_has_small_numbers*
-- `storybook.py:444, 540-541`: less than half a minute is told as a whole one. A model that needs 12 seconds in a match at speed 1 is said to have let a minute of it go by. *test_more_storybook: test_a_few_seconds_are_no_minute*
-- `storybook.py:253-257`: a print goes to the first moment that fits, not to the nearest. If the second hit on the first city is the heavier one, its print stands beside the picture of the first, minutes away, although there is a picture of the same hit. *test_more_storybook: test_a_print_hangs_with_the_picture_of_its_own_hit*
-- `storybook.py:743`: the charts end where the result says, and there is none if the game was gone before the match was over. The axis goes from 0:00 to 0:00 then, and the lines run a million pixels out of the picture. *test_more_storybook: test_the_charts_of_a_match_that_broke_off_go_as_far_as_their_lines*
 - `dispatches.py:109`: the orders are cut into sentences at every full stop, and the capital of the United States has two in its name: it becomes Washington, D. C.. *test_more_dispatches: test_a_name_with_dots_in_an_order_stays_whole*
 - `dispatches.py:45-46`: a long deed is cut after the last full stop in it, which can be the one in a name: the album says that the missiles go at c61 St.. *test_more_dispatches: test_a_long_deed_is_not_cut_in_a_name*
 - `dispatches.py:104-105`: an answer without a reason is printed as it came. When the match is over a small model is asked for a last word to the others, which has none, and the album ends with raw JSON. *test_more_dispatches: test_the_last_words_of_a_model_are_words*
 - `darkroom.py:317`: a match with a single hit has the caption: cities are hit 1 times. *test_more_darkroom: test_a_single_hit_is_told_in_plain_words*
-- `storybook.py:750-752`: the parts are put into the page one after the other, each into the whole of it. Whoever writes @@DATA@@ in the chat gets the numbers of the charts into his message. *test_more_storybook: test_a_message_is_printed_as_it_was_written*
 - `album.py:393`: what does not begin with a small t, and a side that has not played, is passed over without a word. The captions then speak of Player 1, and nobody says why. *test_more_album: test_a_land_for_nobody_is_not_passed_over*
 - `cinema.py:191-194`: only the number of the numbers is looked at. 26.9.1983, as many write it, is a day of the year 26, and goes to the game as it is: the match begins under another sky than the one that was meant, and nobody hears of it. *test_more_cinema: test_a_moment_that_never_was_is_refused*
 - `storybook.py:275-282`: `tidy` looks only at the pictures of the photographer. Whoever has deleted one that the model was shown hears `All pictures are there`, and the page has a broken picture. *test_more_album: test_a_picture_that_the_model_was_shown_can_be_thrown_away_too*
 
-### A file, a result or a recording is lost (19)
+### A file, a result or a recording is lost (16)
 
 - `arena.py:799-804`: whatever a program prints is searched for the notes of our own players. A line of JSON with `end` in it breaks the result, outside of what `_play` catches: the arena ends with a traceback, and all matches that run are lost. *test_more_arena: test_a_player_may_print_what_it_likes*
 - `arena.py:646-652`: the first result after a line that was cut off is written right behind it, and is lost with it. The table lacks a match that was played, and whoever goes on once more plays it again. *test_more_arena: test_nothing_is_lost_behind_a_line_that_was_cut_off*
@@ -428,7 +420,6 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `arena.py:1001`: the file is read as a whole, and a letter of two bytes that lost one of them makes all of it unreadable, for the tables and for going on. *test_more_arena: test_a_line_can_be_cut_off_in_the_middle_of_a_letter*
 - `arena.py:557`: everything behind the last dot of the file's name is left out of the folder's, so that fierce0.5 and fierce0.7 share one: the second run writes its plan over that of the first, and whoever goes on with the first plays the matches of the second. *test_more_arena: test_every_results_file_has_a_plan_of_its_own*
 - `arena.py:1258-1261`: the name has only seconds in it: two arenas that a script starts at once write into one file and into the same logs, and the plan of one over that of the other. *test_more_arena: test_arenas_that_begin_in_the_same_second_have_files_of_their_own*
-- `launcher.py:555`: DEFCON_REPLAYS is passed on as it is, and the game goes to the folder of its data before it looks. With a path that begins in our current folder, or with ~, we make one folder and the game looks for another: the recordings lie where nobody looks for them, or there are none. *test_more_launcher: test_the_game_records_in_the_folder_that_we_have_made_for_it*
 - `album.py:110`: the old prints are deleted before anybody has tried to make new ones. If the game is not found, the style is misspelt or the size too large, they are gone, there are none in their place, and album.html shows broken pictures. *test_more_album: test_old_prints_stay_until_there_are_new_ones*
 - `album.py:290-298`: that the recording is in the album is written down only after the prints. Whoever stops those, or whose game cannot make them, has match.dcrec in the folder, and hears from `defcon-album print ALBUM` that the album has no recording. *test_more_album: test_prints_that_did_not_come_can_be_made_later*
 - `photographer.py:245, storybook.py:233-237`: hits are told apart by the name of the city, and the game's list has 52 names twice. When the second Hyderabad is hit, it takes the place of the first, on another continent and ten minutes earlier, and the pictures of that one are deleted. *test_more_photographer: test_two_cities_of_one_name_are_two_cities*
@@ -436,41 +427,30 @@ Each is held by a strict expected failure (`@defect`) in the new test files, whi
 - `photographer.py:334-346, album.py:53-60`: leaving is the usual end of an album, but not while a picture is taken, which goes on for a second every few seconds. The refusal of the game then ends the command with an error, and the recording is not copied. *test_more_photographer: test_the_player_may_leave_while_a_picture_is_taken*
 - `album.py:53-60, photographer.py:603`: a match that is over is accepted, but its players are only noted while it runs. The album is empty, and the command says so as if all had gone well: 0 moments, 0 pictures. *test_more_album: test_a_match_that_is_over_is_photographed_as_it_has_ended*
 - `album.py:376-383`: in the journal of an album the pictures are called seen/0001.png, and are looked for beside the album's own folder. They are not found, and the journal is written anew without them. In the folder itself the copy has the same place as the original, and that is a SameFileError. *test_more_album: test_the_journal_of_an_album_can_be_named_again*
-- `storybook.py:312-315`: the diary is read as a whole or not at all. With one broken line all of it is dropped without a word, and the pages tell a war in which no city was hit and no ship was lost, while a logbook (logbook.py:146-164) loses only that line. *test_more_storybook: test_half_a_line_in_the_diary_costs_only_that_line*
 - `player/journal.py:131-136`: only what is no JSON is skipped. Where a match was cut off in the middle of a letter (one that takes several bytes), its story ends in a traceback, and `--provider replay` does not begin at all. *test_more_player_journal: test_a_match_that_was_cut_off_in_the_middle_of_a_letter_can_be_told*
 - `player/brain.py:577-585`: for the last words the game is asked for one more report. If its client is closed or stalls by then, the error ends the program before the result has been written: the log has neither scores nor winner, and the match counts as failed. *test_more_player_brain: test_the_result_is_written_down_even_if_the_game_client_is_closed_by_then*
 - `cinema.py:150-164`: with DEFCON_DATA on the studio, so that all clients draw the night, the studio is its own source: it is deleted, and there is nothing to copy. *test_more_cinema: test_a_studio_that_is_its_own_source_is_not_deleted*
-- `launcher.py:678`: the file in the register is named by the port alone, and `stop` deletes it even if a new client has written it since. That one runs on, and is in no list. *test_more_launcher: test_whoever_has_the_port_by_now_stays_in_the_register*
 
-### A program breaks off, hangs, or stays behind (25)
+### A program breaks off, hangs, or stays behind (16)
 
 - `tooling.py:200-203, 302-303, 323-326`: a whole number of more than 308 digits does not fit into a float, and nobody catches that. The model reads that the tool has failed, which is not its mistake but one of the program (OverflowError: int too large to convert to float), and not that its number was wrong. *test_more_tooling: test_a_number_that_does_not_end_is_refused_in_words*
 - `mcp_server.py:978-986, 816`: the module that is tried is in version 1 of the SDK as well. With that one, which other programs install, the server goes on and ends in a traceback: cannot import name 'MCPError'. What to install is not said. *test_more_mcp_server: test_an_sdk_that_is_too_old_is_noticed*
 - `session.py:83`: the number of territories is read here before the game has seen it, and nobody expects a word. `defcon host --option TerritoriesPerTeam=two` prints `invalid literal for int() with base 10: 'two'`, and not which option it is and what it can be, as the game says it of every option. *test_more_session: test_a_word_where_an_option_wants_a_number_is_refused_by_the_game*
 - `cli.py:673-688, launcher.py:637-644`: `running` leaves out a client of ours that does not answer, and `defcon client stop` knows no other list. So the one that needs it most, a client that hangs, cannot be stopped: No client is running that was started here. *test_more_launcher: test_a_client_of_ours_that_hangs_can_be_stopped*
-- `launcher.py:568-584`: only the end of its time ends a client that does not answer yet. When its start is broken off (Ctrl+C, a program that is told to end), it runs on in the background, at the usual port and in no list: `defcon client stop --all` says that there is none. *test_more_launcher: test_a_start_that_is_broken_off_leaves_no_client_behind*
 - `arena.py:176-191, 754-761`: nobody is ended any more once the program that was started has ended itself: neither what it leaves behind when it goes, nor what takes longer than it to obey. `_end` promises to end a program with everything that it has started. *test_more_arena: test_nothing_that_a_player_has_started_outlives_its_match*
-- `launcher.py:665-677`: where there is no /proc (macOS), a client of ours that has ended counts as living until somebody takes notice of its end, and `stop` does that only after it has waited for it: 15 seconds for every program that closes its client, and at last SIGTERM for nobody. *test_more_launcher: test_a_client_that_has_ended_is_not_waited_for_where_there_is_no_proc*
-- `launcher.py:412-415`: the game is looked for next to the headless client as `defcon`, which is also the name of our own command. Where both lie in one folder, /usr/local/bin or that of a virtual environment, we start ourselves: `defcon client start --eyes` ends with the usage of our own command line, the doctor finds a game that can draw, and `defcon doctor --mcp` writes ourselves down as DEFCON_GAME. *test_more_launcher: test_our_own_command_is_not_taken_for_the_game*
 - `photographer.py:197, 201`: a team can be null where nobody knows whose it was. `int(None)` ends the album of a match in a traceback, while the board and the reports take it as it comes. *test_more_photographer: test_an_event_without_a_team_is_no_reason_to_stop*
 - `album.py:466-487`: only errors of the game are caught. What the disk refuses ends in a traceback: at once if --out is a file or has the recording in it, and in the middle of a match if the disk is full. *test_more_album: test_what_cannot_be_written_is_said_in_one_line*
 - `cinema.py:160-185`: what cannot be copied or written (a full disk, a folder that cannot be made) ends in a traceback instead of a message. *test_more_cinema: test_a_studio_that_cannot_be_made_is_said_in_one_line*
-- `launcher.py:547-559`: `sit` goes on where nothing can be written, because it is better to play than not. The start of a client ends in a traceback there, and a model reads that it is a mistake in defcon-mcp. *test_more_launcher: test_where_nothing_can_be_written_a_client_starts_or_the_reason_is_told*
 - `tape.py:76-81, 191`: numbers are taken for numbers without a look. If a newer version writes a text there, or a single byte is wrong, that is a ValueError, and nobody expects one: such a head in the archive ends `defcon-album list`, and after every match the search for its recording. *test_more_tape: test_a_strange_recording_is_no_trouble_for_the_others*
 - `cinema.py:838-852`: only the first eight bytes are looked at before the picture is unpacked. One that breaks off (the disk was full) ends the album in a traceback. *test_more_cinema: test_a_damaged_picture_is_said_in_one_line*
 - `album.py:224, 339`: the name of the player becomes a part of the path as it is. Tester 1/2 gets an album in a folder in a folder, and on Windows a name with a bar, a star or a question mark, which clans like, ends the command in a traceback before the first picture. *test_more_album: test_every_name_of_a_player_makes_a_folder*
 - `cinema.py:265-269, 697-699`: the game is started in the folder of the studio. If DEFCON_AI_HOME is a path from where we are, so are those of its script and of that folder, and the game finds neither (launcher.py:543 makes such paths whole). *test_more_cinema: test_our_folder_may_be_named_from_where_we_are*
-- `launcher.py:57-58`: no shell spells out ~ in the configuration of an MCP client, and unlike DEFCON_HEADLESS, DEFCON_GAME and DEFCON_DATA this one is taken as it is. A folder with the name ~ is made wherever a program happens to run, and none finds the clients and seats of another. *test_more_launcher: test_the_place_of_our_files_can_be_named_with_a_tilde*
-- `storybook.py:303-311`: a comma too many is told in one line, and a misspelt field ends in a traceback. The subtitle and the afterword have no option of their own, so that whoever wants them has to edit album.json. *test_more_storybook: test_a_slip_in_an_album_that_somebody_has_edited_is_told_in_one_line*
 - `player/chat_completions.py:145`: the same before the match: a typing error in the port, or a port where something else listens, ends in a traceback instead of a sentence. *test_more_player_chat_completions: test_an_address_where_no_such_server_is*
 - `player/keys.py:95`: whoever ends the question for the key with Ctrl+D instead of a key gets a traceback. *test_more_player_journal: test_whoever_types_no_key_hears_that_there_is_none*
-- `launcher.py:445-452`: a number that is no port ends `defcon client start --port` in a traceback. *test_more_launcher: test_a_number_that_is_no_port_is_refused_in_words*
 - `arena.py:1264-1268`: `--like FILE --matches 0` ends in a traceback, because there is no longest of no matches. *test_more_arena: test_asking_for_no_matches_breaks_nothing*
-- `client.py:223-227`: `close` needs the lock of the thread that connects again. That one looks between two tries whether the client was closed, but not while it waits for the greeting: with a game that hangs `defcon watch` ends ten seconds after Ctrl+C. *test_more_client: test_closing_does_not_wait_for_a_greeting*
-- `client.py:404-405`: the stream ends when the client is closed, but not while it looks for a game that is away. Whoever listens on a thread of his own then gets an error for closing. *test_more_client: test_the_stream_ends_when_the_client_is_closed_while_the_game_is_away*
 - `arena.py:603-609`: waiting for the first of no matches takes no time, so that an arena that somebody has told to pause keeps a processor busy with asking whether it may go on. *test_more_arena: test_an_arena_that_was_told_to_pause_leaves_the_computer_alone*
 
-## The 74 defects that are mended
+## The 100 defects that are mended
 
 Their tests lost the mark and stay. Line numbers are those of the time when the defect was found.
 
@@ -550,6 +530,32 @@ Their tests lost the mark and stay. Line numbers are those of the time when the 
 | 9dd82fd | doctor.py:166 | the command that stops a client is not spelled by `launcher.typed`, as those at the end of the report are. In the folder of the game the Command Prompt of Windows takes `defcon` for Defcon.exe and starts the game | test_more_doctor: test_the_command_that_ends_a_client_can_be_typed_on_windows |
 | 9dd82fd | launcher.py:541-555, doctor.py:141-142 | a client of another version is taken for one that does not answer yet. After 40 seconds the doctor says that it does not start, and advises to look at the firewall. What it has to say about versions is never reached | test_more_doctor: test_a_game_of_another_version_is_called_that |
 | 6ed9267 | cinema.py:62-77 | every client without a window that we start keeps its matches in the folder `replays` of our own one (launcher.py:527-531), which is not looked into. `defcon-album war` finds no recording of the match that it has led itself, so there are no prints, and `defcon-album list` does not know it | test_more_cinema: test_what_our_own_clients_have_recorded_is_found |
+| this branch | client.py:152-154 | the game answers a line that it cannot read without the number of the request, and that answer is dropped. Who asked waits until his time is over, and hears that the game did not answer | test_more_client: test_a_request_that_the_game_cannot_read_is_refused_with_its_reason |
+| this branch | client.py:152-154 | the game tells the seventeenth program that connects why it is turned away, without the number of a request, and that answer is dropped. The person reads that the game closed the connection | test_more_client: test_who_finds_no_place_at_the_game_is_told_so |
+| this branch | client.py:66-70 | what can be no name of a computer (two dots in a row, a dot in front, more than 63 letters without one) raises a UnicodeError, which is no OSError. `defcon --api` answers with a remark about a codec, and the MCP server tells the model of a mistake in defcon-mcp | test_more_client: test_nobody_is_there_under_a_name_that_no_computer_can_have |
+| this branch | client.py:217-221 | `close` needs the lock of the thread that connects again. That one looks between two tries whether the client was closed, but not while it waits for the greeting: with a game that hangs `defcon watch` ends ten seconds after Ctrl+C | test_more_client: test_closing_does_not_wait_for_a_greeting |
+| this branch | client.py:381-382 | the stream ends when the client is closed, but not while it looks for a game that is away. Whoever listens on a thread of his own then gets an error for closing | test_more_client: test_the_stream_ends_when_the_client_is_closed_while_the_game_is_away |
+| this branch | launcher.py:55-56 | no shell spells out ~ in the configuration of an MCP client, and unlike DEFCON_HEADLESS, DEFCON_GAME and DEFCON_DATA this one is taken as it is. A folder with the name ~ is made wherever a program happens to run, and none finds the clients and seats of another | test_more_launcher: test_the_place_of_our_files_can_be_named_with_a_tilde |
+| this branch | launcher.py:387-390 | the game is looked for next to the headless client as `defcon`, which is also the name of our own command. Where both lie in one folder, /usr/local/bin or that of a virtual environment, we start ourselves: `defcon client start --eyes` ends with the usage of our own command line, the doctor finds a game that can draw, and `defcon doctor --mcp` writes ourselves down as DEFCON_GAME | test_more_launcher: test_our_own_command_is_not_taken_for_the_game |
+| this branch | launcher.py:420-427 | a number that is no port ends `defcon client start --port` in a traceback | test_more_launcher: test_a_number_that_is_no_port_is_refused_in_words |
+| this branch | launcher.py:528 | DEFCON_REPLAYS is passed on as it is, and the game goes to the folder of its data before it looks. With a path that begins in our current folder, or with ~, we make one folder and the game looks for another: the recordings lie where nobody looks for them, or there are none | test_more_launcher: test_the_game_records_in_the_folder_that_we_have_made_for_it |
+| this branch | launcher.py:539-555 | only the end of its time ends a client that does not answer yet. When its start is broken off (Ctrl+C, a program that is told to end), it runs on in the background, at the usual port and in no list: `defcon client stop --all` says that there is none | test_more_launcher: test_a_start_that_is_broken_off_leaves_no_client_behind |
+| this branch | launcher.py:520-532 | `sit` goes on where nothing can be written, because it is better to play than not. The start of a client ends in a traceback there, and a model reads that it is a mistake in defcon-mcp | test_more_launcher: test_where_nothing_can_be_written_a_client_starts_or_the_reason_is_told |
+| this branch | launcher.py:649 | the file in the register is named by the port alone, and `stop` deletes it even if a new client has written it since. That one runs on, and is in no list | test_more_launcher: test_whoever_has_the_port_by_now_stays_in_the_register |
+| this branch | launcher.py:605 | the file of an earlier version does not say when its process began, and then nobody looks whether that process is there at all: whoever answers at its port by now counts as started here. `defcon client stop` ends his game, and a program that may only visit may leave his match | test_more_launcher: test_an_old_file_does_not_make_the_game_of_somebody_else_ours |
+| this branch | launcher.py:636-648 | where there is no /proc (macOS), a client of ours that has ended counts as living until somebody takes notice of its end, and `stop` does that only after it has waited for it: 15 seconds for every program that closes its client, and at last SIGTERM for nobody | test_more_launcher: test_a_client_that_has_ended_is_not_waited_for_where_there_is_no_proc |
+| this branch | launcher.py:736-747 | what is wrong with the client at the usual port is thrown away. Whoever may not start one reads `All game clients that run here are taken: .`, and nobody is in the list | test_more_launcher: test_whoever_gets_no_client_hears_what_is_wrong_with_the_one_that_is_there |
+| this branch | launcher.py:741-743 | a second program is kept from the game with its window open by the words for a headless client: it was not started here, and to play in it, name it. Whoever does that plays in one seat with the first program, and each gives the other's units orders | test_more_launcher: test_a_second_program_hears_that_somebody_plays_in_the_open_game_already |
+| this branch | storybook.py:550-551 | the dead are counted in whole millions, and hits always in the plural. A match that was left after its first hit, which can kill as few as 200,000, shows `0 million people died` and `1 hits on 1 cities` | test_more_storybook: test_a_small_war_has_small_numbers |
+| this branch | storybook.py:383-391 | a new chapter begins before anything is told that was said since the last picture. An order of 00:16:40 stands under the heading of DEFCON 2, which came at 00:20:00 | test_more_storybook: test_an_order_stands_in_the_chapter_of_its_time |
+| this branch | storybook.py:617-622 | the page shows what a model was asked, what it answered and what it ordered, but not what the rules made of that. It stands in album.md alone: the consultation takes the place of the order (dispatches.py:128-132), and the deeds are lost with it | test_more_storybook: test_what_came_of_the_orders_of_a_model_is_told_too |
+| this branch | storybook.py:388-391 | the orders of a model count from the moment at which it was asked, although `answered` says when it gave them. Under the pictures of the minutes in between stand orders that nobody had given yet, and those that held are not told | test_more_storybook: test_an_order_is_in_force_from_when_it_was_given |
+| this branch | storybook.py:403, 496-497 | less than half a minute is told as a whole one. A model that needs 12 seconds in a match at speed 1 is said to have let a minute of it go by | test_more_storybook: test_a_few_seconds_are_no_minute |
+| this branch | storybook.py:680-682 | the parts are put into the page one after the other, each into the whole of it. Whoever writes @@DATA@@ in the chat gets the numbers of the charts into his message | test_more_storybook: test_a_message_is_printed_as_it_was_written |
+| this branch | storybook.py:283-286 | the diary is read as a whole or not at all. With one broken line all of it is dropped without a word, and the pages tell a war in which no city was hit and no ship was lost, while a logbook (logbook.py:121-138) loses only that line | test_more_storybook: test_half_a_line_in_the_diary_costs_only_that_line |
+| this branch | storybook.py:274-282 | a comma too many is told in one line, and a misspelt field ends in a traceback. The subtitle and the afterword have no option of their own, so that whoever wants them has to edit album.json | test_more_storybook: test_a_slip_in_an_album_that_somebody_has_edited_is_told_in_one_line |
+| this branch | storybook.py:224-228 | a print goes to the first moment that fits, not to the nearest. If the second hit on the first city is the heavier one, its print stands beside the picture of the first, minutes away, although there is a picture of the same hit | test_more_storybook: test_a_print_hangs_with_the_picture_of_its_own_hit |
+| this branch | storybook.py:673 | the charts end where the result says, and there is none if the game was gone before the match was over. The axis goes from 0:00 to 0:00 then, and the lines run a million pixels out of the picture | test_more_storybook: test_the_charts_of_a_match_that_broke_off_go_as_far_as_their_lines |
 
 ## What the snapshot d14a222 has changed in these tests
 
@@ -649,17 +655,13 @@ The album
 - Nothing holds that PNGs of another kind (16 bits, interlaced) are refused (`cinema.py:476`).
 - `storybook.py:346-347, 548, 902-904`: a missile that its own side has destroyed counts as shot down, the number of missiles "seen in the air at once" can be that of the film, and DEFCON 1 is always drawn at 30:00. (read)
 
-The rules, at the end (line numbers of `c989b23`). Somebody ran each of the first five and saw it, but the time was over before there was a test
-- `salvo.py:55` with `autopilot.py:786-819`: a building that is spared is never among the targets, so nobody knows that it stands there. With `spare=e203` and that silo one degree from Moscow, five missiles go at Moscow.
-  Our own buildings are not known either: on the tape `wreck` five warheads fall 1.25 degrees from our airbase, and two hits destroy one. (seen)
-- `approach.py:31-32`: `clear_way` looks for land only every two degrees, and not at all on ways below four. The three degrees across Nicaragua count as clear, so that fleets in the Caribbean are sent to the Pacific: 17 to
-  32 degrees straight, about 160 to 175 by sea. (seen)
-- `autopilot.py:811`: the game calls a person who has left `cpu`, and then the table of the places where computer players build is used against his silos. (seen)
-- `salvo.py:64` with `autopilot.py:828-831`: missiles that fly to a place where a silo was only suspected are forgotten when the silo is seen beside it. It gets five more. (seen)
-- `salvo.py:112`: nothing holds that what stands beside a target in the far north is counted. `approach.py:57`, `:49`: nothing holds that a place which one fleet cannot reach stays open to the others, and that a fleet
-  which can do nothing better does not sail to the southern end of its reach. (three changes that no test notices)
+The rules, at the end (line numbers of `c989b23`)
 - `salvo.py:98`: our own dead count double against what the comment says. `autopilot.py:831`: the nine other warheads of a MIRV that has not split are not counted. `:804-814`: when five of six silos are seen, the places that
   are left keep all of their chances. (read)
+- On the tapes `match` and `russia` 35 fighters were at least 150 degrees off their way home when they were told to land. 30 of them fell for lack of fuel, one landed. The turn cost 10 to 36 degrees, and
+  `autopilot.py:118` keeps 3 for it. (seen)
+- A carrier whose order to stop listening is refused once stays in `antisub`. (seen) "Everything goes at all enemies" is also said when some are spared. (read)
+- That our own missiles hurt our own buildings follows from the rules of the game (`texts/rules.md`), and no tape shows it.
 
 The tools: strikes
 - `toolbox.py:831`: with eleven or more orders waiting for one position the advice is `"e-440022601*1" fires all the same`. `:869`: orders that wait for a bare position do not count for the silo beside it, although the
@@ -733,6 +735,7 @@ Not mended. What they should hold is held by a new test where it says so:
 - `unit/test_harden_tooling.py::test_whatever_is_sent...` never looks whether somebody hears what was left out. `unit/test_tooling.py::test_a_number_out_of_range`: its first branch can never pass.
 - `unit/test_tools_alarm.py:53` says "it has been quiet for ten minutes", and the last launch was 160 seconds before. In `unit/test_tools_wait.py` time passes at speed 0. `recorded/test_seat.py:221` has two `MatchTools` with
   memories of their own, and `::test_a_match_that_is_over_says_so` does not look who has won.
+- `unit/test_tools_flights.py::test_fighters_do_not_crash_beside_a_full_airbase` leaves out the goal that the game always gives to an aircraft on its way home, and that hides a defect of `autopilot.py`.
 - On every tape we are team 0 at DEFCON 1, so that no recorded test can show what a guest sees.
 - `unit/test_lobby.py`, `unit/test_address.py`, `unit/test_cli_seat.py` run no line of the modules that they seem to be about (`player/main.py`, `launcher.py`).
 
@@ -2290,20 +2293,20 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 
 ## salvo
 
-`salvo.py`: 32 changes, 31 noticed, 1 survived, 0 of these are noticed now.
+`salvo.py`: 32 changes, 31 noticed, 1 survived, 1 of these are noticed now.
 
 | # | where | the change | what goes wrong then | noticed before by | now by |
 |--:|---|---|---|---|---|
 | 1 | salvo.py:18 | `BLAST = 1.9` → `BLAST = 2.9` | a silo that stands nearly three degrees beside a hit is taken for hit with it, and gets no missile of its own | test_doctrine_matches: test_who_comes_first_is_hit_first |  |
 | 2 | salvo.py:20 | `ENOUGH = 0.3` → `ENOUGH = 3.0` | cities of less than three million people and silos that have had one hit are not worth a missile any more | test_orders_in_force: test_first_comes_before_everything_else |  |
 | 3 | salvo.py:22 | `"silo": (5.0, 2.5, 1.2, 0.6, 0.6)` → `"silo": (5.0, 2.5, 1.2, 0.6)` | an enemy silo gets four missiles, survives, and goes on firing | test_salvo: test_the_first_hit_on_a_silo_burns_most_missiles_and_the_sixth_none |  |
-| 4 | salvo.py:22 | `"airbase": (0.3, 0.2)` → `"airbase": (3.0, 2.0)` | airbases are thought to be worth ten times as much, and get the missiles that would have hit cities | test_doctrine_matches: test_what_is_ordered_at_every_stage (golden text) |  |
+| 4 | salvo.py:22 | `"airbase": (0.3, 0.2)` → `"airbase": (3.0, 2.0)` | airbases are thought to be worth ten times as much, and get the missiles that would have hit cities | test_doctrine_matches: test_what_is_ordered_at_every_stage (golden text) | test_an_airbase_is_worth_less_than_a_small_town |
 | 5 | salvo.py:80 | `return thing.population / 1e6 * self.left[id] if` → `return thing.population / 1e6 if` | a city that was named never has enough: all missiles go at it, and nobody else gets one | test_salvo: test_every_hit_on_a_city_kills_half_of_those_who_are_left |  |
 | 6 | salvo.py:107 | `(values[before] if before < len(values) else 0.0)` → `(values[before] if before <= len(values) else 0.0)` | a silo that has all of its five hits on the way ends the rules with a traceback | test_salvo: test_the_first_hit_on_a_silo_burns_most_missiles_and_the_sixth_none |  |
 | 7 | salvo.py:107 | `* (thing.chance if isinstance(thing, Place) else 1.0)` → (nothing) | a place where a silo stands in one match of twenty is worth as many missiles as a silo that we see | test_salvo: test_a_place_is_worth_its_chance_of_being_right |  |
 | 8 | salvo.py:55 | `for thing in self.things.values() if not isinstance(thing, City)]` → `for thing in self.things.values() if isinstance(thing, Enemy)]` | silos that nobody has seen are left out of what a missile hits beside its target | test_doctrine_matches: test_who_comes_first_is_hit_first |  |
 | 9 | salvo.py:112 | `if other.id != thing.id and abs(` → `if abs(` | every hit on a silo counts twice, so that it gets three missiles and survives | test_salvo: test_a_missile_hits_every_building_within_two_degrees_of_where_it_comes_down |  |
-| 10 | salvo.py:112 | `abs(other.lat - thing.lat) <= limit]` → `abs(other.lon - thing.lon) <= limit]` | in the north, where degrees of longitude are short, what stands beside a target is overlooked | **nobody** | *open*: the time was over before there was a test |
+| 10 | salvo.py:112 | `abs(other.lat - thing.lat) <= limit]` → `abs(other.lon - thing.lon) <= limit]` | in the north, where degrees of longitude are short, what stands beside a target is overlooked | **nobody** | test_in_the_far_north_a_missile_reaches_over_many_degrees_of_longitude |
 | 11 | salvo.py:64 | `if id in self.things for _ in range(count)])` → `if id in self.things])` | of several missiles that are on their way to a target only one counts, and it gets too many | test_salvo: test_every_hit_on_a_city_kills_half_of_those_who_are_left |  |
 | 12 | salvo.py:64 | `for id, count in coming.items() if id in self.things for _` → `for id, count in coming.items() for _` | a missile on its way to a silo that has just been destroyed ends the rules with a traceback | test_orders_in_force: test_first_comes_before_everything_else |  |
 | 13 | salvo.py:68 | `return [aim.id, *(city.id for city in spread(aim.lon, aim.lat, self.cities))] if splits` → `return [city.id for city in spread(aim.lon, aim.lat, self.cities)] if splits` | of a MIRV only the nine warheads for the cities around are counted, and not the one for its target | test_salvo: test_a_mirv_at_a_place_still_takes_the_cities_around |  |
@@ -2321,15 +2324,15 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 25 | salvo.py:42 | `bare = isinstance(target, Place) or isinstance(target, City) and not target.population` → `bare = isinstance(target, Place)` | at the end the game refuses every missile, because it takes no city where nobody is left as a target, and the match does not end | test_salvo: test_a_city_where_nobody_is_left_is_aimed_at_by_its_position |  |
 | 26 | salvo.py:144 | `if gains[target.id] >= least]` → `if gains[target.id] > least]` | at the end nothing is fired any more at what is worth nothing, and the match waits for missiles that never leave | test_salvo: test_a_salvo_begins_with_what_is_worth_most_and_ends_when_nothing_is_worth_it |  |
 | 27 | salvo.py:147 | `key=lambda target: (order(target), -gains[target.id], prospect.hits[target.id])` → `key=lambda target: (-gains[target.id], order(target), prospect.hits[target.id])` | who shall be hit first according to the orders only counts between two targets of the same worth | test_salvo: test_the_order_comes_before_the_worth |  |
-| 28 | salvo.py:147 | `-gains[target.id], prospect.hits[target.id]))` → `-gains[target.id]))` | when nothing is worth anything any more, all missiles that are left go to one and the same place | test_doctrine_matches: test_what_is_ordered_at_every_stage (golden text) |  |
-| 29 | salvo.py:148 | `when = {gun.id: gun.ready + used[gun.id]` → `when = {gun.id: used[gun.id]` | a gun that has to wait is taken for ready, and gets the missile that another one would bring down sooner | test_doctrine_matches: test_what_is_ordered_at_every_stage (golden text) |  |
+| 28 | salvo.py:147 | `-gains[target.id], prospect.hits[target.id]))` → `-gains[target.id]))` | when nothing is worth anything any more, all missiles that are left go to one and the same place | test_doctrine_matches: test_what_is_ordered_at_every_stage (golden text) | test_missiles_for_which_nothing_is_left_do_not_all_go_to_the_same_place |
+| 29 | salvo.py:148 | `when = {gun.id: gun.ready + used[gun.id]` → `when = {gun.id: used[gun.id]` | a gun that has to wait is taken for ready, and gets the missile that another one would bring down sooner | test_doctrine_matches: test_what_is_ordered_at_every_stage (golden text) | test_who_has_to_wait_leaves_the_shot_to_somebody_who_hits_sooner |
 | 30 | salvo.py:148 | `+ geo.nuke_time(geo.distance(gun.lon, gun.lat, aim.lon, aim.lat)) for gun` → `+ geo.distance(gun.lon, gun.lat, aim.lon, aim.lat) for gun` | degrees are taken for seconds: whoever is ready first fires, although his missile comes down minutes later | test_salvo: test_whoever_hits_first_fires_until_he_has_nothing_left |  |
 | 31 | salvo.py:148 | `for gun in guns if used[gun.id] < gun.left}` → `for gun in guns}` | the nearest gun is given more missiles than it has, and those of the others stay where they are | test_salvo: test_whoever_hits_first_fires_until_he_has_nothing_left |  |
 | 32 | salvo.py:152 | `prospect.add(falls[aim.id])` → `prospect.add([aim.id])` | the nine other warheads of a MIRV are not counted, and the next ones go to the same cities | test_orders_in_force: test_missiles_go_where_unseen_silos_probably_stand_and_each_place_gets_its_share_once |  |
 
 ## approach
 
-`approach.py`: 13 changes, 11 noticed, 2 survived, 0 of these are noticed now.
+`approach.py`: 13 changes, 11 noticed, 2 survived, 2 of these are noticed now.
 
 | # | where | the change | what goes wrong then | noticed before by | now by |
 |--:|---|---|---|---|---|
@@ -2340,25 +2343,25 @@ Old line numbers in marks: `recorded/test_launching.py:89` is about `cockpit.py:
 | 5 | approach.py:31 | `geo.distance(*start, *goal) / 2))` → `geo.distance(*start, *goal) / 20))` | a way across a whole country is taken for open sea, and the fleet comes long after DEFCON 1 | test_more_autopilot: test_submarines_do_not_set_out_for_seas_that_they_reach_too_late |  |
 | 6 | approach.py:49 | `for point in open_sea() if geo.distance(*here, *point) <= reach)]` → `for point in open_sea())]` | submarines set out for places that they cannot reach before the missiles fly | test_approach: test_a_fleet_goes_as_near_to_the_people_as_it_can |  |
 | 7 | approach.py:16 | `TRIES = 40` → `TRIES = 4` | when the game refuses the four best places, a fleet stays where it was built | test_more_autopilot: test_submarines_do_not_set_out_for_seas_that_they_reach_too_late |  |
-| 8 | approach.py:57 | `if point != here and (id, point) not in asked: asked[id, point] = can_sail(id, point) if point == here or ask…` → `if point != here and (0, point) not in asked: asked[0, point] = can_sail(id, point) if point == here or asked…` | a place that one fleet cannot reach is taken for closed to all others | **nobody** | *open*: the time was over before there was a test |
+| 8 | approach.py:57 | `if point != here and (id, point) not in asked: asked[id, point] = can_sail(id, point) if point == here or ask…` → `if point != here and (0, point) not in asked: asked[0, point] = can_sail(id, point) if point == here or asked…` | a place that one fleet cannot reach is taken for closed to all others | **nobody** | test_a_place_that_is_closed_to_one_fleet_is_open_to_another |
 | 9 | approach.py:15 | `ROUNDS = 3` → `ROUNDS = 1` | no fleet thinks again when it knows where the others go | test_more_autopilot: test_the_second_fleet_goes_to_other_people_than_the_first |  |
-| 10 | approach.py:49 | `[here, *(point for point in open_sea() if geo.distance(*here, *point) <= reach)]` → `[*(point for point in open_sea() if geo.distance(*here, *point) <= reach), here]` | a fleet that can do nothing better sails to the southern end of its reach | **nobody** | *open*: the time was over before there was a test |
+| 10 | approach.py:49 | `[here, *(point for point in open_sea() if geo.distance(*here, *point) <= reach)]` → `[*(point for point in open_sea() if geo.distance(*here, *point) <= reach), here]` | a fleet that can do nothing better sails to the southern end of its reach | **nobody** | test_a_fleet_that_can_do_nothing_better_stays_where_it_is |
 | 11 | approach.py:53 | `for point in [*others, *(goal` → `for point in [*(goal` | where submarines are going already does not count, and those that are asked later follow them | test_approach: test_what_others_do_already_counts |  |
 | 12 | approach.py:53 | `for other, goal in goals.items() if other != id)]]` → `for other, goal in goals.items())]]` | a fleet gives way to itself: in the second round it goes back to where it was | test_approach: test_fleets_share_the_enemies_among_themselves |  |
 | 13 | approach.py:55 | `sum(count * min(own, best)` → `sum(min(own, best)` | a small town counts as much as a city of twenty million | test_approach: test_what_others_do_already_counts |  |
 
 ## habits
 
-`habits.py`: 9 changes, 5 noticed, 4 survived, 0 of these are noticed now.
+`habits.py`: 9 changes, 5 noticed, 4 survived, 4 of these are noticed now.
 
 | # | where | the change | what goes wrong then | noticed before by | now by |
 |--:|---|---|---|---|---|
 | 1 | habits.py:23 | `(-83.1, 30.2, 0.9)` → `(83.1, 30.2, 0.9)` | a minus is lost: the likeliest place of all, in Florida, is fired at in Tibet | test_doctrine_matches: test_who_comes_first_is_hit_first |  |
-| 2 | habits.py:27 | `(62.5, 61.4, 0.6)` → `(62.5, 61.4, 0.06)` | the likeliest place in Russia is told as one in which hardly ever a silo stands, and gets no missile | **nobody** | *open*: the time was over before there was a test |
-| 3 | habits.py:60 | `(-44.3, 48.2, 0.88)` → `(44.3, 48.2, 0.88)` | a minus is lost: the likeliest waters off North America are looked for near Volgograd, and no carrier waits there | **nobody** | *open*: the time was over before there was a test |
+| 2 | habits.py:27 | `(62.5, 61.4, 0.6)` → `(62.5, 61.4, 0.06)` | the likeliest place in Russia is told as one in which hardly ever a silo stands, and gets no missile | **nobody** | test_the_likeliest_places_come_first_and_all_together_account_for_nearly_six_silos |
+| 3 | habits.py:60 | `(-44.3, 48.2, 0.88)` → `(44.3, 48.2, 0.88)` | a minus is lost: the likeliest waters off North America are looked for near Volgograd, and no carrier waits there | **nobody** | test_the_waters_from_which_they_fire_are_water_and_not_far_from_our_land |
 | 4 | habits.py:86 | `if territory not in SILOS: return []` → (nothing) | a territory that the table does not have ends the rules with a traceback | test_salvo: test_the_habits_name_every_territory_and_no_place_twice |  |
 | 5 | habits.py:88 | `first = 100 * (1 +` → `first = 10 * (1 +` | places in two territories have the same number, and what is fired at one counts for the other | test_salvo: test_the_habits_name_every_territory_and_no_place_twice |  |
 | 6 | habits.py:89 | `return [(-first - index, *place)` → `return [(first + index, *place)` | the places have the numbers of real things, and missiles go at those | test_salvo: test_the_habits_name_every_territory_and_no_place_twice |  |
 | 7 | habits.py:89 | `return [(-first - index, *place) for index, place in enumerate(SILOS[territory])` → `return [(-first - index, lat, lon, chance) for index, (lon, lat, chance) in enumerate(SILOS[territory])` | longitude and latitude of all places are swapped | test_orders_in_force: test_ships_go_where_the_orders_say |  |
-| 8 | habits.py:94 | `WATERS.get(ours, {}).get(theirs, ())` → `WATERS.get(theirs, {}).get(ours, ())` | our carriers wait where our own submarines would come up, and not those of the enemy | **nobody** | *open*: the time was over before there was a test |
-| 9 | habits.py:94 | `.get(theirs, ())` → `[theirs]` | an enemy whose submarines do not reach us ends the rules with a traceback | **nobody** | *open*: the time was over before there was a test |
+| 8 | habits.py:94 | `WATERS.get(ours, {}).get(theirs, ())` → `WATERS.get(theirs, {}).get(ours, ())` | our carriers wait where our own submarines would come up, and not those of the enemy | **nobody** | test_the_waters_from_which_they_fire_are_water_and_not_far_from_our_land and 2 more |
+| 9 | habits.py:94 | `.get(theirs, ())` → `[theirs]` | an enemy whose submarines do not reach us ends the rules with a traceback | **nobody** | test_the_waters_from_which_they_fire_are_water_and_not_far_from_our_land and 1 more |

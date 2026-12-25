@@ -1,0 +1,97 @@
+--- a/ai/src/defcon_ai/approach.py
++++ b/ai/src/defcon_ai/approach.py
+@@ -28,7 +28,7 @@
+ 
+ def clear_way(start: Point, goal: Point) -> bool:
+     """Whether the straight way between two points at sea crosses no land."""
+-    steps = max(1, int(geo.distance(*start, *goal) / 2))
++    steps = max(1, int(4 * geo.distance(*start, *goal)))
+     return not any(is_land(*geo.between(*start, *goal, step / steps)) for step in range(1, steps))
+ 
+ 
+--- a/ai/src/defcon_ai/salvo.py
++++ b/ai/src/defcon_ai/salvo.py
+@@ -46,14 +46,16 @@
+ class Prospect:
+     """What will be left of everybody when everything has come down that flies or is ordered, and what more hits would be worth then."""
+ 
+-    def __init__(self, targets: Iterable[Target], cities: Collection[City], coming: Mapping[int, int], spared: Collection[int], ours: Collection[City] = ()) -> None:
++    def __init__(self, targets: Iterable[Target], cities: Collection[City], coming: Mapping[int, int], spared: Collection[int], ours: Collection[City] = (), beside: Collection[Any] = (), own: Collection[Any] = ()) -> None:
+         """`cities`: all that a MIRV may hit, whether we want that or not. `coming`: how many warheads are aimed at what. `spared`: nothing of ours may hit these. `ours`: our own cities,
+         and those of our friends."""
+         self.things: dict[int, Target] = {city.id: city for city in cities}
+         self.things.update((thing.id, thing) for thing in targets)
+         self.cities, self.spared, self.ours = cities, set(spared), {city.id for city in ours}
+-        buildings = [thing for thing in self.things.values() if not isinstance(thing, City)]
++        buildings = [thing for thing in self.things.values() if not isinstance(thing, City)] + [thing for thing in beside if thing.id not in self.things]
++        self.own = {thing.id: thing for thing in own}
+         self.hurt = {thing.id: [thing.id, *(other.id for other, _ in _around(thing, buildings, BLAST))] for thing in self.things.values()}     # What a warhead that comes down there hits
++        self.friendly = {thing.id: [other.id for other, _ in _around(thing, own, BLAST)] for thing in self.things.values()}
+         people = [city for city in (*cities, *ours) if city.population]
+         self.kills = {thing.id: [(city, 1 - way / 2) for city, way in _around(thing, people, 2.0)] for thing in self.things.values()}         # And whom it kills: half of them, or a part of that
+         for thing in self.things.values():
+@@ -90,6 +92,9 @@
+                 if not isinstance(thing, City):
+                     total += self._building(thing, self.hits[id] + more[id])
+                     more[id] += 1
++            for id in self.friendly[point]:
++                total -= self._building(self.own[id], more[-10 ** 9 - id])
++                more[-10 ** 9 - id] += 1
+             for city, part in self.kills[point]:
+                 before = left.get(city.id, self.left[city.id])
+                 left[city.id] = before * (1 - 0.5 * part)
+--- a/ai/src/defcon_ai/autopilot.py
++++ b/ai/src/defcon_ai/autopilot.py
+@@ -180,6 +180,7 @@
+         self._failed: Counter[str] = Counter()
+         self._looked: set[int] = set()              # Cities and places that a scout was sent over, and bombers that fighters were sent at
+         self._strikes = 0
++        self._people: set[int] = set()
+         self._stand_down: Literal["", "release", "all"] = ""    # New orders may forbid what has been ordered already: all of it, or only if they do not let us fire now
+         self._aimed: list[tuple[float, int]] = []   # Warheads that were ordered: when they should have come down, and on what
+         self._blind: Counter[int] = Counter()       # Those that were aimed at mere places. They count for good, as nobody tells us whether they hit anything
+@@ -229,6 +230,7 @@
+         """Does what is due now. Call it every second or so, after `board.refresh()`."""
+         if self.board.status.phase != "playing" or self.board.status.speed == 0:        # Nobody can give orders in a match that stands still
+             return []
++        self._people |= {team.id for team in self.board.state.teams if team.kind not in ("cpu", "me")}
+         touched, now = self.toolbox.touched, self.board.time
+         if abs(now - self._last_step) > PAUSE:              # We have just been given the controls, so everything is ours
+             self._ours, self._taken = dict(touched), {}
+@@ -813,7 +815,7 @@
+             return places
+         for team in self._enemies():
+             seen = [silo for silo in self._silos.values() if silo.team == team.id]
+-            if team.kind == "cpu" and len(seen) < SILOS_EACH * len(team.territories):
++            if team.kind == "cpu" and team.id not in self._people and len(seen) < SILOS_EACH * len(team.territories):
+                 places += [Place(id, team.id, lon, lat, chance) for land in team.territories for id, lon, lat, chance in habits.silos(land)
+                            if id not in self._empty and all(geo.distance(lon, lat, silo.lon, silo.lat) > APART for silo in seen)]
+         return places
+@@ -821,7 +823,8 @@
+     def _prospect(self, targets: Collection[Target]) -> Prospect:
+         friends = {self.board.me, *(team.id for team in self.board.state.teams if team.ally)}
+         cities = self.board.state.cities
+-        return Prospect(targets, [city for city in cities if city.team not in friends], self._coming(), self._spared(), [city for city in cities if city.team in friends])
++        return Prospect(targets, [city for city in cities if city.team not in friends], self._coming(targets), self._spared(), [city for city in cities if city.team in friends],
++                        [enemy for enemy in self.board.state.enemies if enemy.type in BUILDINGS], [unit for unit in self.board.units(*BUILDINGS)])
+ 
+     def _order(self, thing: Target, worth: float) -> tuple[int, int]:
+         """What decides before the worth does: the place in the orders, and whether cities or silos come first. First means before the others and not instead of them, so a target that has
+@@ -830,10 +833,15 @@
+         wanted = {"both": True, "cities": isinstance(thing, City) and not enough, "silos": not isinstance(thing, City) and thing.type == "silo" and not enough}[self.doctrine.aim]
+         return len(self.doctrine.first) if enough else self._rank(thing), int(not wanted)
+ 
+-    def _coming(self) -> Counter[int]:
++    def _coming(self, targets: Collection[Target] = ()) -> Counter[int]:
+         """How many warheads of ours are on their way to each target, or are ordered."""
+         self._aimed = [(when, id) for when, id in self._aimed if when > self.board.time]
+-        return (Counter(id for _, id in self._aimed) | Counter(self.board.on_the_way())) + self._blind
++        seen = Counter[int]()
++        flying = [missile.target for missile in self.board.state.nukes if missile.mine and isinstance(missile.target, dict) and not isinstance(missile.target.get('id'), int)]
++        for target in targets:
++            if not isinstance(target, (City, Place)) and target.type == 'silo':
++                seen[target.id] = sum(0.3 <= geo.distance(goal['lon'], goal['lat'], target.lon, target.lat) <= BLAST for goal in flying)
++        return (Counter(id for _, id in self._aimed) | Counter(self.board.on_the_way())) + self._blind + seen
+ 
+     def _much_incoming(self) -> bool:
+         return sum(track.warheads for track in self.board.tracks.values()) > 6
