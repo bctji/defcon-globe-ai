@@ -27,7 +27,7 @@ import xml.etree.ElementTree as ElementTree
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 AI = ROOT / "ai"
@@ -35,8 +35,16 @@ VERSIONS = "3.10,3.11,3.12,3.13,3.14,3.15"
 EXTRAS = {"bare": "", "full": "[all]"}
 NEEDS_AN_EXTRA = ("defcon_ai.player.claude",)               # Only imported by who asks for Claude, and he is told what to install
 COMMANDS = {"defcon --help": ["defcon_ai", "--help"], "defcon orders --words": ["defcon_ai", "orders", "--words"], "defcon doctor --no-start": ["defcon_ai", "doctor", "--no-start"],
-            "defcon-player --help": ["defcon_ai.player.main", "--help"], "defcon-table --help": ["defcon_ai.player.table", "--help"], "defcon-arena --help": ["defcon_ai.arena", "--help"], "defcon-album --help": ["defcon_ai.album", "--help"],
-            "defcon-mcp --help": ["defcon_ai.mcp_server", "--help"]}
+            "defcon-player --help": ["defcon_ai.player.main", "--help"], "defcon-table --help": ["defcon_ai.player.table", "--help"], "defcon-arena --help": ["defcon_ai.arena", "--help"],
+            "defcon-album --help": ["defcon_ai.album", "--help"], "defcon-mcp --help": ["defcon_ai.mcp_server", "--help"]}
+
+# Several runs of the tests at once would meet at the same ports. So each has a network of its own, with nothing in it but this computer, where that is allowed
+OWN_NETWORK = """
+import fcntl, os, socket, struct, sys
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as link:
+    fcntl.ioctl(link, 0x8914, struct.pack("16sh", b"lo", 0x41))         # SIOCSIFFLAGS: up and running
+os.execvp(sys.argv[1], sys.argv[1:])
+"""
 
 # For the Pythons of Windows: what Windows has and Wine 9.0 has not. Without the names, the libraries take their other way
 WINE_GAPS = '''
@@ -90,9 +98,9 @@ class Environment:
     def pytest(self) -> str:
         return "pytest>=8,<9.2" if self.version == "3.10.0" else "pytest>=8"       # 9.2 cannot run even an empty test on this one
 
-    def run(self, *words: str, **more: str) -> subprocess.CompletedProcess[bytes]:
+    def run(self, *words: str, inside: Sequence[str] = (), **more: str) -> subprocess.CompletedProcess[bytes]:
         """Runs this Python in the folder ai. Through pipes, because Windows programs under Wine take neither files nor /dev/null. It has half an hour."""
-        process = subprocess.Popen([*self.command, *words], cwd=AI, env={**(os.environ if self.variables is None else self.variables), **more}, stdin=subprocess.PIPE,
+        process = subprocess.Popen([*inside, *self.command, *words], cwd=AI, env={**(os.environ if self.variables is None else self.variables), **more}, stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         began, alone = time.monotonic(), 0
         while True:
@@ -127,6 +135,15 @@ def shell(*words: str | Path, **more: str) -> str:
     if done.returncode:
         raise SystemExit(f"{' '.join(map(str, words))}\n{done.stdout}{done.stderr}")
     return done.stdout
+
+
+def own_network() -> list[str]:
+    """What has to stand before a command so that it runs in a network of its own. Only root may ask for one."""
+    words = ["unshare", "-n", sys.executable, "-I", "-c", OWN_NETWORK]
+    if shutil.which("unshare") and not subprocess.run([*words, "true"], capture_output=True).returncode:
+        return words
+    print("The runs share the network of this computer, so two of them may now and then want the same port. As root they would not.")
+    return []
 
 
 def fetch_uv(home: Path) -> Path:
@@ -201,7 +218,7 @@ def order_of(number: int) -> list[str]:
     return random.Random(number).sample(files, len(files))
 
 
-def test(environment: Environment, number: int) -> None:
+def test(environment: Environment, number: int, inside: Sequence[str]) -> None:
     out = environment.home / "said" / ("wine" if environment.variables else "linux")
     out.mkdir(parents=True, exist_ok=True)
     log, notes = out / f"{environment.name}.{number}.log", out / f"{environment.name}.{number}.xml"
@@ -212,7 +229,9 @@ def test(environment: Environment, number: int) -> None:
     environment.runs.append(found)
     try:
         for again in (True, False):
-            done = environment.run("-m", "pytest", *order_of(number), "-q", "-rsfExX", "-p", "no:cacheprovider", *windows, DEFCON_AI_HOME=house)
+            if environment.variables:                       # The server of Wine makes the connections for everybody, so a new one has to start inside. The old one ends by itself in seconds
+                subprocess.run(["wineserver", "-w"], env=environment.variables, stdin=subprocess.DEVNULL, capture_output=True)
+            done = environment.run("-m", "pytest", *order_of(number), "-q", "-rsfExX", "-p", "no:cacheprovider", *windows, inside=inside, DEFCON_AI_HOME=house)
             log.write_bytes(done.stdout + done.stderr)
             if notes.exists() or not environment.variables or not again:
                 break
@@ -267,7 +286,8 @@ def main() -> int:
         for some in (environments[:1], environments[1:]):       # One alone at first: all of them write the same folder with the name and the version of the package
             list(pool.map(lambda one: prepare(one, uv, pythons[one.version], arguments.wine, arguments.new), some))
         list(pool.map(look, environments))
-        list(pool.map(lambda pair: test(*pair), [(one, number) for number in range(1, arguments.orders + 1) for one in environments]))
+        inside = own_network()
+        list(pool.map(lambda pair: test(pair[0], pair[1], inside), [(one, number) for number in range(1, arguments.orders + 1) for one in environments]))
     if arguments.wine:
         for one in environments:
             subprocess.run(["wineserver", "-k"], env=one.variables, stdin=subprocess.DEVNULL, capture_output=True)
