@@ -373,7 +373,7 @@ class Commands:
 
     def watch(self) -> int:
         """Prints events as they happen."""
-        client, out, wanted = self.client, self.out, set(self.arguments.only or ())
+        client, out, wanted = self.client, self.out, set[str](self.arguments.only or ())
         board = Board(client)
         board.refresh()
         client.subscribe()
@@ -780,7 +780,7 @@ class _Parser(argparse.ArgumentParser):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    common = argparse.ArgumentParser(add_help=False)
+    common = _Parser(add_help=False)
     group = common.add_argument_group("for all commands")
     group.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print JSON for programs")
     group.add_argument("--api", metavar="HOST:PORT", default=argparse.SUPPRESS, help="game client to talk to (default: DEFCON_API, or 127.0.0.1:5030)")

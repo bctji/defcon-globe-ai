@@ -45,7 +45,7 @@ import time
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, NoReturn, Sequence, TextIO
+from typing import Any, Callable, Iterable, Iterator, NoReturn, Sequence, TextIO, TypedDict
 
 from . import __version__, geo, launcher, session
 from .client import GameClient
@@ -162,7 +162,12 @@ def _this_arena(store: Path) -> list[str]:
     return [sys.executable, "-c", _LOADER, str(store / "arena.py")]
 
 
-def _apart() -> dict[str, Any]:
+class _Apart(TypedDict, total=False):
+    creationflags: int
+    start_new_session: bool
+
+
+def _apart() -> _Apart:
     """Options for a program that Ctrl+C at our terminal must not reach, because we end it ourselves and in the right order."""
     return {"creationflags": 0x00000200 | 0x08000000} if _WINDOWS else {"start_new_session": True}      # New process group, no console window
 
@@ -496,7 +501,7 @@ class Seat:
         events: list[dict[str, Any]] = []
         batch: list[dict[str, Any]] | None = None
         while batch is None or len(batch) == 500:
-            batch = (client.request("events", {"since": events[-1]["seq"] if events else watcher.last_seq, "limit": 500}) or {}).get("events") or []
+            batch = list((client.request("events", {"since": events[-1]["seq"] if events else watcher.last_seq, "limit": 500}) or {}).get("events") or [])
             events += batch
         new = watcher.defcon1 is None
         watcher.look(status, state, events)
