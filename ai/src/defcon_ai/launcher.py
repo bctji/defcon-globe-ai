@@ -55,7 +55,7 @@ class InUse(DefconError):
 def home() -> Path:
     """Where this package keeps logs, transcripts and the list of clients. DEFCON_AI_HOME overrides it."""
     if os.environ.get("DEFCON_AI_HOME"):
-        return Path(os.environ["DEFCON_AI_HOME"])
+        return Path(os.environ["DEFCON_AI_HOME"]).expanduser()          # No shell has seen what stands in the configuration of an MCP client
     if _WINDOWS:
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "defcon-ai"
     if sys.platform == "darwin":
@@ -395,6 +395,16 @@ def find_program(explicit: str | None = None) -> list[str]:
     raise LaunchFailure(f"I cannot find {PROGRAM}. Build it with: make -C targets/headless - or set DEFCON_HEADLESS to where it is.")
 
 
+def _is_ours(path: Path) -> bool:
+    """Whether this is the command `defcon` of this package, which has the same name as the game: a script for Python."""
+    try:
+        with open(path, "rb") as file:
+            beginning = file.read(4096)
+    except OSError:
+        return False
+    return beginning.startswith(b"#!") and b"defcon_ai" in beginning
+
+
 def find_game(explicit: str | None = None) -> list[str] | None:
     """The command that starts the complete game, which can draw: what was given, DEFCON_GAME, next to the headless client (as in the
     Windows package), or a build in the source tree around us. None if there is none."""
@@ -412,7 +422,7 @@ def find_game(explicit: str | None = None) -> list[str] | None:
     found: list[Path] = []
     try:
         beside = Path(find_program()[-1]).resolve().parent
-        found += [beside / GAME, beside / "Defcon.exe"]
+        found += [path for path in (beside / GAME, beside / "Defcon.exe") if not _is_ours(path)]
     except LaunchFailure:
         pass
     for root in _source_trees():
@@ -472,6 +482,8 @@ def _take_port(wanted: int | None, me: str) -> int:
                 return port
         raise LaunchFailure("There is no free port on this computer.")
     advice = "Leave the port out, and a free one is found."
+    if not 0 < wanted < 65536:
+        raise LaunchFailure(f"{wanted} is no port, those go from 1 to 65535. {advice}")
     if not _if_free(wanted) and _answers(wanted):           # Nobody answers at a port that was just given back, and it cannot be bound yet either
         there = sitter(wanted)
         raise LaunchFailure(f"Port {wanted} is taken{f': {there} plays in the client there' if there else ' by another program'}. {advice}")
@@ -525,8 +537,10 @@ def _start(command: list[str], name: str | None, port: int | None, data: str | N
     port = _take_port(port, by or _own_name())
     try:
         return _start_at(port, list(command), name, data, extra, timeout, record, stays)
-    except BaseException:
+    except BaseException as error:
         stand_up(port)
+        if isinstance(error, OSError):
+            raise LaunchFailure(f"A client needs a place for its files, and there is none: {error.strerror or error} ({error.filename}). Set DEFCON_AI_HOME to a folder in which we may write.") from error
         raise
 
 
@@ -552,7 +566,7 @@ def _start_at(port: int, command: list[str], name: str | None, data: str | None,
         options["env"] = wine_environment()
     replays = str(Path(record).expanduser().resolve()) if record else None
     if NO_WINDOW in extra and not replays:
-        replays = os.environ.get("DEFCON_REPLAYS") or str((home() / "replays").resolve())
+        replays = str(Path(os.environ.get("DEFCON_REPLAYS") or home() / "replays").expanduser().resolve())      # In full: the game goes to its data before it looks
     if replays:
         Path(replays).mkdir(parents=True, exist_ok=True)
         options["env"] = {**(options.get("env") or os.environ), "DEFCON_REPLAYS": replays}
@@ -561,10 +575,18 @@ def _start_at(port: int, command: list[str], name: str | None, data: str | None,
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, close_fds=True, **options)     # type: ignore[call-overload]
         except OSError as error:
             raise LaunchFailure(f"Cannot start {command[0]}: {error.strerror or error}") from error
-    if not stays:
-        _tie(process.pid)                       # At once: this process may be ended while it waits for the client
+    try:
+        if not stays:
+            _tie(process.pid)                   # At once: this process may be ended while it waits for the client
+        return _wait_for(process, ClientInfo(process.pid, port, name or "", command, str(log), time.time(), _born(process.pid), replays, stays), timeout, mock)
+    except BaseException:                       # Ctrl+C, too. It is in no list yet, so nobody could stop it later
+        process.kill()
+        raise
 
-    info = ClientInfo(process.pid, port, name or "", command, str(log), time.time(), _born(process.pid), replays, stays)
+
+def _wait_for(process: "subprocess.Popen[bytes]", info: ClientInfo, timeout: float, mock: bool) -> ClientInfo:
+    """Waits until a client that has just been started answers, and writes it into the list. Raises if it does not in this time."""
+    port, log = info.port, Path(info.log)
     give_up = time.monotonic() + timeout
     trust = give_up                             # From when on an answer is enough, whatever the log says
     while True:
@@ -579,7 +601,6 @@ def _start_at(port: int, command: list[str], name: str | None, data: str | None,
         if trouble is None and (mock or f":{port}" in _log_text(log) or time.monotonic() > trust):
             break                               # It is ours that answers. If somebody else got the port first, ours says so and ends, half a second later
         if time.monotonic() > give_up:
-            process.kill()
             raise LaunchFailure(f"The client does not answer after {timeout:g} seconds. It said: {_last_words(log)}") from trouble
         time.sleep(0.1 if trouble else 0.02)
     info.file.write_text(json.dumps(asdict(info)), encoding="utf-8")
@@ -631,7 +652,7 @@ def running() -> list[ClientInfo]:
             info = ClientInfo(**json.loads(file.read_text(encoding="utf-8")))
         except (OSError, ValueError, TypeError):
             continue                                        # The file is from another version
-        if info.born and not _lives(info.pid, info.born):
+        if not _lives(info.pid, info.born):
             _remove(file)                                   # Whoever answers at its port by now is somebody else
             continue
         try:
@@ -662,7 +683,7 @@ def stop(info: ClientInfo, timeout: float = 5.0, force: bool = False) -> None:
         except DefconError:
             pass
         give_up = time.monotonic() + timeout
-        while _lives(info.pid, info.born):
+        while _lives(info.pid, info.born) and not _reaped(info.pid):
             if time.monotonic() > give_up and (_answers(info.port) or time.monotonic() > give_up + 2 * timeout):        # Without an answer it is busy with its recording
                 try:
                     os.kill(info.pid, signal.SIGTERM)
@@ -670,13 +691,29 @@ def stop(info: ClientInfo, timeout: float = 5.0, force: bool = False) -> None:
                     pass
                 break
             time.sleep(0.05)
-    if not _WINDOWS:
-        try:
-            os.waitpid(info.pid, os.WNOHANG)                # Leaves no zombie if it was our own child
-        except OSError:
-            pass
-    _remove(info.file)
-    stand_up(info.port)
+    _reaped(info.pid)                                       # Leaves no zombie if it was our own child
+    if _registered(info.file) in (None, (info.pid, info.born)):
+        _remove(info.file)
+        stand_up(info.port)                                 # Else another client has this port by now, and whoever sits there stays
+
+
+def _reaped(pid: int) -> bool:
+    """Whether this was a child of ours that has ended. Where there is no /proc, as on macOS, it counts as living until somebody has taken notice of its end."""
+    if _WINDOWS:
+        return False
+    try:
+        return os.waitpid(pid, os.WNOHANG)[0] == pid
+    except OSError:
+        return False
+
+
+def _registered(file: Path) -> tuple[int, int] | None:
+    """Number and beginning of the process that this file of the list is about now."""
+    try:
+        found = json.loads(file.read_text(encoding="utf-8"))
+        return int(found["pid"]), int(found.get("born") or 0)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def _answers(port: int) -> bool:
@@ -778,11 +815,13 @@ def connect_or_start(address: str | None = None, name: str = "defcon-ai", may_st
         try:
             if not guest.connect().headless and guest.take(name):
                 return guest, None
-            refusal = NotReachable(f"The game client at {guest.host}:{guest.port} was not started here, so it is left alone. To play in it, name it: --api {guest.host}:{guest.port}")
+            there = sitter(guest.port)
+            refusal = NotReachable(f"{there} plays in the game at {guest.host}:{guest.port} already. Start a client of your own with: {typed()} client start" if there else
+                                   f"The game client at {guest.host}:{guest.port} was not started here, so it is left alone. To play in it, name it: --api {guest.host}:{guest.port}")
         except NotReachable as error:
             refusal = error
-        except DefconError:                     # Another version, or it wants a token that we do not have
-            pass
+        except DefconError as error:            # Another version, or it wants a token that we do not have
+            refusal = NotReachable(f"The game client at {guest.host}:{guest.port} does not let us in: {error.message}")
         guest.close()
     if not may_start:
         raise refusal

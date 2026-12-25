@@ -56,7 +56,7 @@ def shelf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Shelf:
 
 def register(game: TapeServer) -> None:
     """Writes a client down as one that was started here."""
-    info = ClientInfo(0, game.port, "", [], "", 0.0)
+    info = ClientInfo(os.getpid(), game.port, "", [], "", 0.0)
     info.file.parent.mkdir(parents=True, exist_ok=True)
     info.file.write_text(json.dumps(asdict(info)), encoding="utf-8")
 
@@ -107,9 +107,9 @@ def test_only_a_client_that_nobody_needs_is_to_be_stopped(server: Serve, monkeyp
         return {finding.what: finding for finding in doctor.running_clients()}
 
     found = told()
-    idle = f"A game client is running on port {free.port} (process 0): idle"
-    assert set(found) == {idle, f"A game client is running on port {taken.port} (process 0): idle. defcon-mcp (process {os.getpid()}) plays in it",
-                          f"A game client is running on port {playing.port} (process 0): playing", window}
+    idle = f"A game client is running on port {free.port} (process {os.getpid()}): idle"
+    assert set(found) == {idle, f"A game client is running on port {taken.port} (process {os.getpid()}): idle. defcon-mcp (process {os.getpid()}) plays in it",
+                          f"A game client is running on port {playing.port} (process {os.getpid()}): playing", window}
     assert [finding.what for finding in found.values() if "client stop" in finding.advice] == [idle]
     monkeypatch.setattr(launcher, "DEFAULT_PORT", free.port)
     assert window not in told(), "who is in the list already is not told of twice"
