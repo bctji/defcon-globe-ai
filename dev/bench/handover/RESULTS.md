@@ -4,8 +4,8 @@
 48 answers, the 4B in 11 of 48 (p = 0.004). What works with both is to give the model its own orders back: nothing leaves in 11 and in 12 of 12.
 It costs 192 seconds for a new question with its picture on these four processors, the 4B 41. A graphics card is another world.
 
-**Measured**: that question (2), whole with both models. The turns of the unchanged player (1) with the 4B, 19 of 32 answers, the rest is running.
-**Not measured yet**: the field `look` (4), the globe (5), the 9B as the unchanged player, the compressed cache (3).
+**Measured**: that question (2), whole with both models, 60 answers each. The turns of the unchanged player (1) with the 4B, 24 of 32 answers: the moment in the war is missing.
+**Not measured**: the field `look` (4), the globe (5), the 9B as the unchanged player, the compressed cache (3). The work was stopped here, nothing runs any more.
 **To go on**, on any machine, from this folder: `python3 go_on.py --server PATH/llama-server --models PATH/ollama/models`. It asks only what is missing.
 
 It takes the parts in the order of their weight: the rest of the 4B's turns, the 9B on the kit with and without `look`, on the globe and as the unchanged
@@ -28,18 +28,18 @@ pictures are seen: asked for it, the 4B copies the small line in the corner word
 **How sure**: the 95 % range behind a count says between which shares the truth lies. With twelve answers it is wide: only large differences can be seen.
 "New question" is what a question costs in a match, "asked again" comes out of the server's cache.
 
-## 1. The "before": single turns of the unchanged player. NOT WHOLE: 19 of 32 answers, 4B
+## 1. The "before": single turns of the unchanged player. NOT WHOLE: 24 of 32 answers, 4B
 
 | moment | answers | tokens read | tokens written (median) | seconds, new question / asked again | no tool at all | `wait` ends the turn | cut off at 700 tokens | calls per answer |
 |---|---|---|---|---|---|---|---|---|
 | the start | 8 of 8 | 7,042 | 498 | 175 / 104 | 0 | 0 | 1 | 5.4 |
 | DEFCON 3 | 8 of 8 | 8,541 | 242 | 183 / 53 | 0 | 2 | 1 | 3.2 |
-| two minutes before DEFCON 1 | 3 of 8 | 8,733 | 151 | 107 / 52 | 0 | 1 | 0 | 2.0 |
+| two minutes before DEFCON 1 | 8 of 8 | 8,733 | 320 | 178 / 67 | 0 | 1 | 0 | 3.4 |
 | three minutes after DEFCON 1 | 0 of 8 | | | | | | | |
 
-Every one of the 19 answers calls a tool, about four times, but only 3 of them end the turn with `wait`, and none of the 8 at the start does. A turn
-costs 7,000 to 8,700 tokens of reading and some 400 of writing, which is two to three minutes on these processors. What is missing is the moment that
-matters most, the war. How many of the 75 calls the old tools would have refused is judged on the first machine: send back `answers/before-answers.jsonl`.
+Every one of the 24 answers calls a tool, four times on average, but only 3 of them end the turn with `wait`, and none of the 8 at the start does. A turn costs
+7,000 to 8,700 tokens of reading and some 400 of writing, about three minutes on these processors. What is missing is the moment that matters most, the war. How
+many of the 96 calls the old tools would have refused is judged on the first machine: send back `answers/before-answers.jsonl`.
 
 ## 2. The question that decided the match. WHOLE, 60 answers with each model
 
@@ -70,8 +70,9 @@ commands otherwise. The first machine had 1, 1 and 6 of 6 with the 4B for the fi
 the very same draws: do not add the two up.
 
 Seconds: a new question with its picture (1,963 or 2,003 tokens) takes the 4B 41 seconds here and the 9B 192. About 140 of those are the picture alone (18 with
-the 4B). The 9B's projector is only a third larger, so its size does not explain it, and I have not found out what does. On a processor the 9B is better asked
-without pictures.
+the 4B). The 9B's projector is only a third larger, so its size does not explain it. A guess from the server's source, not tested: its fast routine for this
+number format takes only layers whose width is a multiple of 32, and those of the 9B's projector are 4,304 wide (the 4B's 4,096). On a processor the 9B is better
+asked without pictures.
 
 ## 3. The compressed cache. NOT MEASURED YET
 
