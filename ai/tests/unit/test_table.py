@@ -126,7 +126,7 @@ def test_a_text_for_one_of_them_lies_beside_the_file(tmp_path: Path) -> None:
 
 def test_what_it_may_cost_is_said_first() -> None:
     made = asked("claude", "gpt-6.2-astra@openai", "m@ollama", "--max-cost", "2")
-    assert [introduce(guest).split(", ")[1:] for guest in made.guests] == [["diplomat", "at most $2 for the match"], ["general", "at most 3,000,000 tokens for the match"], ["gambler"]]
+    assert [introduce(guest).split(", ")[1:] for guest in made.guests] == [["diplomat", "at most $2 for the match"], ["general", "at most 3,000,000 tokens for the match"], ["loyal"]]
     assert "at most $5" in introduce(asked("claude").guests[0]) and at_most(made.guests) == "All of them together: at most $2 and 3,000,000 tokens for the match."
     assert at_most(asked("claude", "openai", "google", "xai").guests) == "All of them together: at most $20 for the match."
     assert at_most(asked("claude").guests) == "" == at_most(asked("m@ollama", "n@ollama").guests)

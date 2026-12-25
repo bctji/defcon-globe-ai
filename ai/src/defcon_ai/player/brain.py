@@ -52,6 +52,7 @@ LEAST_PAST = 200                                              # And at least, ho
 IN_SHORT = ("", "without the advice how to play well", "without that advice and with the rules in short", "without that advice, and with the rules and the tools in short")
 ROOM, LEAST = 2500, 1500                                      # Tokens that a new conversation should have besides its instructions, for a report in the middle of the war and an answer, and those
                                                               # without which nobody can play
+PLENTY = 60_000                                               # A model that holds so many tokens is told everything about talk and deals, too. All services do, and few servers at home
 AWAY = (ConnectionLost, NotReachable, RequestTimeout)         # The game client does not answer, which can pass
 PULSE = 3.0                                                   # Real seconds between two signs of life of a model that is at work on its answer
 KNOCK = 5.0                                                   # Real seconds between two looks whether a server at home is back
@@ -583,8 +584,10 @@ class Player:
 
     def _system(self, sees: bool) -> str:
         settings, status = self.settings, self.cockpit.board.status
+        window = min(filter(None, (self._window, getattr(self.model, "window", None))), default=0 if getattr(self.model, "at_home", False) else PLENTY)
         return persona.system_prompt(settings.name, settings.personality, settings.chat, sees, self.pace.still, model=self.model.name if self.model else "", table=persona.seats(status, settings.knows),
-                                     staff=settings.staff, voice=self.voice is not None and self.voice.off is None, own=settings.own, brevity=self._brevity, memory=self.memory is not None)
+                                     staff=settings.staff, voice=self.voice is not None and self.voice.off is None, own=settings.own, brevity=self._brevity, memory=self.memory is not None,
+                                     deals=window >= PLENTY and bool(status.other_humans or status.spectators))
 
     def _for_the_staff(self, begins: bool) -> list[str]:
         """The standing orders where the model may have lost sight of them, as at the beginning of a conversation, and what is worth one now."""

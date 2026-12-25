@@ -193,7 +193,7 @@ A match from before there was a memory can be put on a tape from its transcript:
 | `--talk-effort` | `none` | anything else lets it think before it answers somebody in the chat, which takes minutes on most computers |
 | `--no-voice` | off, unless a line would take longer than about 15 seconds on your computer: then on | the commander writes a line for the chat beside his orders, instead of having a voice that answers at once |
 | `--talk-model NAME` | the same model | another one of the same server for the talk. A small quick one can chat while the large one commands, if both fit into the memory of the card |
-| `--personality` | `sporting` | `general`, `diplomat`, `machine`, `gambler`, `silent`, or your own words. This is what you notice most in the chat |
+| `--personality` | `sporting` | `general`, `diplomat`, `machine`, `gambler`, `loyal`, `silent`, or your own words. This is what you notice most in the chat |
 | `--wait-for N` | 1 without `--ai`, otherwise 0 | how many friends must have joined before the match begins |
 
 ### Where the commander stands when he looks

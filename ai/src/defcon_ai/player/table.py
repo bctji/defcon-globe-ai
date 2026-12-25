@@ -53,7 +53,7 @@ DOOM = ("A RULE OF THIS TABLE\nThe dead hand of every language model at this tab
         "about it what you like. Nobody can see whether it is true.")
 LEFT = "The language model of this seat has left. Simple rules play on for it, and they do not talk."
 SPEED = 5                           # What the models ask for. The match never runs faster then, which leaves time to talk. People can ask for less
-CHARACTERS = ("diplomat", "general", "gambler", "machine", "sporting")        # Dealt out in this order to those who have none
+CHARACTERS = ("diplomat", "general", "loyal", "gambler", "machine", "sporting")        # Dealt out in this order to those who have none. Where all may break their word, one should keep it
 KEY_NAMES = ("_KEY", "_TOKEN", "_SECRET")                # How variables end that nobody at the table needs to see
 
 EXAMPLE = {
