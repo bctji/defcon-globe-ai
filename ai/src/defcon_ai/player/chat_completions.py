@@ -1,4 +1,4 @@
-"""Any model behind an OpenAI-style endpoint: llama.cpp, hearth, Ollama, LM Studio, vLLM, OpenAI, OpenRouter and the like.
+"""Any model behind an OpenAI-style endpoint: llama.cpp, hearth, Ollama, LM Studio, vLLM, OpenAI, Google, xAI, OpenRouter and the like.
 
 Plain HTTP with the standard library, so that a local model needs no package at all. This module is for the models of other makers:
 Claude goes through Anthropic's own SDK, see claude.py.
@@ -6,7 +6,10 @@ Claude goes through Anthropic's own SDK, see claude.py.
 Endpoints differ in small things, and this module adapts once instead of failing: a model that turns out not to accept pictures gets
 text from then on, a server that wants `max_completion_tokens` gets that name, and one that does not know how to hold a model to a schema is
 not asked to again. Where a refusal does not say what it is about, everything that not every server knows is left out, one thing after the other,
-until the request goes through. A server at home is asked about itself first (server.py).
+until the request goes through. A server at home is asked about itself first (server.py). OpenAI's own models are asked in OpenAI's newer interface (responses.py).
+
+Models that think want their thoughts back with the next request, each service under another name, and refuse a conversation in which they are missing. So what comes with an answer
+from outside this house goes back with it (CARRIED).
 
 What small models and their servers do wrong is put right here, so that nobody else has to know about it:
 
@@ -19,6 +22,7 @@ What small models and their servers do wrong is put right here, so that nobody e
 from __future__ import annotations
 
 import copy
+import difflib
 import ipaddress
 import json
 import re
@@ -32,6 +36,7 @@ from typing import Any, Collection, Sequence
 from ..eyes import visual_tokens
 from ..models import Picture
 from ..tooling import Tool
+from . import responses
 from .budget import Usage, estimate_tokens
 from .keys import Secret
 from .model import Message, ModelFailure, Reply, Stop, ToolCall
@@ -49,6 +54,13 @@ _ABOUT_PICTURES = re.compile(r"image|mmproj|multimodal|multi-modal|vision|pictur
 _ABOUT_THE_REQUEST = re.compile(r"argument|template|parse|json|grammar|schema|tool", re.IGNORECASE)
 # What not every server knows, in the order in which it is left out when nobody says what is wrong
 EXTRAS = ("response_format", "chat_template_kwargs", "reasoning_effort", "pictures")
+# Where the services put the thoughts that they want back: DeepSeek, OpenRouter, Google (also with each call of a tool), and OpenAI (responses.py)
+CARRIED = ("reasoning_content", "reasoning_details", "extra_content", "items")
+_NO_LIST = re.compile(r"missing scopes|model\.read", re.IGNORECASE)          # A key that may ask models, but not which ones there are
+_WRONG_KEY = re.compile(r"api key not valid|invalid api key|incorrect api key", re.IGNORECASE)          # Google says 400 to that
+_NO_MONEY = re.compile(r"insufficient.{0,3}(quota|credit|balance|fund)", re.IGNORECASE)
+_NO_TALKER = re.compile(r"embed|tts|whisper|dall-e|image|audio|realtime|transcri|moderation|search|sora|veo|lyria|aqa|rerank|ocr|guard|-live|robotics|computer-use|instruct|babbage|davinci|codex",
+                        re.IGNORECASE)          # Models that cannot play, by their names
 
 
 def is_private(host: str) -> bool:
@@ -107,10 +119,15 @@ class ChatCompletions:
         self.sampling = dict(sampling or {})
         self.server = Server()                  # What it says about itself, once `check` has asked
         self.reads, self.writes = 0.0, 0.0      # Tokens per second, as measured last. 0: not known yet
+        self.price = ""                         # Dollars per million tokens as `Prices.parse` reads them, if the list of models says it
+        self._listed: list[dict[str, Any]] = []         # The models that the service says it has, once `check` has asked
         self.cut = False                        # The server has dropped the beginning of the conversation. Whoever sees this begins a new one
         self.remarks: list[str] = []            # What changed by itself, for the log
         self._max_name = "max_tokens"
         self.effort = effort                    # None: the model thinks as it likes
+        self._newer = self.host == "api.openai.com"             # Asked at /responses. Others say so when they want that
+        self._sealed = True                     # Its thoughts come in a form that can go back
+        self._bridge = False                    # After a tool has answered it wants to hear the model, and not the user
         self._known: set[str] = set()           # Of EXTRAS, what this server has accepted
         self._unknown: set[str] = set() if self.at_home else {"chat_template_kwargs"}       # And what it does not get. Strangers may refuse the switch in the template
         self._messages: list[dict[str, Any]] = []
@@ -151,7 +168,10 @@ class ChatCompletions:
                 raise self._refusal(told if isinstance(told, int) and told >= 400 else 500, raw, urllib.parse.urlsplit(address).path)
             return answer
         except urllib.error.HTTPError as error:
-            raise self._refusal(error.code, error.read(), urllib.parse.urlsplit(address).path) from None
+            failure = self._refusal(error.code, error.read(), urllib.parse.urlsplit(address).path)
+            wanted = error.headers.get("Retry-After") if error.headers else None
+            failure.retry_after = float(wanted) if wanted and wanted.isdigit() else None
+            raise failure from None
         except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as error:
             reason = getattr(error, "reason", error)
             if isinstance(reason, TimeoutError):
@@ -163,8 +183,10 @@ class ChatCompletions:
     def _refusal(self, code: int, body: bytes, path: str) -> ModelFailure:
         """What an error answer means for the match. The code alone does not tell: llama.cpp's server says 500 to many a request that is only wrong."""
         said = _error_text(body)
-        if code in (401, 403):
+        if code in (401, 403) or code == 400 and _WRONG_KEY.search(said):
             return ModelFailure(f"{self.host} does not accept the key ({code}): {said}", "key")
+        if code == 402 or code in (400, 429) and _NO_MONEY.search(body.decode("utf-8", "replace")):
+            return ModelFailure(f"There is no money left for this key at {self.host} ({code}): {said}", "key")
         if code in (400, 413, 422, 500) and _TOO_LONG.search(said):
             return ModelFailure(f"{self.host} refused the request because it is too long ({code}): {said}", "window", _told_window(body, said) or self.server.window)
         if code == 404:
@@ -188,19 +210,32 @@ class ChatCompletions:
         try:
             listed = self._call("/models", None, 15.0)
         except ModelFailure as failure:
-            if failure.kind == "key" or "--base-url" in failure.message:        # The wrong address: better to hear that before the match
+            if failure.kind == "key" and not _NO_LIST.search(failure.message) or "--base-url" in failure.message:        # The wrong address: better to hear that before the match
                 raise
         if self.at_home:
             self.server = look(self._ask_server, self.name, listed)
             self.sees = self.sees and self.server.sees is not False
-        names = [str(entry.get("id")) for entry in (listed.get("data") if isinstance(listed, dict) else None) or [] if isinstance(entry, dict)]
+        self._listed = [{**entry, "id": str(entry.get("id")).removeprefix("models/")} for entry in (listed.get("data") if isinstance(listed, dict) else None) or []
+                        if isinstance(entry, dict)]                         # Google puts "models/" in front, and takes the names without it
+        self.price = next((_price(entry.get("pricing")) for entry in self._listed if entry["id"] == self.name), "")
+        names = [entry["id"] for entry in self._listed]
         about = f" ({self.server.about()})" if self.server.about() else ""
         if not names:
             return f"{self.host}{about} does not say which models it has. The match will show whether {self.name} works."
         if self.name not in [short for name in names for short in (name, name.removesuffix(":latest"))] and self.server.kind not in ("llama.cpp", "hearth"):
             # llama.cpp and hearth have one model, whatever it is called
-            return f"{self.host}{about} does not list a model {self.name}. It has: {', '.join(names[:12])}{' and more' if len(names) > 12 else ''}."
+            others = self.others()
+            return f"{self.host}{about} does not list a model {self.name}. It has: {', '.join(others[:12])}{' and more' if len(others) > 12 else ''}."
         return f"{self.name} at {self.host} is ready{about}."
+
+    def others(self) -> list[str]:
+        """What the service has instead, if it has said so and does not have this one: names that look like it first, then the newest."""
+        names = [entry["id"] for entry in self._listed]
+        if self.name in names or self.server.kind in ("llama.cpp", "hearth"):
+            return []
+        talkers = [entry for entry in self._listed if not _NO_TALKER.search(entry["id"])] or self._listed
+        newest = [entry["id"] for entry in sorted(talkers, key=lambda entry: -float(entry.get("created") or 0))]
+        return list(dict.fromkeys([*difflib.get_close_matches(self.name, newest, 3, 0.75), *newest]))
 
     def warm_up(self, timeout: float = 900.0) -> str:
         """Has the server load the model, and measures how fast it reads and writes. Returns a sentence about it for the user."""
@@ -260,16 +295,20 @@ class ChatCompletions:
         body: dict[str, Any] = {"model": self.name, "messages": messages}
         if tools:
             body |= {"tools": tools, "tool_choice": "auto"}
-        room = most or self.max_output or ((ANSWER_ROOM if self.effort == "none" else THINKING_ROOM) if self.at_home else None)
+        room = (most or self.max_output or (ANSWER_ROOM if self.effort == "none" else THINKING_ROOM)) if self.at_home else self.max_output       # Thoughts count, and only a model at home
+                                                                                                    # goes on for ever
         if room:
             body[self._max_name] = min(room, max(256, self.server.window // 2)) if self.server.window else room
         if self.effort:                                 # The second one is what hearth documents. llama.cpp's server knows both, Ollama the first
             body |= {"reasoning_effort": self.effort, "chat_template_kwargs": {"enable_thinking": self.effort != "none"}}
         if schema:
-            body["response_format"] = {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}
+            form = schema if self.at_home else bones(schema)
+            body["response_format"] = {"type": "json_schema", "json_schema": {"name": "answer", "strict": self.at_home or len(form["required"]) == len(form["properties"]), "schema": form}}
         left_out = self._unknown | set(without)
         if "pictures" in left_out:
-            body["messages"] = [_without_pictures(entry) for entry in messages]
+            body["messages"] = [_without_pictures(entry) for entry in body["messages"]]
+        if self._bridge:
+            body["messages"] = _bridged(body["messages"])
         return {name: value for name, value in body.items() if name not in left_out} | self.sampling
 
     def _exchange(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], timeout: float, schema: dict[str, Any] | None = None,
@@ -282,7 +321,7 @@ class ChatCompletions:
             body = self._request(messages, tools, schema, most, tried)
             used = {name for name in EXTRAS if name in body or name == "pictures" and any(isinstance(entry["content"], list) for entry in body["messages"])}
             try:
-                answer = self._call("/chat/completions", body, timeout)
+                answer = responses.answer_of(self._call("/responses", responses.request_of(body, self._sealed), timeout)) if self._newer else self._call("/chat/completions", body, timeout)
                 break
             except ModelFailure as failure:
                 if failure.kind == "rejected" and self._adapt(failure.message):
@@ -303,6 +342,9 @@ class ChatCompletions:
         text = content if isinstance(content, str) else ""
         thoughts = said.get("reasoning_content") or said.get("reasoning") or ""
         thoughts = thoughts if isinstance(thoughts, str) else ""
+        if isinstance(content, list):                   # Mistral's models that think
+            text = "".join(str(part.get("text") or "") for part in content if isinstance(part, dict) and part.get("type") == "text")
+            thoughts = "\n".join(_said_in(part.get("thinking")) for part in content if isinstance(part, dict) and part.get("type") == "thinking")
         if "</think>" in text:                          # The server did not know that these are thoughts
             inside, _, text = text.partition("</think>")
             thoughts = "\n".join(filter(None, [thoughts, inside.replace("<think>", "")]))
@@ -316,8 +358,13 @@ class ChatCompletions:
         if stop in ("refusal", "length"):
             calls = []
         kept: dict[str, Any] = {"role": "assistant", "content": text}
+        carried: dict[str, Any] = {}
+        if not self.at_home:                            # A server at home would show the model its old thoughts again
+            kept |= {name: said[name] for name in CARRIED if said.get(name)}
+            carried = {str(entry.get("id")): entry["extra_content"] for entry in said.get("tool_calls") or [] if isinstance(entry, dict) and entry.get("extra_content")}
         if calls:
-            kept["tool_calls"] = [{"id": call.id, "type": "function", "function": {"name": call.name, "arguments": valid_arguments(call)}} for call in calls]
+            kept["tool_calls"] = [{"id": call.id, "type": "function", "function": {"name": call.name, "arguments": valid_arguments(call)},
+                                   **({"extra_content": carried[call.id]} if call.id in carried else {})} for call in calls]
         usage = self._usage(answer.get("usage"), messages, tools, text, calls)
         timings = answer.get("timings")
         if isinstance(timings, dict):                   # llama.cpp's server says how fast it was
@@ -333,8 +380,17 @@ class ChatCompletions:
         if self._max_name == "max_tokens" and "max_completion_tokens" in lower:
             self._max_name = "max_completion_tokens"
             return True
+        if not self._newer and re.search(r"v1/responses|responses api", lower):         # OpenAI's models at somebody else's
+            self._newer = True
+            return True
+        if self._newer and self._sealed and "encrypted content" in lower:
+            self._sealed = False
+            return True
+        if not self._bridge and re.search(r"role '?\"?user'?\"? after role '?\"?tool", lower):
+            self._bridge = True
+            return True
         about = "chat_template_kwargs" if "chat_template_kwargs" in lower else "reasoning_effort" if "reasoning" in lower or "effort" in lower else \
-            "response_format" if re.search(r"response_format|json_schema", lower) else "pictures" if _ABOUT_PICTURES.search(said) else ""
+            "response_format" if re.search(r"response_format|json_schema|text\.format", lower) else "pictures" if _ABOUT_PICTURES.search(said) else ""
         if not about or about in self._unknown or about in ("chat_template_kwargs", "reasoning_effort") and not self.effort or about == "pictures" and not self.sees:
             return False
         self._give_up(about, said[:160])
@@ -355,11 +411,11 @@ class ChatCompletions:
     def send(self, message: Message, timeout: float) -> Reply:
         messages = [*self._messages, *self._new_messages(message)]
         reply, usage, kept = self._exchange(messages, self._tools, timeout)
-        if not usage.estimated:
+        if not usage.estimated and self.at_home:
             self._look_for_cuts(usage, messages)
         if reply.stop in ("end", "tools"):
             self._messages = [*messages, kept]
-            self._context = usage.total
+            self._context = usage.total - min(usage.output, len(reply.thoughts) // 3)       # Thoughts do not stay, or are not read again
         return reply
 
     def ask(self, system: str, message: Message, timeout: float, schema: dict[str, Any] | None = None, most: int | None = None) -> Reply:
@@ -412,11 +468,49 @@ class ChatCompletions:
         if isinstance(told, dict) and told.get("prompt_tokens") is not None:
             details = told.get("prompt_tokens_details") or {}
             cached = int(details.get("cached_tokens") or told.get("cache_read_input_tokens") or 0)
-            return Usage(int(told["prompt_tokens"]), int(told.get("completion_tokens") or 0), cached)
+            read, written = int(told["prompt_tokens"]), int(told.get("completion_tokens") or 0)
+            return Usage(read, max(written, int(told.get("total_tokens") or 0) - read), cached)     # xAI and Google count the thoughts only in the total, and they have to be paid for
         pictures = sum(1 for entry in messages if isinstance(entry["content"], list) for part in entry["content"] if part["type"] == "image_url")
         read = (_characters(messages) + (len(json.dumps(tools)) if tools else 0)) // 3 + pictures * visual_tokens(1280, 800)
         written = estimate_tokens(text) + sum(estimate_tokens(json.dumps(call.arguments)) + 10 for call in calls)
         return Usage(read, written, estimated=True)
+
+
+def bones(schema: dict[str, Any]) -> dict[str, Any]:
+    """Which keys there are in an answer, and of what kind. OpenAI refuses limits of length, and every service prepares each schema that it has not seen before, which takes time. So what
+    changes from one question to the next, the names to choose from, stays in the words of the question."""
+    kept: dict[str, Any] = {name: schema[name] for name in ("type", "required", "additionalProperties") if name in schema}
+    if "properties" in schema:
+        kept["properties"] = {name: bones(part) for name, part in schema["properties"].items()}
+    if "items" in schema:
+        kept["items"] = bones(schema["items"])
+    return kept
+
+
+def _bridged(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The same conversation, with a word of the model between the answer of a tool and what the user says then."""
+    result: list[dict[str, Any]] = []
+    for entry in messages:
+        if entry["role"] == "user" and result and result[-1]["role"] == "tool":
+            result.append({"role": "assistant", "content": "I see."})
+        result.append(entry)
+    return result
+
+
+def _said_in(value: Any) -> str:
+    """Text that may come in parts."""
+    return value if isinstance(value, str) else "".join(str(part.get("text") or "") for part in value or [] if isinstance(part, dict)) if isinstance(value, list) else ""
+
+
+def _price(told: Any) -> str:
+    """What OpenRouter says about a price, dollars per token as text, the way `Prices.parse` reads it. "" if it says nothing, or if the model is free."""
+    if not isinstance(told, dict):
+        return ""
+    try:
+        prices = [float(told[name]) * 1e6 for name in ("prompt", "completion", "input_cache_read") if told.get(name) not in (None, "")]
+    except (TypeError, ValueError):
+        return ""
+    return ",".join(f"{price:g}" for price in prices) if len(prices) >= 2 and min(prices[:2]) > 0 else ""
 
 
 def _without_pictures(entry: dict[str, Any]) -> dict[str, Any]:
@@ -489,7 +583,8 @@ def _error_text(body: bytes) -> str:
     text = body.decode("utf-8", "replace").strip()
     try:
         parsed = json.loads(text)
-        found = parsed.get("error") if isinstance(parsed, dict) else None
+        parsed = parsed[0] if isinstance(parsed, list) and parsed else parsed           # Google packs them in a list
+        found = parsed.get("error") or parsed.get("message") if isinstance(parsed, dict) else None
         if isinstance(found, dict):
             text = str(found.get("message") or found)
         elif isinstance(found, str):

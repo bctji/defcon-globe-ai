@@ -48,6 +48,13 @@ Lines marked **engine** are in [ENGINE_NOTES.md](ENGINE_NOTES.md): things that o
   a ceasefire. `tests/unit/test_doctrine.py`, `tests/unit/test_small_commander.py`.
 - **A commander could never take back an order for his bombers** (`player/commander.py`, `player/brief.py`). It was offered at DEFCON 3 only, where it is wise to hunt ships, and about 40 bombers
   with a nuclear missile each hunted ships for the rest of the match. Every question from DEFCON 2 on carries the order now, as long as it is another one than to strike.
+- **With a key of OpenAI, Google, DeepSeek, OpenRouter or Mistral the player with all tools would have broken off at its second request** (`player/chat_completions.py`, `player/responses.py`). Models
+  that think want their thoughts back, each service under another name, and refuse a conversation in which they are missing. We sent back what was said and nothing else. Now what comes with an
+  answer goes back with it: `extra_content` of Google's calls, `reasoning_content` of DeepSeek, `reasoning_details` of OpenRouter. OpenAI takes tools and thinking together only in its newer
+  interface, so its models are asked at `/v1/responses`, without anything being stored there. Mistral gets a word of the model between a tool and the user, and its answers may come in parts. Besides:
+  a limit of 400 tokens for a line of talk also held the thoughts, which nobody sees; schemas had limits of length that OpenAI refuses; thoughts were missing from what xAI and Google had to be paid
+  for; a key without money looked like a service that is busy; and at home, a model that thought for long looked like a server that cuts the conversation, so that every turn began a new one.
+  `tests/unit/strict_services.py` plays the five services as strictly as their documentation says they are (the old client fails 17 of 22 tests there). **None of this was tried with a real key.**
 
 ## New
 
