@@ -188,6 +188,7 @@ def _lives(pid: int, born: int) -> bool:
 
 
 _seats: set[Path] = set()               # The files of the seats that this process has taken
+KEEPER = "DEFCON_SEAT_KEPT_BY"          # The number of a program that keeps seats for those that it starts, as the arena does: they may sit down there, and everybody else stays away
 
 
 def _seat(port: int) -> Path:
@@ -209,6 +210,10 @@ def _sitter_in(file: Path) -> Sitter | None:
 def sitter(port: int) -> Sitter | None:
     """Who plays in the client at this port of this computer. None: nobody, as far as this package knows, or a program that has ended."""
     return _sitter_in(_seat(port))
+
+
+def _is_for_us(there: Sitter) -> bool:
+    return str(there.pid) in (str(os.getpid()), os.environ.get(KEEPER))
 
 
 @contextmanager
@@ -248,14 +253,14 @@ def sit(port: int, program: str) -> bool:
         with _one_at_a_time(file.parent):
             there = _sitter_in(file)
             if there:
-                return there.pid == me.pid
+                return _is_for_us(there)
             _remove(file)                                   # Whoever sat there has ended
             with open(file, "x", encoding="utf-8") as out:
                 out.write(json.dumps(asdict(me)))
             _seats.add(file)
     except FileExistsError:                                 # Somebody was faster where nothing can be locked
         there = _sitter_in(file)
-        return there is None or there.pid == me.pid
+        return there is None or _is_for_us(there)
     except OSError:
         pass                                                # Nothing can be written here. It is better to play without this than not at all
     return True
@@ -730,12 +735,12 @@ class _Seated(GameClient):
     _taken = False
 
     def take(self, program: str) -> bool:
-        """Takes the seat if it is free. Also true if this process has it already, and for a client on another computer, of which we know nothing."""
+        """Takes the seat if it is free. Also true if this process has it already or whoever has started it keeps it, and for a client on another computer, of which we know nothing."""
         if self.host not in ("127.0.0.1", "localhost", "::1"):
             return True
         there = sitter(self.port)
         if there:
-            return there.pid == os.getpid()
+            return _is_for_us(there)
         self._taken = sit(self.port, program)
         return self._taken
 

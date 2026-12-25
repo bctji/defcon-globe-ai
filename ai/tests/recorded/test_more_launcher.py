@@ -447,3 +447,14 @@ def test_a_second_program_hears_that_somebody_plays_in_the_open_game_already(ser
     first = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     assert first.stdout is not None and first.stdout.readline() == "True\n"
     assert f"defcon-player (process {first.pid})" in refusal()
+
+
+def test_a_seat_that_is_kept_for_a_program_is_free_for_that_one_alone(home: Path) -> None:
+    """The arena keeps the seats in its clients, so that nobody else on this computer plays in its matches. The programs that it starts for them sit down all the same."""
+    port = launcher.free_port()
+    assert launcher.sit(port, "defcon-arena")
+    code = f"import sys; sys.path.insert(0, {SOURCE!r}); from defcon_ai import launcher; print(launcher.sit({port}, 'defcon autopilot'))"
+    said = [subprocess.run([sys.executable, "-c", code], env={**os.environ, **more}, capture_output=True, text=True, check=True).stdout.strip()
+            for more in ({}, {launcher.KEEPER: str(os.getpid())}, {launcher.KEEPER: "1"})]
+    there = launcher.sitter(port)
+    assert said == ["False", "True", "False"] and there is not None and there.pid == os.getpid(), "and it is still the arena's when that program has ended"

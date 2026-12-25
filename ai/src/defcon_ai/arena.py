@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import gzip
 import hashlib
 import itertools
@@ -60,6 +61,7 @@ MATCH_PORTS = 1000                  # The match that a client hosts gets the por
 MOST_AT_ONCE = 32
 PREPARATION = (5.0, 3.0)            # Real seconds from starting the clients of a match until everybody can be ready: for one seat, and for every further one
 LOOK_EVERY = 0.5                    # Real seconds between two looks at a match
+USUAL_SPEED = 20
 WORTH_A_WAIT = 120.0                # Real seconds that a place may stay empty so that all pilots play a deal at about the same time
 MANNERS = 10.0                      # How long a pilot may take to end when its match is over
 SILO_REACH = 30.0                   # Degrees within which a silo defends
@@ -117,7 +119,7 @@ class Pilot:
         from .doctrine import LISTS, WORDS, Doctrine
 
         settings: dict[str, Any] = {}
-        orders: dict[str, Any] = Doctrine.load(words["doctrine"]).to_dict() if "doctrine" in words and kind == "autopilot" else {}
+        orders: dict[str, Any] = {}
         for key, value in words.items():
             if kind == "autopilot" and (key in WORDS or key in LISTS):
                 orders[key] = value.split("+") if key in LISTS else value
@@ -129,13 +131,14 @@ class Pilot:
                     settings[key] = float(value) if key == "fierceness" else int(value)
                 except ValueError:
                     raise ToolFailure(f"{key}={value} is not a number.") from None
-        if orders:
-            settings["doctrine"] = Doctrine.of(orders).to_dict()
+        if orders or kind == "autopilot" and "doctrine" in words:       # As `defcon autopilot` reads the same words: an order more leaves the others as they are
+            usual = Doctrine.load(words["doctrine"]) if "doctrine" in words else Doctrine.of_fierceness(settings.get("fierceness", 0.5))
+            settings["doctrine"] = usual.changed(orders).to_dict()
         return settings
 
     def start(self, address: str, territory: str, deal: int, store: Path, log: TextIO) -> subprocess.Popen[bytes]:
         """Starts the program for a seat. The built-in pilots play with the code that was put into the store when the arena began."""
-        environment = {**os.environ, "DEFCON_API": address, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+        environment = {**os.environ, "DEFCON_API": address, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", launcher.KEEPER: str(os.getpid())}
         words: str | list[str]
         folder: str | None = None
         if self.kind == "run":
@@ -173,10 +176,22 @@ def _apart() -> _Apart:
     return {"creationflags": 0x00000200 | 0x08000000} if _WINDOWS else {"start_new_session": True}      # New process group, no console window
 
 
+def _file_names(players: Sequence[str]) -> list[str]:
+    """What the files of the players of one match are called. Two names may differ only in what a file cannot have in its name, or only in capitals, which Windows takes for the same."""
+    found: list[str] = []
+    for player in players:
+        plain = re.sub(r"[^\w+-]+", "_", player)
+        name, number = plain, 2
+        while name.casefold() in map(str.casefold, found):
+            name, number = f"{plain}-{number}", number + 1
+        found.append(name)
+    return found
+
+
 def _end(process: subprocess.Popen[bytes], patience: float = 5.0) -> None:
-    """Ends a program with everything that it has started."""
+    """Ends a program with everything that it has started, also if it has gone itself and left that behind."""
     for gently in (True, False):
-        if process.poll() is not None:
+        if process.poll() is not None and not _has_company(process):
             return
         try:
             if _WINDOWS:
@@ -185,10 +200,25 @@ def _end(process: subprocess.Popen[bytes], patience: float = 5.0) -> None:
                 os.killpg(process.pid, signal.SIGTERM if gently else signal.SIGKILL)
         except OSError:
             pass
+        until = time.monotonic() + patience
         try:
             process.wait(patience)
         except subprocess.TimeoutExpired:
             pass
+        while gently and _has_company(process) and time.monotonic() < until:       # A player may have something to write down before it goes
+            time.sleep(0.05)
+
+
+def _has_company(process: subprocess.Popen[bytes]) -> bool:
+    """Whether something that this program has started still runs. Windows does not know that. Ask when the program has just ended: with nobody left in its group, its number is free
+    for others."""
+    if _WINDOWS:
+        return False
+    try:
+        os.killpg(process.pid, 0)
+        return True
+    except OSError:
+        return False
 
 
 def _see_off(pid: int, patience: float = 5.0) -> None:
@@ -469,7 +499,7 @@ class Setup:
 
     ai: int = 2
     options: dict[str, Any] = field(default_factory=dict)
-    speed: int = 20
+    speed: int = USUAL_SPEED
     game_limit: float = 14400.0     # Game seconds. After that the score counts as it is
     real_limit: float = 1080.0
     record: bool = False            # Keep the answers of the game
@@ -493,6 +523,8 @@ class Seat:
         self.log: TextIO | None = None
         self.record: TextIO | None = None
         self.ended_early = False
+        self.has_left = False                               # The match, while its program may still run
+        self.alone = False                                  # Its program has ended and left nothing behind that would have to be ended, too
 
     @property
     def client(self) -> GameClient:
@@ -554,7 +586,7 @@ class Arena:
                  data: str | None = None) -> None:
         self.setup, self.out, self.at_once, self.first_port, self.program, self.data = setup, out, at_once, first_port, program, data
         self.pilots = {pilot.name: pilot for pilot in pilots}
-        self.folder = (out.with_suffix("") if out.suffix else out.with_name(out.name + ".d")).resolve()
+        self.folder = (out.with_suffix("") if out.suffix == ".jsonl" else out.with_name(out.name + ".d")).resolve()      # The 5 of fierce0.5 belongs to the name
         self.store = self.folder / "code"
         self.stopping = threading.Event()
         self.interrupted = False
@@ -582,13 +614,17 @@ class Arena:
     @classmethod
     def resume(cls, out: Path, **options: Any) -> tuple["Arena", list[Match]]:
         """An arena with what is left of an earlier plan."""
+        folder = cls(Setup(), [], out).folder
+        if not (folder / "plan.json").exists() and out.suffix:
+            folder = out.with_suffix("").resolve()          # Where an earlier version has put it
         try:
-            plan = json.loads((cls(Setup(), [], out).folder / "plan.json").read_text(encoding="utf-8"))
+            plan = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
         except OSError:
             raise ToolFailure(f"There is no plan next to {out}, so nobody can go on with it.") from None
         done = {result["match"] for result in read_results([out])} if out.exists() else set()
         matches = [Match(match["match"], match["deal"], [(name, territory) for name, territory in match["seats"]]) for match in plan["matches"]]
         arena = cls(Setup(**plan["setup"]), [Pilot(**pilot) for pilot in plan["pilots"]], out, **options)
+        arena.folder, arena.store = folder, folder / "code"
         arena._begun = [match for match in matches if match.match in done]
         return arena, [match for match in matches if match.match not in done]
 
@@ -606,6 +642,9 @@ class Arena:
                             waiting.remove(match)
                             self._begun.append(match)
                             running.add(pool.submit(self._play, match))
+                        if not running:                     # Somebody needs the computer and has written 0 into the file `at_once`
+                            self.stopping.wait(LOOK_EVERY)
+                            continue
                         done, _ = concurrent.futures.wait(running, 0.5, concurrent.futures.FIRST_COMPLETED)
                         for future in done:
                             running.remove(future)
@@ -647,8 +686,9 @@ class Arena:
         """Puts the result of a match into the file, if there is one."""
         result = future.result()
         if result:
-            with open(self.out, "a", encoding="utf-8", newline="\n") as file:
-                file.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
+            with open(self.out, "ab+") as file:             # Whatever is read, it writes at the end
+                broken = file.seek(0, os.SEEK_END) > 0 and file.seek(-1, os.SEEK_END) >= 0 and file.read(1) != b"\n"        # A full disk or a power failure has cut the last line off
+                file.write((("\n" if broken else "") + json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n").encode())
         return result
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -656,7 +696,7 @@ class Arena:
 
     def _play(self, match: Match) -> Result | None:
         """Plays one match, on a thread of its own. None if the arena was stopped meanwhile. It never raises: what goes wrong is part of the result."""
-        seats = [Seat(self.pilots[name], territory, str(self.folder / f"{match.match:04}-{re.sub(r'[^A-Za-z0-9+-]+', '_', name)}")) for name, territory in match.seats]
+        seats = [Seat(self.pilots[name], territory, str(self.folder / f"{match.match:04}-{file}")) for (name, territory), file in zip(match.seats, _file_names([name for name, _ in match.seats]))]
         # The game's own player takes over a seat whose client has left. The one that hosts cannot leave, so then somebody hosts who only looks on
         host = seats[0] if all(seat.pilot.kind != "computer" for seat in seats) else Seat(Pilot("Arena", "idle"), "", str(self.folder / f"{match.match:04}-host"))
         everybody = list(dict.fromkeys([host, *seats]))
@@ -733,13 +773,16 @@ class Arena:
                     if not seat.watcher.over:
                         seat.look()
                 return "finished"
-            now = seats[0].watcher.time
-            if seats[0].phase == "idle":
+            now = max(seat.watcher.time for seat in seats)
+            if all(seat.phase == "idle" for seat in seats):
                 trouble.append(f"The match was gone after {clock(now)}.")
                 return "broken off"
             for seat in seats:
+                if seat.phase == "idle" and not seat.has_left:          # The game's own player goes on with its units, and what that one does is not the pilot's
+                    seat.has_left = True
+                    trouble.append(f"The pilot {seat.pilot.name} left the match at {clock(seat.watcher.time)}. The computer has played on for it.")
                 if seat.process and seat.process.poll() is not None and not seat.ended_early:
-                    seat.ended_early = True
+                    seat.ended_early, seat.alone = True, not _has_company(seat.process)
                     words = seat.lines()[-1:]
                     trouble.append(f"The pilot {seat.pilot.name} ended at {clock(now)} with code {seat.process.returncode}." + (f" It said: {words[0].strip()}" if words else ""))
             limit = "game limit" if now > self.setup.game_limit else "real limit" if time.monotonic() - started > self.setup.real_limit else None
@@ -758,6 +801,7 @@ class Arena:
                 except subprocess.TimeoutExpired:
                     if seat.watcher.over:
                         trouble.append(f"The pilot {seat.pilot.name} did not end with the match.")
+                if not seat.alone:
                     _end(seat.process)
             for file in (seat.log, seat.record):
                 if file:
@@ -796,7 +840,7 @@ class Arena:
             for team in teams:
                 if team["team"] == seat.watcher.me:
                     team["pilot"] = seat.pilot.name
-            notes = seat.notes()
+            notes = seat.notes() if seat.pilot.kind != "run" else []            # What other programs print means whatever they like
             pilots.append({
                 "name": seat.pilot.name, "team": seat.watcher.me, "territory": seat.territory, "kind": seat.pilot.kind, "settings": seat.pilot.settings,
                 "command": seat.pilot.command, "code": seat.pilot.code, "exit": seat.process.returncode if seat.process else None,
@@ -998,7 +1042,7 @@ def read_results(files: Iterable[Path]) -> list[Result]:
     found = []
     for file in files:
         try:
-            lines = file.read_text(encoding="utf-8").splitlines()
+            lines = file.read_text(encoding="utf-8", errors="replace").splitlines()     # The end can be missing in the middle of a letter
         except OSError as error:
             raise ToolFailure(f"{file}: {error.strerror or error}") from None
         for line in lines:
@@ -1047,7 +1091,9 @@ def showings(results: Sequence[Result]) -> list[Showing]:
 
 def _setting(result: Result) -> str:
     company = f"{len(result['pilots'])} pilots and " if len(result["pilots"]) > 1 else ""
-    return f"{company}{plural(result['ai'], 'computer player')}" + "".join(f", {name} {value}" for name, value in sorted(result.get("options", {}).items()))
+    options = sorted(result.get("options", {}).items())
+    speed = result.get("speed", USUAL_SPEED)                # Players act in real time: at a quarter of the speed they act four times as often
+    return f"{company}{plural(result['ai'], 'computer player')}" + "".join(f", {name} {value}" for name, value in options) + (f", speed {speed}" if speed != USUAL_SPEED else "")
 
 
 COLUMNS = ("territory", "matches", "won", "95%", "score", "sd", "95% of the mean", "ahead by", "killed", "lost", "fired", "shot down", "unused", "wrecked", "units lost")
@@ -1207,7 +1253,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--territory", action="append", default=[], metavar="NAME", help="where the pilots play from, in turn (default: all six)")
     c.add_argument("--option", action="append", default=[], metavar="NAME=VALUE", help="a game option from data/gameoptions.txt")
     c.add_argument("--like", metavar="FILE", help="play the matches of an earlier results file again: the same territories, deals, options and computer players")
-    c.add_argument("--speed", type=int, choices=SPEEDS[1:], default=20, help="speed of the matches (default %(default)s)")
+    c.add_argument("--speed", type=int, choices=SPEEDS[1:], default=USUAL_SPEED, help="speed of the matches (default %(default)s)")
     c.add_argument("--game-limit", type=float, default=14400.0, metavar="S", help="end a match after so many game seconds (default %(default)g)")
     c.add_argument("--real-limit", type=float, metavar="S", help="and after so many real seconds (default: what the game limit takes, and half of that again)")
     c.add_argument("--record", action="store_true", help="keep the answers of the game, about a megabyte for each match")
@@ -1255,22 +1301,39 @@ def _begin(arguments: argparse.Namespace) -> tuple[Arena, list[Match]]:
     twice = [name for name in names if names.count(name) > 1]
     if twice:
         raise ToolFailure(f"Two pilots are called {twice[0]}. Give them names: --pilot old=autopilot@FOLDER --pilot new=autopilot")
-    out = Path(arguments.out).expanduser() if arguments.out else launcher.home() / "arena" / time.strftime("%Y-%m-%d-%H%M%S.jsonl")
-    if out.exists():
+    out = Path(arguments.out).expanduser() if arguments.out else None
+    if out and out.exists():
         raise ToolFailure(f"{out} exists already. Give another name, or go on with it: defcon-arena resume {out}")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    setup = Setup(arguments.ai, _options(arguments.option), arguments.speed, arguments.game_limit, arguments.real_limit or 1.5 * arguments.game_limit / arguments.speed, arguments.record)
+    setup = Setup(arguments.ai, _options(arguments.option), arguments.speed, arguments.game_limit, 0.0, arguments.record)
     if arguments.like:
         matches = _again(read_results([Path(arguments.like).expanduser()]), names, arguments.apart, setup)[:arguments.matches]
+        if not matches:
+            raise ToolFailure(f"--matches {arguments.matches} leaves nothing to play.")
     else:
         lands = [session.territory_name(name) for name in arguments.territory] or list(TERRITORY_NAMES)
         matches = schedule(names, max(1, arguments.matches or 6), lands, arguments.apart, math.ceil(time.time() + sum(PREPARATION) * 1.5), options["at_once"])
     players = max(len(match.seats) for match in matches) + setup.ai
     if not 2 <= players <= len(TERRITORY_NAMES):
         raise ToolFailure(f"A match has 2 to {len(TERRITORY_NAMES)} players, this would be {players}.")
-    arena = Arena(setup, pilots, out, **options)
+    setup.real_limit = arguments.real_limit or 1.5 * arguments.game_limit / setup.speed         # Only now: the speed of an earlier file counts more than that of the command line
+    if out:
+        out.parent.mkdir(parents=True, exist_ok=True)
+    arena = Arena(setup, pilots, out or _file_of_its_own(), **options)
     arena.prepare(matches)
     return arena, matches
+
+
+def _file_of_its_own() -> Path:
+    """Results by the time of day. The folder beside the file is made at once, so that another arena that a script starts in the same second takes another name."""
+    place, now = launcher.home() / "arena", time.strftime("%Y-%m-%d-%H%M%S.jsonl").removesuffix(".jsonl")
+    place.mkdir(parents=True, exist_ok=True)
+    for number in itertools.count(1):
+        out = place / f"{now}{f'-{number}' if number > 1 else ''}.jsonl"
+        with contextlib.suppress(FileExistsError):
+            out.with_suffix("").mkdir()
+            if not out.exists():
+                return out
+    raise AssertionError("There is always another number.")
 
 
 def _again(before: Sequence[Result], names: Sequence[str], apart: bool, setup: Setup) -> list[Match]:
@@ -1280,7 +1343,14 @@ def _again(before: Sequence[Result], names: Sequence[str], apart: bool, setup: S
     if any((result["ai"], result["options"], result["speed"]) != (before[0]["ai"], before[0]["options"], before[0]["speed"]) for result in before):
         raise ToolFailure("The matches in that file were played under different conditions.")
     setup.ai, setup.options, setup.speed = before[0]["ai"], before[0]["options"], before[0]["speed"]
-    lands = dict.fromkeys((result["deal"], tuple(pilot["territory"] for pilot in result["pilots"])) for result in sorted(before, key=lambda result: result["match"]))
+    lands: list[tuple[Any, tuple[str, ...]]] = []
+    played, kept = Counter[Any](), Counter[Any]()
+    for result in sorted(before, key=lambda result: result["match"]):
+        place, who = (result["deal"], tuple(pilot["territory"] for pilot in result["pilots"])), tuple(pilot.get("name") for pilot in result["pilots"])
+        played[place, who] += 1
+        if played[place, who] > kept[place]:                # There are 256 deals, so in a long run the same players get one of them twice. Others on the same deal play the same match
+            kept[place] += 1
+            lands.append(place)
     if any(len(places) != (1 if apart else len(names)) for _, places in lands):
         raise ToolFailure("The matches in that file had another number of pilots.")
     seats = [(deal, [(name, places[0])]) for deal, places in lands for name in names] if apart else [(deal, list(zip(names, places))) for deal, places in lands]
