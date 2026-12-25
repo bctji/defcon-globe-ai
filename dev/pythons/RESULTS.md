@@ -124,9 +124,10 @@ The last releases that python.org made installers for passed as well, before the
 is what people have. `install.bat` was tried from its first line to the last one of `defcon doctor`, with nothing on the computer but a Python and a connection: 3.10.0, 3.10.11, 3.11.9, 3.12.10,
 3.13.18, 3.14.11 and 3.15.3 end with all parts installed.
 
-**Two runs that hung or broke off in the middle, and why it was not the package:**
+**Two runs that hung or broke off in the middle.** The second was the fault of Wine, and the first most likely, too:
 
-- Which: 3.11.18 with all extras, in `test_seats.py::test_a_second_program_gets_a_client_of_its_own`, and 3.10.22 bare, in `test_windows_launcher.py::test_a_client_ends_with_the_program_that_it_was_started_for`.
+- Which: 3.11.18 in `test_seats.py::test_a_second_program_gets_a_client_of_its_own`, and 3.10.22 bare in
+  `test_windows_launcher.py::test_a_client_ends_with_the_program_that_it_was_started_for`, or right before it.
 - Where it hung: pytest was gone without a word, also without one from its own handler for crashes. The `wineserver` of that run had died (seen the second time), the services of Wine still sat
   there and held the pipes, and `run.py` waited for them.
 - Ruled out: the tests, and the code that ties a client to its program. The first was repeated with all its neighbours (3 times), the second 292 times in a row, and nothing happened. And the
