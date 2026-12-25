@@ -2,7 +2,7 @@
 
 Somebody who thinks about the next move for half a minute, and speaks only when it is his turn, is no company. So the talk has a line of its own to the model, for small questions: who is at
 the table and how the war stands, what the playing part intends, what is remembered of the others, the last lines, and what there is to be said now. The answer is one JSON object held to
-a form, like the orders of a commander (orders.py): a thought for itself alone, a deal that it makes at once, who shall hear it, the line, what it must not forget, and a word to the
+a form, like the orders of a commander (orders.py): a thought for itself alone, who shall hear it, the line, a deal that it makes at once, what it must not forget, and a word to the
 playing part, which wakes that up. What was said, agreed and noted stands in the next report of the playing part, so the two know of each other what they need to.
 
 Models at a service answer on a thread of their own, beside the game. A server at home has one model that does one thing at a time, so there the talk gets its turn whenever the
@@ -367,7 +367,7 @@ class Voice:
         system = persona.talker_prompt(self.name, self.personality, model=getattr(self.model, "name", ""), table=persona.seats(status, self.knows), own=self.own)
         before = [line for line in self.lines if line not in turn.lines][-LINES:]
         named = {f"t{seat.id}": f't{seat.id} "{seat.name}"' for seat in status.teams}
-        deals = brief.deals(board) if status.phase == "playing" else {}
+        deals = self._deals(board, turn) if status.phase == "playing" else {}
         parts = [*(self._war(board) if status.phase in ("playing", "finished") else [])]
         intends = [line for line in self.intends() if line]
         parts += ["YOUR PLAN, which nobody else knows:", *(f"  {line}" for line in intends)] if intends else []
@@ -378,6 +378,13 @@ class Voice:
         question = self._question(status, turn, deals)
         self._since = brief.last_seq(board.events) or self._since
         return system, "\n".join([*parts, "", question.words()]), question
+
+    @staticmethod
+    def _deals(board: Board, turn: Turn) -> dict[str, Any]:
+        """What can be agreed or broken now: with those who have spoken, or whom the news are about. A small model that may choose among all of them makes peace with the wrong one."""
+        about = {line.who for line in turn.lines} | set(re.findall(r"\bt\d+\b", turn.why))
+        allies = {f"t{team.id}" for team in board.state.teams if team.ally}
+        return {name: deal for name, deal in brief.deals(board).items() if deal[2] is not None or deal[1] in about or deal[0] == "leave_alliance" and allies & about}
 
     def _war(self, board: Board) -> list[str]:
         """How the war stands, in a few lines."""
@@ -403,12 +410,11 @@ class Voice:
         others = [name for name in everybody if name != usual]
         because = "" if not turn.lines else ", as you were asked before all" if usual == "all" else ", as you were asked before your allies" if usual == "allies" else ", who has spoken to you alone"
         fields = [Field("thought", "for yourself alone, at most 30 words: what do they want, do you believe it, and what do you want from them", limit=NOTE_LIMIT + 80)]
-        if deals:
-            choices = ("none", *deals)
-            fields.append(Field("deal", f'what you do at once, whatever you say: "none" as long as nothing is agreed, otherwise one of {", ".join(deals)}. A ceasefire only keeps your own units from '
-                                "firing at them, and destroys your missiles that are on their way to them", choices, usual="none"))
         fields.append(Field("to", f"who hears what you say: {usual}{because}" + (f", or one of {', '.join(others)}{' alone' if usual == 'all' else ''}" if others else ""), (usual, *others), usual=usual))
         fields.append(Field("say", 'what you say, one to three short sentences of at most 40 words together, or "" to say nothing. Do not give YOUR PLAN away', limit=SAY_LIMIT))
+        if deals:
+            fields.append(Field("deal", f'what you do about it at once, whatever you have said: "none" as long as nothing is agreed, otherwise one of {", ".join(deals)}. A ceasefire only keeps your own '
+                                "units from firing at them, and destroys your missiles that are on their way to them", ("none", *deals), usual="none"))
         fields.append(Field("remember", 'what you must not forget of this, at most 25 words: who has promised what, who has lied, what you have promised. Or ""', limit=NOTE_LIMIT))
         fields.append(Field("tell", 'what has to change in your plan or your orders because of this, at most 25 words. You get it back at once, when you give orders. Or ""', limit=NOTE_LIMIT))
         return Question(fields)

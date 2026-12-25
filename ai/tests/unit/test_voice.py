@@ -236,13 +236,13 @@ def test_a_broken_word_is_pointed_out_and_an_old_wound_is_not() -> None:
 
 
 def test_the_form_of_the_answer_has_an_order() -> None:
-    """Models write the keys in the order of the schema: first the thought, then what is done, and then the words for it."""
+    """Models write the keys in the order of the schema: first the thought, then the words, and then what is done about it."""
     chair = Chair()
     chair.spoken("Truce?", to="private")
     schema = chair.mind.schemas[0]
-    assert list(schema["properties"]) == schema["required"] == ["thought", "deal", "to", "say", "remember", "tell"]
+    assert list(schema["properties"]) == schema["required"] == ["thought", "to", "say", "deal", "remember", "tell"]
     assert schema["properties"]["to"]["enum"] == ["t1", "all", "t2"], "where the question came from stands first"
-    assert schema["properties"]["deal"]["enum"] == ["none", "ceasefire with t1", "ask t1 for an alliance", "ceasefire with t2", "ask t2 for an alliance"]
+    assert schema["properties"]["deal"]["enum"] == ["none", "ceasefire with t1", "ask t1 for an alliance"], "with whom it talks, and with nobody else"
     chair.game.teams[1]["kind"] = "cpu"
     chair.spoken("Truce?", to="private")
     assert chair.mind.schemas[1]["properties"]["to"]["enum"] == ["t1", "all"], "nobody talks to a script"
@@ -278,6 +278,22 @@ def test_the_playing_part_is_not_woken_at_every_word() -> None:
     assert chair.voice.calls and not chair.voice.wakes()
     chair.now += WAKE
     assert chair.voice.wakes()
+
+
+def test_deals_are_about_those_whom_the_talk_is_about() -> None:
+    """A model of four billion parameters forgave one player and made a truce with the other."""
+    chair = Chair(lambda text: {"say": ""}, defcon=3)
+    chair.voice._phase, chair.voice._told = "lobby", {"hello"}
+    chair.look()
+    assert "deal" not in chair.mind.schemas[-1]["properties"], "ships may fight, and nobody has offered anything"
+    chair.game.happen("launch", team=2, lon=40.0, lat=55.0, more=False)
+    assert chair.look(GAP) and chair.mind.schemas[-1]["properties"]["deal"]["enum"] == ["none", "ceasefire with t2", "ask t2 for an alliance"]
+    chair.game.teams[0]["ally"], chair.game.votes = True, [{"vote": 7, "by": 1, "what": "kick", "team": 2}]
+    chair.look()
+    chair.spoken("Out with t2!", to="private")
+    assert chair.mind.schemas[-1]["properties"]["deal"]["enum"] == ["none", "vote yes on 7", "vote no on 7", "leave the alliance"]
+    chair.spoken("What do you say?", who=2, name="Blue", to="private")
+    assert chair.mind.schemas[-1]["properties"]["deal"]["enum"] == ["none", "vote yes on 7", "vote no on 7", "ceasefire with t2", "ask t2 for an alliance"]
 
 
 def test_a_deal_that_is_not_possible_is_told() -> None:
