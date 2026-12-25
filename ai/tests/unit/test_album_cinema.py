@@ -86,8 +86,9 @@ def test_there_is_no_camera_of_that_name() -> None:
 
 
 def test_a_script(tmp_path: Path) -> None:
-    lines = cinema.script(Path("/a b/war.dcrec"), [Take("planet", "end")], Path("/out"), (2560, 1440)).splitlines()
-    assert lines == ['replay "/a b/war.dcrec"', 'output "/out"', "fps 1", "seed 1", "size 2560 1440", "quit 1", "shot planet at end seconds 1"]
+    recording, out = Path("/a b/war.dcrec"), Path("/out")
+    lines = cinema.script(recording, [Take("planet", "end")], out, (2560, 1440)).splitlines()
+    assert lines == [f'replay "{recording}"', f'output "{out}"', "fps 1", "seed 1", "size 2560 1440", "quit 1", "shot planet at end seconds 1"]
 
 
 @pytest.mark.parametrize("size", [(8000, 100), (100, 8), (0, 0)])
@@ -312,4 +313,5 @@ def test_a_path_that_the_game_cannot_read(tmp_path: Path, monkeypatch: pytest.Mo
         cinema.film(folder / "war.dcrec", [Take("planet", "end")], folder, (64, 36), tmp_path)
     with pytest.raises(CinemaError, match="quotation mark"):
         cinema.script(Path('a "good" match.dcrec'), [Take("planet", "end")], tmp_path, (64, 36))
-    assert 'replay "My  matches/war.dcrec"' in cinema.script(Path("My  matches/war.dcrec"), [Take("planet", "end")], tmp_path, (64, 36)), "a path is not tidied up"
+    recording = Path("My  matches/war.dcrec")
+    assert f'replay "{recording}"' in cinema.script(recording, [Take("planet", "end")], tmp_path, (64, 36)), "a path is not tidied up"

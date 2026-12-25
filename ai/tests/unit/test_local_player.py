@@ -370,8 +370,8 @@ def test_the_story_of_a_match_fits_into_any_code_page(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows ends a process without asking")
-@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP])
-def test_being_told_to_end_leaves_the_match(number: signal.Signals, tmp_path: Path) -> None:
+@pytest.mark.parametrize("name", ["SIGTERM", "SIGHUP"])           # By their names: Windows does not have the second one, and would stop at this line
+def test_being_told_to_end_leaves_the_match(name: str, tmp_path: Path) -> None:
     """Otherwise the game client goes on at full speed with nobody at the controls."""
     script = tmp_path / "run.py"
     script.write_text(f'''
@@ -394,7 +394,7 @@ sys.exit(program.main(["--autopilot", "--host", "--no-log"]))
     assert process.stdout
     for _ in range(4):
         assert "looking" in process.stdout.readline()
-    process.send_signal(number)
+    process.send_signal(getattr(signal, name))
     out, err = process.communicate()
     timer.cancel()
     assert "left" in out and process.returncode == 143 and "leaving the match" in err
