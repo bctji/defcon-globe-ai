@@ -23,7 +23,6 @@ from defcon_ai.player.claude import Claude
 from defcon_ai.player.keys import Secret
 from defcon_ai.player.model import Message, ModelFailure, ToolResult
 from defcon_ai.tooling import Outcome, Tool
-from defcon_testkit import defect
 from defcon_testkit.world import Clock
 
 MODEL = claude.DEFAULT_MODEL
@@ -166,9 +165,6 @@ def test_a_mistake_of_ours_is_not_told_as_a_missing_key(serve: Any) -> None:
         mind.send(HELLO, 20.0)
 
 
-@defect("player/claude.py:209-220", "whatever comes back counts as the model: the page of a company's web filter, or the front page of a gateway, is told as "
-                                    "`... is ready`. One that calls itself JSON ends the program with `Expecting value: line 1 column 1`",
-        raises=(AssertionError, ValueError), at=("mind.check()", "is ready"))
 @pytest.mark.parametrize("kind", ["text/html", "application/json"])
 def test_a_page_is_no_model_that_is_ready(serve: Any, kind: str) -> None:
     """`send` knows such pages. Before the match they matter more: whoever reads "ready" lets the match begin."""
@@ -276,8 +272,6 @@ def test_thoughts_that_nobody_has_seen_are_paid_for(serve: Any, clock: Clock) ->
 # Failures that are taken for something else
 
 
-@defect("player/claude.py:361", "an error that is no JSON is told with all of its body: the page of a gateway (502) puts hundreds of lines of HTML on the terminal and "
-                                "into the log, and what the player does about it stands at their end")
 def test_the_page_of_a_broken_gateway_does_not_fill_the_log(serve: Any) -> None:
     page = "<html><title>502 Bad Gateway</title>" + "<p>Please try again in a few minutes.</p>\n" * 200 + "</html>"
     with pytest.raises(ModelFailure, match="502") as failed:
@@ -336,16 +330,12 @@ def in_the_end(mind: Claude) -> str:
     return why
 
 
-@defect("player/claude.py:353-354", "every failure of the SDK that is no answer to the request itself counts as a missing key, also a service that is too busy to "
-                                    "renew a sign-in (503). Then the autopilot plays the rest of the match, and the log says that there is no key")
 def test_a_sign_in_that_cannot_be_renewed_for_a_moment_is_not_lost(serve: Any, sign_in: Any) -> None:
     """The token of `ant auth login`, the first way in that the README names, is good for a while and then renewed, also in the middle of a match."""
     sign_in(serve(refuses(503, "overloaded_error"), says(200, {"access_token": "a-newer-token", "expires_in": 3600}), answers(YES)), "not-a-token", left=-10.0)
     assert in_the_end(mind_at(key=None)) == "Yes."
 
 
-@defect("player/claude.py:178", "without retries the SDK cannot do the one that it needs: when another program has renewed the same sign-in, our token is no longer "
-                                "good, and the first 401 ends the match for the model, although the new token is there already")
 def test_a_sign_in_that_another_program_has_renewed_is_still_ours(serve: Any, sign_in: Any) -> None:
     """Two players of the same person, or `ant` in another window."""
     def renewed_elsewhere(handler: Any) -> None:

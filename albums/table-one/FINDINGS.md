@@ -15,7 +15,7 @@ The players had the tools of commit 8a64e39 from 07:52 on. The owner of the tool
 | 5 | `strike` refused sixty doomsday missiles with a false reason | Envoy's second salvo came about two and a half minutes late; the one fault of a tool that may have cost somebody the first place | **yes** | mended (6b80b22) | `toolbox.py` (`_launchers`, `_nobody_fires`) |
 | 6 | Boats "in your hand" were emptied by the rules at 30:00 | Croupier's own salvo: three of four strikes refused, its thirty MIRVs for Tokyo gone | no | mended: the brief says it (6b80b22), and an order `turn="t1 t3 at 30:00"` does what all four had written shell scripts for (3de9335) | `mcp_server.py` (`_in_hand`), `autopilot.py` (`_give_back`) |
 | 7 | An ally left, and nothing said so | Envoy's plan for Moscow rested on an alliance that was over | no | mended (6b80b22): a change of alliance wakes whoever waits, whatever he waits for | `alarm.py`, `mcp_server.py` (`wait`) |
-| 8 | The talk cannot be read again once the war has begun | two of the four wanted to read back and believed that there was no way; the way that there is held 129 of 262 lines at the end | no | **open** | `toolbox.py` (`_said_so_far`), `board.py` |
+| 8 | The talk cannot be read again once the war has begun | two of the four wanted to read back and believed that there was no way; the way that there is held 129 of 262 lines at the end | no | open at 08:49, mended since (dee4aeb, on main at 09:07) | `toolbox.py` (`_said_so_far`), `board.py` |
 | 9 | Nobody was told that the speed had changed, nor who wanted it | a plan by the wall clock was five minutes off; a minute of public guessing | **yes** | mended (6b80b22) | `mcp_server.py` (`_clock`) |
 | 10 | What an ally has stands in no text, and one sentence denies it | three players saw it in a picture first; none could check "three of my boats are at Tokyo" | **yes**: "an ally's units are in no text, only in the pictures" | mostly mended (60e600b, 6b80b22); **one contradiction is left** | `player/brief.py` (`standing`); submarines: ENGINE |
 | 11 | A fleet is told where it sails, and not into whom | four times a picture changed where submarines went or when they fired | no | half mended: the brief counts the foreign ships within 10 degrees of where a fleet **lies** (6b80b22); where it is **going** is **open** | `mcp_server.py` (`_at_sea`), `toolbox.py` (`order`) |
@@ -35,7 +35,7 @@ The players had the tools of commit 8a64e39 from 07:52 on. The owner of the tool
 | 25 | A server that is started anew in a running seat keeps no logbook | the orders and the acts of the rules of all four seats are lost for the story | no (found on disk, in no diary) | **open** | `mcp_server.py` (`MatchTools._new_match`), `cockpit.py` |
 | 26 | The question before a ceasefire counts differently from what happens | none | no (found in the record) | open, small | `toolbox.py` (`_flying_to`) |
 
-**Still open, whole or in part:** 8, 10, 11, 14, 17, 18, 20, 21, 22, 23, 24, 25, 26. If only one is done, let it be **8**: a table of talkers needs the talk.
+**Still open, whole or in part:** 10, 11, 14, 17, 18, 20, 21, 22, 23, 24, 25, 26. If only one was to be done, it was **8**, because a table of talkers needs the talk, and it has been done since: see there.
 
 **All seven points of the owner's list are here:** the change of alliance (3), old targets in `options` (12), the refused doomsday missiles (5), four lines of chat (4), the speed (9), the ally's units (10), and the ceasefire without defence (2).
 
@@ -63,7 +63,7 @@ The owner of the tools measured it tonight with two clients: of 8 missiles at a 
 
 *It decided nothing in this match.* At 30:00 nobody who was hit still had a ceasefire with the one who hit him. Marshal, Croupier and Envoy had ended theirs in the same seconds. Abacus had not, but **Marshal's leaving at 29:49 had wiped Abacus's ceasefire with Marshal** (finding 3). Abacus's brief of 30:00 says so in one word: `t0 "Marshal", a human, holds Russia, enemy`, and three lines further `t3 "Envoy", a human, holds Europe, you have a ceasefire with him` (`tellers/evidence/w.txt`). Its ships fired from then on and sank three carriers and three battleships of Marshal's by 34:00. Marshal killed 68.8 of the 99.7 million dead of Asia. The ceasefire with Envoy did stand, until 34:34; Envoy's first warhead came down in Asia at 35:23.
 
-*What the record shows instead* is that nobody stopped a first salvo of MIRVs. Between 30:00 and 34:00 all six sides together shot down fourteen missiles. `STORY.md` (as of 08:50) says in its part on the accident that Abacus's ceasefires stood until its late breach; for the one with Marshal, who did most of the killing, that is not so.
+*What the record shows instead* is that nobody stopped a first salvo of MIRVs. Between 30:00 and 34:00 all six sides together shot down fourteen missiles.
 
 ### 3. A change of alliance wipes ceasefires in silence, and on both sides
 
@@ -113,7 +113,7 @@ Marshal left at 29:49. Envoy was waiting for DEFCON 1 and nothing else. Envoy, 3
 
 ### 8. The talk cannot be read again once the war has begun
 
-*On the owner's list:* no. *On main:* **open**. *Where:* `toolbox.py` (`_said_so_far`), `board.py`.
+*On the owner's list:* no. *On main:* open at 08:49, mended since (dee4aeb, on main at 09:07): by the code the board keeps the lines of the chat by themselves, `chat` without a text shows the last 60 of the whole talk, and `chat(to="t1")` those with one player. *Where:* `toolbox.py` (`_said_so_far`), `board.py`.
 
 `chat` without a text shows the talk so far, and only Marshal found it (7 times). But it reads the last 2,000 events of the game, and a war fills those in minutes. Marshal's last look says "the last 40 of 129 lines" (`tellers/evidence/chat_all.txt`). The whole talk would have been 262. The oldest line of anybody else that was still there is from 37:53. Every promise of the peace was gone.
 
@@ -284,4 +284,4 @@ One more from the diaries: a `wait` of 10 seconds in the lobby took 25 (Marshal,
 - `options` with "left out, because you have a ceasefire there". Marshal: "That small line made me look."
 - Joining, leaving and throwing out, between players who answer.
 
-Made by `tellers/make_findings.py`.
+Made by `tellers/make_findings.py`. Proof-read at 09:15 UTC and corrected by hand: finding 8 is mended by now, and a remark about an earlier version of `STORY.md` is gone. The script still has the old wording.

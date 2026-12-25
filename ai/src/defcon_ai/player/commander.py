@@ -39,6 +39,10 @@ from .voice import Notes
 
 ANSWER = 400                        # Tokens, for a model that does not think first
 THOUGHTS = 6000                     # Tokens on top of it for one that does
+LATELY, LATELY_ROOM = 3, 160        # Decisions that come back with every question, and their tokens at most. A model that sees what it has ordered and why holds on to it
+COURSE, SHORT_COURSE = 450, 250     # Tokens for the whole course of the match, after a new start and once in a while. The second where the server holds little
+NOTEBOOK, EARLIER = 200, 200        # And for the notebook of this match, and what it says about earlier ones
+LITTLE = 6000                       # Tokens
 RHYTHM = 300.0                      # Game seconds between consultations at DEFCON 1 while nothing special happens and there is something left to win.
                                     # Up to three times as long when the model has changed nothing the last times
 BREATH = 60.0                       # Game seconds between two consultations at least
@@ -86,6 +90,11 @@ class Commander(Player):
         self._ordered_at = 0.0                      # Game time at which he was asked for orders the last time
         self._spoke_at = -1e9                       # Game time
         self.settings.min_game_gap = max(self.settings.min_game_gap, BREATH)
+        self._reminded = 0.0                        # Game time of the present question, if the course of the match is in it
+        if self.memory:                             # Perhaps he was here before, and only the program was started again
+            self.note, self._mine = self.memory.last_note, self.memory.own_words()[-40:]
+            for when, text in self.memory.about_others() if not self.voice else ():
+                self._notes.add(when, text)
 
     # -----------------------------------------------------------------------------------------------------------------
     # When it is asked
@@ -100,6 +109,7 @@ class Commander(Player):
         if self.settings.orders:
             self.journal.write("orders", *self._now(), text=self.cockpit.command(self.settings.orders, by="leadership"), changed=self.settings.orders, by="leadership")
             self.cockpit.autopilot.heard = None         # They were not his. He has said nothing yet
+        self._take_up_orders()
         return self.cockpit.tools(("diplomacy", "chat"))
 
     def _moment(self) -> Moment | None:
@@ -300,9 +310,11 @@ class Commander(Player):
             f"WHY YOU ARE ASKED: {moment.why}",
             f"Your land is hit, and the dead hand fires in {max(0.0, left):.0f} s unless you answer." if left is not None and moment.name not in ("dead_hand_counts", "dead_hand_struck") else "",
             f"The match does not wait for you. Your last answer took {brief.minutes(self._took)} of it." if self._took > LATE else "",
-            "Your leadership gave the orders below before you took command. They hold until you change them, and you may." if self.turn == 1 and self.settings.orders else "",
+            "" if self.turn > 1 else "You have commanded this match until now, and were interrupted. Your own orders are in force again." if self._goes_on else
+            "Your leadership gave the orders below before you took command. They hold until you change them, and you may." if self.settings.orders else "",
             " ".join(["YOUR ORDERS IN FORCE:", *(told.values() or ["None yet, your staff does what usually works best."])]),
             f'YOUR NOTE from last time, before all that follows: "{self.note}"' if self.note else "",
+            *self._past(),
             *brief.standing(board, harm, self._named(), persona.kinds(board.status, self.settings.knows)),
             brief.incoming(board),
             brief.Arsenal.of(board).text() if board.state.defcon <= 3 else "",
@@ -328,6 +340,23 @@ class Commander(Player):
         self._reads = self._now_asked[1]
         self._then, self._grave = orders.to_dict(), left is not None or moment.name == "dead_hand_struck"
         return "\n".join([*filter(None, lines), "", self._question.words()])
+
+    def _past(self) -> list[str]:
+        """What he has decided so far and why, from his memory. There is nothing that a model could hold together from one question to the next: it knows what stands in the brief. So
+        his last decisions stand in every one, and the course of the whole match, with his notebook, in the first after a new start and then once in a while."""
+        memory, now, every = self.memory, self.cockpit.board.time, 60 * self.settings.refresh
+        self._reminded = 0.0
+        if memory is None:
+            return []
+        if self._refreshed_at is None and not self._goes_on:            # He comes into this match for the first time
+            self._reminded = max(now, 1.0)
+            return [memory.earlier(EARLIER)]
+        if self._refreshed_at is None or every and now - self._refreshed_at >= every:
+            self._reminded = max(now, 1.0)
+            window = getattr(self.model, "window", None)
+            return [memory.notes(NOTEBOOK), memory.course(SHORT_COURSE if window and window < LITTLE else COURSE)]
+        lately = memory.lately(LATELY, LATELY_ROOM)
+        return ["WHAT YOU DECIDED LATELY:", *(f"  {line}" for line in lately)] if lately else []
 
     @property
     def notes(self) -> Notes:
@@ -455,6 +484,7 @@ class Commander(Player):
         """Puts a decision into force."""
         moment, self._seen, self._level, self._warned, self._then_allies = self._now_asked
         self._read, self._rethink = self._reads, ""
+        self._refreshed_at = self._reminded or self._refreshed_at      # Only now it is certain that he has read it
         grave = self._grave or self._hand_in() is not None or self.cockpit.autopilot.dead_hand_fired is not None
         self.cockpit.told(moment)
         self.cockpit.heard()                        # Also by an answer that changes nothing: the commander is there. If the dead hand has struck meanwhile, his own orders are in force again
@@ -474,7 +504,9 @@ class Commander(Player):
         if self.pace.still:
             self.pace.act()
         dealt = self._deal(decision)
-        self.note = str(decision.get("note") or "") or self.note
+        if decision.get("note"):
+            self.note = str(decision["note"])
+            self.journal.write("noted", *self._now(), text=self.note)
         self._look = list(decision.get("look") or [])
         self._say(str(decision.get("say") or ""), self._answer_to)
         self._idle, self._ordered_at = 0 if update or dealt else self._idle + 1, self.cockpit.board.time
@@ -485,7 +517,8 @@ class Commander(Player):
         self.cockpit.heard()
         self._say(str(decision.get("say") or ""), self._answer_to)
         self._deal(decision)
-        self.notes.add(self.cockpit.board.time, str(decision.get("remember") or ""))
+        if self.notes.add(self.cockpit.board.time, str(decision.get("remember") or "")):
+            self.journal.write("noted", *self._now(), text=str(decision["remember"]), about="others")
         if decision.get("change") == "yes":
             why = str(decision.get("why") or "")
             self._rethink = f"You have talked with {'the others' if self._answer_to == 'all' else self._reader()}, and want to change your orders because of it{f': {quote(why, 200)}' if why else '.'}"

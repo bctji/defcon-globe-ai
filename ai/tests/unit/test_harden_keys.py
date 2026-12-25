@@ -9,8 +9,8 @@ import sys
 import pytest
 
 from defcon_ai import doctor
-from defcon_ai.player import main
-from defcon_ai.player.keys import looks_like_a_key
+from defcon_ai.player import keys, main
+from defcon_ai.player.keys import Secret, looks_like_a_key, redact
 
 
 def test_without_the_sdk_the_advice_names_the_folder_and_no_package_on_an_index(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -96,3 +96,20 @@ def test_a_local_model_with_a_long_name_can_play() -> None:
     long = "deepseek-r1-distill-qwen-14b-japanese-q4_k_m"
     model, _ = main.make_model(main.build_parser().parse_args(["--base-url", "http://127.0.0.1:9/v1", "--model", long]))
     assert model is not None and model.name == long
+
+
+def test_keys_are_taken_out_whole_in_whatever_order_they_are_known() -> None:
+    """A user name can stand in one variable, and the same with his password behind it in another."""
+    short, long = Secret("tester"), Secret("tester:not-a-password")
+    for known in ([short, long], [long, None, short]):
+        assert redact("401: tester:not-a-password is wrong, tester", known) == "401: [key] is wrong, [key]"
+
+
+def test_ctrl_d_at_the_question_for_the_key_is_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    def ended(prompt: str) -> str:
+        raise EOFError
+
+    monkeypatch.setattr(keys.getpass, "getpass", ended)
+    monkeypatch.setattr(keys.sys, "stdin", type("Terminal", (), {"isatty": lambda self: True})())
+    with pytest.raises(ValueError, match="No key was typed."):
+        keys.ask("Anthropic API key")

@@ -194,7 +194,7 @@ def test_a_script_hears_whether_it_has_worked(server: Serve, shell: Shell, words
     assert json.loads(printed.out).get("trouble", False) is (code == 1 and method == "batch")
 
 
-@defect("cli.py:1086-1088", "a wrong address is answered with a bare text, also with --json. The first lines of the module and the README promise {\"error\": {\"code\", \"message\"}} "
+@defect("cli.py:1079-1081", "a wrong address is answered with a bare text, also with --json. The first lines of the module and the README promise {\"error\": {\"code\", \"message\"}} "
                           "for every error", raises=ValueError)
 def test_errors_are_json_where_json_was_asked_for(shell: Shell) -> None:
     printed = shell("--json", "status", "--api", "localhost:http")
@@ -231,14 +231,14 @@ def test_an_enemy_on_the_radar_is_told_from_a_memory(server: Serve, shell: Shell
     assert "42 s ago" in lines["e101"] and "on radar" in lines["e102"]
 
 
-@defect("cli.py:308-320, 966", "the kind of unit is not checked, as it is for `defcon units`. With a word that is none, such as the plural, every enemy is left out, and the answer is "
+@defect("cli.py:308-320, 954", "the kind of unit is not checked, as it is for `defcon units`. With a word that is none, such as the plural, every enemy is left out, and the answer is "
                                "that nothing was found yet")
 def test_a_kind_of_enemy_that_does_not_exist_is_not_said_to_be_unknown(server: Serve, shell: Shell) -> None:
     """Four enemy silos are known at this moment."""
     assert "Nothing found yet" not in shell("enemies", "silos", game=server("match", "defcon3_fighting")).out
 
 
-@defect("cli.py:326-328, 968", "our own team is only found as \"me\". Its number and its name are looked for among the others, although the help names both. For the host of a "
+@defect("cli.py:326-328, 956", "our own team is only found as \"me\". Its number and its name are looked for among the others, although the help names both. For the host of a "
                                "match, who is t0, the very example of the help is refused: There is no other team t0")
 def test_our_own_cities_are_found_by_our_number_too(server: Serve, shell: Shell) -> None:
     game = server("match", "defcon3_scouting")
@@ -438,7 +438,7 @@ def test_an_autopilot_that_is_started_again_goes_on_with_its_logbook(evening: Ev
     assert (told[0]["kind"], told[0]["time"]) == ("match", 385.5)
 
 
-@defect("cli.py:468, 775-789", "orders cannot be written where nothing can be written (a disk that is full, a container that may only read), and that ends the autopilot with a "
+@defect("cli.py:468, 788-802", "orders cannot be written where nothing can be written (a disk that is full, a container that may only read), and that ends the autopilot with a "
                                    "traceback, at the start or when the dead hand strikes. The seat and the logbook do without", raises=OSError)
 def test_the_autopilot_plays_also_where_nothing_can_be_written(evening: Evening, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     (tmp_path / "file").write_text("", encoding="utf-8")

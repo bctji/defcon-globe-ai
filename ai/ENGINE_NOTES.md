@@ -184,7 +184,7 @@ the engine changes. `docs/AGENT_API_OBSERVED.md` has the whole API as it was see
   lie on another one on the flat map and 36 of 53 on the globe. Close up nothing has to change: from zoom 2 on an icon keeps its size on
   the screen. PROPOSAL: 2.5 degrees instead of 4 on the globe, counted at the distance of each unit, with a round corner between the two
   rules. At zoom 1 icons are then 62% as large as today, at zoom 4 91%, from zoom 8 on the same. `dev/icons/pictures/mockup-europe.png`
-  and `mockup-globe.png` show the same views at 100, 75, 60 and 45 per cent to choose from by eye. There is no setting for it today.
+  and `mockup-globe.png` show the same views at 100, 75, 60 and 45 per cent to choose from by eye. There is no setting for it today. THE OWNER'S CHOICE, from the mock-ups: 75 per cent, which is 3 degrees instead of 4 for the far views of the globe.
 
 ## Small things
 

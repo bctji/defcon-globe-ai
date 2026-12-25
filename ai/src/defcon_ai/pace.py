@@ -12,7 +12,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from .errors import ConnectionLost, DefconError, RequestTimeout
+from .errors import ConnectionLost, DefconError, NotReachable, RequestTimeout
 from .models import Status
 
 if TYPE_CHECKING:
@@ -42,9 +42,9 @@ class Pace:
     def think(self) -> bool:
         """The model begins to think. True if the match stands still from now on."""
         status = self.cockpit.client.status()
-        self.still = self.possible(status) and (status.speed == 0 or self._ask(PAUSED))
+        self.still = self.possible(status) and (status.speed == 0 or self._ask(PAUSED) is True)
         if not self.still and self.thinking is not None and status.phase == "playing" and not self.slowed:
-            self.slowed = self._ask(self.thinking)
+            self.slowed = self._ask(self.thinking) is True
         return self.still
 
     def act(self) -> None:
@@ -61,12 +61,11 @@ class Pace:
         """The same at another speed, and never faster than usual: somebody who waits only a moment wants to be back in time. In a match that may not stand still the speed is left as it
         is, because it would be that of the model's thoughts as well."""
         wanted, status = min(speed or self.usual, self.usual), self.cockpit.client.status()
+        # If nobody has heard it the match is still as it was, and the next call says it again
         if self.slowed:
-            self.slowed = False
-            self._ask(self.usual)               # How short the wait is does not count here: the others have a wish, too
+            self.slowed = self._ask(self.usual) is None             # How short the wait is does not count here: the others have a wish, too
         elif self.still or self.possible(status) and status.speed != wanted:
-            self.still = False
-            self._ask(wanted)
+            self.still = self._ask(wanted) is None
 
     def leave(self) -> None:
         """We get up from this seat, and the match does not wait for us any more. It goes on slowly, because nobody is at the controls until the next one comes."""
@@ -79,19 +78,25 @@ class Pace:
         status = self.cockpit.client.status()
         return self.possible(status) and status.speed == 0
 
-    def _ask(self, speed: int) -> bool:
-        """Asks for a speed and waits until the match runs so. False if it does not: it is over, somebody else has fixed its speed, or the game takes too long."""
-        client = self.cockpit.client
-        try:
+    def _ask(self, speed: int) -> bool | None:
+        """Asks for a speed and waits until the match runs so. False if it does not: it is over, somebody else has fixed its speed, or the game takes too long. None if the
+        game cannot be reached. A connection that only breaks is no reason to give up: the word may have got lost, and then the match would stand still for ever."""
+        client, heard = self.cockpit.client, False
+        began = time.monotonic()
+        while True:
             try:
-                client.set_speed(speed)
-            except (ConnectionLost, RequestTimeout):        # It may not have arrived, and a match that never hears that it may go on stands still for good. To say it twice does no harm
-                client.set_speed(speed)
-            began = time.monotonic()
-            while (status := client.status()).phase == "playing" and (status.speed > 0) != (speed > 0):
-                if time.monotonic() - began >= PATIENCE:
+                if not heard:
+                    client.set_speed(speed)
+                    heard = True
+                status = client.status()
+                if status.phase != "playing":
                     return False
-                time.sleep(0.05)
-            return status.phase == "playing"
-        except DefconError:
-            return False
+                if (status.speed > 0) == (speed > 0):
+                    return True
+            except (ConnectionLost, NotReachable, RequestTimeout):
+                heard = False
+            except DefconError:
+                return False
+            if time.monotonic() - began >= PATIENCE:
+                return False if heard else None
+            time.sleep(0.05)

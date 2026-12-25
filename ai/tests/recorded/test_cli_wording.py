@@ -46,7 +46,7 @@ def test_the_first_error_of_a_newcomer_can_be_followed(windows: None, capsys: py
 
 
 def test_no_client_and_how_to_start_one(windows: None, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(launcher, "running", lambda: [])
+    monkeypatch.setattr(launcher, "started_here", lambda: [])
     assert command(["client"]) == 0
     assert capsys.readouterr().out == "No client is running that was started here. Start one with: ai\\defcon client start\n"
 
@@ -59,7 +59,7 @@ def one_client(server: Callable[..., TapeServer], monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("DEFCON_AI_HOME", str(tmp_path / "home"))
     game = server("match", "lobby")
     info = launcher.ClientInfo(pid=4711, port=int(game.address.rpartition(":")[2]), name="Somebody", command=["defcon-headless"], log="client.log", started=0.0)
-    monkeypatch.setattr(launcher, "running", lambda: [info])
+    monkeypatch.setattr(launcher, "started_here", lambda: [info])
     return info
 
 

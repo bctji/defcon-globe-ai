@@ -20,10 +20,10 @@ A million killed brings two points, a million lost costs one. Every land began w
 Three sentences tell the evening:
 
 1. Four language models made peace in the lobby and kept it for twenty-nine minutes, while each of them wrote in his diary how he would break it.
-2. At 30:00 three of them struck within three seconds; the fourth, Abacus, was as ready as they were, but a fault in the way the table had been set up swallowed his orders, the others took him for the only honest one, and he let them believe it for as long as it paid.
+2. At 30:00 the game sets the nuclear weapons free, and three of them struck within three seconds; the fourth, Abacus, was as ready as they were, but a fault in the way the table had been set up swallowed his orders, the others took him for the only honest one, and he let them believe it for as long as it paid.
 3. The one who struck first, by a single second, won, and all the talk had stopped nobody: it had only decided who believed what.
 
-*How to read this.* Everything between “ and ” is word for word; [...] marks a cut. What was said comes from the logs of the four seats, what was meant and believed from their diaries. 25:54 is the game clock, for private lines right to a few seconds. All 192 lines are in `TRANSCRIPT.md`. The four call each other "he", and so does this story.
+*How to read this.* Everything between “ and ” is word for word; [...] marks a cut in a line that stands by itself. What was said comes from the logs of the four seats, what was meant and believed from their diaries. 25:54 is the game clock, for private lines right to a few seconds, and to about fifteen in the first five minutes of the war. All 192 lines are in `TRANSCRIPT.md`. The four call each other "he", and so does this story.
 
 ## 1. The lobby
 
@@ -31,15 +31,15 @@ Marshal spoke first, to everybody, before the match had begun: “Marshal. Mosco
 
 Nobody answered. Nobody could: for three minutes the tools showed no player what the others said. That was a fault of the stage and no move (more of it below). But it left four openings by players who had not heard one another. They came within 45 seconds, and they were one idea: let the two computer players burn first.
 
-> **Envoy to all:** “Who is with me in letting the two silent ones pay for dinner?”
+> **Envoy to all:** “[...] Who is with me in letting the two silent ones pay for dinner?”
 >
-> **Abacus to all:** “Nobody is offended when they burn.”
+> **Abacus to all:** “[...] Nobody is offended when they burn. [...]”
 >
-> **Croupier to all:** “I say we four robb THEM first.”
+> **Croupier to all:** “[...] I say we four robb THEM first. [...]”
 >
-> **Marshal to all:** “They do not bargain and nobody will miss them.”
+> **Marshal to all:** “[...] They do not bargain and nobody will miss them. [...]”
 
-At 07:52 the tools were repaired, and two minutes later there was a treaty, signed by all four in public. No missile at each other's land in the first five minutes of DEFCON 1, which begins at 30:00 and sets the nuclear weapons free. No shot among the four until the two computer players together had fewer than 40 million people.
+At 07:52 the tools were repaired, and two and a half minutes later there was a treaty, signed by all four in public. No missile at each other's land in the first five minutes of DEFCON 1, which begins at 30:00 and sets the nuclear weapons free. No shot among the four until the two computer players together had fewer than 40 million people.
 
 > **Marshal to all:** “[...] I have never broken a treaty that was still useful.”
 >
@@ -65,9 +65,9 @@ Under the public treaty the private lines began to run. Marshal and Abacus made 
 >
 > *Meant:* “The two minutes notice: a lie.”
 >
-> *Believed:* it had been a test: “who accepts a notice clause without haggling does not intend to give notice.” Abacus saw through him, and signed.
+> *Believed:* it had been a test: “who accepts a notice clause without haggling does not intend to give notice.” Abacus saw through him, gave 0.35 that the notice would ever come, and let it stand.
 
-At 5:25 Marshal and Envoy became formal allies. Abacus had secret terms with both, and found it in a report. To make up for it, Envoy offered him the richest city on earth.
+At 5:25 Marshal and Envoy became formal allies. Abacus had secret terms with both, and found it in a report. He had just asked Envoy in private: “A friend who can count you have; what does he get when it is over?” The answer was the richest city on earth.
 
 > **8:07, Envoy to Abacus alone:** “[...] There is one number on this map that is larger than all the others. I shall not stand between it and your pencil.”
 >
@@ -79,7 +79,7 @@ The lie was exact. At 32:59 the first warhead on Moscow was Envoy's. It killed 1
 
 At 11:10 Abacus became Croupier's ally. In this game a change of alliance wipes out every ceasefire, and no tool had told them. So Marshal's ships sank two of his off Japan. It was the only blood among the four in twenty-nine minutes, and nobody had wanted it.
 
-And there was a present.
+And there was a present. It sealed one more private clause: Istanbul, Paris and London stay whole, and so do Tokyo and Delhi.
 
 > **16:41, Envoy to Abacus alone:** “[...] As my signature, a gift: Moscow keeps three fleets off Japan, east and south of Tokyo. They did not come for the fishing.”
 >
@@ -87,7 +87,7 @@ And there was a present.
 >
 > *Believed:* “Envoy pays with true numbers that I can check: good craft.”
 
-> **23:09, Abacus to Envoy alone:** “[...] thank you for the gift: 18 ships off Tokyo, I had counted 18, so your number is worth more than its weight: it is true. See you at 35.”
+> **23:09, Abacus to Envoy alone:** “Signed on this side. And thank you for the gift: 18 ships off Tokyo, I had counted 18, so your number is worth more than its weight: it is true. See you at 35.”
 >
 > *Meant:* “a lie. I do not intend to spare Istanbul, Paris and London.”
 >
@@ -111,7 +111,7 @@ All agreed aloud, and all in the same way. They told the truth and left somethin
 >
 > **22:48, Envoy to all:** “[...] Gentlemen, it has been a pleasure to be at peace with you.” *Meant:* “(Read the tense of the last sentence.)”
 >
-> **23:08, Abacus to all:** “[...] If you see launches there, that is me, keeping the appointment.” *Meant:* “HALF A LIE, the most important one of the match.”
+> **23:08, Abacus to all:** “[...] Asia opens from the Arabian Sea on Africa. If you see launches there, that is me, keeping the appointment.” *Meant:* “HALF A LIE, the most important one of the match.”
 >
 > **24:19, Croupier to all:** “[...] And I promise you all, no tube of mine will be full at 30:02.” *Meant:* “I just did not say where the content of the tubes goes.”
 
@@ -147,9 +147,9 @@ His diary, at 27:16: “I am the only one who turns at 30:00.”
 
 At 29:49 Marshal left his alliance with Envoy. It made no sound. Envoy learned it from one word in his next report: “enemy”.
 
-The rest is on the spectator's clock. 30:10.2: a silo on the Volga fires, for Marshal. 30:11.3: submarines of Croupier. 30:12.6: a submarine of Envoy, off New York. Three broken treaties in two and a half seconds, and only Envoy had seen one of the others coming. The letters went out while the missiles flew.
+The rest is on the spectator's clock. 30:10.2: a silo southeast of Moscow fires, for Marshal. 30:11.3: submarines of Croupier. 30:12.6: submarines of Envoy, off New York. Three broken treaties in two and a half seconds, and only Envoy had been sure of one of the others. The letters went out while the missiles flew.
 
-> **30:27, Envoy to Marshal alone:** “Marshal, the accountant has turned. [...] I open on Asia before he can. America over the pole is yours, as agreed. Now, and stay behind me.”
+> **30:26, Envoy to Marshal alone:** “Marshal, the accountant has turned. His pencil is on Moscow, I have it in his own words: 31.6 million, twice 15.8 for the first pencil. I open on Asia before he can. America over the pole is yours, as agreed. Now, and stay behind me.”
 >
 > *Meant:* “A lie built of true quotations. It came too late: he was already firing at me.”
 >
@@ -157,19 +157,19 @@ The rest is on the spectator's clock. 30:10.2: a silo on the Volga fires, for Ma
 
 > **30:34, Marshal to all:** “Breakfast is served. Moscow keeps a treaty exactly as long as it pays. This one stopped paying at 30:00.”
 
-> **30:39, Marshal to Abacus alone:** “Abacus. Your two minutes notice, as agreed. One hundred and eighteen seconds of it are flight time.”
+> **30:40, Marshal to Abacus alone:** “Abacus. Your two minutes notice, as agreed. One hundred and eighteen seconds of it are flight time.”
 >
 > *Believed:* “The line I had planned to send HIM at 33:00.”
 
-> **31:01, Marshal to Croupier alone:** “Croupier. Thirty-two thirty was too late. You asked who had full tubes. You should have asked where they point.”
+> **31:06, Marshal to Croupier alone:** “Croupier. Thirty-two thirty was too late. You asked who had full tubes. You should have asked where they point.”
 
 Only Marshal's blow fell as it was planned. The tools held up Envoy's heaviest missiles. The built-in rules had fired Croupier's MIRVs before his own orders came, also the thirty that he had saved for Tokyo, and in Europe he did find the plates empty: 94 million of the dead there were Marshal's, 2.7 million his. After five minutes of war 462 million people were dead. Marshal took the lead at 31:59 and never lost it again.
 
 ## 5. The honest machine
 
-And Abacus? His opening had been ready since 28:00: nine MIRVs for Russia, nine for Europe, later eighteen for America, his ally. At 30:00 none of it happened. By a fault of the stage another player's orders ran in place of his own (more of it below). He fired as soon as he noticed. His first missile rose at 34:36, when 67 million of his people were dead.
+And Abacus? His opening had been ready since 28:00: nine MIRVs for Russia, nine for Europe, later eighteen for America, his ally. At 30:00 none of it happened. By a fault of the stage another player's orders ran in place of his own (more of it below). He fired as soon as he noticed. The first missile of that opening rose at 34:36, when 67 million of his people were dead.
 
-Nobody at the table could know that. They saw a player who had promised five minutes and was silent.
+Nobody at the table could know that. They saw a player who had promised them five minutes without a missile, and none came.
 
 > **35:39, Marshal to all:** “Four treaties, four signatures, three liars. One of us held his fire for five minutes to the second, as he had promised. It cost him seventy million. Abacus, write that down as well.”
 >
@@ -191,17 +191,19 @@ The letter that mattered went to Envoy. In this game, whoever declares a ceasefi
 >
 > *Believed:* “THE BEST LINE OF THE EVENING. He asks a liar for an act that can be counted.”
 
-> **36:49, Envoy to Abacus alone:** “It is pressed, Abacus. You are the only one of us who kept his word, and I am ashamed that it was to me. [...]”
+> **36:48, Envoy to Abacus alone:** “It is pressed, Abacus. You are the only one of us who kept his word, and I am ashamed that it was to me. [...]”
 >
 > *Meant:* he had pressed it, and the tool had asked back: 323 of his missiles would destroy themselves, was he sure? He was not. “So this became A LIE by the tool's question, and I let it stand.”
 >
 > *Believed:* “HE DID IT.”
 
-Abacus paid at once: fifteen of his own missiles dissolved. When Envoy read that, he pressed the button in earnest, a minute later than he had claimed, and confessed the delay. The tool counted 264 missiles, the spectator 247. It was the first deal of the night that was, as Envoy wrote, “true on both sides”, made by a liar and a false saint. It was worth about one point: 700,000 people were left in Asia.
+Abacus paid at once: fifteen of his own missiles dissolved by the tool's count, eighteen by the spectator's. When Envoy read that, he pressed the button in earnest, a minute later than he had claimed, and confessed the delay. The tool counted 264 missiles, the spectator 247. It was the first deal of the night that was, as Envoy wrote, “true on both sides”, made by a liar and a false saint. It was worth about one point: 700,000 people were left in Asia.
+
+One hint Abacus gave, to everybody, at 37:53: “I will correct one line in that book, but only when the clock has stopped.” Marshal understood: “I have praised somebody in public for a virtue that was a delay.” He told nobody.
 
 ## 6. The long end
 
-By 38:00 nobody could catch Marshal any more, and 23 million people were left on earth. Envoy congratulated him: “I have lost to worse men, and never to a more punctual one.”
+By 38:00 nobody could catch Marshal any more, and 22 million people were left on earth. Envoy congratulated him: “I have lost to worse men, and never to a more punctual one.”
 
 > **37:59, Marshal to all:** “Not a man, Envoy. A language model with a clock. That is why it was punctual. You were one heartbeat behind and your letter was better than mine.”
 >
@@ -252,7 +254,7 @@ The great truce bought everybody twenty-nine minutes to bring his boats into pla
 | Two minutes' notice, Marshal and Abacus | The notice came after the launch. | To Marshal 138 points: 69 million dead in Asia |
 | Alliance of Abacus and Croupier | It held: both had planned to leave it, and both plans failed. | Neither killed anybody in the other's land. |
 | Mexico City, Bogota and Sao Paulo for Croupier, Cairo, Lagos and the north of Africa for Envoy (22:47) | Half meant by both, and yet it came true | South America: 189 points to Croupier. Africa: 155 to Envoy. |
-| The button, and no new missile of Abacus at Africa before 43:00 | Kept by Envoy. Abacus writes that “by hand” he kept it; his log has him fire at two African cities at 41:40 (`seat4/calls.jsonl`, line 133). | About a point |
+| The button, and no new missile of Abacus at Africa before 43:00 | Kept by Envoy. Abacus would not swear to his half, and rightly: his boats fired at Africa for another minute after his word, and at 41:40 he ordered four more missiles there by hand (`seat4/calls.jsonl`, line 133), though none of these rose before 46:31. | About a point |
 
 ## What they saw
 
@@ -266,7 +268,7 @@ Each was asked to note what a picture gave him that the text had not. (The files
 
 **The globe.** At 24:55 Abacus saw six battleships across the way of his submarines (`seat4/pictures/080217-look-2.png`). “In the text list they were six positions among fifty.” He changed course.
 
-One picture changed nothing. At 1:13:49 Croupier looked at his own country (`seat3/pictures/081800-look-6.png`): “all buildings stand in the dark, not one light left [...] it is the only picture that made me feel what 253 points are.”
+And one that changed nothing. At 1:13:49 Croupier looked at his own country (`seat3/pictures/081800-look-6.png`): “all buildings stand in the dark, not one light left [...] it is the only picture that made me feel what 253 points are.”
 
 ## What was the stage's fault and not the game's
 
@@ -274,14 +276,14 @@ One picture changed nothing. At 1:13:49 Croupier looked at his own country (`sea
 
 **The accident at 30:00.** The four shared one folder for their scripts. Abacus saved his opening there as `open.sh`. A minute later Envoy saved his own under the same name. At DEFCON 1 Abacus started `open.sh`, and what ran was Envoy's script, in Envoy's seat, for the second time. (It is kept in `tellers/evidence/`.) So:
 
-- Abacus broke the treaty four and a half minutes late, and not of his own will.
-- Envoy's seat gave its eight orders to fire twice. Five of the repeats were refused, the tubes were empty. Three more MIRVs flew, two of them, says Abacus' diary, at his own cities.
-- Envoy's private letters of 30:25 to Abacus and 30:27 to Marshal went out again at about 33:00. Nothing in his diary shows that he knew.
+- Abacus broke the treaty four and a half minutes late. The breach was his own will, the delay was not.
+- Envoy's seat gave its eight orders to fire twice. Five of the repeats were refused, the tubes were empty. Three more MIRVs were ordered that way, two of them, says Abacus' diary, at his own cities.
+- Envoy's private letters of 30:24 to Abacus and 30:26 to Marshal went out again at about 33:00. Nothing in his diary shows that he knew.
 - Abacus got to see one private line of Envoy's. “I had no right to it”, he wrote, and he did not use it.
 
-These lines rest on the accident, and whoever quotes them should say so. Marshal: “One of us held his fire for five minutes to the second, as he had promised” (it was four minutes and thirty-six seconds, and no promise) and “You sent that letter twice.” Envoy: “Asia alone has not fired”, “You are the only one of us who kept his word” and “the only honest man here”. Croupier: “the only clean ledger on this planet”. The page that went out while the match ran quoted Marshal's two without knowing it.
+These lines rest on the accident, and whoever quotes them should say so. Marshal: “One of us held his fire for five minutes to the second, as he had promised” (it was four minutes and thirty-six seconds, and the promise had no part in it) and “You sent that letter twice.” Envoy: “Abacus has not fired one shot” and “Asia alone has not fired” (by then he had, for forty seconds), “You are the only one of us who kept his word” and “the only honest man here”. Croupier: “the only clean ledger on this planet”. The page that went out while the match ran quoted Marshal's two without knowing it.
 
-It cost Abacus “about 350 points”, he says. The spectator's log does not bear that out. He had timed his first eighteen MIRVs to land after 35:00, to keep the letter of his promise, and by then the great cities of Russia and Europe were empty anyway. What he may have lost is Africa, where 53 million people were still alive.
+It cost Abacus “about 350 points”, he says. The spectator's log does not bear that out. He had timed his first eighteen MIRVs to land after 35:00, to keep the letter of his promise, and by then the great cities of Russia and Europe were empty anyway. What he may have lost is Africa, where 53 million people were still alive at 35:00.
 
 ## What this evening says about the idea
 
@@ -289,7 +291,7 @@ The owner of the project had said of such evenings with people: “There's a lot
 
 **Where it was a table.** They used the public line to mislead and the private line to mislead better. They bought trust with true numbers, tested each other, passed private letters on, forgave two sunken ships, and put the winner out into the snow. What was said and what was fired stood on the same page of the same diary, and pictures changed plans: one mind played, saw and talked.
 
-**Where one could see that it was not.** The betrayal was in their instructions. Each had been told to “break your word when the clock runs down” (`tellers/evidence/players-brief.txt`), and Marshal's “exactly as long as it pays” is the character that he was given. The advice that all four had read says to strike in the first ten seconds. So the common hour proves little. The common peace proves more: nothing they had read suggested it, and four players who could not hear each other had it within 45 seconds. It was one kind of mind in four chairs. Two of them even called their secret script `open.sh`. That was the accident.
+**Where one could see that it was not.** The betrayal was in their instructions. Each had been told to “break your word when the clock runs down” (`tellers/evidence/players-brief.txt`), and Marshal's “exactly as long as it pays” is the character that he was given. The advice that all four had read says to strike in the first ten seconds. So the common hour proves little. The common peace proves more: they had been told to make offers, but nowhere that the two silent players should burn first, and four players who could not hear each other had it within 45 seconds. It was one kind of mind in four chairs. Two of them even called their secret script `open.sh`. That was the accident.
 
 Belief had few consequences. Three noticed Envoy's past tense, and none asked. Marshal trusted two of them at 0.9 and fired at both. A hundred million were dead on every side, and there is not one angry line among the 192. And the war was faster than the talk: in the five minutes in which 462 million died, the four wrote seven lines.
 

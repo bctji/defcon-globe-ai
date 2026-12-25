@@ -31,7 +31,8 @@ class Clients:
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.ports = [5030, 5031]
-        monkeypatch.setattr(launcher, "running", lambda: [ClientInfo(1, port, "", [], "", 0.0) for port in self.ports])
+        for name in ("running", "started_here"):                # Whoever plays needs one that answers, and whoever stops one does not
+            monkeypatch.setattr(launcher, name, lambda: [ClientInfo(1, port, "", [], "", 0.0) for port in self.ports])
         monkeypatch.setattr(launcher, "stop", self.stop)
 
     def stop(self, info: ClientInfo, timeout: float = 5.0, force: bool = False) -> None:
@@ -57,7 +58,7 @@ def test_only_what_was_meant_is_stopped(clients: Clients, capsys: pytest.Capture
     assert (printed.out + printed.err).strip() == said
 
 
-@defect("cli.py:674-689", "when no client has the port that was named, the answer is that none runs at all, and the exit code says that all is well. The client that was meant "
+@defect("cli.py:689-703", "when no client has the port that was named, the answer is that none runs at all, and the exit code says that all is well. The client that was meant "
                           "runs on", at="5032")
 def test_a_port_that_no_client_has_is_not_stopped(clients: Clients, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["client", "stop", "--port", "5032"]) == 1

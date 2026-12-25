@@ -929,7 +929,7 @@ def keep_tidy(orders: Iterable[str]) -> list[int]:
     for order in orders:
         if re.fullmatch(r"[+-]\d+\s*", order):
             (ports.add if order[0] == "+" else ports.discard)(int(order[1:]))
-    left = [info for info in launcher.running() if info.port in ports] if ports else []
+    left = [info for info in launcher.started_here() if info.port in ports] if ports else []           # Also those that hang
     for info in left:
         launcher.stop(info, force=True)
     return [info.port for info in left]

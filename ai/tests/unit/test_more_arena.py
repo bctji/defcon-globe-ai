@@ -637,7 +637,7 @@ def test_an_order_without_an_answer_does_not_end_a_player(fly: Fly) -> None:
 def test_the_janitor_stops_what_an_arena_has_left_and_nobody_elses_client(monkeypatch: pytest.MonkeyPatch) -> None:
     """The arena was killed when one of its two clients was still running. Somebody plays in a third."""
     stopped: list[int] = []
-    monkeypatch.setattr(launcher, "running", lambda: [ClientInfo(NO_PROCESS, port, "", [], "", 0.0) for port in (5031, 5200, 5201)])
+    monkeypatch.setattr(launcher, "started_here", lambda: [ClientInfo(NO_PROCESS, port, "", [], "", 0.0) for port in (5031, 5200, 5201)])
     monkeypatch.setattr(launcher, "stop", lambda info, **_: stopped.append(info.port))
     monkeypatch.setattr(sys, "stdin", io.StringIO("+5200\n+5201\n-5200\n"))
     assert arena.main(["janitor"]) == 0
@@ -653,7 +653,7 @@ def test_the_janitor_does_not_give_up_at_a_client_in_which_somebody_still_plays(
             raise InUse("The game client on port 5200 is in use: defcon-player (process 77) plays in it.")
         stopped.append(info.port)
 
-    monkeypatch.setattr(launcher, "running", lambda: [ClientInfo(NO_PROCESS, port, "", [], "", 0.0) for port in (5200, 5201, 5202)])
+    monkeypatch.setattr(launcher, "started_here", lambda: [ClientInfo(NO_PROCESS, port, "", [], "", 0.0) for port in (5200, 5201, 5202)])
     monkeypatch.setattr(launcher, "stop", stop)
     monkeypatch.setattr(sys, "stdin", io.StringIO("+5200\n+5201\n+5202\n"))
     arena.main(["janitor"])
