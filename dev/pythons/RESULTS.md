@@ -124,8 +124,16 @@ The last releases that python.org made installers for passed as well, before the
 is what people have. `install.bat` was tried from its first line to the last one of `defcon doctor`, with nothing on the computer but a Python and a connection: 3.10.0, 3.10.11, 3.11.9, 3.12.10,
 3.13.18, 3.14.11 and 3.15.3 end with all parts installed.
 
-Twice a run broke off in the middle without a word. The second time it was seen why: the server of Wine had died, which the test kit warns of. `run.py` notices that and runs the tests again.
-Once something of Wine's own was left behind when all tests were done, and held everything up. `run.py` notices that as well.
+**Two runs that hung or broke off in the middle, and why it was not the package:**
+
+- Which: 3.11.18 with all extras, in `test_seats.py::test_a_second_program_gets_a_client_of_its_own`, and 3.10.22 bare, in `test_windows_launcher.py::test_a_client_ends_with_the_program_that_it_was_started_for`.
+- Where it hung: pytest was gone without a word, also without one from its own handler for crashes. The `wineserver` of that run had died (seen the second time), the services of Wine still sat
+  there and held the pipes, and `run.py` waited for them.
+- Ruled out: the tests, and the code that ties a client to its program. The first was repeated with all its neighbours (3 times), the second 292 times in a row, and nothing happened. And the
+  version: 22 whole runs came to their end since, 8 of them with 3.10.
+- Not known: what the server dies of. The test kit warns of one cause (many connections that break at once), but the test for that one is skipped on Windows.
+- What `run.py` does now: it notices within twenty seconds that the server is gone, clears away what is left, runs the tests once more, and says so under the table. It does the same when something
+  of Wine's own stays behind after the last test, which happened once (3.11.18 with all extras).
 
 ## What was found, and mended
 
