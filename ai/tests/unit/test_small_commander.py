@@ -521,6 +521,25 @@ def test_a_broken_truce_is_otherwise_the_commanders_to_end(orders: dict[str, Any
         assert '"end ceasefire with t2"' in json.dumps(desk.schema["deal"]), "he can say so in the same answer"
 
 
+def test_bombers_that_hunt_ships_are_asked_about_before_the_war_and_in_it() -> None:
+    """They were only asked about at DEFCON 3, where it is wise to hunt ships. Whoever said so then had them do it for the rest of the match, each with a nuclear missile."""
+    game = SmallGame(defcon=3, time=1000.0)
+    game.enemies.clear()
+    with Endpoint(answers({**NOTHING, "bombers": "ships"}, NOTHING, NOTHING, {**NOTHING, "bombers": "strike"}, NOTHING)) as server:
+        desk = Desk(game, server)
+        assert "bombers" in desk.turn() and desk.orders.bombers == "ships"
+        game.defcon, game.time, game.soon = 2, 1700.0, 100.0
+        desk.turn()
+        assert "bombers" in desk.schema and "In force: ships." in desk.words(server.requests[-1])
+        game.defcon, game.time, game.soon = 1, 2300.0, None
+        text = desk.turn()
+        assert "4 bombers stand ready with a nuclear missile each, and your order for bombers is to hunt ships." in text and "bombers" in desk.schema
+        desk.turn()
+        assert desk.orders.bombers == "strike"
+        assert "bombers" not in desk.schema or "bombers stand ready" not in desk.turn()
+        assert "bombers" not in desk.schema
+
+
 def test_every_brief_says_how_long_the_hand_still_waits() -> None:
     game = SmallGame(time=2700.0)
     with Endpoint(answers(NOTHING)) as server:

@@ -222,6 +222,9 @@ def contradictions(board: Board, orders: Doctrine, harm: Mapping[int, int]) -> l
         found.append("Nuclear weapons fall on your land, and " + (
             "your order is to hold yours." if orders.release == "hold" else
             f"yours wait until most enemy silos that you know are firing. You know {len(silos)}, and {firing or 'none'} of them {'fires' if firing <= 1 else 'fire'}."))
+    waiting = board.bombers_ready() if board.state.defcon == 1 and orders.bombers != "strike" else 0
+    if waiting:
+        found.append(f"{plural(waiting, 'bomber')} {'stands' if waiting == 1 else 'stand'} ready with a nuclear missile each, and your order for bombers is to {'hunt ships' if orders.bombers == 'ships' else 'stay on the ground'}.")
     return found
 
 

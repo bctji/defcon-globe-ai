@@ -229,6 +229,8 @@ class Commander(Player):
         first = ["release"] if orders.release != "at_once" else []          # As long as he holds back, the first question is whether he still wants to
         first += ["dead_hand"] if orders.dead_hand == "armed" and self.cockpit.autopilot.dead_hand_fired is None else []
         last = ["dead_hand"] if moment.name == "before_defcon_1" else []    # Who may be too slow has to say so before the war
+        board = self.cockpit.board                      # At DEFCON 3 it is wise to hunt ships with the bombers. From DEFCON 1 on each of them can carry a nuclear missile
+        last += ["bombers"] if board.state.defcon <= 2 and orders.bombers != "strike" and board.bombers_ready() else []
         return tuple(dict.fromkeys([*first, *moment.orders, *last]))
 
     def _named(self) -> int:
