@@ -30,11 +30,12 @@ How to read the tables:
 | launcher | 34 | 9 | 0 | 25 | 74% | 25 | 0 | 33 | 12 |
 | player_brain | 30 | 9 | 0 | 21 | 70% | 21 | 0 | 29 | 12 |
 | player_commander | 36 | 12 | 0 | 24 | 67% | 23 | 1 | 30 | 10 |
+| player_claude | 28 | 16 | 0 | 12 | 43% | 12 | 0 | 16 | 5 |
 | arena | 35 | 21 | 0 | 14 | 40% | 14 | 0 | 29 | 15 |
 | album | 28 | 3 | 0 | 25 | 89% | 25 | 0 | 27 | 12 |
 | cinema | 28 | 10 | 0 | 18 | 64% | 18 | 0 | 24 | 9 |
 | storybook | 34 | 8 | 0 | 26 | 76% | 26 | 0 | 30 | 11 |
-| **all** | 466 | 203 | 25 | 263 | 56% | 261 | 2 | 331 | 103 |
+| **all** | 494 | 219 | 25 | 275 | 56% | 273 | 2 | 347 | 108 |
 
 ## doctrine
 
@@ -536,6 +537,49 @@ Defects found in player_commander, each held by a strict expected failure:
 - `player/commander.py:243`: a line that was said once is never said again, not even to somebody else: the second player who asks gets no answer, and the log does not tell (`test_the_same_answer_to_somebody_else_is_said_too` in `tests/unit/test_more_player_commander.py`)
 - `player/orders.py:22, 121`: `no` is one of the words that mean nothing to say, also where it answers a question (`test_a_no_is_an_answer` in `tests/unit/test_more_player_commander.py`)
 - `player/orders.py:124-132`: the words of an order are only known with their underscore, although `Doctrine.changed` takes them with a space or a hyphen. The order is left out: `release cannot be at once`, says the log (`test_the_words_of_an_order_are_understood_without_their_underscore` in `tests/unit/test_more_player_commander.py`)
+
+## player_claude
+
+`player/claude.py`: 28 changes, 16 noticed, 12 survived, 12 of these are noticed now.
+
+| # | where | the change | what goes wrong then | noticed before by | now by |
+|--:|---|---|---|---|---|
+| 1 | player/claude.py:36 | `SILENCE = 90.0` → `SILENCE = 9.0` | ten seconds without a word count as a dead connection, although the service gives a sign of life only every 30 | **nobody** | test_a_long_pause_is_no_dead_line |
+| 2 | player/claude.py:46 | `"max_tokens": "length",` → `"max_tokens": "end",` | an answer that ran out of room counts as complete: the turn ends without orders, and nobody is told | **nobody** | test_an_answer_that_ran_out_of_room_in_its_first_thought_is_none |
+| 3 | player/claude.py:129 | `return any(name == family or name.startswith(family + "-") for family in families)` → `return any(name == family for family in families)` | a model with a date behind its name plays without thinking, and nobody answers when it declines | test_harden_claude: test_an_answer_is_put_together_from_its_pieces |  |
+| 4 | player/claude.py:331 | `_STATUS.get(str(about.get("type")), 500)` → `_STATUS.get(str(about.get("type")), 400)` | a service that breaks down in the middle of an answer seems to have refused the request: after the third time the autopilot plays the rest of the match | test_harden_claude: test_an_answer_that_breaks_off_is_paid_for |  |
+| 5 | player/claude.py:101 | `if not getattr(answer, "stop_reason", None):` → `if answer is None:` | half an answer, after which the line went dead, counts as one that the model had ended itself | test_harden_claude: test_the_page_of_a_proxy_is_no_answer |  |
+| 6 | player/claude.py:110 | `except (AttributeError, AssertionError):` → `except AttributeError:` | a line that breaks before the first word ends the program with a traceback | test_harden_claude: test_a_hiccup_is_not_worth_a_pause |  |
+| 7 | player/claude.py:138 | `"authentication" not in str(error)` → `"authentication" in str(error)` | whoever has no key gets a traceback instead of hearing how to bring one in | **nobody** (no test runs this line) | test_whoever_has_no_key_hears_how_to_bring_one_in and 1 more |
+| 8 | player/claude.py:145 | `("retry-after-ms", 0.001)` → `("retry-after-ms", 1.0)` | a service that wants half a second of rest is left alone for eight minutes | test_harden_claude: test_the_service_is_not_asked_before_its_time |  |
+| 9 | player/claude.py:160 | `if index > last or block.type in ("text", "fallback")]` → `if index > last or block.type != "tool_use"]` | the thoughts of a model that declined go back with the conversation, and the service refuses it from then on | test_harden_claude: test_what_a_model_had_begun_before_it_declined |  |
+| 10 | player/claude.py:166 | `return Usage(plain + cached + stored, output, cached, stored)` → `return Usage(plain, output, cached, stored)` | what the model read from the cache is not counted: the match costs more than the budget says, and conversations are never cut | test_harden_claude: test_an_answer_is_put_together_from_its_pieces |  |
+| 11 | player/claude.py:180 | `options: dict[str, Any] = {"max_retries": 0}` → `options: dict[str, Any] = {"max_retries": 2}` | when the service is busy the player sleeps for as long as it is told to, and nobody plays meanwhile | test_harden_claude: test_a_hiccup_is_not_worth_a_pause |  |
+| 12 | player/claude.py:177 | `self.fallback = fallback and _one_of(name, _FALLBACK)` → `self.fallback = fallback or _one_of(name, _FALLBACK)` | --no-fallback does nothing: another model answers although that was forbidden | test_harden_claude: test_models_without_a_fallback |  |
+| 13 | player/claude.py:198 | `except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as error:` → `except anthropic.PermissionDeniedError as error:` | a wrong key is only a remark before the match, and the match begins without the model | **nobody** (no test runs this line) | test_what_can_never_work_is_told_before_the_match |
+| 14 | player/claude.py:201 | `raise ModelFailure(f"Anthropic has no model {self.name}.", "gone") from None` → `return f"Anthropic has no model {self.name}."` | a model name with a typing error is only a remark before the match, and the match begins without the model | **nobody** (no test runs this line) | test_what_can_never_work_is_told_before_the_match |
+| 15 | player/claude.py:204 | `except anthropic.APIConnectionError:` → `except anthropic.APITimeoutError:` | without a network at the start the player says that there is no key, and ends | **nobody** (no test runs this line) | test_what_may_work_in_a_minute_keeps_nobody_from_playing |
+| 16 | player/claude.py:213 | `self._messages = []` → (nothing) | a new conversation still has the whole old one in it, so it grows until the service refuses it | **nobody** | test_a_new_conversation_knows_nothing_of_the_old_one |
+| 17 | player/claude.py:278 | `"messages": messages, "cache_control": {"type": "ephemeral"}}` → `"messages": messages}` | the conversation is not kept in the cache, and the match costs many times as much | **nobody** | test_the_conversation_is_read_from_the_cache |
+| 18 | player/claude.py:282 | `request["output_config"] = {"effort": self.effort}` → `request["output_config"] = {"effort": "medium"}` | --effort does nothing | test_harden_claude: test_more_thinking_gets_more_room |  |
+| 19 | player/claude.py:224 | `inner: Any = [{"type": "text", "text": result.text}, *map(_image, result.pictures)] if result.pictures else r…` → `inner: Any = result.text` | a picture that the model has asked for never arrives | **nobody** | test_what_the_tools_have_said_goes_back_to_the_model |
+| 20 | player/claude.py:226 | `content.append(block \| {"is_error": True} if result.failed else block)` → `content.append(block \| {"is_error": True} if not result.failed else block)` | the model hears of orders that worked that they failed, and the other way round | **nobody** | test_what_the_tools_have_said_goes_back_to_the_model |
+| 21 | player/claude.py:250 | `[*messages, {"role": "assistant", "content": kept}] if kept else messages` → `[*messages, {"role": "assistant", "content": kept}]` | after an answer with nothing in it the service refuses the conversation for good | test_harden_claude: test_an_empty_answer_does_not_spoil_the_conversation |  |
+| 22 | player/claude.py:263 | `return incoming.wait(began + timeout)` → `return incoming.wait(time.monotonic() + timeout)` | after a hiccup the answer gets the whole time once more, and the match runs on without orders | **nobody** | test_a_hiccup_gives_an_answer_no_more_time |
+| 23 | player/claude.py:266 | `self.fallback and isinstance(error, anthropic.BadRequestError)` → `self.fallback and isinstance(error, anthropic.NotFoundError)` | a service that does not know the option for a second model refuses every request: after the third the autopilot plays the rest of the match | test_harden_claude: test_a_service_that_does_not_know_the_fallback_option |  |
+| 24 | player/claude.py:271 | `and failure.retry_after is None and failure.usage is None` → `and failure.retry_after is None` | an answer that broke off half-way is asked for again, and what the first half cost is forgotten | test_harden_claude: test_an_answer_that_breaks_off_is_paid_for |  |
+| 25 | player/claude.py:296 | `_tokens(entry)) for entry in told]` → `_tokens(entry)) for entry in told[-1:]]` | what a model used that declined is not on the bill | test_harden_claude: test_every_attempt_is_counted_at_the_price_of_its_model |  |
+| 26 | player/claude.py:305 | `max(usage.output, seen, round(seconds * WRITES))` → `max(usage.output, seen)` | the hidden thoughts of an answer that broke off cost nothing in the budget | **nobody** | test_thoughts_that_nobody_has_seen_are_paid_for |
+| 27 | player/claude.py:315 | `usage=usage, slow=True)` → `usage=usage)` | a model that thinks for too long gets no more time, although the match stands still for it: the autopilot plays | test_harden_claude: test_an_answer_gets_the_time_that_it_was_given_and_no_more |  |
+| 28 | player/claude.py:338 | `status not in (408, 409, 429)` → `status not in (408, 409)` | too many requests count as a refusal: after the third time the autopilot plays the rest of the match | test_harden_claude: test_a_time_of_day_is_understood_too |  |
+
+Defects found in player_claude, each held by a strict expected failure:
+
+- `player/claude.py:197-208`: whatever comes back counts as the model: the page of a company's web filter, or the front page of a gateway, is told as `... is ready`, and one that calls itself JSON ends the program with `Expecting value: line 1 column 1 (char 0)` (`test_a_page_is_no_model_that_is_ready` in `tests/unit/test_more_player_claude.py`)
+- `player/claude.py:330`: an error that is no JSON is told with all of its body: the page of a gateway (502) puts hundreds of lines of HTML on the terminal and into the log, and what the player does about it stands at their end (`test_the_page_of_a_broken_gateway_does_not_fill_the_log` in `tests/unit/test_more_player_claude.py`)
+- `player/claude.py:262-274`: a signal comes as an exception out of the wait for the answer, and there every exception is a hiccup: the request is sent again, the match goes on, and neither `kill` nor a closed window ends the program while the model thinks, which is most of the time (`test_being_told_to_end_ends_the_wait_for_an_answer` in `tests/unit/test_more_player_claude.py`)
+- `player/claude.py:322-323`: every failure of the SDK that is no answer to the request itself counts as a missing key, also a service that is too busy to renew a sign-in (503). Then the autopilot plays the rest of the match, and the log says that there is no key (`test_a_sign_in_that_cannot_be_renewed_for_a_moment_is_not_lost` in `tests/unit/test_more_player_claude.py`)
+- `player/claude.py:180`: without retries the SDK cannot do the one that it needs: when another program has renewed the same sign-in, our token is no longer good, and the first 401 ends the match for the model, although the new token is there already (`test_a_sign_in_that_another_program_has_renewed_is_still_ours` in `tests/unit/test_more_player_claude.py`)
 
 ## arena
 
