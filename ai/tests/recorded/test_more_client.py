@@ -343,3 +343,20 @@ def test_closing_does_not_wait_for_a_greeting(server: Serve, connect: Connect) -
                 asking.result(timeout=5.0)
         finally:
             game.cut()                                  # Which is what ends both today
+
+
+@defect("client.py:381-382", "the stream ends when the client is closed, but not while it looks for a game that is away. "
+        "Whoever listens on a thread of his own then gets an error for closing", raises=ConnectionLost)
+def test_the_stream_ends_when_the_client_is_closed_while_the_game_is_away(server: Serve, connect: Connect, monkeypatch: pytest.MonkeyPatch) -> None:
+    game = server()
+    client = connect(game, reconnect_for=60.0)
+    client.status()
+
+    def dial(*_: Any, **__: Any) -> None:
+        client.close()                                  # Somebody does, just now
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(client, "next_event", lambda timeout: None)         # A second without news, which nobody has to wait for here
+    monkeypatch.setattr(socket, "create_connection", dial)
+    game.cut()
+    assert list(client.iter_events()) == []
