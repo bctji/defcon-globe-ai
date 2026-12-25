@@ -1,0 +1,477 @@
+# The sounds of the game: which event plays what, how loud, and what follows the state of the world.
+#
+# Every sample is made by tools/sound (see the README there) and lies in data/sounds as <name>.ogg.
+#
+# SOURCETYPE    0 = one sample, 1 = a random sample of the SAMPLEGROUP of that name
+# POSITIONTYPE  0 = no position, 1 = stays where it happened, 2 = follows its object,
+#               4 = music (stereo, no position), 5 = somewhere around the listener
+# LOOPTYPE      0 = once, 1 = loop, 2 = loop with ADSR: a negative SUSTAIN starts the RELEASE that many
+#               seconds before the sample ends, and with it the next sample of the group
+# VOLUME        0 to 10, one step is 4.3 dB
+# TypeLinked    input low, output there, input high, output there, smoothing, what it follows
+#               (see DefconSoundInterface::ListProperties)
+
+# =========================================================
+OBJECT Bunker
+	EVENT StartAmbience       
+		SOUNDNAME          bunker
+		SOURCETYPE         1
+		POSITIONTYPE       4
+		INSTANCETYPE       0
+		LOOPTYPE           2
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        7.00  UpdateConstantly
+		ATTACK             PARAMETER TypeFixedValue        6.00  UpdateConstantly
+		SUSTAIN            PARAMETER TypeFixedValue      -20.00  UpdateConstantly
+		RELEASE            PARAMETER TypeFixedValue       19.00  UpdateConstantly
+	END
+	EVENT StartAmbience       
+		SOUNDNAME          bunkerspot
+		SOURCETYPE         1
+		POSITIONTYPE       5
+		INSTANCETYPE       0
+		LOOPTYPE           2
+		MINDISTANCE        200.00
+		VOLUME             PARAMETER TypeFixedValue        9.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeRangedRandom      0.90     1.06     0.00  UpdateOncePerLoop
+		ATTACK             PARAMETER TypeFixedValue        0.02  UpdateConstantly
+		SUSTAIN            PARAMETER TypeFixedValue       -1.40  UpdateConstantly
+		RELEASE            PARAMETER TypeFixedValue        0.30  UpdateConstantly
+		LOOPDELAY          PARAMETER TypeRangedRandom      9.00    22.00     0.00  UpdateOncePerLoop
+	END
+	EVENT StartAmbience       
+		SOUNDNAME          warbed1
+		SOURCETYPE         0
+		POSITIONTYPE       4
+		INSTANCETYPE       0
+		LOOPTYPE           1
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeLinked            0.00     0.00    12.00     8.00     0.97  World_NumExplosions  UpdateConstantly
+		ATTACK             PARAMETER TypeFixedValue        4.00  UpdateConstantly
+	END
+END
+
+
+# =========================================================
+OBJECT Music
+	EVENT StartMusic          
+		SOUNDNAME          musiccalm
+		SOURCETYPE         1
+		POSITIONTYPE       4
+		INSTANCETYPE       0
+		LOOPTYPE           2
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeLinked            0.00     0.00   100.00     9.50     0.98  Music_Calm  UpdateConstantly
+		FREQUENCY          PARAMETER TypeLinked            0.00     0.84    99.60     1.00     0.90  Team_Survivors  UpdateConstantly
+		ATTACK             PARAMETER TypeFixedValue        8.00  UpdateConstantly
+		SUSTAIN            PARAMETER TypeFixedValue      -12.00  UpdateConstantly
+		RELEASE            PARAMETER TypeFixedValue       11.50  UpdateConstantly
+	END
+	EVENT StartMusic          
+		SOUNDNAME          musictension
+		SOURCETYPE         1
+		POSITIONTYPE       4
+		INSTANCETYPE       0
+		LOOPTYPE           2
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeLinked            0.00     0.00   100.00     9.50     0.98  Music_Tension  UpdateConstantly
+		FREQUENCY          PARAMETER TypeLinked            0.00     0.84    99.60     1.00     0.90  Team_Survivors  UpdateConstantly
+		ATTACK             PARAMETER TypeFixedValue        8.00  UpdateConstantly
+		SUSTAIN            PARAMETER TypeFixedValue      -12.00  UpdateConstantly
+		RELEASE            PARAMETER TypeFixedValue       11.50  UpdateConstantly
+	END
+	EVENT StartMusic          
+		SOUNDNAME          musicwar
+		SOURCETYPE         1
+		POSITIONTYPE       4
+		INSTANCETYPE       0
+		LOOPTYPE           2
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeLinked            0.00     0.00   100.00     9.50     0.98  Music_War  UpdateConstantly
+		FREQUENCY          PARAMETER TypeLinked            0.00     0.84    99.60     1.00     0.90  Team_Survivors  UpdateConstantly
+		ATTACK             PARAMETER TypeFixedValue        8.00  UpdateConstantly
+		SUSTAIN            PARAMETER TypeFixedValue      -12.00  UpdateConstantly
+		RELEASE            PARAMETER TypeFixedValue       11.50  UpdateConstantly
+	END
+END
+
+
+# =========================================================
+OBJECT Interface
+	EVENT Text                
+		SOUNDNAME          text
+		SOURCETYPE         1
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        5.50  UpdateConstantly
+		FREQUENCY          PARAMETER TypeRangedRandom      0.92     1.08     0.00  UpdateOncePerLoop
+	END
+	EVENT DefconChange        
+		SOUNDNAME          defconstage
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        8.50  UpdateConstantly
+		FREQUENCY          PARAMETER TypeLinked            1.00     0.67     4.00     1.00     0.00  World_Defcon  UpdateOncePerLoop
+	END
+	EVENT HighlightObject     
+		SOUNDNAME          hilite1
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        6.00  UpdateConstantly
+	END
+	EVENT HighlightObjectState
+		SOUNDNAME          mouseover
+		SOURCETYPE         1
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        5.50  UpdateConstantly
+	END
+	EVENT SelectObjectState   
+		SOUNDNAME          hilite1alt
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        7.00  UpdateConstantly
+	END
+	EVENT SelectObject        
+		SOUNDNAME          objectselect
+		SOURCETYPE         1
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        7.00  UpdateConstantly
+	END
+	EVENT SetMovementTarget   
+		SOUNDNAME          hilite1alt
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        7.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeFixedValue        1.12  UpdateConstantly
+	END
+	EVENT SetCombatTarget     
+		SOUNDNAME          hilite1alt
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        7.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeFixedValue        0.80  UpdateConstantly
+	END
+	EVENT DeselectObject      
+		SOUNDNAME          hilite1alt
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        6.50  UpdateConstantly
+		FREQUENCY          PARAMETER TypeFixedValue        0.67  UpdateConstantly
+	END
+	EVENT GameOver            
+		SOUNDNAME          gameover
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        9.00  UpdateConstantly
+	END
+	EVENT FirstLaunch         
+		SOUNDNAME          enemylaunch2
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        8.50  UpdateConstantly
+	END
+	EVENT ReceiveChatMessage  
+		SOUNDNAME          chat
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        7.00  UpdateConstantly
+	END
+	EVENT SendChatMessage     
+		SOUNDNAME          chat
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        6.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeFixedValue        0.84  UpdateConstantly
+	END
+	EVENT Error               
+		SOUNDNAME          beep_harsh_malfunction
+		SOURCETYPE         0
+		POSITIONTYPE       0
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        100.00
+		VOLUME             PARAMETER TypeFixedValue        6.50  UpdateConstantly
+	END
+END
+
+
+# =========================================================
+OBJECT Object_carrier
+	EVENT SonarPing           
+		SOUNDNAME          sonar
+		SOURCETYPE         1
+		POSITIONTYPE       1
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        3.00
+		VOLUME             PARAMETER TypeFixedValue        8.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeRangedRandom      0.97     1.03     0.00  UpdateOncePerLoop
+	END
+	EVENT DepthCharge         
+		SOUNDNAME          depthcharge
+		SOURCETYPE         1
+		POSITIONTYPE       1
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        6.70
+		VOLUME             PARAMETER TypeFixedValue        9.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeRangedRandom      0.90     1.10     0.00  UpdateOncePerLoop
+	END
+END
+
+
+# =========================================================
+OBJECT Object_sub
+	EVENT SonarPing           
+		SOUNDNAME          sonar
+		SOURCETYPE         1
+		POSITIONTYPE       1
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        3.00
+		VOLUME             PARAMETER TypeFixedValue        8.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeRangedRandom      0.87     0.93     0.00  UpdateOncePerLoop
+	END
+	EVENT LaunchNuke          
+		SOUNDNAME          sublaunch
+		SOURCETYPE         1
+		POSITIONTYPE       1
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        12.00
+		VOLUME             PARAMETER TypeFixedValue        9.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeRangedRandom      0.92     1.08     0.00  UpdateOncePerLoop
+	END
+END
+
+
+# =========================================================
+OBJECT Object_silo
+	EVENT LaunchNuke          
+		SOUNDNAME          launch
+		SOURCETYPE         1
+		POSITIONTYPE       1
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        12.00
+		VOLUME             PARAMETER TypeFixedValue        9.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeRangedRandom      0.92     1.08     0.00  UpdateOncePerLoop
+	END
+END
+
+
+# =========================================================
+OBJECT Object_nuke
+	EVENT Detonate            
+		SOUNDNAME          nukerumble
+		SOURCETYPE         1
+		POSITIONTYPE       1
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        15.23
+		VOLUME             PARAMETER TypeFixedValue        9.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeRangedRandom      0.85     1.05     0.00  UpdateOncePerLoop
+	END
+	EVENT Detonate            
+		SOUNDNAME          fallout
+		SOURCETYPE         1
+		POSITIONTYPE       1
+		INSTANCETYPE       0
+		LOOPTYPE           0
+		MINDISTANCE        5.05
+		VOLUME             PARAMETER TypeFixedValue        9.00  UpdateConstantly
+		FREQUENCY          PARAMETER TypeRangedRandom      0.80     1.00     0.00  UpdateOncePerLoop
+	END
+END
+
+
+# =========================================================
+SAMPLEGROUP nukerumble
+	SAMPLE  nuke_rumble1
+	SAMPLE  nuke_rumble2
+	SAMPLE  nuke_rumble3
+END
+
+
+# =========================================================
+SAMPLEGROUP fallout
+	SAMPLE  fallout
+	SAMPLE  fallout2
+	SAMPLE  fallout3
+	SAMPLE  fallout4
+	SAMPLE  fallout5
+	SAMPLE  fallout7
+	SAMPLE  fallout8
+	SAMPLE  fallout9
+	SAMPLE  fallout10
+	SAMPLE  fallout11
+	SAMPLE  fallout12
+	SAMPLE  fallout13
+END
+
+
+# =========================================================
+SAMPLEGROUP launch
+	SAMPLE  launch1
+	SAMPLE  launch2
+	SAMPLE  launch3
+END
+
+
+# =========================================================
+SAMPLEGROUP sublaunch
+	SAMPLE  sublaunch1
+	SAMPLE  sublaunch2
+END
+
+
+# =========================================================
+SAMPLEGROUP depthcharge
+	SAMPLE  depthcharge
+	SAMPLE  depthcharge2
+	SAMPLE  depthcharge3
+	SAMPLE  depthcharge4
+	SAMPLE  depthcharge5
+	SAMPLE  depthcharge6
+	SAMPLE  depthcharge7
+END
+
+
+# =========================================================
+SAMPLEGROUP sonar
+	SAMPLE  sonarpingnew1
+	SAMPLE  sonarpingnew2
+END
+
+
+# =========================================================
+SAMPLEGROUP musiccalm
+	SAMPLE  watch1
+	SAMPLE  watch2
+	SAMPLE  watch3
+	SAMPLE  watch4
+	SAMPLE  watch5
+END
+
+
+# =========================================================
+SAMPLEGROUP musictension
+	SAMPLE  brink1
+	SAMPLE  brink2
+	SAMPLE  brink3
+	SAMPLE  brink4
+END
+
+
+# =========================================================
+SAMPLEGROUP musicwar
+	SAMPLE  ashes1
+	SAMPLE  ashes2
+	SAMPLE  ashes3
+	SAMPLE  ashes4
+	SAMPLE  ashes5
+	SAMPLE  ashes6
+END
+
+
+# =========================================================
+SAMPLEGROUP bunker
+	SAMPLE  bunker1
+	SAMPLE  bunker6
+	SAMPLE  bunker7
+	SAMPLE  bunker8
+END
+
+
+# =========================================================
+SAMPLEGROUP bunkerspot
+	SAMPLE  relay1
+	SAMPLE  relay2
+	SAMPLE  relay3
+	SAMPLE  teleprinter1
+	SAMPLE  teleprinter2
+	SAMPLE  teleprinter3
+	SAMPLE  telemetry1
+	SAMPLE  telemetry2
+	SAMPLE  telemetry3
+	SAMPLE  radio1
+	SAMPLE  radio2
+	SAMPLE  radio3
+	SAMPLE  radio4
+	SAMPLE  morse1
+	SAMPLE  morse2
+	SAMPLE  geiger1
+	SAMPLE  geiger2
+	SAMPLE  door1
+	SAMPLE  door2
+	SAMPLE  pipe1
+	SAMPLE  pipe2
+	SAMPLE  pipe3
+	SAMPLE  gust1
+	SAMPLE  gust2
+	SAMPLE  powerdip1
+	SAMPLE  drip1
+	SAMPLE  drip2
+END
+
+
+# =========================================================
+SAMPLEGROUP mouseover
+	SAMPLE  rollover1d
+	SAMPLE  rollover1e
+END
+
+
+# =========================================================
+SAMPLEGROUP text
+	SAMPLE  text1a
+	SAMPLE  text1b
+	SAMPLE  text1c
+	SAMPLE  text1d
+END
+
+
+# =========================================================
+SAMPLEGROUP objectselect
+	SAMPLE  rollover1a_wet
+	SAMPLE  rollover1b_wet
+END
+

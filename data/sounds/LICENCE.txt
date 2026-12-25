@@ -1,0 +1,9 @@
+The sounds in this folder were made for this project by the programs in tools/sound.
+They are computed from formulas and random numbers; nothing in them was recorded,
+sampled or taken from another work.
+
+To the extent possible under law, the authors have waived all copyright and related
+rights to these sound files (CC0 1.0 Universal, Public Domain Dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To make them again: python3 tools/sound/build.py
