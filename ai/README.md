@@ -8,7 +8,7 @@ what a human could do. These commands sit down there:
 |---|---|
 | `defcon` | You play from a terminal, or a script does. Every command takes `--json`. |
 | `defcon-player` | A language model plays on its own: one on your own computer, or Claude with your own key. You can talk with it in the chat of the game while it tries to beat you. |
-| `defcon-table` | Several language models and people at one table, each model with its own key: [docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md). |
+| `defcon-table` | Several language models and people at one table, each model with its own key: [docs/TABLE.md](docs/TABLE.md). |
 | `defcon-mcp` | An MCP server. In Claude Desktop, Claude Code or any other MCP client, a model plays or helps you play. |
 | `defcon-album` | Tells a match in pictures. |
 | `defcon-arena` | Plays many matches at once and says which way of playing is better. |
@@ -25,7 +25,7 @@ say to each other is written down in [docs/AGENT_API_OBSERVED.md](docs/AGENT_API
 A war of missiles is two jobs. One is to decide: when to strike, whom first, whom to spare, what to hold back. That takes
 thought, and a language model or a person is good at it. The other is to carry it out, on dozens of units at once and within
 seconds: build, sail, scout, shoot down, fire. Built-in rules are good at that. So the one who thinks gives **standing orders**,
-thirteen of them with a few plain words each, and the rules fight under them at their own speed. The thinker may take minutes for
+fourteen of them with a few plain words each, and the rules fight under them at their own speed. The thinker may take minutes for
 a decision and still command a whole war. Whoever wants to can also do everything by hand.
 
 One of the orders is a **dead hand**. With `dead_hand=armed`, if nuclear weapons have hit your land and nothing has been heard
@@ -271,7 +271,7 @@ arrive, not as it was when the model began to think.
 
 **It knows what it is.** The model is told plainly that it is a large language model with a seat in this game, what it sees and with what it acts, who the
 others are as far as anybody knows, and that the game's old computer players follow a script and it does not. It may bluff about the war, but never claims to
-be a person. `--personality` takes `sporting`, `general`, `diplomat`, `machine`, `gambler`, `silent`, or a description in your own words, and
+be a person. `--personality` takes `sporting`, `general`, `diplomat`, `machine`, `gambler`, `loyal`, `silent`, or a description in your own words, and
 `--system-prompt FILE` puts a text of yours before everything else that it is told.
 
 **It has a staff.** The built-in rules work for the model: they build, sail, scout, defend and fight every second, by standing orders that it gives with the tool
@@ -300,11 +300,12 @@ beside its orders instead, and says so before the match.
 ## Several of them, and you
 
 ```
-defcon-table claude gpt-5@openai qwen3.5:9b@ollama      # opens a match, seats the three, and waits for you
+defcon-table claude openai google                       # opens a match, seats the three, and waits for you
+defcon-table claude qwen3.5:9b@ollama --people 2        # Claude, a model on this computer, and two people
 ```
 
 Each has its own key, its own character and its own memory, and all of them can talk with you and with each other. People and models can be mixed as you like, up to six.
-[docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md) has the rest.
+[docs/TABLE.md](docs/TABLE.md) has the rest.
 
 ## What a match leaves behind
 

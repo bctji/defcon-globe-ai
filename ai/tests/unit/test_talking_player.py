@@ -27,7 +27,7 @@ from .local_endpoint import Endpoint, call, obey, refuse, say
 from .small_game import SmallGame
 from .test_local_player import Table
 from .test_small_commander import Desk, pass_time
-from .test_voice import NOTHING, Mind
+from .test_voice import NOTHING, Chair, Mind
 
 WAITS = lambda body, number: say("", call("wait"))      # noqa: E731
 KEPT = {"why": "All is well.", "note": "Wait for Blue to fire."}
@@ -541,3 +541,40 @@ def test_the_voice_works_beside_the_game() -> None:
     assert game.given("chat") == [{0: "Yes?", 1: 1}] and voice.budget.paid > 0
     voice.stop()
     assert voice._thread is None and not voice.step()
+
+
+def test_nobody_says_goodbye_to_an_empty_table() -> None:
+    """Whoever closes the game when the match is over does not hear it. The program waited three minutes for him."""
+    with Endpoint(WAITS) as server:
+        made, _ = table(server, humans=True, stay=20.0)
+        voice = made.player.voice
+        assert voice is not None
+        made.game.phase = "finished"
+        for team in made.game.teams:
+            team["kind"] = "cpu"
+        voice.happened("end", "THE MATCH IS OVER. Say a last word to the others.")
+        assert voice.quiet_for() == 0.0, "it has something to say"
+        began = time.monotonic()
+        made.player._stay(voice)
+        assert time.monotonic() - began < 5.0
+
+
+@pytest.mark.parametrize("window, at_home, humans, told", [(16384, True, True, False), (131072, True, True, True), (131072, True, False, False), (1_000_000, False, True, True)])
+def test_whoever_holds_a_lot_and_can_talk_with_somebody_is_told_about_deals(window: int, at_home: bool, humans: bool, told: bool) -> None:
+    with Endpoint(WAITS, window=window) as server:
+        made, mind = table(server, until=2100.0, humans=humans)
+        model = made.player.model
+        assert isinstance(model, ChatCompletions)
+        if not at_home:
+            model.at_home, model.server.window = False, None
+        made.play()
+    assert ("# DEFCON: the table" in str(server.requests[0]["messages"][0]["content"])) is told
+
+
+def test_a_voice_at_home_is_not_told_everything_again_with_every_line() -> None:
+    chair = Chair(lambda text: {"say": "Aha."})
+    chair.spoken("Hello?")
+    assert "# DEFCON: the table" in chair.mind.asked[-1][0], "a service keeps it in its cache"
+    chair.mind.at_home = True                               # type: ignore[attr-defined]
+    chair.spoken("And now?")
+    assert "# DEFCON: the table" not in chair.mind.asked[-1][0] and "Silence is a move" in chair.mind.asked[-1][0]

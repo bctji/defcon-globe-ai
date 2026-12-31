@@ -373,7 +373,8 @@ class Commander(Player):
     def _only_talk(self) -> bool:
         """Whether nothing is new but what somebody has said. As long as the dead hand counts every question is about that too."""
         moment = self._moment()
-        return moment is not None and moment.name == "chat" and not self._talks() and self._hand_in() is None
+        may_talk = self.settings.chat and self.settings.personality.strip().lower() != "silent"       # Who shall not talk is never asked for a line
+        return may_talk and moment is not None and moment.name == "chat" and not self._talks() and self._hand_in() is None
 
     def _talk(self) -> str:
         """The question about nothing but the talk. What happened in the war meanwhile is told with the next question about orders, so nothing of it counts as heard."""

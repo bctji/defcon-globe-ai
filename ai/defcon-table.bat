@@ -1,6 +1,6 @@
 @echo off
 rem The command defcon-table: several language models and people at one table.
-rem Runs in the private environment that install.bat makes, from any folder: ai\defcon-table claude gpt-5@openai
+rem Runs in the private environment that install.bat makes, from any folder: ai\defcon-table claude openai
 setlocal
 if not exist "%~dp0.venv\Scripts\python.exe" goto missing
 rem The code next to this file, also after the folder was moved. Not what lies in the current folder, from Python 3.11 on.

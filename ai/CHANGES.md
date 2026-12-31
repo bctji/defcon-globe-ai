@@ -12,6 +12,23 @@ Lines marked **engine** are in [ENGINE_NOTES.md](ENGINE_NOTES.md): things that o
 Whoever took the first zip over needs only this section. Everything in it is also in its place further down or in
 the files named.
 
+- **Every Python from 3.10 to 3.15, once more with the newest code** (`dev/pythons/RESULTS.md`): the offline suite
+  passes on each of them on Linux. With the Pythons for Windows nine tests of `tests/recorded/test_tools.py` end in
+  `NotRecorded`: two fleets tie at exactly 4 degrees, and the last digit of a sine differs between Linux and
+  Windows. It does no harm in a match; the mend (`>= gap - 1e-6` in two lines of `toolbox.py`) needs the tape
+  recorded anew and is described there. Tests that failed on 3.10 and 3.11, in the background of a script and on
+  Windows are mended. `texts/table.md` holds the whole game for the context of a model with a large window (how
+  deals work in this engine, who reads which line, the clock, the dead hand), and there is a character `loyal`,
+  which keeps its word.
+- **Models of other companies behind a key** (`player/chat_completions.py`, `player/responses.py`, `player/services.py`,
+  `player/table.py`; the page is [docs/TABLE.md](docs/TABLE.md)). Written from the services' documentation of December
+  and tried against strict stand-ins only, never with a key: OpenAI's newer models take tools together with
+  thinking only at its Responses address; Gemini wants its thought signature back with each call, DeepSeek and
+  OpenRouter their reasoning; Mistral refuses a user message right after a tool's. Without this the full player
+  stopped at its second request with any key but Claude's. For a table the name of the service is enough now
+  (`defcon-table claude openai google xai`): every model is asked one small question before anything starts, a wrong
+  key is asked for again, a model name that is gone is replaced from the service's own list, the built-in rules
+  take the seat of a player that ends, and `--dead-hand` arms the dead hand of every seat.
 - **Every AI player has a memory of its own** (`player/memory.py`, `brain.py`, `commander.py`, `main.py`, `defcon memory`;
   guide: `docs/LOCAL_MODELS.md`). A language model knows nothing but its weights and what stands in its window. So each
   player has a folder under its name now, inside this package and without any harness: a tape (SQLite) on which the
@@ -80,14 +97,14 @@ the files named.
   texts had outgrown a window of 7,000 tokens together, and the player gave up without a word.
 - **Language models at your table** (`player/persona.py`, `player/voice.py`, `player/table.py`, `player/brain.py`,
   `player/commander.py`, `player/main.py`; the command `defcon-table` with `defcon-table.bat`; the guide is
-  [docs/AT_ONE_TABLE.md](docs/AT_ONE_TABLE.md)). The autonomous player is told plainly what it is: a language
+  [docs/TABLE.md](docs/TABLE.md)). The autonomous player is told plainly what it is: a language
   model in a seat of this game, among people, other models and scripts, which may bluff and never passes for a
   person; with a character in your own words (`--system-prompt`, `--knows`). It talks with everybody in the chat
   within seconds while it plays: a talking half beside the playing half, the same model by default, with one
   ledger of who promised what and how far to believe him. It chooses for every line whether all read it, its
   allies or one player, and it may say nothing. It commands the built-in rules as its staff and can still order
   any single unit. Several models with a key each sit at one table with people:
-  `defcon-table claude gpt-5@openai qwen3.5:9b@ollama --people 1`; `--riddle` tells no model which of the others
+  `defcon-table claude openai qwen3.5:9b@ollama --people 1`; `--riddle` tells no model which of the others
   are models. Where a line would take more than 15 seconds (a small model on a processor) there is no talking half
   and the commander speaks with its answers; the dead hand keeps still while the only server works on a line; a
   promise can go to two players and nothing private is repeated to all. Tried on the real game with three clients
@@ -163,7 +180,7 @@ the files named.
   `python -m defcon_testkit.record all` on an unchanged engine, 1,029 pass and none fails (27 failed before). A
   test that knows one match by heart says so (`@knows("match")`) and is skipped then. The stand-ins forget events
   as the game does (it keeps 2,000). Golden texts are written anew with `python -m defcon_testkit.golden --write`,
-  which also works in the shells of Windows. The whole offline suite: 4,761 passed.
+  which also works in the shells of Windows. The whole offline suite: 4,827 passed.
 - **Engine notes** (`ENGINE_NOTES.md`): a wish for a call that lets the game's own computer player hold a seat
   that a program has, and take it back.
 - **A sixth album**: "Two commanders" (87 pages): the same chair twice, a small model at home and a large one at
@@ -230,8 +247,21 @@ see `dev/in-flight/README.md` for what else was in flight.
   a ceasefire. `tests/unit/test_doctrine.py`, `tests/unit/test_small_commander.py`.
 - **A commander could never take back an order for his bombers** (`player/commander.py`, `player/brief.py`). It was offered at DEFCON 3 only, where it is wise to hunt ships, and about 40 bombers
   with a nuclear missile each hunted ships for the rest of the match. Every question from DEFCON 2 on carries the order now, as long as it is another one than to strike.
+- **With a key of OpenAI, Google, DeepSeek, OpenRouter or Mistral the player with all tools would have broken off at its second request** (`player/chat_completions.py`, `player/responses.py`). Models
+  that think want their thoughts back, each service under another name, and refuse a conversation in which they are missing. We sent back what was said and nothing else. Now what comes with an
+  answer goes back with it: `extra_content` of Google's calls, `reasoning_content` of DeepSeek, `reasoning_details` of OpenRouter. OpenAI takes tools and thinking together only in its newer
+  interface, so its models are asked at `/v1/responses`, without anything being stored there. Mistral gets a word of the model between a tool and the user, and its answers may come in parts. Besides:
+  a limit of 400 tokens for a line of talk also held the thoughts, which nobody sees; schemas had limits of length that OpenAI refuses; thoughts were missing from what xAI and Google had to be paid
+  for; a key without money looked like a service that is busy; and at home, a model that thought for long looked like a server that cuts the conversation, so that every turn began a new one.
+  `tests/unit/strict_services.py` plays the five services as strictly as their documentation says they are (the old client fails 17 of 22 tests there). **None of this was tried with a real key.**
 
 ## New
+
+- **What a deal is worth in this game** (`texts/table.md`, `guide.py`, `player/persona.py`, `player/brain.py`, `player/voice.py`, `mcp_server.py`). The whole table in the instructions of every model that holds enough
+  (all services do, and servers at home from 60,000 tokens on) and has somebody to talk with: who hears what, what alliances and ceasefires do in this engine and what they do not, that whoever keeps a ceasefire has no
+  defence against the one who breaks it, when a word counts and when it is broken, whom to believe, that silence is a move, and that other models think of the same things in the same minute. It is taken from what the engine
+  was seen to do and from the first match of four models at one table. MCP clients read it as `defcon://table`. A voice at a server at home gets two sentences of it. A new character, `loyal`, keeps its word: where all are
+  told that they may break it, nobody can be believed. `defcon-table` gives it to the third model. `tests/unit/test_player_persona.py`, `tests/unit/test_talking_player.py`.
 
 - **A language model is somebody at the table: it knows what it is, talks with everybody while it plays, and commands the built-in rules** (`player/persona.py`, `player/voice.py`,
   `player/brain.py`, `player/commander.py`, `player/main.py`, `player/claude.py`, `player/services.py`). The prompt called the model a player and left the rest to its imagination. Now it says
@@ -245,7 +275,11 @@ see `dev/in-flight/README.md` for what else was in flight.
   `--profile commander` for Claude. `tests/unit/test_voice.py`, `tests/unit/test_talking_player.py`, `tests/unit/test_player_persona.py`, `tests/unit/test_harden_claude.py`. Not tried: a real key,
   and the real game.
 - **`defcon-table`** (`player/table.py`, `defcon-table.bat`, one line in `pyproject.toml`): several language models and people in one match, each model with a key, a character and a memory of its
-  own: `defcon-table claude gpt-5@openai qwen3.5:9b@ollama`, or a file that says more. `docs/AT_ONE_TABLE.md`, `tests/unit/test_table.py`.
+  own: `defcon-table claude openai google qwen3.5:9b@ollama`, or a file that says more. The name of a service is enough, `player/services.py` knows its usual model of December 2026, what that costs, and
+  what it is called at a table. **Before anything is started every model is asked one small question**, because only an answer shows that its key is accepted, its account has money and its name is right:
+  a wrong key is asked for again, and in place of a name that is gone the service's newest ones are offered. **Nobody has to stop because of one of them**: when a player ends before its time the
+  built-in rules take its seat, and the chat says so; when a service is away they play until it is back, and the terminal says that. `--dead-hand` arms the dead hand of every model and tells all of
+  them. `docs/TABLE.md`, `tests/unit/test_table.py`, `tests/unit/test_table_whole.py`.
 
 - **Standing orders: somebody who thinks commands, and the rules fight** (`doctrine.py`, `autopilot.py`, `cockpit.py`,
   `logbook.py`, `arsenal.py`, `arena.py`, `cli.py`). Until now a model either gave every single order (381 and 417
@@ -473,7 +507,7 @@ see `dev/in-flight/README.md` for what else was in flight.
 `tests/` had come without its files, so these are new, and they are placed where they cannot collide with the ones
 in the source tree: nothing lies in `tests/` itself. `tests/README.md` says how they work.
 
-- `tests/unit/` and `tests/recorded/`: about 3,700 tests that need no game and run in two to three minutes:
+- `tests/unit/` and `tests/recorded/`: about 4,800 tests that need no game and run in about three minutes:
   `python -m pytest tests/unit tests/recorded`. The recorded ones play back tapes of real matches of the 5b engine
   (`tests/defcon_testkit/`: the tapes, stand-ins that answer from them, one of which accepts every order as the game
   would, and the recorder that makes new ones with `python -m defcon_testkit.record <name>`), and compare whole

@@ -11,6 +11,7 @@ from defcon_ai import guide
 from defcon_ai.models import Seat, Status
 from defcon_ai.player.persona import (CHAT, DEFAULT, EYES, NO_CHAT, NO_EYES, PERSONALITIES, RUNS, STAFF, STANDS, VOICE, commander_prompt, describe, seats, system_prompt,
                                       talker_prompt)
+from defcon_ai.player.table import CHARACTERS
 
 TABLE = Status.read({"phase": "playing", "team": 0, "spectators": ["Tom"], "teams": [
     {"id": 0, "name": "Claude", "kind": "me"}, {"id": 1, "name": "Maria", "kind": "human"}, {"id": 2, "name": "Vera", "kind": "human"}, {"id": 3, "name": "Player 3", "kind": "cpu"}]})
@@ -116,6 +117,25 @@ def test_the_texts_are_texts() -> None:
     for text in (guide.rules(), guide.strategy()):
         assert text.startswith("# DEFCON") and len(text) > 2000
         assert set(text) <= set(string.printable), "nothing that a small model would stumble over"
+
+
+def test_who_holds_a_lot_is_told_what_a_deal_is_worth() -> None:
+    """The traps of this game's ceasefires and votes, who hears what, and that silence is a move. Four models at a table knew none of it, and one of them had no defence for that."""
+    text = guide.table().strip()
+    assert text.startswith("# DEFCON: the table") and set(text) <= set(string.printable) and len(text) < 8000
+    for prompt in (system_prompt, talker_prompt):
+        told = prompt("Claude", deals=True)
+        assert text in told and text not in prompt("Claude") and "{" not in told
+        assert "Silence is a move" in told
+    assert text not in system_prompt("Claude", chat=False, deals=True) and text not in system_prompt("Claude", "silent", deals=True) and text not in system_prompt("Claude", deals=True, brevity=1)
+    assert talker_prompt("Claude", deals=True).endswith("Answer with one JSON object and nothing else.\n")
+    for fact in ("do not defend you against them", "Your\n  missiles that are on their way to them at that moment destroy themselves", "A change of alliance ends ceasefires", "submarines"):
+        assert fact in text, "docs/AGENT_API_OBSERVED.md has it from the engine"
+
+
+def test_one_of_them_keeps_his_word() -> None:
+    """Where all are told that they may break it, nobody can be believed, and then talk is worth nothing."""
+    assert "You keep your word" in PERSONALITIES["loyal"] and "loyal" in CHARACTERS[:4] and set(CHARACTERS) <= set(PERSONALITIES)
 
 
 def test_a_name_is_only_a_name() -> None:

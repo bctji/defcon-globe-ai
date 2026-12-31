@@ -495,6 +495,18 @@ def test_the_last_words() -> None:
 # When something goes wrong
 
 
+def test_a_goodbye_is_not_tried_for_ever() -> None:
+    """The first time it waits 15 seconds, which people do as well. After that nobody is there any more."""
+    chair = Chair(lambda text: ModelFailure("There is no network.", "away"))
+    chair.game.phase = "finished"
+    chair.voice.happened("end", "THE MATCH IS OVER. Say a last word to the others.")
+    chair.look()
+    assert chair.voice.off is None and "It tries again in 15 s." in chair.log.getvalue()
+    chair.look(16.0)
+    chair.spoken("Good game!", to="private")
+    assert chair.voice.off == "There is no network." and chair.voice.quiet_for() == math.inf and "that was its last word" in chair.log.getvalue()
+
+
 def test_a_model_that_is_away_is_asked_again() -> None:
     chair = Chair()
     chair.mind.script = lambda text: ModelFailure("There is no network.", "away")

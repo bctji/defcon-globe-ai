@@ -340,6 +340,9 @@ def set_up(situation: Raw, name: str = "local", made: Desk | None = None) -> Des
     made.go_to(Scene.of(situation["tape"], situation["at"], situation.get("what_if")))
     commander._took = float(situation.get("slow", 0.0))
     found = commander._moment()
+    if found is None and "time" in situation["moment"].split("|") and hasattr(commander, "_ordered_at"):
+        commander._ordered_at -= 10_000.0               # The newer player asks a little later when nothing special happens. What it asks then is the same
+        found = commander._moment()
     if found is None or {"before_placing": "start"}.get(found.name, found.name) not in situation["moment"].split("|"):       # The same question, asked before anything is built
         raise ValueError(f"{situation['id']}: the player would ask about {found.name if found else 'nothing'} here, not about {situation['moment']}.")
     message = commander._compose()

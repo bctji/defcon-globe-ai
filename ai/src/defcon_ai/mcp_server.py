@@ -83,7 +83,7 @@ war, you change the orders if that is better, and wait() again. What you want do
 is the way to play against people if you think slowly.
 
 The first report of a match explains the short names (u57 your unit, f2 your fleet, e210 an enemy unit, c31 a city, t0 a team). Read the \
-resources defcon://rules and defcon://strategy before your first match."""
+resources defcon://rules and defcon://strategy before your first match, and defcon://table if others at the table can talk: it says what a deal is worth in this game."""
 
 PLAY = """\
 Play a match of DEFCON with the defcon tools, to win.
@@ -910,6 +910,7 @@ def build_server(cockpit: Cockpit, player: str | None = None, logbook: bool = Fa
     resources = {
         "defcon://rules": ("rules", "The rules of DEFCON that matter to a player: the clock, the units, seeing, missiles, points.", guide.rules),
         "defcon://strategy": ("strategy", "How to play DEFCON well, and how to work with these tools.", guide.strategy),
+        "defcon://table": ("table", "The others: what a deal is worth in this game, who hears what, and when words count.", guide.table),
         "defcon://situation": ("situation", "The full report of the match that is running, as the tool situation(full=true) gives it.", lambda: _situation(cockpit)),
     }
 

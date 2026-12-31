@@ -106,7 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
     play = parser.add_argument_group("how it plays")
     play.add_argument("--personality", default=persona.DEFAULT, metavar="TEXT", help=f"one of {', '.join(persona.PERSONALITIES)}, or a description in your own words")
     play.add_argument("--system-prompt", metavar="FILE", help="a text file with what this player shall know, or be, in your own words. It stands before everything else that the model is told")
-    play.add_argument("--knows", action="append", default=[], metavar="NAME=WHAT", help="what another player is, such as \"Vera=a language model like you (gpt-5)\". The game only tells its own "
+    play.add_argument("--knows", action="append", default=[], metavar="NAME=WHAT", help="what another player is, such as \"Vera=a language model like you (gpt-6.2-sol)\". The game only tells its own "
                       "computer players from everybody else")
     play.add_argument("--riddle", action="store_true", help="do not tell the model what --knows says. Only the program goes by it: two models among themselves would talk for ever")
     play.add_argument("--no-staff", action="store_true", help="for --profile full: the model gives every order itself. Usually the built-in rules play by its standing orders, and it does by hand "

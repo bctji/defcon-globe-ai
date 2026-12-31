@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import subprocess
@@ -52,3 +53,17 @@ def test_what_goes_into_a_file_has_every_letter(module: str, words: list[str], t
     environment = {**os.environ, "PYTHONIOENCODING": "cp1252", "DEFCON_HEADLESS": str(folder / "client.py"), "DEFCON_AI_HOME": str(tmp_path / "home")}
     run = subprocess.run([sys.executable, "-m", module, *words], cwd=tmp_path, env=environment, capture_output=True, timeout=60)
     assert run.returncode == 0 and NAME in run.stdout.decode("utf-8"), run.stderr.decode("utf-8", "replace")
+
+
+def test_windows_gets_past_the_head_of_every_test_file() -> None:
+    """What a decorator says is carried out while pytest collects the tests, also above a test that is skipped on Windows. One signal there that Windows does not have, and none of the tests runs."""
+    windows = {"SIGABRT", "SIGBREAK", "SIGFPE", "SIGILL", "SIGINT", "SIGSEGV", "SIGTERM", "SIG_DFL", "SIG_IGN"}
+    for file in Path(__file__).parents[1].rglob("test_*.py"):
+        text = file.read_text(encoding="utf-8")
+        if "signal.SIG" not in text:
+            continue
+        tree = ast.parse(text)
+        for function in [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)]:
+            function.body = []              # Carried out later, if at all
+        named = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute) and ast.unparse(node).startswith("signal.SIG")}
+        assert named <= windows, f"{file.name} names {', '.join(sorted(named - windows))}: say it as a text, and take getattr(signal, name) in the test"

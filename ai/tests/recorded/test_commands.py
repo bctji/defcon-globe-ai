@@ -15,7 +15,7 @@ from typing import Any, Callable
 
 import pytest
 
-from defcon_ai import cli, session
+from defcon_ai import cli, launcher, session
 from defcon_ai import client as client_module
 from defcon_ai.eyes import image_size
 from defcon_ai.toolbox import Toolbox
@@ -46,6 +46,7 @@ def shell(capsys: pytest.CaptureFixture[str], clock: Any, monkeypatch: pytest.Mo
         monkeypatch.setattr(module, "time", clock)
     monkeypatch.setattr(cli, "_terminal_width", lambda: 100)
     monkeypatch.setattr(session, "own_addresses", lambda: [("192.168.1.20", "local network")])
+    monkeypatch.setattr(launcher, "typed", lambda command="defcon": command)            # On Windows it is `py -3.15 -m defcon_ai`, with whatever Python that is
     for name in ("DEFCON_API", "DEFCON_API_TOKEN", "DEFCON_PASSWORD"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DEFCON_AI_HOME", str(tmp_path / "home"))        # Where the orders and the logbook of a seat are kept
