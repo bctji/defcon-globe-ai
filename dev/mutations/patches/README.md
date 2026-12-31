@@ -2,7 +2,7 @@
 
 Whoever wrote the tests also tried whether they can pass at all, with a quick repair of the code. These are the repairs for the modules on which others work. They are proofs, not finished work: nobody
 has reviewed them, they were never tried in a real game, and a better way may exist. They save the time of finding the place. Those for `client.py`, `launcher.py`, `storybook.py` and `arena.py` were gone through, written
-out properly and committed on this branch, so they are not here any more.
+out properly and committed together with the tests, so they are not here any more.
 
 With each of them the marked tests of its module turned green at the time, and no other test of the module failed.
 

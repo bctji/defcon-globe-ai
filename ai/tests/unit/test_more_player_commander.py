@@ -23,7 +23,6 @@ from defcon_ai.player.commander import Commander
 from defcon_ai.player.journal import Journal
 from defcon_ai.player.model import Message, Reply
 from defcon_ai.player.orders import Field, Question, read
-from defcon_testkit import defect
 from defcon_testkit.world import Clock
 
 from .small_game import SmallGame, seat
@@ -248,8 +247,6 @@ def test_nobody_who_is_at_peace_with_us_can_be_named_as_a_target(play: Play, fri
     assert question.answers["first"]["items"]["enum"] == ["t2", "c25", "c26", "c27", "none"]
 
 
-@defect("player/commander.py:373-376, 394", "the question about nothing but the talk does not ask whether he may talk. With --no-chat, or with the character `silent`, a commander is asked for a line as "
-        "soon as somebody speaks to him, and says it in the chat of the match", at="not any(")
 @pytest.mark.parametrize("silence", [{"chat": False}, {"personality": "silent"}], ids=["no chat", "silent"])
 def test_who_shall_not_talk_is_never_asked_for_a_line_and_never_says_one(play: Play, silence: dict[str, Any]) -> None:
     """Not even when somebody speaks to it, nor when the match is over."""

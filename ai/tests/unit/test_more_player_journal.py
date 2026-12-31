@@ -55,7 +55,7 @@ def test_a_damaged_line_does_not_end_the_story(tmp_path: Path) -> None:
     assert out.getvalue().splitlines() == ["[00:00:10 D5] NOTE one", "[00:00:10 D5] NOTE three"]
 
 
-@defect("player/journal.py:167-172", "only what is no JSON is skipped. Where a match was cut off in the middle of a letter (one that takes several bytes), its story "
+@defect("player/journal.py:172-177", "only what is no JSON is skipped. Where a match was cut off in the middle of a letter (one that takes several bytes), its story "
                                      "ends in a traceback, and `--provider replay` does not begin at all", raises=UnicodeDecodeError)
 def test_a_match_that_was_cut_off_in_the_middle_of_a_letter_can_be_told(tmp_path: Path) -> None:
     journal = kept(tmp_path, "test", "one", "K\u00f6ln is hit")
@@ -66,7 +66,7 @@ def test_a_match_that_was_cut_off_in_the_middle_of_a_letter_can_be_told(tmp_path
 
 
 @pytest.mark.skipif(not os.path.exists("/dev/full"), reason="only Linux has a disk that is always full")
-@defect("player/journal.py:121-157", "what cannot be written ends the match with a traceback. Then `close` fails as well, so that `main` does not get to leave the "
+@defect("player/journal.py:126-162", "what cannot be written ends the match with a traceback. Then `close` fails as well, so that `main` does not get to leave the "
                                     "match and to stop the game client", raises=OSError, at=("journal.write(", "journal.close("))
 def test_a_full_disk_does_not_end_the_match(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """After two hours, and for a host it is everybody's match. The story can still be told on the terminal."""

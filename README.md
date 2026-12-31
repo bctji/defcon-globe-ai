@@ -229,7 +229,7 @@ This is work in progress on the package as it came with preview 5b of the game. 
 - [`ai/CHANGES.md`](ai/CHANGES.md): everything that changed since preview 5b, and how each change was measured.
 - [`ai/ENGINE_NOTES.md`](ai/ENGINE_NOTES.md) and [`ai/docs/AGENT_API_OBSERVED.md`](ai/docs/AGENT_API_OBSERVED.md): what the engine was seen to do, for whoever
   works on the engine.
-- [`ai/tests/README.md`](ai/tests/README.md): 4,827 tests that need no game, more than 1,000 of them on recordings of real matches, and 308 more that play on it.
+- [`ai/tests/README.md`](ai/tests/README.md): 6,069 tests that need no game, more than 1,300 of them on recordings of real matches, and 308 more that play on it.
 - [`dev/`](dev): helpers of the sessions that do this work. `AGENTS.md` is their briefing, `pythons/` has the runs on every Python from 3.10 to 3.15, `bench/` the
   questions for small models, `rehearsal/` types the commands for a table at a terminal, with stand-ins for all services.
 

@@ -775,7 +775,7 @@ def test_the_prompt_says_what_the_person_wants(sit: Sit, ask: Ask, wishes: dict[
     assert [text for text in wanted if text not in words] == [] == [text for text in unwanted if text in words]
 
 
-@defect("mcp_server.py:975-976", "`You are not in a match` is only a guess before the first call of a tool: the server has not looked yet. Whoever opens his program anew in the middle of "
+@defect("mcp_server.py:976-977", "`You are not in a match` is only a guess before the first call of a tool: the server has not looked yet. Whoever opens his program anew in the middle of "
         "a match and gives the model this resource has it believe that, and it is told to open another one")
 def test_the_situation_is_not_denied_before_anybody_has_looked(sit: Sit, ask: Ask) -> None:
     seat = sit(Match())
@@ -900,7 +900,7 @@ def test_without_the_sdk_the_server_says_what_to_install(monkeypatch: pytest.Mon
     assert mcp_server.main([]) == 2 and "defcon-mcp needs the MCP SDK in version 2" in capsys.readouterr().err
 
 
-@defect("mcp_server.py:1034-1042, 872", "the module that is tried is in version 1 of the SDK as well. With that one, which other programs install, the server goes on and ends in a traceback: "
+@defect("mcp_server.py:1035-1043, 872", "the module that is tried is in version 1 of the SDK as well. With that one, which other programs install, the server goes on and ends in a traceback: "
         "cannot import name 'MCPError'. What to install is not said", raises=ImportError)
 def test_an_sdk_that_is_too_old_is_noticed(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """In version 1 the server is in the same place, and the error is called McpError."""
